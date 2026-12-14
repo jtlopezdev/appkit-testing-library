@@ -27,12 +27,15 @@ public final class Element {
 
     private let query: Query
     private let requiresUnique: Bool
+    // A cell may be reused on an entirely different control with the same name.
+    private weak var originalView: NSView?
 
     fileprivate init(host: AppKitHost, node: Node, query: Query, requiresUnique: Bool) {
         self.query = query
         self.requiresUnique = requiresUnique
         self.host = host
         item = node.item
+        originalView = node.view
         role = node.role
         subrole = node.subrole
         name = node.name
@@ -48,7 +51,8 @@ public final class Element {
         let roots = try query.scope?.resolve(in: host, nodes: nodes).children ?? nodes
         let candidates = roots.flattened.filter(query.accepts)
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
-            node.role == role, node.subrole == subrole, node.name == name, node.identifier == identifier
+            node.view === originalView, node.role == role, node.subrole == subrole, node.name == name,
+            node.identifier == identifier
         else {
             throw AppKitTestError(
                 .stale, "\(query.description) changed, moved, or belongs to another host. Query again.")

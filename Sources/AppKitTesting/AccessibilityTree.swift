@@ -251,6 +251,12 @@ struct Node {
                     }
                     nodes.append(Node(item, children: children, omitted: exposed.count - readable.count))
                 } else {
+                    // Flattening an ignored node would lose its omissions and
+                    // make an incomplete traversal look complete.
+                    guard exposed.count == readable.count else {
+                        throw AppKitTestError(
+                            .unsupported, "An ignored container has opaque accessibility children.")
+                    }
                     nodes.append(contentsOf: children)
                 }
             }

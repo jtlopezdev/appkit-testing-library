@@ -4,6 +4,34 @@ import Testing
 
 @MainActor
 struct TraversalBoundaryTests {
+    @Test func anIgnoredOpaqueTableCannotCollapseIntoACompleteEmptyTree() throws {
+        let host = try AppKitHost(IgnoredTable())
+        defer { host.close() }
+        expectFailure(.unsupported) { try host.requireCompleteTree() }
+        expectFailure(.unsupported) { _ = try host.queryByRole(.row) }
+    }
+
+    @Test func aReusedCellCannotTransferAPendingPressToANewOwner() throws {
+        let root = NSView()
+        let original = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+        root.addSubview(original)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let handle = try host.getByRole(.checkBox, name: "Pin")
+        let cell = try #require(original.cell)
+        let replacement = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+        original.removeFromSuperview()
+        original.cell = NSButtonCell(textCell: "Retired")
+        replacement.cell = cell
+        root.addSubview(replacement)
+        let fresh = try host.getByRole(.checkBox, name: "Pin")
+        try #require(cell.controlView === replacement)
+        expectFailure(.stale) { try handle.press() }
+        #expect(replacement.state == .off)
+        try fresh.press()
+        #expect(replacement.state == .on)
+    }
+
     @Test func deniedChildrenAreNeverReadOrInterpretedAsAnEmptyTree() throws {
         let root = DenyingGroup()
         root.setAccessibilityElement(true)
@@ -61,6 +89,11 @@ struct TraversalBoundaryTests {
         expectFailure(.unsupported) { try match.press() }
         #expect(action.presses == 0)
     }
+}
+
+private final class IgnoredTable: NSTableView {
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [NSObject()] }
 }
 
 private final class DenyingGroup: NSView {
