@@ -24,7 +24,7 @@ extension Element {
         else { throw AppKitTestError(.rejected, "The editor did not select all of its text.") }
     }
 
-    /// Focuses an editable text field or plain text view if needed. Asks
+    /// Focuses a plain text field or plain text view if needed. Asks
     /// its live NSTextView for the insertion index at the hit-tested center,
     /// then requests one collapsed selection. Does not send a mouse event.
     /// The focus change may already have committed an earlier edit on failure.
@@ -34,10 +34,7 @@ extension Element {
         let (host, node) = try activationTarget()
         try requireSelectionAccess(to: node, in: host)
         let view = try node.editableView()
-        guard !(view is NSSearchField), !(view is NSComboBox), (view as? NSTextView)?.isRichText != true
-        else {
-            throw AppKitTestError(.unsupported, "Use a plain text field or plain text view.")
-        }
+        try requirePlainText(view)
         func center() -> NSPoint {
             view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         }
@@ -58,7 +55,7 @@ extension Element {
                 }
             } else {
                 try requireSelectionAccess(to: current, in: host)
-                _ = try current.editableView()
+                try requirePlainText(current.editableView(), editor: editor)
             }
             guard current.focused, try host.context().window.firstResponder === editor else {
                 throw AppKitTestError(.noFocus, "The editor lost focus during insertion point lookup.")
@@ -98,6 +95,15 @@ extension Element {
         else { throw AppKitTestError(.rejected, "The editor did not retain the requested caret.") }
     }
 
+    private func requirePlainText(_ view: NSView, editor: NSTextView? = nil) throws {
+        guard !(view is NSSearchField), !(view is NSComboBox),
+            (view as? NSTextField)?.allowsEditingTextAttributes != true,
+            (editor ?? view as? NSTextView)?.isRichText != true
+        else {
+            throw AppKitTestError(.unsupported, "Use a plain text field or plain text view.")
+        }
+    }
+
     private func selectionEditor(for node: Node, in host: AppKitHost, checkingCenter: Bool) throws
         -> NSTextView
     {
@@ -107,6 +113,7 @@ extension Element {
             editor === view || (view as? NSTextField)?.currentEditor() === editor
         else { throw AppKitTestError(.noFocus, "The original text control must own the active editor.") }
         func requireSingleSelection() throws {
+            if checkingCenter { try requirePlainText(view, editor: editor) }
             guard node.focused, mount.window.firstResponder === editor else {
                 throw AppKitTestError(.noFocus, "The editor lost focus.")
             }

@@ -150,15 +150,28 @@ extension CaretTests {
         }
     }
 
+    @Test func richFieldContentRequiresAVisibleClickBeforeChangingFocus() throws {
+        let field = NSTextField(string: "formatted")
+        field.allowsEditingTextAttributes = true
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let item = try host.getByRole(.textField)
+        expectFailure(.unsupported) { try item.placeCaretAtCenter() }
+        #expect(field.currentEditor() == nil)
+        #expect(try !item.hasFocus())
+        #expect(field.stringValue == "formatted")
+        try host.checkIsolation()
+    }
+
     enum Change: CaseIterable {
         case hide, cover, move, disable, changeText, changeLayout, denyAccess, reparent
-        case refuseProposal, refuseSelection, marked
+        case refuseProposal, refuseSelection, marked, richText, denySubrole
         var reason: AppKitTestError.Reason {
             switch self {
             case .hide, .changeText, .reparent: .stale
             case .cover, .move, .changeLayout: .notHittable
             case .disable: .disabled
-            case .denyAccess, .marked: .unsupported
+            case .denyAccess, .marked, .richText, .denySubrole: .unsupported
             case .refuseProposal, .refuseSelection: .rejected
             }
         }
@@ -201,6 +214,8 @@ extension CaretTests {
                     editor.setSelectedRange(NSRange(location: 1, length: 0))
                 case .changeLayout: editor.alignment = .right
                 case .denyAccess: editor.denied = true
+                case .denySubrole: editor.denySubrole = true
+                case .richText: editor.isRichText = true
                 case .reparent: root.addSubview(editor)
                 case .refuseProposal: editor.rejectProposal = true
                 case .refuseSelection: editor.rejectSelection = true
@@ -261,11 +276,13 @@ private final class CaretEditor: NSTextView {
     var afterIndex: (() -> Void)?
     var reportedIndex: Int?
     var denied = false
+    var denySubrole = false
     var rejectProposal = false
     var rejectSelection = false
     var refusals = 0
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if denySubrole && selector == #selector(NSAccessibilityProtocol.accessibilitySubrole) { return false }
         if denied && selector == #selector(NSAccessibilityProtocol.accessibilitySelectedText) { return false }
         return super.isAccessibilitySelectorAllowed(selector)
     }
