@@ -202,6 +202,8 @@ _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
 
 `tableSnapshot()` reads AX row count and selection separately from native count and selection. It asks AppKit to lay out missing viewport rows after a reload. It neither scrolls nor requests offscreen cells. Mounted row text comes from those row views' accessible descendants. Equal indexes alone cannot tell you which record opened. [The picker](Tests/VerificationTests/HiddenPicker.swift) checks both the selected row and the resulting action.
 
+After filtering, AppKit may clamp the old scroll position to the new end of the list. The snapshot resolves that position before reading cells. If reading a cell causes another reload, selection change or scroll, the library can report `.stale`. Wait for the producer to finish and make a new observation. Never repeat the input that started the update.
+
 For remote results, wait for the expected contents. After delivering any outstanding older response, read the table again. A wait can succeed before a stale response overwrites it. The [equal-sized result tests](Tests/AppKitTestingTests/TableTests.swift) exercise both delivery outcomes.
 
 ## Diagnose an accessibility failure

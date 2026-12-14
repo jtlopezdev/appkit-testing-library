@@ -48,6 +48,8 @@ public struct TableSnapshot: Equatable, Sendable {
 extension Element {
     /// Reads a view-based NSTableView without scrolling it or creating offscreen
     /// cells. Selection comes from accessibility, even if the native view disagrees.
+    /// A change to the native count, selection or viewport while reading rows
+    /// throws `.stale`. The caller can query again after the update finishes.
     public func tableSnapshot() throws -> TableSnapshot {
         let (_, node) = try live()
         guard let table = node.item as? NSTableView, role == .table || role == .outline else {
@@ -56,27 +58,79 @@ extension Element {
         // Reloading a short list can leave the viewport unchanged and every
         // row unmounted in an unordered window. Let AppKit lay out that
         // viewport. Never request a new cell or scroll to find a row.
-        let range = table.rows(in: table.visibleRect)
-        if range.location != NSNotFound, range.length > 0,
-            (range.location..<NSMaxRange(range)).contains(where: {
-                table.rowView(atRow: $0, makeIfNecessary: false) == nil
-            })
-        {
+        var viewport = try TableViewport(table)
+        if try viewport.indexes.contains(where: { try viewport.view(at: $0, in: table) == nil }) {
             table.needsLayout = true
             table.layoutSubtreeIfNeeded()
             _ = try live()
+            viewport = try TableViewport(table)
         }
-        let observation = try TableSnapshot(reading: table)
+        let observation = try TableSnapshot(reading: table, viewport: viewport)
         // Reading AX rows or a mounted cell may run app code that removes,
         // hides or replaces the table. Keep the original scope authoritative.
         _ = try live()
+        try viewport.requireUnchanged(in: table)
         return observation
+    }
+}
+
+/// Row and cell access can run data source, accessibility or layout callbacks.
+/// After a reload an old index can raise an uncaught NSTableViewException,
+/// even when makeIfNecessary is false. Validate before each indexed read.
+@MainActor
+private struct TableViewport {
+    let count: Int
+    let selected: IndexSet
+    let rect: NSRect
+    let indexes: Range<Int>
+
+    init(_ table: NSTableView) throws {
+        count = table.numberOfRows
+        selected = table.selectedRowIndexes
+        // The first rows(in:) after filtering can clamp a scroll position
+        // beyond the new end. Resolve the final viewport before reading a
+        // single cell. Any subsequent change invalidates the observation.
+        let proposed = table.visibleRect
+        let initial = table.rows(in: proposed)
+        rect = table.visibleRect
+        let range = proposed == rect ? initial : table.rows(in: rect)
+        if range.location == NSNotFound && range.length == 0 {
+            indexes = 0..<0
+        } else {
+            guard range.location >= 0, range.location <= count,
+                range.length >= 0, range.length <= count - range.location
+            else {
+                throw AppKitTestError(.rejected, "AppKit returned a range outside the table's rows.")
+            }
+            indexes = range.location..<NSMaxRange(range)
+        }
+        try requireUnchanged(in: table)
+    }
+
+    func requireUnchanged(in table: NSTableView) throws {
+        guard table.selectedRowIndexes == selected else {
+            throw AppKitTestError(.stale, "The table selection changed while reading rows.")
+        }
+        guard table.visibleRect == rect else {
+            throw AppKitTestError(
+                .stale, "The viewport changed from \(rect) to \(table.visibleRect) while reading rows.")
+        }
+        guard table.numberOfRows == count else {
+            throw AppKitTestError(
+                .stale,
+                "The table row count changed from \(count) to \(table.numberOfRows) while reading rows.")
+        }
+    }
+
+    func view(at index: Int, in table: NSTableView) throws -> NSTableRowView? {
+        try requireUnchanged(in: table)
+        return table.rowView(atRow: index, makeIfNecessary: false)
     }
 }
 
 extension TableSnapshot {
     @MainActor
-    fileprivate init(reading table: NSTableView) throws {
+    fileprivate init(reading table: NSTableView, viewport: TableViewport) throws {
         // AppKit can vend row proxies that do not conform to NSAccessibilityRow
         // at runtime. Avoid bridging individual entries to that Swift type.
         guard table.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityRows)),
@@ -90,6 +144,7 @@ extension TableSnapshot {
         // Equal row proxies in the two arrays can be distinct objects.
         // Index by public NSObject equality rather than pointer identity.
         var positions: [NSObject: Int] = [:]
+        positions.reserveCapacity(rows.count)
         for (index, entry) in rows.enumerated() {
             guard let row = entry as? NSObject, positions.updateValue(index, forKey: row) == nil else {
                 throw AppKitTestError(.rejected, "AXRows does not identify each row uniquely.")
@@ -104,21 +159,20 @@ extension TableSnapshot {
         }
         axRowCount = rows.count
         axSelectedRowIndexes = indexes
-        nativeRowCount = table.numberOfRows
-        nativeSelectedRowIndexes = table.selectedRowIndexes
-        let visible = table.visibleRect
-        let range = table.rows(in: visible)
-        guard range.location != NSNotFound, range.length > 0 else {
-            visibleRows = []
-            return
-        }
-        visibleRows = try (range.location..<NSMaxRange(range)).compactMap { index in
-            guard let view = table.rowView(atRow: index, makeIfNecessary: false),
+        nativeRowCount = viewport.count
+        nativeSelectedRowIndexes = viewport.selected
+        visibleRows = try viewport.indexes.compactMap { index in
+            guard let view = try viewport.view(at: index, in: table),
                 !view.isHiddenOrHasHiddenAncestor
             else { return nil }
+            let contents = try Node.tree(view).nodes.map(\.snapshot)
+            guard try viewport.view(at: index, in: table) === view, !view.isHiddenOrHasHiddenAncestor else {
+                throw AppKitTestError(.stale, "A mounted table row changed while it was being read.")
+            }
+            try viewport.requireUnchanged(in: table)
             return Row(
-                index: index, isFullyVisible: visible.contains(table.rect(ofRow: index)),
-                contents: try Node.tree(view).nodes.map(\.snapshot))
+                index: index, isFullyVisible: viewport.rect.contains(table.rect(ofRow: index)),
+                contents: contents)
         }
     }
 }

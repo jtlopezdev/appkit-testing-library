@@ -220,6 +220,22 @@ private final class ResultsTable: NSTableView {
     var refuseSelection = false
     var maskSelection = false
     var hideDuringSelection = false
+    var invalidLookups: [Int] = []
+    var overrideRange: NSRange?
+
+    override func rows(in rect: NSRect) -> NSRange {
+        overrideRange ?? super.rows(in: rect)
+    }
+
+    override func rowView(atRow row: Int, makeIfNecessary: Bool) -> NSTableRowView? {
+        // Contain a regression in the test process. Native out-of-bounds
+        // access raises an Objective-C exception that Swift cannot catch.
+        guard row >= 0, row < numberOfRows else {
+            invalidLookups.append(row)
+            return nil
+        }
+        return super.rowView(atRow: row, makeIfNecessary: makeIfNecessary)
+    }
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         if selector == #selector(NSAccessibilityProtocol.accessibilitySelectedRows), refuseSelection {
             return false
@@ -242,6 +258,18 @@ private final class ResultsTable: NSTableView {
     }
 }
 
+private final class ChangingRowLabel: NSTextField {
+    var beforeLabel: (() -> Void)?
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if selector == #selector(NSAccessibilityProtocol.accessibilityLabel), let change = beforeLabel {
+            beforeLabel = nil
+            change()
+        }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
 @MainActor
 private final class ListFixture: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     let table = ResultsTable()
@@ -253,6 +281,8 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
         table.reloadData()
     }
     var producedRows: [Int] = []
+    var changesWhileReading = false
+    weak var firstLabel: ChangingRowLabel?
 
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
@@ -278,11 +308,102 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
     func numberOfRows(in tableView: NSTableView) -> Int { count }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         producedRows.append(row)
+        if changesWhileReading && row == 0 {
+            let label = ChangingRowLabel(labelWithString: "\(prefix) \(row)")
+            firstLabel = label
+            return label
+        }
         return NSTextField(labelWithString: "\(prefix) \(row)")
     }
 }
 
 extension TableTests {
+    @Test func aShrinkingTableCannotRequestRowsThatNoLongerExist() throws {
+        let list = ListFixture()
+        list.count = 20
+        list.changesWhileReading = true
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table)
+        let before = try table.tableSnapshot()
+        try #require(before.visibleRows.count > 3)
+        let label = try #require(list.firstLabel)
+        label.beforeLabel = {
+            list.count = 3
+            list.replaceNames(with: "New")
+        }
+        expectFailure(.stale) { _ = try table.tableSnapshot() }
+        #expect(list.table.numberOfRows == 3)
+        #expect(list.table.invalidLookups.isEmpty)
+        let fresh = try table.tableSnapshot()
+        #expect(fresh.visibleRows.flatMap(\.staticTexts) == ["New 0", "New 1", "New 2"])
+        #expect(before.visibleRows.first?.staticTexts == ["Person 0"])
+        try host.checkIsolation()
+    }
+
+    @Test func aCompletedReloadCanClampTheScrollPositionBeforeReadingRows() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        list.table.headerView = nil
+        let table = try host.getByRole(.table)
+        list.table.scrollRowToVisible(999)
+        try #require(try table.tableSnapshot().visibleRows.last?.index == 999)
+        list.count = 4
+        list.replaceNames(with: "New")
+        let current = try table.tableSnapshot()
+        #expect(current.axRowCount == 4)
+        #expect(current.nativeRowCount == 4)
+        #expect(current.visibleRows.flatMap(\.staticTexts) == ["New 0", "New 1", "New 2", "New 3"])
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test func cellReadsCannotCombineSelectionScrollingOrContentFromTwoStates() throws {
+        for change in ["selection", "scroll", "reload"] {
+            let list = ListFixture()
+            list.count = 20
+            list.changesWhileReading = true
+            let host = try AppKitHost(list)
+            defer { host.close() }
+            let table = try host.getByRole(.table)
+            let initial = try table.tableSnapshot()
+            try #require(initial.visibleRows.first?.index == 0)
+            let label = try #require(list.firstLabel)
+            label.beforeLabel = {
+                switch change {
+                case "selection": list.table.selectRowIndexes([1], byExtendingSelection: false)
+                case "scroll": list.table.scrollRowToVisible(19)
+                default: list.replaceNames(with: "New")
+                }
+            }
+            expectFailure(.stale) { _ = try table.tableSnapshot() }
+            let fresh = try table.tableSnapshot()
+            switch change {
+            case "selection":
+                #expect(fresh.nativeSelectedRowIndexes == [1])
+                #expect(fresh.axSelectedRowIndexes == [1])
+            case "scroll": #expect(fresh.visibleRows.last?.index == 19)
+            default: #expect(fresh.visibleRows.first?.staticTexts == ["New 0"])
+            }
+            #expect(list.table.invalidLookups.isEmpty)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test func anInvalidVisibleRangeCannotReachRowLookup() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table)
+        _ = try table.tableSnapshot()
+        list.table.overrideRange = NSRange(location: list.count, length: 1)
+        defer { list.table.overrideRange = nil }
+        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
     @Test func nativeKeyboardNavigationExtendsAndShrinksASelectionWhileScrolling() throws {
         let list = ListFixture()
         let host = try AppKitHost(list)
