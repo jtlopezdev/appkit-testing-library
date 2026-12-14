@@ -42,7 +42,9 @@ struct ForwardedActionTests {
         try #require(!controller.isWindowLoaded)
         let cell = try #require(start.cell)
         let showMenu = #selector(NSAccessibilityProtocol.accessibilityPerformShowMenu)
-        let routes: [(AnyObject, Selector)] = [
+        // Keep the receiver type explicit. Swift 6.2.3 can abort when #require
+        // expands a dynamic responds(to:) call on AnyObject.
+        let routes: [(NSObject, Selector)] = [
             (window, #selector(NSWindow.makeKeyAndOrderFront(_:))),
             (window, #selector(NSWindow.orderFront(_:))),
             (window, #selector(NSWindow.orderBack(_:))),

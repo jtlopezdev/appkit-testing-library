@@ -83,7 +83,8 @@ struct Node {
     // AppKit frequently exposes the cell as the accessible object. Only its
     // owning control is eligible to supply the corresponding view metadata.
     private static func view(for item: any NSAccessibilityProtocol) -> NSView? {
-        (item as? NSCell)?.controlView ?? (item as? NSView)
+        if let cell = item as? NSCell { return cell.controlView }
+        return item as? NSView
     }
 
     var editable: Bool? {

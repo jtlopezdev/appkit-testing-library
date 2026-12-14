@@ -7,6 +7,33 @@ struct ControlCellTests {
     enum Path: CaseIterable { case direct, button, cell, accessibility }
     enum Operation: CaseIterable { case submit, focus, adjust }
 
+    @Test(arguments: [false, true])
+    func returnReachesTheDefaultButtonWhenTheFormListsItOrItsCell(exposeCell: Bool) throws {
+        let form = Receiver()
+        let button = NSButton(title: "Apply", target: form, action: #selector(Receiver.receive))
+        button.frame = NSRect(x: 20, y: 20, width: 120, height: 34)
+        button.keyEquivalent = "\r"
+        form.addSubview(button)
+        let cell = try #require(button.cell)
+        if exposeCell {
+            form.setAccessibilityChildren([cell])
+        } else {
+            form.setAccessibilityChildren([button])
+        }
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let apply = try host.getByRole(.button, name: "Apply")
+        #expect(apply.isEnabled)
+        #expect(try apply.geometry().frame == button.frame)
+        #expect(cell.controlView === button)
+        #expect(form.window?.defaultButtonCell === cell)
+        #expect(try apply.performKeyEquivalent(.return))
+        #expect(form.calls == 1)
+        #expect(try host.getByRole(.button, name: "Apply").isEnabled)
+        #expect(cell.controlView === button)
+        try host.checkIsolation()
+    }
+
     @Test(arguments: Operation.allCases, [false, true])
     func editorsAndSlidersCanSendThePrimaryCellAction(_ operation: Operation, hideAction: Bool) throws {
         let local = Receiver()

@@ -130,6 +130,179 @@ extension ButtonShortcutTests {
 }
 
 extension ButtonShortcutTests {
+    @Test func anInertTextTitleStillLetsReturnReachTheButton() throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        try host.getByRole(.textField, name: "Title").focus()
+        try host.typeText("Ada")
+        let editor = try #require(form.field.currentEditor())
+        let label = NSTextField(labelWithString: "Save")
+        form.save.addSubview(label)
+        #expect(try save.performKeyEquivalent(.return))
+        #expect(form.saved == ["Ada"])
+        #expect(form.save.clicks == 1)
+        #expect(form.save.equivalents.count == 1)
+        #expect(form.field.currentEditor() === editor)
+        #expect(try host.getByRole(.textField, name: "Title").hasFocus())
+        #expect(try host.getByRole(.button, name: "Save").isEnabled)
+        try host.checkIsolation()
+    }
+
+    enum TitleChange: CaseIterable {
+        case editable, selectable, action, target, focusable, handler, child, nested, indirect
+        case changedDuringValidation
+    }
+
+    @Test(arguments: TitleChange.allCases)
+    func aTitleMustNeverAllowAnotherShortcutDestination(_ change: TitleChange) throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        let label = NSTextField(labelWithString: "Save")
+        let handler = ShortcutLabel(labelWithString: "Save")
+        switch change {
+        case .editable: label.isEditable = true
+        case .selectable: label.isSelectable = true
+        case .action: label.action = #selector(SaveForm.record)
+        case .target: label.target = form
+        case .focusable: form.save.addSubview(FocusableLabel(labelWithString: "Other"))
+        case .handler: form.save.addSubview(handler)
+        case .indirect:
+            let container = NSView()
+            form.save.addSubview(container)
+            container.addSubview(NSTextField(labelWithString: "Other"))
+        case .child: label.addSubview(handler)
+        case .nested: label.addSubview(NSButton())
+        case .changedDuringValidation: form.changeOnValidation = { label.isEditable = true }
+        }
+        if change != .handler { form.save.addSubview(label) }
+        if change == .changedDuringValidation {
+            expectFailure(.stale) { _ = try save.performKeyEquivalent(.return) }
+            #expect(label.isEditable)
+        } else {
+            expectFailure(.unsupported) { _ = try save.performKeyEquivalent(.return) }
+        }
+        #expect(handler.offers == 0)
+        #expect(form.save.equivalents.isEmpty)
+        #expect(form.save.clicks == 0)
+        #expect(form.saved.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func aLabelCannotInstallAShortcutDuringTheFinalInspection(inChild: Bool) throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        let label = ChangingLabel(labelWithString: "Save")
+        let container = NSView()
+        let handler = ShortcutLabel(labelWithString: "Other")
+        form.save.addSubview(label)
+        form.save.addSubview(container)
+        let destination = inChild ? container : form.save
+        form.changeOnValidation = {
+            label.onRead = { destination.addSubview(handler) }
+        }
+        expectFailure(.stale) { _ = try save.performKeyEquivalent(.return) }
+        #expect(handler.superview === destination)
+        #expect(handler.offers == 0)
+        #expect(form.save.equivalents.isEmpty)
+        #expect(form.save.clicks == 0)
+        #expect(form.saved.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func aLabelWithABindingOnlyOnItsCellIsStillInteractive(hideAction: Bool) throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        let label = IndirectLabel(labelWithString: "Save")
+        let cell = try #require(label.cell)
+        if hideAction {
+            cell.action = #selector(SaveForm.record)
+            try #require(cell.action != nil)
+        } else {
+            cell.target = form
+            try #require(cell.target === form)
+        }
+        try #require(label.action == nil && label.target == nil)
+        form.save.addSubview(label)
+        expectFailure(.unsupported) { _ = try save.performKeyEquivalent(.return) }
+        #expect(form.save.equivalents.isEmpty)
+        #expect(form.save.clicks == 0)
+        #expect(form.saved.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func inspectingALaterTitleCannotMakeAnEarlierLabelInteractive(changeTarget: Bool) throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        let title = NSTextField(labelWithString: "Save")
+        let suffix = ChangingLabel(labelWithString: "draft")
+        form.save.addSubview(title)
+        form.save.addSubview(suffix)
+        form.changeOnValidation = {
+            suffix.onRead = {
+                if changeTarget {
+                    title.target = form
+                } else {
+                    title.isSelectable = true
+                }
+            }
+        }
+        expectFailure(.stale) { _ = try save.performKeyEquivalent(.return) }
+        #expect(suffix.onRead == nil)
+        #expect(changeTarget ? title.target === form : title.isSelectable)
+        #expect(form.save.equivalents.isEmpty)
+        #expect(form.save.clicks == 0)
+        #expect(form.saved.isEmpty)
+        #expect(try host.getByRole(.button, name: "Save").isEnabled)
+        try host.checkIsolation()
+    }
+
+    enum ButtonChange: CaseIterable { case hide, disable, duplicate }
+
+    @Test(arguments: ButtonChange.allCases)
+    func theButtonMustStillMatchAfterInspectingItsLabel(_ change: ButtonChange) throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.getByRole(.button, name: "Save")
+        let label = ChangingLabel(labelWithString: "Save")
+        form.save.addSubview(label)
+        form.changeOnValidation = {
+            label.onRead = {
+                switch change {
+                case .hide: form.save.isHidden = true
+                case .disable: form.save.isEnabled = false
+                case .duplicate:
+                    form.addSubview(NSButton(title: "Save", target: nil, action: nil))
+                }
+            }
+        }
+        let reason: AppKitTestError.Reason =
+            switch change {
+            case .hide: .stale
+            case .disable: .disabled
+            case .duplicate: .ambiguous
+            }
+        expectFailure(reason) { _ = try save.performKeyEquivalent(.return) }
+        #expect(label.onRead == nil)
+        #expect(form.save.equivalents.isEmpty)
+        #expect(form.save.clicks == 0)
+        #expect(form.saved.isEmpty)
+        try host.checkIsolation()
+    }
+
     @Test func nestedKeyHandlersCannotReceiveAnOfferForTheParentButton() throws {
         let form = SaveForm()
         let host = try AppKitHost(form)
@@ -258,6 +431,41 @@ extension ButtonShortcutTests {
         #expect(try receiver.hasFocus())
         try host.checkIsolation()
         try other.checkIsolation()
+    }
+}
+
+private final class IndirectLabel: NSTextField {
+    override var target: AnyObject? {
+        get { nil }
+        set { super.target = newValue }
+    }
+    override var action: Selector? {
+        get { nil }
+        set { super.action = newValue }
+    }
+}
+
+private final class FocusableLabel: NSTextField {
+    override var acceptsFirstResponder: Bool { true }
+}
+
+private final class ChangingLabel: NSTextField {
+    var onRead: (() -> Void)?
+
+    override var acceptsFirstResponder: Bool {
+        let action = onRead
+        onRead = nil
+        action?()
+        return super.acceptsFirstResponder
+    }
+}
+
+private final class ShortcutLabel: NSTextField {
+    var offers = 0
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        offers += 1
+        return true
     }
 }
 

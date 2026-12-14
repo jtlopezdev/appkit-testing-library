@@ -63,6 +63,7 @@ extension AppKitHost {
     /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.
     /// For Tab and Shift-Tab in a field, the linked key views in that
     /// direction must stay in the hosted content through validation.
+    /// A field can commit on Return without activating the default button.
     /// Escape checks a search field's separate cancel button action.
     /// One key event can trigger multiple native action callbacks.
     /// Use a visible test for Down in a combo box and Command-Down in a
@@ -83,7 +84,8 @@ extension AppKitHost {
     /// Asks the focused content responder once whether it handles this key
     /// equivalent. Returns that responder's answer. No key is replayed on
     /// refusal, and the host never searches windows or the application menu.
-    /// Rejects nested controls or key handlers that could receive the offer.
+    /// Rejects nested controls and custom shortcut handlers, allowing passive
+    /// text labels directly inside a button with no label action or target.
     /// The same menu-opening keys refused by pressKey are also refused here.
     /// A custom responder may still run its own handlers.
     public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
@@ -275,7 +277,7 @@ extension AppKitHost.Mount {
         // Check both sides of target resolution, which can run fixture code.
         try requireEligibleResponder()
         try requireLocalKeyRoute(from: responder, client: client, route: route) {
-            if case .shortcut = route, hasShortcutHandler(below: responder) {
+            if case .shortcut = route, try hasShortcutHandler(below: responder) {
                 throw AppKitTestError(
                     .unsupported, "The focused view contains another control or shortcut handler.")
             }
@@ -303,8 +305,10 @@ extension AppKitHost.Mount {
 extension Element {
     /// Offers one key-down event directly to this native button. AppKit matches
     /// its key equivalent. Returns the button's answer even if it already acted.
+    /// The host does not commit the active field before offering Return.
     /// No focus change, menu lookup, key-up or fallback click is performed.
-    /// Nested controls and descendant key-equivalent handlers are unsupported.
+    /// Rejects nested controls except passive, actionless text labels directly
+    /// inside the button. Also rejects descendant key-equivalent handlers.
     public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
@@ -323,10 +327,10 @@ extension Element {
     private func offerShortcut(_ stroke: (ArrowKeyFlags) -> Stroke) throws -> Bool {
         let (host, node) = try pressTarget()
         guard let button = node.view as? NSButton, !(button is NSPopUpButton),
-            item === button || item === button.cell, !hasShortcutHandler(below: button)
+            item === button || item === button.cell, try !hasShortcutHandler(below: button)
         else {
             throw AppKitTestError(
-                .unsupported, "Use a native button without nested controls or shortcut handlers.")
+                .unsupported, "Use a native button without interactive children or nested shortcut handlers.")
         }
         let key = button.keyEquivalent
         let modifiers = button.keyEquivalentModifierMask
@@ -335,7 +339,8 @@ extension Element {
         try mount.requireLocalTarget(button) {
             try node.requirePress()
             try revalidatePress()
-            guard !hasShortcutHandler(below: button), button.keyEquivalent == key,
+            guard try !hasShortcutHandler(below: button, afterReadingLabels: revalidatePress),
+                button.keyEquivalent == key,
                 button.keyEquivalentModifierMask == modifiers
             else {
                 throw AppKitTestError(.stale, "The button or its shortcut changed during validation.")
@@ -345,15 +350,45 @@ extension Element {
     }
 }
 
+// Some AppKit configurations draw a native button's title with a text
+// field. Check behavior and ownership without naming implementation classes.
+// The caller also checks the key handler and walks the label's descendants.
+@MainActor
+private func isPassiveButtonLabel(_ child: NSView, of receiver: NSView) -> Bool {
+    guard let button = receiver as? NSButton, let label = child as? NSTextField,
+        label.superview === button, let cell = label.cell as? NSTextFieldCell
+    else { return false }
+    return !label.isEditable && !label.isSelectable && !label.acceptsFirstResponder
+        && !cell.isEditable && !cell.isSelectable && label.action == nil && label.target == nil
+        && cell.action == nil && cell.target == nil && cell.controlView === label
+        && label.cell === cell && label.superview === button
+}
+
 // NSView can offer a shortcut to its subviews. Passive drawing views are
 // fine, but a nested control or handler can reach an unchecked destination.
 @MainActor
-private func hasShortcutHandler(below view: NSView) -> Bool {
+private func hasShortcutHandler(
+    below view: NSView, afterReadingLabels recheck: () throws -> Void = {}
+) rethrows -> Bool {
+    let direct = view.subviews
+    let controls = direct.compactMap { $0 as? NSControl }
+    if !controls.isEmpty {
+        for control in controls where !isPassiveButtonLabel(control, of: view) { return true }
+        // A later label getter can make an earlier title interactive or
+        // install a handler in another subtree. Revisit earlier controls,
+        // recheck the button, then scan the whole current subtree.
+        for control in controls.dropLast().reversed() where !isPassiveButtonLabel(control, of: view) {
+            return true
+        }
+        try recheck()
+        guard view.subviews.elementsEqual(direct, by: { $0 === $1 }) else { return true }
+    }
     let selector = #selector(NSView.performKeyEquivalent(with:))
     let inherited = NSView.instanceMethod(for: selector)
-    var pending = view.subviews
+    var pending = direct
     while let child = pending.popLast() {
-        if child is NSControl || child.method(for: selector) != inherited { return true }
+        if child.method(for: selector) != inherited { return true }
+        if child is NSControl && child.superview !== view { return true }
         pending.append(contentsOf: child.subviews)
     }
     return false
