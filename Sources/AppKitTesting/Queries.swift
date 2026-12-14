@@ -1,60 +1,121 @@
 import AppKit
 
-/// A match in an AppKit accessibility tree.
+/// A match with values captured at query time. Query again after an interaction.
 @MainActor
-public struct Element {
+public final class Element {
+    /// The role exposed by AppKit, including for virtual accessibility children.
     public let role: NSAccessibility.Role
+    /// Accessible label, title, associated label, or static text content.
     public let name: String?
     public let isEnabled: Bool
     public let identifier: String?
+    /// A string or number expressed as text. Secure input always returns nil.
+    public let value: String?
 
-    init(node: Node) {
+    weak var host: AppKitHost?
+    let item: any NSAccessibilityProtocol
+
+    init(host: AppKitHost, node: Node) {
+        self.host = host
+        item = node.item
         role = node.role
         name = node.name
         isEnabled = node.enabled
         identifier = node.identifier
+        value = node.value
+    }
+
+    func resolve(in host: AppKitHost, nodes: [Node]) throws -> Node {
+        guard self.host === host, let node = nodes.flattened.first(where: { $0.item === item }),
+              node.role == role, node.name == name, node.identifier == identifier else {
+            throw AppKitTestError(.stale, "The element changed, was removed, or belongs to another host. Query again.")
+        }
+        return node
     }
 }
 
 extension AppKitHost {
-    /// Returns exactly one accessible element. Throws for zero or multiple matches.
-    public func getByRole(_ role: NSAccessibility.Role, name: String? = nil) throws -> Element {
-        guard let match = try queryByRole(role, name: name) else {
-            throw AppKitTestError(.missing, "No matching \(role.rawValue) \(name ?? "").")
-        }
-        return match
+    /// Returns exactly one match. All filters are exact and cumulative.
+    public func getByRole(
+        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        within scope: Element? = nil
+    ) throws -> Element {
+        let query = Query(role, name, identifier, scope)
+        return try matches(query, count: .one)[0]
     }
 
     /// Returns nil for no match. Multiple matches always throw.
-    public func queryByRole(_ role: NSAccessibility.Role, name: String? = nil) throws -> Element? {
-        let matches = try nodes().filter { $0.role == role && (name == nil || $0.name == name) }
-        guard matches.count < 2 else {
-            throw AppKitTestError(.ambiguous, "Matched \(matches.count) elements.")
+    public func queryByRole(
+        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        within scope: Element? = nil
+    ) throws -> Element? {
+        try matches(Query(role, name, identifier, scope), count: .optional).first
+    }
+
+    /// Returns one or more matches in accessibility tree order. Throws if absent.
+    public func getAllByRole(
+        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        within scope: Element? = nil
+    ) throws -> [Element] {
+        try matches(Query(role, name, identifier, scope), count: .some)
+    }
+
+    /// Returns all matches in accessibility tree order, including an empty array.
+    public func queryAllByRole(
+        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        within scope: Element? = nil
+    ) throws -> [Element] {
+        try matches(Query(role, name, identifier, scope), count: .any)
+    }
+
+    /// Serializes the accessible hierarchy under the host's content view.
+    public func snapshot() throws -> [AccessibilitySnapshot] { try nodes().map(\.snapshot) }
+
+    /// A readable outline of role, name, identifier and enabled state.
+    public func debugTree() throws -> String { try nodes().descriptionTree }
+
+    private enum Count { case one, optional, some, any }
+
+    private func matches(_ query: Query, count: Count) throws -> [Element] {
+        let tree = try nodes()
+        let roots = try query.scope?.resolve(in: self, nodes: tree).children ?? tree
+        let found = roots.flattened.filter(query.accepts)
+        if found.isEmpty && (count == .one || count == .some) {
+            throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.descriptionTree)")
         }
-        return matches.first.map(Element.init)
+        if found.count > 1 && (count == .optional || count == .one) {
+            throw AppKitTestError(.ambiguous, """
+                Found \(found.count) matches for \(query.description). Use within or an identifier.
+                \(roots.descriptionTree)
+                """)
+        }
+        return found.map { Element(host: self, node: $0) }
     }
 }
 
 @MainActor
-struct Node {
+private struct Query {
     let role: NSAccessibility.Role
     let name: String?
-    let enabled: Bool
     let identifier: String?
+    let scope: Element?
 
-    init(_ item: any NSAccessibilityProtocol) {
-        let control = (item as? NSCell)?.controlView
-        role = item.accessibilityRole() ?? .unknown
-        name = [control?.accessibilityLabel(), item.accessibilityLabel(), item.accessibilityTitle(),
-                role == .staticText ? item.accessibilityValue() as? String : nil]
-            .compactMap { $0 }.first { !$0.isEmpty }
-        identifier = [control?.accessibilityIdentifier(), item.accessibilityIdentifier()]
-            .compactMap { $0 }.first { !$0.isEmpty }
-        enabled = item.isAccessibilityEnabled()
+    init(_ role: NSAccessibility.Role, _ name: String?, _ identifier: String?, _ scope: Element?) {
+        self.role = role
+        self.name = name
+        self.identifier = identifier
+        self.scope = scope
     }
 
-    static func tree(_ root: NSView) -> [Node] {
-        NSAccessibility.unignoredChildren(from: [root])
-            .compactMap { ($0 as? any NSAccessibilityProtocol).map(Node.init) }
+    var description: String {
+        var text = role.rawValue
+        if let name { text += " named " + name.debugDescription }
+        if let identifier { text += " id=" + identifier.debugDescription }
+        return text
+    }
+
+    func accepts(_ node: Node) -> Bool {
+        node.role == role && (name == nil || name == node.name)
+            && (identifier == nil || identifier == node.identifier)
     }
 }

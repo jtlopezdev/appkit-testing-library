@@ -36,14 +36,14 @@ public final class AppKitHost {
     func nodes() throws -> [Node] {
         guard !closed else { throw AppKitTestError(.closed, "This host has been closed.") }
         root.layoutSubtreeIfNeeded()
-        return Node.tree(root)
+        return try Node.tree(root)
     }
 }
 
 /// A query or interaction failed. The reason is stable for programmatic checks.
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
     public enum Reason: String, Sendable {
-        case invalidHost, closed, missing, ambiguous
+        case invalidHost, closed, missing, ambiguous, unsupported, stale
     }
 
     public let reason: Reason
