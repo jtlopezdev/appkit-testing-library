@@ -24,7 +24,8 @@ public struct ElementGeometry: Equatable, Sendable {
 extension Element {
     /// Measures a native view or its primary cell after laying out the current tree.
     /// Virtual elements have no backing view. This does not test screen occlusion,
-    /// pointer tracking, or whether a control is enabled.
+    /// pointer tracking, or whether a control is enabled. An unstable center
+    /// hit or a change in the view's geometry throws `.notHittable`.
     public func geometry() throws -> ElementGeometry {
         let (host, node) = try live()
         let measurement = try node.geometry(in: host.context())
@@ -38,21 +39,33 @@ extension Node {
         guard let view, item === view || item === (view as? NSControl)?.cell else {
             throw AppKitTestError(.unsupported, "Geometry requires a native view or its primary cell.")
         }
-        let frame = view.convert(view.bounds, to: mount.root)
+        let bounds = view.bounds
+        let frame = view.convert(bounds, to: mount.root)
         // A view that draws beyond its bounds may report its entire ancestor's clip.
-        let clip = view.visibleRect.intersection(view.bounds)
+        let clip = view.visibleRect.intersection(bounds)
         let visible =
             clip.isEmpty ? .zero : view.convert(clip, to: mount.root).intersection(mount.root.bounds)
-        let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
+        let center = NSPoint(x: bounds.midX, y: bounds.midY)
         let inside = clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
         let hit = inside ? centerHit(view, center: center, in: mount) : .missed
-        // A custom hit test can synchronously move the view or its ancestors.
-        // Never use the old hit result to authorize input at a new position.
-        guard view.window === mount.window, view.convert(view.bounds, to: mount.root) == frame,
-            view.visibleRect.intersection(view.bounds) == clip
-        else {
-            throw AppKitTestError(
-                .notHittable, "The control moved or its clipping changed during hit testing.")
+        func checkPosition() throws {
+            guard view.window === mount.window, view.bounds == bounds,
+                view.convert(bounds, to: mount.root) == frame,
+                view.visibleRect.intersection(bounds) == clip
+            else {
+                throw AppKitTestError(
+                    .notHittable, "The control moved or its clipping changed during hit testing.")
+            }
+        }
+        try checkPosition()
+        // A hit-test callback can install an intercepting sibling without
+        // moving the control or changing its clip. Confirm a positive hit
+        // before it can authorize input. Never retry a miss.
+        if hit == .target {
+            guard centerHit(view, center: center, in: mount) == hit else {
+                throw AppKitTestError(.notHittable, "The control lost its center hit during hit testing.")
+            }
+            try checkPosition()
         }
         return ElementGeometry(
             frame: frame, visibleRect: visible.isEmpty ? .zero : visible, centerHit: hit)

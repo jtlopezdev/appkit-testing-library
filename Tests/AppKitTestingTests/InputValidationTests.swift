@@ -196,6 +196,25 @@ struct InputValidationTests {
         try host.checkIsolation()
     }
 
+    @Test func aNewCoverFromTheHitTestCannotAuthorizeFocus() throws {
+        let (root, group, first, next) = makeFields()
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let name = try host.getByRole(.textField, name: "Name")
+        let memo = try host.getByRole(.textField, name: "Memo")
+        try name.focus()
+        try host.typeText("abc")
+        let editor = try #require(first.currentEditor())
+        next.onHit = { group.addSubview(NSView(frame: next.frame)) }
+        expectFailure(.notHittable) { try memo.focus(requiringCenterHit: true) }
+        #expect(try memo.geometry().centerHit == .missed)
+        #expect(try name.hasFocus())
+        #expect(first.currentEditor() === editor)
+        #expect(editor.string == "abc")
+        #expect(next.currentEditor() == nil)
+        try host.checkIsolation()
+    }
+
     private func makeFields() -> (NSView, NSView, NSTextField, HitField) {
         let first = NSTextField(string: "")
         first.setAccessibilityLabel("Name")

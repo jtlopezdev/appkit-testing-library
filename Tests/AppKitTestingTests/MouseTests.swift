@@ -112,9 +112,13 @@ private final class MouseButton: NSView, LocalMouseEventTarget {
     var exited = false
     var didReceive: ((NSEvent.EventType) -> Void)?
     var moveOnHit = false
+    var onHit: (() -> Void)?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
+        let change = onHit
+        onHit = nil
+        change?()
         if moveOnHit {
             moveOnHit = false
             setFrameOrigin(NSPoint(x: -500, y: 0))
@@ -161,6 +165,21 @@ private final class MouseButton: NSView, LocalMouseEventTarget {
 }
 
 extension MouseTests {
+    @Test func noMouseDownWhenHitTestingInsertsAnOverlay() throws {
+        let root = NSView()
+        let button = MouseButton(frame: NSRect(x: 20, y: 70, width: 120, height: 40))
+        root.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let item = try host.getByRole(.button)
+        button.onHit = { root.addSubview(NSView(frame: button.frame)) }
+        expectFailure(.notHittable) { try item.sendMouseSequence() }
+        #expect(try item.geometry().centerHit == .missed)
+        #expect(button.events.isEmpty)
+        #expect(button.actions == 0)
+        try host.checkIsolation()
+    }
+
     @Test func aStaleHitCannotSendMouseDownToAnOffscreenButton() throws {
         let root = NSView()
         let button = MouseButton(frame: NSRect(x: 20, y: 70, width: 120, height: 40))

@@ -4,6 +4,25 @@ import Testing
 
 @MainActor
 struct DeliveryTests {
+    @Test func aCoveredCenterMustNotAuthorizeAnActionAfterHitTesting() throws {
+        let root = NSView()
+        let button = MovingButton(checkboxWithTitle: "Send", target: nil, action: nil)
+        button.frame = NSRect(x: 30, y: 20, width: 70, height: 24)
+        root.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let send = try host.getByRole(.checkBox, name: "Send")
+        try #require(try send.geometry().isCenterHittable)
+        let cover = NSView(frame: button.frame)
+        button.onHit = { root.addSubview(cover) }
+        expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
+        #expect(cover.superview === root)
+        #expect(try send.geometry().centerHit == .missed)
+        #expect(button.clicks == 0)
+        #expect(button.state == .off)
+        try host.checkIsolation()
+    }
+
     @Test func movingAnActionOutOfItsGroupDuringHitTestingStopsThePress() throws {
         let root = NSView()
         let group = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 120))
