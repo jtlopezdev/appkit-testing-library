@@ -20,7 +20,7 @@ help:
 	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"
 	@echo "make measure       Measure Release presses, clicks, double-clicks, drags, selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
-	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 75,387 altered comparisons"
+	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 88,420 altered comparisons"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"

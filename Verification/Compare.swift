@@ -36,7 +36,8 @@ enum Compare {
         }
         let hidden: [Run] = try read("hidden.json")
         let proof = try Proof(hidden: hidden, visible: visible)
-        try proof.verifyCenterOrder(read("center-order.json"))
+        let center: Run = try read("center-order.json")
+        try proof.verifyCenterOrder(center)
         let report = Report(
             schema: 3, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof,
@@ -49,6 +50,10 @@ enum Compare {
             try Proof(hidden: hidden, visible: visible) == proof
         else { throw Discrepancy("Incomplete comparison challenge or changed input.") }
         print("CHALLENGE  Rejected \(rejected) alterations to the raw exports.")
+        let probes = try challengeProbes(hidden: hidden, visible: visible, center: center, exhaustive: true)
+        guard probes == ProbeCounts(fields: 21, hidden: 6444, visible: 6338, center: 251, unchangedSwaps: 23)
+        else { throw Discrepancy("Incomplete probe challenge. \(probes)") }
+        print("PROBES  Rejected \(probes.rejected) changes. \(probes.unchangedSwaps) swaps had no effect.")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
