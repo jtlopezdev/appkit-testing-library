@@ -5,8 +5,10 @@ mode="${1:-}"
 reports=(Verification/Evidence/*.json)
 if [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
     reports=("$2" "$3")
+elif [[ $# -eq 5 && "$mode" == --across-os && "$2" == *.json && "$3" == *.json && "$4" == *.json && "$5" == *.json ]]; then
+    reports=("$2" "$3" "$4" "$5")
 elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing ) ]]; then
-    echo "Usage: replay.sh [--appearances | --drawing | --pair EARLIER.json LATER.json]" >&2
+    echo "Usage: replay.sh [--appearances | --drawing | --pair EARLIER.json LATER.json | --across-os A1.json A2.json B1.json B2.json]" >&2
     exit 2
 fi
 mkdir -p .build/replays
@@ -34,7 +36,7 @@ check_inputs() {
                 printf 'Visible sources differ from the recorded Git revision %s.\n' "$revision" >&2
                 exit 1
             fi
-        elif [[ "$mode" == --pair ]]; then
+        elif [[ "$mode" == --pair || "$mode" == --across-os ]]; then
             printf 'Pair review requires the tested Git commit %s locally.\n' "$revision" >&2
             exit 1
         else
@@ -68,14 +70,14 @@ replay() {
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
         "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
-    elif [[ "$mode" == --pair ]]; then
-        "$out/replay" --pair "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+    elif [[ "$mode" == --pair || "$mode" == --across-os ]]; then
+        "$out/replay" "$mode" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     else
         "$out/replay" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     fi
 }
 
-if [[ $# -eq 0 || "$mode" == --pair ]]; then
+if [[ $# -eq 0 || "$mode" == --pair || "$mode" == --across-os ]]; then
     replay "" hidden
 else
     for appearance in aqua darkAqua vibrantLight vibrantDark; do

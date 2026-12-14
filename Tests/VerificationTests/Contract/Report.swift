@@ -46,6 +46,37 @@ struct Report: Codable {
         }
     }
 
+    /// Compare two independently repeated measurements of the same revision.
+    static func requireDifferentRuntimes(_ reports: [Report]) throws {
+        guard reports.count == 4 else {
+            throw Discrepancy("Supply two chronological reports from each of two macOS versions.")
+        }
+        try reports[1].requireRepeat(of: reports[0])
+        try reports[3].requireRepeat(of: reports[2])
+        let first = reports[0]
+        let second = reports[2]
+        guard try first.macOSMajor() != second.macOSMajor() else {
+            throw Discrepancy("Both pairs recorded the same macOS major version.")
+        }
+        guard first.revision == second.revision, first.architecture == second.architecture,
+            first.xcode == second.xcode, first.swift == second.swift
+        else {
+            throw Discrepancy("Keep revision, architecture, Xcode and Swift constant across macOS versions.")
+        }
+        guard first.proof == second.proof else {
+            throw Discrepancy("The paired observations or separate probes changed across macOS versions.")
+        }
+    }
+
+    // compare.sh records sw_vers, independently of the SDK selected for the build.
+    private func macOSMajor() throws -> Int {
+        let format = /macOS ([1-9][0-9]*)\.[0-9]+(?:\.[0-9]+)? \([0-9]+[A-Za-z][A-Za-z0-9]+\)/
+        guard let match = operatingSystem.wholeMatch(of: format), let major = Int(match.1) else {
+            throw Discrepancy("Expected the macOS runtime version and build recorded by compare.sh.")
+        }
+        return major
+    }
+
     func requireProvenance() throws {
         if let runtimeWarningCount, runtimeWarningCount < 0 {
             throw Discrepancy("Invalid Xcode runtime warning count.")
