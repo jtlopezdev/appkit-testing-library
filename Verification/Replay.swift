@@ -7,6 +7,12 @@ enum Replay {
             var paths = CommandLine.arguments.dropFirst()
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
+            let pair = paths.first == "--pair"
+            if pair {
+                guard paths.count == 5 else { throw Discrepancy("Expected two reports for --pair.") }
+                paths.removeFirst()
+            }
+            var previous: Report?
             var drawing: (requested: String, result: ArchiveDrawingResult)?
             if paths.first == "--drawing" {
                 guard paths.count >= 6 else { throw Discrepancy("Use make drawing with a saved report.") }
@@ -28,6 +34,13 @@ enum Replay {
                 try report.requireProvenance()
                 try report.proof.replay(hidden: hidden)
                 try report.proof.verifyCenterOrder(order)
+                if pair {
+                    if let previous {
+                        try report.requireRepeat(of: previous)
+                        print("REPEAT  All ordered steps and separate probes match in both reports.")
+                    }
+                    previous = report
+                }
                 print("CARET  A fresh order matched the saved Note click with zero mouse-downs.")
                 if let drawing {
                     try drawing.result.verify(against: report.proof, requested: drawing.requested)

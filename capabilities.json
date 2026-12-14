@@ -32,6 +32,7 @@
     { "command": "make desktop-probe", "usesDesktop": true, "purpose": "One visible XCUITest launch. Check real mouse-downs and all 29 task form observations including typing, deletion, Tab, Shift-Tab and Return. Produces no comparison report." },
     { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of all 75,387 altered comparisons on the raw exports." }
   ],
+  "repeatability": "./Verification/replay.sh --pair EARLIER.json LATER.json",
   "filteredTest": "./Verification/test.sh --filter LocatorTests",
   "completion": "Repository checks validate Swift Testing events and XCTest logs against discovery. Consumers can opt in with Verification/test.sh --package-path PATH --filter PATTERN. Only run suites known to be quiet.",
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],

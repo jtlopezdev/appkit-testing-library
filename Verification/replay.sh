@@ -1,18 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --appearances && "$1" != --drawing ) ]]; then
-    echo "Usage: replay.sh [--appearances | --drawing]" >&2
+mode="${1:-}"
+reports=(Verification/Evidence/*.json)
+if [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
+    reports=("$2" "$3")
+elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing ) ]]; then
+    echo "Usage: replay.sh [--appearances | --drawing | --pair EARLIER.json LATER.json]" >&2
     exit 2
 fi
-mode="${1:-}"
 mkdir -p .build/replays
 out="$(mktemp -d "$PWD/.build/replays/run.XXXXXXXX")"
 
 check_inputs() {
-    for report in Verification/Evidence/*.json; do
+    for report in "${reports[@]}"; do
         if [[ ! -s "$report" ]]; then
-            printf 'Replay requires a saved report under Verification/Evidence.\n' >&2
+            printf 'Missing or empty comparison report %s.\n' "$report" >&2
             exit 1
         fi
         ./Verification/visible-inputs.sh "$report" > "$out/current.sha256"
@@ -31,6 +34,9 @@ check_inputs() {
                 printf 'Visible sources differ from the recorded Git revision %s.\n' "$revision" >&2
                 exit 1
             fi
+        elif [[ "$mode" == --pair ]]; then
+            printf 'Pair review requires the tested Git commit %s locally.\n' "$revision" >&2
+            exit 1
         else
             printf 'Commit %s unavailable locally. Checked the saved manifest only.\n' "$revision"
         fi
@@ -61,13 +67,15 @@ replay() {
     check_inputs
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
-        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" Verification/Evidence/*.json
+        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+    elif [[ "$mode" == --pair ]]; then
+        "$out/replay" --pair "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     else
-        "$out/replay" "$out/$result.json" "$out/$result-order.json" Verification/Evidence/*.json
+        "$out/replay" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     fi
 }
 
-if [[ $# -eq 0 ]]; then
+if [[ $# -eq 0 || "$mode" == --pair ]]; then
     replay "" hidden
 else
     for appearance in aqua darkAqua vibrantLight vibrantDark; do

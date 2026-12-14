@@ -24,6 +24,28 @@ struct Report: Codable {
         return "XCODE  \(count) runtime \(noun). Inspect the original result bundle."
     }
 
+    /// Compare the behavior from two separately collected runs of one build.
+    /// Distinct dates reject accidental reuse. The manifests and collection
+    /// records still need review to establish the origin of the two reports.
+    func requireRepeat(of earlier: Report) throws {
+        try earlier.requireProvenance()
+        try requireProvenance()
+        guard date > earlier.date else {
+            throw Discrepancy("Supply two different reports in chronological order.")
+        }
+        guard revision == earlier.revision, operatingSystem == earlier.operatingSystem,
+            architecture == earlier.architecture, xcode == earlier.xcode, swift == earlier.swift
+        else {
+            throw Discrepancy("Repeatability requires the same source revision, OS, architecture and tools.")
+        }
+        guard runtimeWarningCount != nil, earlier.runtimeWarningCount != nil else {
+            throw Discrepancy("Review requires both Xcode runtime warning counts.")
+        }
+        guard proof == earlier.proof else {
+            throw Discrepancy("The paired observations or separate probes changed between runs.")
+        }
+    }
+
     func requireProvenance() throws {
         if let runtimeWarningCount, runtimeWarningCount < 0 {
             throw Discrepancy("Invalid Xcode runtime warning count.")
