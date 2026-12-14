@@ -3,6 +3,9 @@ import Testing
 func simulated(_ lane: Lane) -> [Run] {
     Fault.allCases.map { fault in
         var run = expected(fault)
+        if fault.workflow == .settings {
+            run.previewRoute = lane == .hidden ? "Press 1, double 0" : "Press 0, double 1"
+        }
         if fault == .pickerHealthy {
             run.boundarySelection = lane == .hidden ? "none" : "0"
             run.boundaryMouseDowns = lane == .hidden ? "0" : "1"
@@ -63,6 +66,24 @@ struct ContractTests {
         #expect(Check("selection", "é") != Check("selection", "e\u{301}"))
     }
 
+    @Test func aDoubleClickCannotMasqueradeAsAnAccessibilityActionOrViceVersa() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        for index in hidden.indices where hidden[index].fault.workflow == .settings {
+            for bad in [nil, "Press 0, double 0", "Press 1, double 1"] {
+                var local = hidden
+                local[index].previewRoute = bad
+                #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+                var external = visible
+                external[index].previewRoute = bad
+                #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
+            }
+            var swapped = visible
+            swapped[index].previewRoute = hidden[index].previewRoute
+            #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: swapped) }
+        }
+    }
+
     @Test func acceptsOnlyCompleteOrderedResults() throws {
         let all = simulated(.hidden)
         try compare(hidden: all, visible: simulated(.visible))
@@ -118,7 +139,16 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 20)
+        #expect(runs.count == 25)
+        #expect(runs.filter { $0.fault.workflow == .settings }.flatMap(\.checks).count == 110)
+        #expect(
+            expected(.settingsHealthy).checks.map(\.key) == [
+                "settings.ready", "alerts.count", "level.count", "preview.count", "alerts.initial",
+                "level.initial", "changes.initial", "alerts.after", "alerts.effect", "level.increased",
+                "level.effect", "level.restored", "level.lastEffect", "preview.before",
+                "validation.initial", "warning.initial", "route.initial", "preview.outcome",
+                "warning.observed", "validation.finished", "warning.finalCount", "preview.final",
+            ])
         #expect(runs.filter { $0.fault.workflow == .form }.flatMap(\.checks).count == 249)
         #expect(
             expected(.pickerHealthy).checks.map(\.key) == [

@@ -1,7 +1,11 @@
 // This specification is never compiled into the visible application or its driver.
 // Controls that cannot safely be activated have an explicit stopping point.
 func expected(_ fault: Fault) -> Run {
-    if fault.workflow == .picker { return expectedPicker(fault) }
+    switch fault.workflow {
+    case .picker: return expectedPicker(fault)
+    case .settings: return expectedSettings(fault)
+    case .form: break
+    }
     var run = Run(fault: fault)
     run.record("ready", "Ready")
     run.record("task.count", "1")
@@ -85,6 +89,14 @@ func validate(_ runs: [Run], lane: Lane) throws {
         for (wanted, found) in zip(reference, actual.checks) where wanted != found {
             throw Discrepancy(
                 "\(context) expected \(wanted.key)=\(wanted.value.debugDescription), got \(found.key)=\(found.value.debugDescription)."
+            )
+        }
+        let previewRoute: String? =
+            actual.fault.workflow == .settings
+            ? (lane == .hidden ? "Press 1, double 0" : "Press 0, double 1") : nil
+        guard actual.previewRoute == previewRoute else {
+            throw Discrepancy(
+                "\(context) expected \(previewRoute.debugDescription), observed \(actual.previewRoute.debugDescription)."
             )
         }
         let pressed = reference.contains { $0.key == "feedback" || $0.key == "press.outcome" }

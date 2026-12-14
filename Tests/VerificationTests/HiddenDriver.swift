@@ -4,13 +4,14 @@ import Testing
 
 @MainActor
 struct HiddenDriver {
-    @Test func checksEveryScenarioWithoutPresentingAWindow() throws {
+    @Test func checksEveryScenarioWithoutPresentingAWindow() async throws {
         let monitor = DesktopMonitor()
         defer { monitor.stop() }
         var runs: [Run] = []
         for fault in Fault.allCases {
             try monitor.check()
             switch fault.workflow {
+            case .settings: runs.append(try await exerciseSettings(fault, monitor: monitor))
             case .form: runs.append(try exercise(fault, monitor: monitor))
             case .picker: runs.append(try exercisePicker(fault, monitor: monitor))
             }

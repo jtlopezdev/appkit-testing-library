@@ -25,8 +25,10 @@ final class VisibleDriver: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         let window = app.windows["AppKit Reference"]
         XCTAssertTrue(window.exists || window.waitForExistence(timeout: 5), app.debugDescription)
-        if fault.workflow == .picker {
-            return try exercisePicker(fault, in: window, app: app)
+        switch fault.workflow {
+        case .settings: return try exerciseSettings(fault, in: window, app: app)
+        case .picker: return try exercisePicker(fault, in: window, app: app)
+        case .form: break
         }
         let status = window.staticTexts.matching(NSPredicate(format: "identifier == %@", "feedback"))
         let feedback = status.element

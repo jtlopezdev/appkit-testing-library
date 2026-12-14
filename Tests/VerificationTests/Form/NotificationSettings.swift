@@ -1,0 +1,142 @@
+import AppKit
+
+/// A real NSSwitch, a discrete slider and a double-click preview with an
+/// independent accessibility action. The warning arrives after the action.
+@MainActor
+final class NotificationSettings: NSViewController {
+    static let size = NSSize(width: 480, height: 362)
+
+    private let fault: Fault
+    private let alerts = NSSwitch()
+    private let level = NSSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
+    private let changes = NSTextField(labelWithString: "Unchanged")
+    private let result = NSTextField(labelWithString: "No preview")
+    private let validation = NSTextField(labelWithString: "Unchecked")
+    private let warning = NSTextField(labelWithString: "Preview unavailable")
+    private let route = NSTextField(labelWithString: "Press 0, double 0")
+    private var edits = 0
+    private var previews = 0
+    private var pending: Task<Void, Never>?
+
+    init(fault: Fault) {
+        self.fault = fault
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    deinit { pending?.cancel() }
+
+    override func loadView() {
+        let root = NSView(frame: NSRect(origin: .zero, size: Self.size))
+        let title = NSTextField(labelWithString: "Alerts")
+        title.frame = NSRect(x: 24, y: 308, width: 120, height: 24)
+        root.addSubview(title)
+        alerts.sizeToFit()
+        alerts.setFrameOrigin(NSPoint(x: 400, y: 310))
+        alerts.setAccessibilityLabel("Alerts")
+        alerts.target = self
+        alerts.action = #selector(toggle)
+        root.addSubview(alerts)
+
+        level.frame = NSRect(x: 24, y: 256, width: 432, height: 36)
+        level.setAccessibilityLabel("Volume")
+        level.numberOfTickMarks = 11
+        level.allowsTickMarkValuesOnly = true
+        level.isContinuous = false
+        level.target = self
+        level.action = #selector(adjust)
+        root.addSubview(level)
+
+        let preview = PreviewTile()
+        preview.route = route
+        preview.play = { [weak self] in self?.play() }
+        root.addSubview(preview)
+        warning.isHidden = true
+        for (field, identifier, y) in [
+            (changes, "changes", 226), (result, "result", 128), (validation, "validation", 100),
+            (warning, "warning", 72), (route, "route", 26),
+        ] {
+            field.frame = NSRect(x: 24, y: y, width: 432, height: 22)
+            field.setAccessibilityIdentifier(identifier)
+            root.addSubview(field)
+        }
+        view = root
+    }
+
+    @objc private func toggle() {
+        edits += 1
+        if fault == .revertedSwitch { alerts.state = .off }
+        let state = alerts.state == .on ? "on" : "off"
+        changes.stringValue = "Alerts \(state), change \(edits)"
+    }
+
+    @objc private func adjust() {
+        edits += 1
+        if fault == .staleLevel && level.integerValue == 5 { return }
+        changes.stringValue = "Level \(level.integerValue), change \(edits)"
+    }
+
+    private func play() {
+        recordPreview()
+        if fault == .duplicatePreview { recordPreview() }
+        pending?.cancel()
+        pending = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            warning.isHidden = fault != .lateWarning
+            validation.stringValue = "Checked"
+        }
+    }
+
+    private func recordPreview() {
+        previews += 1
+        result.stringValue =
+            alerts.state == .on ? "Played \(previews) at \(level.integerValue)" : "Muted \(previews)"
+    }
+}
+
+private final class PreviewTile: NSView {
+    weak var route: NSTextField?
+    var play: (() -> Void)?
+    private var presses = 0
+    private var doubles = 0
+
+    init() {
+        super.init(frame: NSRect(x: 24, y: 164, width: 240, height: 46))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("Preview sound")
+        setAccessibilityEnabled(true)
+        let recognizer = NSClickGestureRecognizer(target: self, action: #selector(doubleClick))
+        recognizer.numberOfClicksRequired = 2
+        addGestureRecognizer(recognizer)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.controlBackgroundColor.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
+        let label = NSAttributedString(
+            string: "Double-click to preview sound",
+            attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor])
+        label.draw(at: NSPoint(x: 14, y: 14))
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        presses += 1
+        activate()
+        return true
+    }
+
+    @objc private func doubleClick() {
+        doubles += 1
+        activate()
+    }
+
+    private func activate() {
+        route?.stringValue = "Press \(presses), double \(doubles)"
+        play?()
+    }
+}

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 struct ReplayTests {
-    @Test func reconstructsBothWorkflowsAndRejectsADifferentHiddenResult() throws {
+    @Test func reconstructsAllWorkflowsAndRejectsADifferentHiddenResult() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
         let proof = try Proof(hidden: hidden, visible: visible)
@@ -14,6 +14,24 @@ struct ReplayTests {
         changed[0].checks[0] = Check("ready", "Not ready")
         #expect(throws: Discrepancy.self) { try saved.replay(hidden: changed) }
         #expect(throws: Discrepancy.self) { try saved.replay(hidden: visible) }
+    }
+
+    @Test func replayRequiresBothRecordedPreviewRoutes() throws {
+        let hidden = simulated(.hidden)
+        let proof = try Proof(hidden: hidden, visible: simulated(.visible))
+        let data = try JSONEncoder().encode(proof)
+        let saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let original = try #require(saved["scenarios"] as? [[String: Any]])
+        let index = try #require(original.firstIndex { $0["workflow"] as? String == "settings" })
+        for key in ["hiddenPreviewRoute", "visiblePreviewRoute"] {
+            var document = saved
+            var scenarios = original
+            scenarios[index].removeValue(forKey: key)
+            document["scenarios"] = scenarios
+            let bytes = try JSONSerialization.data(withJSONObject: document)
+            let altered = try JSONDecoder().decode(Proof.self, from: bytes)
+            #expect(throws: Discrepancy.self) { try altered.replay(hidden: hidden) }
+        }
     }
 
     @Test func invalidPrefixesAndExtraneousDeltasDoNotPassReplay() throws {

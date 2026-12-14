@@ -39,6 +39,8 @@ struct Proof: Codable, Equatable {
         let compared: Int
         let hiddenMouseDowns: String?
         let visibleMouseDowns: String?
+        let hiddenPreviewRoute: String?
+        let visiblePreviewRoute: String?
         let differences: [Check]
     }
 
@@ -82,6 +84,7 @@ struct Proof: Codable, Equatable {
             return Scenario(
                 workflow: workflow, fault: run.fault, compared: run.checks.count,
                 hiddenMouseDowns: run.mouseDowns, visibleMouseDowns: external.mouseDowns,
+                hiddenPreviewRoute: run.previewRoute, visiblePreviewRoute: external.previewRoute,
                 differences: differences
             )
         }

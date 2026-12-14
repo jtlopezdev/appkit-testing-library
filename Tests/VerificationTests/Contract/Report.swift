@@ -38,6 +38,7 @@ extension Proof {
                 scenario.differences.first { $0.key == step.key } ?? step
             }
             run.mouseDowns = scenario.visibleMouseDowns
+            run.previewRoute = scenario.visiblePreviewRoute
             if scenario.fault == .pickerHealthy {
                 run.boundarySelection = pointerOnlyFault.afterMouseClick
                 run.boundaryMouseDowns = pointerOnlyFault.visibleMouseDownsAfterProbe

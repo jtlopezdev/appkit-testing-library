@@ -19,7 +19,12 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        let size = fault.workflow == .picker ? SpacePicker.size : TaskForm.size
+        let size =
+            switch fault.workflow {
+            case .form: TaskForm.size
+            case .picker: SpacePicker.size
+            case .settings: NotificationSettings.size
+            }
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -29,6 +34,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         switch fault.workflow {
         case .form: window.contentViewController = TaskForm(fault: fault)
         case .picker: window.contentViewController = SpacePicker(fault: fault)
+        case .settings: window.contentViewController = NotificationSettings(fault: fault)
         }
         window.setContentSize(size)
         window.center()

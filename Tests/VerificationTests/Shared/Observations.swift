@@ -7,6 +7,8 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case pickerHealthy, ignoredNavigation, lostIdentity, staleEmptyState
     case openedWhileEmpty, wrongDestination, doubleActivation, brokenReplacement
 
+    case settingsHealthy, revertedSwitch, staleLevel, duplicatePreview, lateWarning
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -15,14 +17,22 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .pickerHealthy, .ignoredNavigation, .lostIdentity, .staleEmptyState, .openedWhileEmpty,
             .wrongDestination, .doubleActivation, .brokenReplacement:
             .picker
+        case .settingsHealthy, .revertedSwitch, .staleLevel, .duplicatePreview, .lateWarning:
+            .settings
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker
+    case form, picker, settings
 
-    var baseline: Fault { self == .form ? .healthy : .pickerHealthy }
+    var baseline: Fault {
+        switch self {
+        case .form: .healthy
+        case .picker: .pickerHealthy
+        case .settings: .settingsHealthy
+        }
+    }
 }
 
 struct Check: Equatable, Codable, Sendable {
@@ -48,6 +58,8 @@ struct Run: Equatable, Codable, Sendable {
     let fault: Fault
     var checks: [Check] = []
     var mouseDowns: String?
+    /// Independent counters for the accessibility action and the gesture recognizer.
+    var previewRoute: String?
     /// Deliberate pointer-only regression observed after all paired checks.
     var boundarySelection: String?
     var boundaryMouseDowns: String?

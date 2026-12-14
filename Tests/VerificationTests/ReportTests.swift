@@ -28,16 +28,22 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 20)
-        #expect(proof.observationsPerDriver == 537)
-        #expect(proof.baselines.map(\.workflow) == [.form, .picker])
+        #expect(proof.scenarios.count == 25)
+        #expect(proof.observationsPerDriver == 647)
+        #expect(proof.baselines.map(\.workflow) == [.form, .picker, .settings])
         #expect(
-            proof.baselines.map(\.checks) == [expected(.healthy).checks, expected(.pickerHealthy).checks])
+            proof.baselines.map(\.checks) == Workflow.allCases.map { expected($0.baseline).checks })
+        let late = try #require(proof.scenarios.first { $0.fault == .lateWarning })
+        #expect(late.differences.map(\.key) == ["warning.observed", "warning.finalCount"])
+        let stale = try #require(proof.scenarios.first { $0.fault == .staleLevel })
+        #expect(stale.differences == [Check("level.lastEffect", "Level 6, change 2")])
         #expect(proof.pointerOnlyFault.afterAccessibilityPress == "none")
         #expect(proof.pointerOnlyFault.afterMouseClick == "0")
         #expect(proof.observationsPerDriver == all.flatMap(\.checks).count)
         #expect(proof.scenarios.first?.differences.isEmpty == true)
-        #expect(proof.scenarios.filter { $0.differences.isEmpty }.map(\.fault) == [.healthy, .pickerHealthy])
+        #expect(
+            proof.scenarios.filter { $0.differences.isEmpty }.map(\.fault)
+                == Workflow.allCases.map(\.baseline))
         #expect(
             proof.scenarios.first { $0.fault == .wrongFocus }?.differences.map(\.key) == [
                 "task.afterFocus", "notes.afterFocus", "task.backTab", "notes.backTab", "task.tab",
