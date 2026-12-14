@@ -41,6 +41,7 @@ struct DiscoverabilityTests {
         #expect(inventory.actions.contains("element.selectAllText()"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:)"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:modifiers:)"))
+        #expect(inventory.actions.contains("element.sendLinearDrag(to:steps:modifiers:)"))
         #expect(inventory.actions.contains("element.sendDoubleClick(modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(_:modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(command:)"))
@@ -71,7 +72,8 @@ struct DiscoverabilityTests {
             Set(inventory.queries) == [
                 "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole",
             ])
-        #expect(inventory.commands.filter(\.usesDesktop).map(\.command) == ["make compare"])
+        #expect(
+            inventory.commands.filter(\.usesDesktop).map(\.command) == ["make desktop-probe", "make compare"])
         let makefile = try file("Makefile")
         for entry in inventory.commands {
             let name = entry.command.split(separator: " ").last.map(String.init) ?? ""

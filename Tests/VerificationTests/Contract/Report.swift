@@ -55,6 +55,7 @@ extension Proof {
             run.mouseDowns = scenario.visibleMouseDowns
             run.previewRoute = scenario.visiblePreviewRoute
             run.windowMouseDowns = scenario.visibleWindowMouseDowns
+            run.pinMouseDowns = scenario.visiblePinMouseDowns
             run.visibleFill = scenario.visibleFill
             run.draftKeys = scenario.visibleDraftKeys
             run.prefilledField = scenario.visiblePrefilledField

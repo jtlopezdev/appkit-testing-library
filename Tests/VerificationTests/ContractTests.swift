@@ -3,6 +3,9 @@ import Testing
 func simulated(_ lane: Lane) -> [Run] {
     Fault.allCases.map { fault in
         var run = expected(fault)
+        if fault.workflow == .form && run.checks.contains(where: { $0.key == "pin.before" }) {
+            run.pinMouseDowns = lane == .visible ? "1" : "0"
+        }
         if fault.workflow == .settings {
             run.previewRoute = lane == .hidden ? "Press 1, double 0" : "Press 0, double 1"
         }
@@ -406,7 +409,7 @@ extension ContractTests {
             ]
         #expect(transfers.first?.checks.map(\.key) == transferKeys)
         let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
-        #expect(drafts.flatMap(\.checks).count == 362)
+        #expect(drafts.flatMap(\.checks).count == 457)
         #expect(drafts.dropFirst().allSatisfy { $0.checks.count == 38 })
         #expect(
             drafts.first?.checks.map(\.key) == [
@@ -423,7 +426,7 @@ extension ContractTests {
                 "keys.right", "keys.up", "keys.down", "keys.home", "keys.end", "keys.forwardDelete",
                 "keys.optionDelete", "keys.optionForwardDelete", "keys.shiftReturn", "keys.optionReturn",
                 "keys.shiftHome", "keys.shiftEnd", "keys.extend", "keys.shiftDelete",
-            ])
+            ] + (32...126).map { "ascii.\($0)" })
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
         #expect(archive.flatMap(\.checks).count == 216)
         #expect(

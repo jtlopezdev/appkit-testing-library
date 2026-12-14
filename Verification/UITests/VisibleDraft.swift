@@ -83,6 +83,18 @@ extension VisibleDriver {
                 app.typeKey(key, modifierFlags: flags)
                 run.record("keys." + id, status("keySample"))
             }
+            // Request each physical key explicitly. Bulk typeText can choose
+            // a different key that produces the same symbol on a US keyboard.
+            let punctuation = Dictionary(
+                uniqueKeysWithValues: zip("~!@#$%^&*()_+{}|:\"<>?", "\u{60}1234567890-=[]\\;',./"))
+            for value in 32...126 {
+                let character = Character(try XCTUnwrap(Unicode.Scalar(value)))
+                let base = punctuation[character].map(String.init) ?? character.lowercased()
+                let flags: XCUIElement.KeyModifierFlags = base == String(character) ? [] : .shift
+                XCTAssertEqual(app.state, .runningForeground)
+                app.typeKey(XCUIKeyboardKey(rawValue: base), modifierFlags: flags)
+                run.record("ascii.\(value)", status("keySample"))
+            }
         }
         XCTAssertEqual(app.state, .runningForeground)
         return run

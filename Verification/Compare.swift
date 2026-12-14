@@ -13,8 +13,9 @@ enum Compare {
 
     static func run() throws {
         let args = CommandLine.arguments
-        guard args.count == 8 else {
-            throw Discrepancy("Use make compare from the package directory.")
+        let probe = args.count == 3 && args[2] == "--probe"
+        guard probe || args.count == 8 else {
+            throw Discrepancy("Use make compare or make desktop-probe from the package directory.")
         }
         let directory = URL(fileURLWithPath: args[1], isDirectory: true)
         func read<T: Decodable>(_ path: String) throws -> T {
@@ -24,9 +25,16 @@ enum Compare {
         let summary: UISummary = try read("summary.json")
         try summary.check()
         let manifest: [UIManifest] = try read("attachments/manifest.json")
-        let attachment = try UIManifest.file(from: manifest)
-        let hidden: [Run] = try read("hidden.json")
+        let attachment = try UIManifest.file(from: manifest, for: probe ? .desktopProbe : .comparison)
         let visible: [Run] = try read("attachments/" + attachment)
+        if probe {
+            try validateDesktopProbe(visible)
+            print("DESKTOP  Clicks, typing, Delete, Tab, Shift-Tab and Return matched the task form.")
+            print("Xcode runtime warnings: \(summary.runtimeWarnings.map { String($0.count) } ?? "unknown").")
+            print("This checks the runner only. No paired report was created.")
+            return
+        }
+        let hidden: [Run] = try read("hidden.json")
         let proof = try Proof(hidden: hidden, visible: visible)
         try proof.verifyCenterOrder(read("center-order.json"))
         let report = Report(

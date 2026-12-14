@@ -9,6 +9,7 @@ final class RevisionPane: NSViewController, NSTextViewDelegate, NSSearchFieldDel
     private static let initialText = "one two\n🌙 abc\nthree"
 
     private let heading = NSTextField(string: initialTitle)
+    private let commands = HeadingCommands()
     private let find = NSSearchField(string: initialTitle)
     private let style = NSComboBox()
     private let body = RevisionView()
@@ -43,6 +44,10 @@ final class RevisionPane: NSViewController, NSTextViewDelegate, NSSearchFieldDel
         style.addItems(withObjectValues: ["Plain", "Quote", "Code"])
         style.stringValue = "Plain"
         find.delegate = self
+        heading.delegate = commands
+        commands.trace.setAccessibilityIdentifier("headingCommands")
+        commands.trace.frame = NSRect(x: 24, y: 246, width: 492, height: 20)
+        root.addSubview(commands.trace)
         heading.nextKeyView = find
         find.nextKeyView = style
         style.nextKeyView = body
@@ -135,6 +140,20 @@ final class RevisionPane: NSViewController, NSTextViewDelegate, NSSearchFieldDel
     @objc private func openedList(_ note: Notification) {
         lists += 1
         popups.stringValue = "Menus \(menus), lists \(lists)"
+    }
+}
+
+// Preserve native text interpretation. Record commands offered to the field
+// editor's client even when a subsequent key restores the original selection.
+@MainActor
+private final class HeadingCommands: NSObject, NSTextFieldDelegate {
+    let trace = NSTextField(labelWithString: "None")
+    private var names: [String] = []
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        names.append(NSStringFromSelector(selector))
+        trace.stringValue = names.joined(separator: " ")
+        return false
     }
 }
 

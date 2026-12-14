@@ -17,6 +17,16 @@ final class VisibleDriver: XCTestCase {
             }
             runs.append(run)
         }
+        try attach(runs)
+    }
+
+    @MainActor
+    func testDesktopInput() throws {
+        continueAfterFailure = false
+        try attach([exercise(.healthy)])
+    }
+
+    private func attach(_ runs: [Run]) throws {
         let data = try JSONEncoder().encode(runs)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "visible-observations"
@@ -91,9 +101,13 @@ final class VisibleDriver: XCTestCase {
 
         run.record("pin.before", pin.value.map { String(describing: $0) })
         XCTAssertTrue(pin.isHittable)
+        XCTAssertEqual(app.state, .runningForeground)
         pin.click()
         run.record("pin.after", pin.value.map { String(describing: $0) })
         run.record("pin.action", feedback.value as? String)
+        let down = window.staticTexts.matching(NSPredicate(format: "identifier == %@", "pinPointer"))
+        XCTAssertEqual(down.count, 1, window.debugDescription)
+        run.pinMouseDowns = down.element.value as? String
         XCTAssertTrue(task.isHittable)
         task.click()
         XCTAssertEqual(app.state, .runningForeground)

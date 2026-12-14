@@ -94,8 +94,23 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             installEditMenu()
         }
         window.setContentSize(size)
+        var start: LaunchFocus?
+        if fault.workflow == .form || fault.workflow == .revision {
+            // Do not open a field editor or its suggestions before the first click.
+            let target = LaunchFocus()
+            target.setAccessibilityElement(false)
+            window.contentView?.addSubview(target)
+            window.recalculateKeyViewLoop()
+            window.initialFirstResponder = target
+            window.makeFirstResponder(target)
+            start = target
+        }
         window.center()
         window.makeKeyAndOrderFront(nil)
+        if let start, window.firstResponder !== start {
+            NSApp.terminate(nil)
+            return
+        }
         NSApp.activate()
     }
 
@@ -129,4 +144,10 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+// A passive launch destination. It must never enter the Tab loop.
+private final class LaunchFocus: NSView {
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { false }
 }

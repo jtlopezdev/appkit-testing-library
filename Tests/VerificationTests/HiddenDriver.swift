@@ -125,6 +125,7 @@ struct HiddenDriver {
         }
         run.record("pin.after", try host.getByRole(.checkBox, name: "Pin").value)
         run.record("pin.action", try feedback())
+        run.pinMouseDowns = try host.getByRole(.staticText, identifier: "pinPointer").value
         try monitor.check()
         try host.getByRole(.textField, name: "Task").focus()
         try host.typeText("bookk")

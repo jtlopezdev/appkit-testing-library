@@ -68,6 +68,14 @@ func expectedRevisionRoute(_ fault: Fault, _ lane: Lane) -> [Check]? {
     var route = [
         Check("other.offers", lane == .hidden ? "None" : other),
         Check("focused.offers", lane == .hidden ? "None" : focused),
+        Check(
+            "heading.commands",
+            [
+                "moveToLeftEndOfLine:", "moveRightAndModifySelection:",
+                "moveToBeginningOfDocumentAndModifySelection:", "moveToRightEndOfLine:",
+                "moveToLeftEndOfLineAndModifySelection:", "moveToEndOfDocument:", "moveLeft:",
+                "moveToEndOfDocumentAndModifySelection:", "moveToBeginningOfDocumentAndModifySelection:",
+            ].joined(separator: " ")),
     ]
     if fault == .revisionHealthy {
         route.append(Check("heading.start", "3+0"))

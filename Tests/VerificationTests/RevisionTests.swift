@@ -38,7 +38,7 @@ struct RevisionTests {
         external[index].checks[trace] = changed
         #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
         let route = try #require(visible[index].revisionRoute)
-        try #require(route.count == 9)
+        try #require(route.count == 10)
         for missing in route.indices {
             external = visible
             external[index].revisionRoute?.remove(at: missing)

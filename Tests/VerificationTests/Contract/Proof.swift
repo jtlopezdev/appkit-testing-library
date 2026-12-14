@@ -65,6 +65,8 @@ struct Proof: Codable, Equatable {
         let visiblePreviewRoute: String?
         let hiddenWindowMouseDowns: String?
         let visibleWindowMouseDowns: String?
+        let hiddenPinMouseDowns: String?
+        let visiblePinMouseDowns: String?
         let visibleFill: [String]?
         let hiddenDraftKeys: String?
         let visibleDraftKeys: String?
@@ -144,6 +146,7 @@ struct Proof: Codable, Equatable {
                 hiddenPreviewRoute: run.previewRoute, visiblePreviewRoute: external.previewRoute,
                 hiddenWindowMouseDowns: run.windowMouseDowns,
                 visibleWindowMouseDowns: external.windowMouseDowns,
+                hiddenPinMouseDowns: run.pinMouseDowns, visiblePinMouseDowns: external.pinMouseDowns,
                 visibleFill: external.visibleFill,
                 hiddenDraftKeys: run.draftKeys, visibleDraftKeys: external.draftKeys,
                 functionOnlyDraftKeys: run.functionOnlyDraftKeys,
@@ -169,9 +172,14 @@ struct UIManifest: Decodable {
     let testIdentifier: String
     let attachments: [Attachment]
 
-    static func file(from entries: [Self]) throws -> String {
+    enum Test: String {
+        case comparison = "VisibleDriver/testVisibleObservations()"
+        case desktopProbe = "VisibleDriver/testDesktopInput()"
+    }
+
+    static func file(from entries: [Self], for test: Test = .comparison) throws -> String {
         guard entries.count == 1, let entry = entries.first,
-            entry.testIdentifier == "VisibleDriver/testVisibleObservations()",
+            entry.testIdentifier == test.rawValue,
             entry.attachments.count == 1, let item = entry.attachments.first,
             item.suggestedHumanReadableName.hasPrefix("visible-observations"),
             item.exportedFileName.hasSuffix(".json"),

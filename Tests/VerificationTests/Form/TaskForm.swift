@@ -9,7 +9,8 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
     private let fault: Fault
     private let task = NSTextField(string: "")
     private let notes = NSTextField(string: "")
-    private let pin = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+    private let pin = CountedButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+    private let pinPointer = NSTextField(labelWithString: "0")
     private let pointer = NSTextField(labelWithString: "0")
     private let feedback = NSTextField(labelWithString: "Ready")
     private var edits = 0
@@ -52,6 +53,10 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         if fault == .missedCenter {
             pin.frame = NSRect(x: 24, y: 98, width: 100, height: 26)
         }
+        pinPointer.setAccessibilityIdentifier("pinPointer")
+        pinPointer.frame = NSRect(x: 430, y: 60, width: 26, height: 24)
+        root.addSubview(pinPointer)
+        pin.counter = pinPointer
         pin.target = self
         pin.action = #selector(toggle)
         root.addSubview(pin)

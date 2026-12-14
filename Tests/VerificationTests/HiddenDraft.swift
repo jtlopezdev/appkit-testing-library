@@ -98,6 +98,11 @@ extension HiddenDriver {
                 run.record("keys." + id, try status("keySample"))
                 try monitor.check()
             }
+            for byte in UInt8(32)...126 {
+                try host.typeText(String(Unicode.Scalar(byte)))
+                run.record("ascii.\(byte)", try status("keySample"))
+                try monitor.check()
+            }
         }
         try host.checkIsolation()
         try monitor.check()

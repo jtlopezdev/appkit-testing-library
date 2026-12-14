@@ -6,7 +6,7 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure sampling stress replay appearances drawing compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure sampling stress replay appearances drawing desktop-probe compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -20,11 +20,12 @@ help:
 	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"
 	@echo "make measure       Measure Release presses, drags, text selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
-	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 73,962 altered comparisons"
+	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 75,387 altered comparisons"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
 	@echo "make drawing       Compare offscreen archive fills with saved XCUITest readings in four appearances"
+	@echo "make desktop-probe VISIBLE. Check clicks and typing on one task form before a comparison"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"
 
 capabilities:
@@ -75,6 +76,9 @@ appearances:
 
 drawing:
 	./Verification/replay.sh --drawing
+
+desktop-probe:
+	./Verification/compare.sh --probe
 
 compare:
 	./Verification/compare.sh

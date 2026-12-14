@@ -86,6 +86,28 @@ func expectedDraft(_ fault: Fault) -> Run {
         for (index, key) in keys.enumerated() {
             run.record("keys." + key.0, "\(index + 1) D\(key.1) U\(key.1)")
         }
+
+        // Physical US keys, in ASCII order from space through tilde. These
+        // values come from the SDK's ANSI virtual key constants. A keypad
+        // digit or a different modifier can produce the same final text.
+        let codes = [
+            49, 18, 39, 20, 21, 23, 26, 39, 25, 29, 28, 24, 43, 27, 47, 44,
+            29, 18, 19, 20, 21, 23, 22, 26, 28, 25, 41, 41, 43, 24, 47, 44,
+            19, 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31,
+            35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 33, 42, 30, 22, 27,
+            50, 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31,
+            35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 33, 42, 30, 50,
+        ]
+        for (i, code) in codes.enumerated() {
+            let ascii = 32 + i
+            let shifted =
+                switch ascii {
+                case 33...38, 40...43, 58, 60, 62...90, 94, 95, 123...126: 2
+                default: 0
+                }
+            let input = "\(code)/\(shifted)/\(ascii)/\(ascii)"
+            run.record("ascii.\(ascii)", "\(keys.count + 1 + i) D\(input) U\(input)")
+        }
     }
     return run
 }

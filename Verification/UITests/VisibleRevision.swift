@@ -37,6 +37,7 @@ extension VisibleDriver {
         key("heading.step", .leftArrow, [])
         key("heading.tail", .downArrow, [.command, .shift])
         key("heading.back", .upArrow, [.command, .shift])
+        let commands = status("headingCommands")
         app.typeText("Log")
         run.record("heading.after", heading.element.value as? String)
         key("find.tab", .tab, [])
@@ -72,6 +73,7 @@ extension VisibleDriver {
         var route = [
             Check("other.offers", status("otherOffers")),
             Check("focused.offers", status("focusedOffers")),
+            Check("heading.commands", commands),
         ]
         if fault == .revisionHealthy {
             XCTAssertTrue(heading.element.isHittable)

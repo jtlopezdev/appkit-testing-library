@@ -97,6 +97,18 @@ func validate(_ runs: [Run], lane: Lane) throws {
         let found = runs.map(\.fault.rawValue).joined(separator: ", ")
         throw Discrepancy("\(lane) has incomplete, repeated or reordered scenarios. Found [\(found)].")
     }
+    try validateObservations(runs, lane: lane)
+}
+
+/// A runner check must prove that input arrived. It can never replace the full run.
+func validateDesktopProbe(_ runs: [Run]) throws {
+    guard runs.map(\.fault) == [.healthy] else {
+        throw Discrepancy("Expected exactly one healthy task form in the desktop probe.")
+    }
+    try validateObservations(runs, lane: .visible)
+}
+
+private func validateObservations(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
@@ -137,6 +149,16 @@ func validate(_ runs: [Run], lane: Lane) throws {
             }
         } else if actual.pickerHandlers != nil {
             throw Discrepancy("\(context) has an unexpected local mouse probe.")
+        }
+        // A blocked click and a genuine center miss both leave Pin off.
+        // Only the latter reaches the checkbox. Early lookup failures never try it.
+        let pinDowns: String? =
+            actual.fault.workflow == .form && reference.contains { $0.key == "pin.before" }
+            ? (lane == .visible ? "1" : "0") : nil
+        guard actual.pinMouseDowns == pinDowns else {
+            throw Discrepancy(
+                "\(context) expected \(pinDowns.debugDescription) Pin mouse-downs, got \(actual.pinMouseDowns.debugDescription)."
+            )
         }
         let windowDowns: String? =
             switch actual.fault.workflow {

@@ -43,6 +43,7 @@ extension HiddenDriver {
             try host.pressKey(key, modifiers: flags)
             try observe("heading." + id, heading.get())
         }
+        let commands = try status("headingCommands")
         try host.typeText("Log")
         run.record("heading.after", try heading.get().value)
         try host.pressKey(.tab)
@@ -79,6 +80,7 @@ extension HiddenDriver {
         var route = [
             Check("other.offers", try status("otherOffers")),
             Check("focused.offers", try status("focusedOffers")),
+            Check("heading.commands", commands),
         ]
         if fault == .revisionHealthy {
             try heading.get().focus(requiringCenterHit: true)
