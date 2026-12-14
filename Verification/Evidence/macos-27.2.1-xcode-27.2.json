@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T05:44:28Z",
+  "date" : "2026-12-14T06:10:40Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -634,6 +634,86 @@
           {
             "key" : "draft.afterSave",
             "value" : "AB tag"
+          },
+          {
+            "key" : "keys.tab",
+            "value" : "1 D48/0/9/9 U48/0/9/9"
+          },
+          {
+            "key" : "keys.shiftTab",
+            "value" : "2 D48/2/25/25 U48/2/25/25"
+          },
+          {
+            "key" : "keys.delete",
+            "value" : "3 D51/0/127/127 U51/0/127/127"
+          },
+          {
+            "key" : "keys.escape",
+            "value" : "4 D53/0/27/27 U53/0/27/27"
+          },
+          {
+            "key" : "keys.return",
+            "value" : "5 D36/0/13/13 U36/0/13/13"
+          },
+          {
+            "key" : "keys.left",
+            "value" : "6 D123/128/63234/63234 U123/128/63234/63234"
+          },
+          {
+            "key" : "keys.right",
+            "value" : "7 D124/128/63235/63235 U124/128/63235/63235"
+          },
+          {
+            "key" : "keys.up",
+            "value" : "8 D126/128/63232/63232 U126/128/63232/63232"
+          },
+          {
+            "key" : "keys.down",
+            "value" : "9 D125/128/63233/63233 U125/128/63233/63233"
+          },
+          {
+            "key" : "keys.home",
+            "value" : "10 D115/128/63273/63273 U115/128/63273/63273"
+          },
+          {
+            "key" : "keys.end",
+            "value" : "11 D119/128/63275/63275 U119/128/63275/63275"
+          },
+          {
+            "key" : "keys.forwardDelete",
+            "value" : "12 D117/128/63272/63272 U117/128/63272/63272"
+          },
+          {
+            "key" : "keys.optionDelete",
+            "value" : "13 D51/8/127/127 U51/8/127/127"
+          },
+          {
+            "key" : "keys.optionForwardDelete",
+            "value" : "14 D117/136/63272/63272 U117/136/63272/63272"
+          },
+          {
+            "key" : "keys.shiftReturn",
+            "value" : "15 D36/2/13/13 U36/2/13/13"
+          },
+          {
+            "key" : "keys.optionReturn",
+            "value" : "16 D36/8/13/13 U36/8/13/13"
+          },
+          {
+            "key" : "keys.shiftHome",
+            "value" : "17 D115/130/63273/63273 U115/130/63273/63273"
+          },
+          {
+            "key" : "keys.shiftEnd",
+            "value" : "18 D119/130/63275/63275 U119/130/63275/63275"
+          },
+          {
+            "key" : "keys.extend",
+            "value" : "19 D124/138/63235/63235 U124/138/63235/63235"
+          },
+          {
+            "key" : "keys.shiftDelete",
+            "value" : "20 D51/2/127/127 U51/2/127/127"
           }
         ],
         "workflow" : "draft"
@@ -1692,7 +1772,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 2960,
+    "observationsPerDriver" : 2980,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -2560,7 +2640,7 @@
         "workflow" : "archive"
       },
       {
-        "compared" : 38,
+        "compared" : 58,
         "differences" : [
 
         ],
@@ -3865,7 +3945,7 @@
       }
     }
   },
-  "revision" : "d4879ead522d877b441d934c93a9793942bb41f3",
+  "revision" : "2f88ca96d3a45d0e3236e25092f552bbdbf2129c",
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"
