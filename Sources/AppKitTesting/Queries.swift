@@ -15,7 +15,12 @@ public final class Element {
     weak var host: AppKitHost?
     let item: any NSAccessibilityProtocol
 
-    init(host: AppKitHost, node: Node) {
+    private let query: Query
+    private let requiresUnique: Bool
+
+    fileprivate init(host: AppKitHost, node: Node, query: Query, requiresUnique: Bool) {
+        self.query = query
+        self.requiresUnique = requiresUnique
         self.host = host
         item = node.item
         role = node.role
@@ -26,9 +31,14 @@ public final class Element {
     }
 
     func resolve(in host: AppKitHost, nodes: [Node]) throws -> Node {
-        guard self.host === host, let node = nodes.flattened.first(where: { $0.item === item }),
+        let roots = try query.scope?.resolve(in: host, nodes: nodes).children ?? nodes
+        let candidates = roots.flattened.filter(query.accepts)
+        guard self.host === host, let node = candidates.first(where: { $0.item === item }),
               node.role == role, node.name == name, node.identifier == identifier else {
-            throw AppKitTestError(.stale, "The element changed, was removed, or belongs to another host. Query again.")
+            throw AppKitTestError(.stale, "\(query.description) changed, moved, or belongs to another host. Query again.")
+        }
+        if requiresUnique && candidates.count > 1 {
+            throw AppKitTestError(.ambiguous, "\(query.description) now has \(candidates.count) matches. Query again with a narrower scope.")
         }
         return node
     }
@@ -89,12 +99,16 @@ extension AppKitHost {
                 \(roots.descriptionTree)
                 """)
         }
-        return found.map { Element(host: self, node: $0) }
+        let matches = found.map {
+            Element(host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional)
+        }
+        try checkIsolation()
+        return matches
     }
 }
 
 @MainActor
-private struct Query {
+fileprivate struct Query {
     let role: NSAccessibility.Role
     let name: String?
     let identifier: String?
@@ -111,6 +125,11 @@ private struct Query {
         var text = role.rawValue
         if let name { text += " named " + name.debugDescription }
         if let identifier { text += " id=" + identifier.debugDescription }
+        if let scope {
+            text += " within " + scope.role.rawValue
+            if let name = scope.name { text += " " + name.debugDescription }
+            if let identifier = scope.identifier { text += " id=" + identifier.debugDescription }
+        }
         return text
     }
 
@@ -148,16 +167,17 @@ extension AppKitHost {
     ) async throws -> T {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
-        repeat {
+        while true {
             try Task.checkCancellation()
             try checkIsolation()
             if let result = try read() {
+                try Task.checkCancellation()
                 try checkIsolation()
                 return result
             }
             guard clock.now < deadline else { break }
             try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(10))))
-        } while clock.now < deadline
+        }
         try Task.checkCancellation()
         throw AppKitTestError(.timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try debugTree())")
     }

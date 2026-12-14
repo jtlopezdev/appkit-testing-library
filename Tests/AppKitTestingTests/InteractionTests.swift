@@ -197,3 +197,82 @@ private final class RecordingWindow: NSWindow {
         super.sendEvent(event)
     }
 }
+
+extension InteractionTests {
+    @Test func aMovedControlIsNoLongerInItsOriginalScope() throws {
+        let root = NSView()
+        let footer = NSView()
+        let toolbar = NSView()
+        for group in [footer, toolbar] {
+            root.addSubview(group)
+            group.setAccessibilityElement(true)
+            group.setAccessibilityRole(.group)
+        }
+        footer.setAccessibilityLabel("Footer")
+        toolbar.setAccessibilityLabel("Toolbar")
+        let receiver = Receiver()
+        let button = NSButton(title: "Send", target: receiver, action: #selector(Receiver.receive))
+        footer.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let original = try host.getByRole(.group, name: "Footer")
+        let match = try host.getByRole(.button, name: "Send", within: original)
+        button.removeFromSuperview()
+        toolbar.addSubview(button)
+        let error = expectFailure(.stale) { try match.press() }
+        #expect(error.contains("Footer"))
+        #expect(error.contains("Send"))
+        #expect(receiver.senders.isEmpty)
+        let missing = expectFailure(.missing) {
+            _ = try host.getByRole(.button, name: "Send", within: original)
+        }
+        #expect(missing.contains("Footer"))
+        let area = try host.getByRole(.group, name: "Toolbar")
+        try host.getByRole(.button, name: "Send", within: area).press()
+        #expect(receiver.senders.count == 1)
+    }
+
+    @Test func aSingleMatchCannotTurnAmbiguousBeforeAnAction() throws {
+        let first = NSButton(checkboxWithTitle: "Copy", target: nil, action: nil)
+        let second = NSButton(checkboxWithTitle: "Copy", target: nil, action: nil)
+        let root = NSView()
+        root.addSubview(first)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let match = try host.getByRole(.checkBox, name: "Copy")
+        root.addSubview(second)
+        expectFailure(.ambiguous) { try match.press() }
+        #expect(first.state == .off)
+        for item in try host.getAllByRole(.checkBox) { try item.press() }
+        #expect(first.state == .on)
+        #expect(second.state == .on)
+    }
+
+    @Test func keyboardInputCannotEscapeTheBorrowedContentScope() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let accessory = NSTitlebarAccessoryViewController()
+        let field = NSTextField(string: "")
+        field.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
+        accessory.view = field
+        window.addTitlebarAccessoryViewController(accessory)
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor())
+        #expect(window.firstResponder === editor)
+        expectFailure(.noFocus) { try host.typeText("z") }
+        #expect(editor.string.isEmpty)
+    }
+
+    @Test func emptyInputAndCanonicalEquivalentsCannotBypassValidation() throws {
+        let text = NSTextField(string: "")
+        let host = try AppKitHost(text)
+        defer { host.close() }
+        try host.getByRole(.textField).focus()
+        expectFailure(.unsupported) { try host.typeText("xy\u{212A}") }
+        #expect(text.currentEditor()?.string == "")
+        host.close()
+        expectFailure(.closed) { try host.typeText("") }
+    }
+}

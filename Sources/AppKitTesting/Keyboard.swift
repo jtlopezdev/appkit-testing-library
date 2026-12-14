@@ -9,6 +9,7 @@ extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
     /// Does not select a field, replace its contents, or post system input.
     public func typeText(_ text: String) throws {
+        try checkIsolation()
         let strokes = try text.map(Stroke.init(character:))
         for stroke in strokes { try send(stroke) }
     }
@@ -19,9 +20,11 @@ extension AppKitHost {
     }
 
     private func send(_ stroke: Stroke) throws {
-        let window = try context().window
+        let mount = try context()
+        let window = mount.window
         guard let responder = window.firstResponder as? NSView, responder.window === window,
-              !responder.isHiddenOrHasHiddenAncestor else {
+              !responder.isHiddenOrHasHiddenAncestor,
+              responder === mount.root || responder.isDescendant(of: mount.root) else {
             throw AppKitTestError(.noFocus, "No view has focus. Call focus() or verify the action that should focus it.")
         }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
@@ -56,7 +59,7 @@ private struct Stroke {
     }
 
     init(character: Character) throws {
-        guard let entry = Self.ansi[character] else {
+        guard character.isASCII, let entry = Self.ansi[character] else {
             throw AppKitTestError(.unsupported, "typeText supports printable US ASCII. Use pressKey for editing keys, or a real input source for composition.")
         }
         characters = String(character)

@@ -35,7 +35,7 @@ struct Node {
     }
 
     var value: String? {
-        guard !(view is NSSecureTextField), item.accessibilitySubrole() != .secureTextField else {
+        guard Self.canReadValue(item) else {
             return nil
         }
         switch item.accessibilityValue() {
@@ -43,6 +43,12 @@ struct Node {
         case let number as NSNumber: return number.stringValue
         default: return nil
         }
+    }
+
+    private static func canReadValue(_ item: any NSAccessibilityProtocol) -> Bool {
+        !(view(for: item) is NSSecureTextField)
+            && item.accessibilitySubrole() != .secureTextField
+            && item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue))
     }
 
     var snapshot: AccessibilitySnapshot {
@@ -57,9 +63,9 @@ struct Node {
         role = item.accessibilityRole() ?? .unknown
         name = Self.first(view?.accessibilityLabel(), item.accessibilityLabel(), item.accessibilityTitle())
             ?? Self.titleOf(view?.accessibilityTitleUIElement() ?? item.accessibilityTitleUIElement())
-            ?? (role == .staticText ? Self.first(item.accessibilityValue() as? String) : nil)
+            ?? (role == .staticText && Self.canReadValue(item) ? Self.first(item.accessibilityValue() as? String) : nil)
         identifier = Self.first(view?.accessibilityIdentifier(), item.accessibilityIdentifier())
-        enabled = item.isAccessibilityEnabled()
+        enabled = item.isAccessibilityEnabled() && (view as? NSControl)?.isEnabled != false
     }
 
     private static func first(_ choices: String?...) -> String? {
@@ -73,7 +79,9 @@ struct Node {
         guard title.accessibilityRole() == .staticText || cell?.accessibilityRole() == .staticText else {
             return nil
         }
-        return first(title.accessibilityValue() as? String, cell?.accessibilityValue() as? String)
+        if canReadValue(title), let value = first(title.accessibilityValue() as? String) { return value }
+        guard let cell, canReadValue(cell) else { return nil }
+        return first(cell.accessibilityValue() as? String)
     }
 
     static func tree(_ root: NSView) throws -> [Node] {

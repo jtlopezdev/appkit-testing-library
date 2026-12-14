@@ -73,3 +73,20 @@ struct WaitingTests {
         }
     }
 }
+
+extension WaitingTests {
+    @Test func inspectsTheFinalIntervalAndHonorsCancellationDuringAPredicate() async throws {
+        let label = NSTextField(labelWithString: "Pending")
+        let host = try AppKitHost(label)
+        defer { host.close() }
+        Task { @MainActor in label.stringValue = "Ready" }
+        _ = try await host.findByRole(.staticText, name: "Ready", timeout: .milliseconds(8))
+        let task = Task { @MainActor in
+            try await host.waitUntil("canceled before delivery") {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return true
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+}

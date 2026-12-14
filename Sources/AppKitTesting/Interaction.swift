@@ -12,14 +12,15 @@ extension Element {
         else {
             throw AppKitTestError(.unsupported, "Press requires an accessible button, checkbox or radio button.")
         }
-        if let button = node.view as? NSButton, !(button is NSPopUpButton) {
+        if let button = node.view as? NSButton, !(button is NSPopUpButton),
+           item === button || item === button.cell {
             try pressNative(button)
         } else if item is NSAccessibilityElement {
             guard item.accessibilityPerformPress() else {
                 throw AppKitTestError(.rejected, "The virtual element rejected its accessibility press.")
             }
         } else {
-            throw AppKitTestError(.unsupported, "This element needs a visible interaction test.")
+            throw AppKitTestError(.unsupported, "Press currently supports native NSButton controls and virtual NSAccessibilityElement buttons.")
         }
         try host.checkIsolation()
     }
@@ -73,7 +74,7 @@ extension Element {
 
 extension Node {
     func requireEnabled() throws {
-        guard enabled, (view as? NSControl)?.isEnabled != false else {
+        guard enabled else {
             throw AppKitTestError(.disabled, "The \(role.rawValue) is disabled.")
         }
     }

@@ -145,3 +145,30 @@ struct TreeTests {
         return view
     }
 }
+
+extension TreeTests {
+    @Test func refusesValuesExcludedByAnAccessibilitySelector() throws {
+        let root = NSView()
+        let item = ProtectedValue()
+        item.setAccessibilityParent(root)
+        item.setAccessibilityRole(.textField)
+        item.setAccessibilityLabel("Password")
+        root.setAccessibilityChildren([item])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let match = try host.getByRole(.textField, name: "Password")
+        #expect(match.value == nil)
+        #expect(item.reads == 0)
+    }
+}
+
+private final class ProtectedValue: NSAccessibilityElement {
+    var reads = 0
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != #selector(NSAccessibilityProtocol.accessibilityValue) && super.isAccessibilitySelectorAllowed(selector)
+    }
+    override func accessibilityValue() -> Any? {
+        reads += 1
+        return "classified"
+    }
+}
