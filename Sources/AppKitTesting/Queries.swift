@@ -128,7 +128,7 @@ extension AppKitHost {
 
     enum Count { case one, optional, some, any }
 
-    func matches(_ query: Query, count: Count) throws -> [Element] {
+    func matches(_ query: Query, count: Count, retryAbsence: Bool = false) throws -> [Element] {
         let tree = try nodes()
         let parent = try query.scope?.resolve(in: self, nodes: tree)
         if let parent, parent.omittedChildren > 0 {
@@ -147,6 +147,14 @@ extension AppKitHost {
                 "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
         }
         let found = nodes.filter(query.accepts)
+        if found.isEmpty, !retryAbsence, count == .any || count == .optional,
+            nodes.contains(where: { $0.omittedChildren > 0 })
+        {
+            throw AppKitTestError(
+                .unsupported,
+                "Cannot establish absence of \(query.description) across opaque accessibility children. Narrow the scope, read tableSnapshot(), or use an external accessibility query."
+            )
+        }
         if (found.isEmpty && (count == .one || count == .some))
             || (found.count > 1 && (count == .optional || count == .one))
         {

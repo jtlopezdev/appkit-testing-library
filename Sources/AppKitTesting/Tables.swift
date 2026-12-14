@@ -3,14 +3,24 @@ import AppKit
 /// A read-only comparison of table accessibility and native selection. A mismatch
 /// is evidence for the caller to assert, never repaired by the harness.
 public struct TableSnapshot: Equatable, Sendable {
-    /// Count and indexes obtained from AXRows and AXSelectedRows.
-    public let rowCount: Int
-    public let selectedRows: IndexSet
+    /// Count and indexes in AXRows order. An index match alone does not
+    /// establish that AX and the native table refer to the same record.
+    public let axRowCount: Int
+    public let axSelectedRowIndexes: IndexSet
     /// AppKit's data-source count and native selection, independent of AX.
     public let nativeRowCount: Int
-    public let nativeSelectedRows: IndexSet
+    public let nativeSelectedRowIndexes: IndexSet
     /// Only currently mounted row views intersecting the viewport.
     public let visibleRows: [Row]
+
+    var summary: String {
+        func selection(_ indexes: IndexSet) -> String {
+            let prefix = Array(indexes.prefix(10))
+            return "\(prefix)" + (indexes.count > 10 ? "…" : "")
+        }
+        return "AX \(axRowCount) rows, selected \(selection(axSelectedRowIndexes)), "
+            + "native \(nativeRowCount) rows, selected \(selection(nativeSelectedRowIndexes))"
+    }
 
     public struct Row: Equatable, Sendable {
         /// Zero-based index reported by the native table.
@@ -59,18 +69,25 @@ extension TableSnapshot {
         else {
             throw AppKitTestError(.unsupported, "The table does not expose AXRows and AXSelectedRows.")
         }
+        // Equal row proxies in the two arrays can be distinct objects.
+        // Index by public NSObject equality rather than pointer identity.
+        var positions: [NSObject: Int] = [:]
+        for (index, entry) in rows.enumerated() {
+            guard let row = entry as? NSObject, positions.updateValue(index, forKey: row) == nil else {
+                throw AppKitTestError(.rejected, "AXRows does not identify each row uniquely.")
+            }
+        }
         var indexes = IndexSet()
         for entry in selected {
-            let index = rows.index(of: entry)
-            guard index != NSNotFound, !indexes.contains(index) else {
+            guard let row = entry as? NSObject, let index = positions[row], !indexes.contains(index) else {
                 throw AppKitTestError(.rejected, "AXSelectedRows contains an unknown or repeated row.")
             }
             indexes.insert(index)
         }
-        rowCount = rows.count
-        selectedRows = indexes
+        axRowCount = rows.count
+        axSelectedRowIndexes = indexes
         nativeRowCount = table.numberOfRows
-        nativeSelectedRows = table.selectedRowIndexes
+        nativeSelectedRowIndexes = table.selectedRowIndexes
         let visible = table.visibleRect
         let range = table.rows(in: visible)
         guard range.location != NSNotFound, range.length > 0 else {

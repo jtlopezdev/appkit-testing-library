@@ -16,10 +16,10 @@ struct TableTests {
         #expect(search.isEditable == true)
         let table = try host.getByRole(.table, name: "People")
         let state = try table.tableSnapshot()
-        #expect(state.rowCount == 1000)
+        #expect(state.axRowCount == 1000)
         #expect(state.nativeRowCount == 1000)
-        #expect(state.selectedRows == [1, 2])
-        #expect(state.nativeSelectedRows == state.selectedRows)
+        #expect(state.axSelectedRowIndexes == [1, 2])
+        #expect(state.nativeSelectedRowIndexes == state.axSelectedRowIndexes)
         #expect(state.visibleRows.first?.staticTexts == ["Person 0"])
         #expect(state.visibleRows.first?.isFullyVisible == true)
         #expect(state.visibleRows.count < 20)
@@ -45,10 +45,71 @@ struct TableTests {
         list.count = 0
         list.table.reloadData()
         let empty = try table.tableSnapshot()
-        #expect(empty.rowCount == 0)
+        #expect(empty.axRowCount == 0)
         #expect(empty.visibleRows.isEmpty)
-        #expect(empty.selectedRows.isEmpty)
-        #expect(latest.rowCount == 1000)
+        #expect(empty.axSelectedRowIndexes.isEmpty)
+        #expect(latest.axRowCount == 1000)
+    }
+
+    @Test func opaqueRowsCannotProveAbsenceAndAScopedSiblingStillCan() async throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let absent = host.byRole(.staticText, name: "Person 0")
+        expectFailure(.unsupported) { _ = try absent.query() }
+        expectFailure(.unsupported) { _ = try absent.all() }
+        do {
+            _ = try await absent.waitForCount(0, timeout: .zero)
+            Issue.record("An uninspectable row passed as absent.")
+        } catch let error as AppKitTestError {
+            #expect(error.reason == .unsupported)
+        }
+        let group = NSView()
+        group.setAccessibilityElement(true)
+        group.setAccessibilityRole(.group)
+        group.setAccessibilityLabel("Buttons")
+        list.view.addSubview(group)
+        let scope = try host.getByRole(.group, name: "Buttons")
+        #expect(try host.queryByRole(.staticText, within: scope) == nil)
+        Task { @MainActor in group.addSubview(NSTextField(labelWithString: "Ready")) }
+        let ready = try await host.byRole(.staticText, name: "Ready").wait()
+        #expect(ready.name == "Ready")
+    }
+
+    @Test func tableWaitReturnsTheSatisfyingObservationAndReportsBothSelections() async throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let results = host.byRole(.table, name: "People")
+        Task { @MainActor in list.table.selectRowIndexes([1], byExtendingSelection: false) }
+        let chosen = try await results.waitForTable { $0.axSelectedRowIndexes == [1] }
+        list.table.maskSelection = true
+        #expect(chosen.axSelectedRowIndexes == [1])
+        #expect(chosen.nativeSelectedRowIndexes == [1])
+        do {
+            _ = try await results.waitForTable(timeout: .zero) { $0.axSelectedRowIndexes == [1] }
+            Issue.record("The hidden selection passed as selected")
+        } catch let error as AppKitTestError {
+            #expect(error.reason == .timedOut)
+            #expect(error.description.contains("AX 1000 rows, selected []"))
+            #expect(error.description.contains("native 1000 rows, selected [1]"))
+        }
+    }
+
+    @Test func invalidRowsAndRepeatedSelectionAreRejected() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table)
+        let row = RowProxy()
+        list.table.exposedRows = [row, row]
+        list.table.exposedSelection = [row]
+        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        list.table.exposedRows = [row]
+        list.table.exposedSelection = [row, row]
+        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        list.table.exposedSelection = [RowProxy()]
+        expectFailure(.rejected) { _ = try table.tableSnapshot() }
     }
 
     @Test func anUnavailableSelectionMustNotFallBackToNativeState() throws {
@@ -69,12 +130,19 @@ struct TableTests {
         list.table.selectRowIndexes([2], byExtendingSelection: false)
         list.table.maskSelection = true
         let state = try host.getByRole(.table).tableSnapshot()
-        #expect(state.selectedRows.isEmpty)
-        #expect(state.nativeSelectedRows == [2])
+        #expect(state.axSelectedRowIndexes.isEmpty)
+        #expect(state.nativeSelectedRowIndexes == [2])
     }
 }
 
+private final class RowProxy: NSAccessibilityElement, NSAccessibilityRow {
+    override func accessibilityIdentifier() -> String { "row" }
+    override func accessibilityIndex() -> Int { 0 }
+}
+
 private final class ResultsTable: NSTableView {
+    var exposedRows: [any NSAccessibilityRow]?
+    var exposedSelection: [any NSAccessibilityRow]?
     var refuseSelection = false
     var maskSelection = false
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
@@ -84,8 +152,14 @@ private final class ResultsTable: NSTableView {
         return super.isAccessibilitySelectorAllowed(selector)
     }
 
+    override func accessibilityRows() -> [any NSAccessibilityRow]? {
+        if let exposedRows { return exposedRows }
+        return super.accessibilityRows()
+    }
+
     override func accessibilitySelectedRows() -> [any NSAccessibilityRow]? {
-        maskSelection ? [] : super.accessibilitySelectedRows()
+        if let exposedSelection { return exposedSelection }
+        return maskSelection ? [] : super.accessibilitySelectedRows()
     }
 }
 

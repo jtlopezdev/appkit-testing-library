@@ -85,7 +85,7 @@ public struct Locator {
         return try await host.poll(
             for: "\(lookup.description) to be \(state.label), last observed \(last)", timeout: timeout
         ) {
-            guard let match = try query() else {
+            guard let match = try host.matches(lookup, count: .optional, retryAbsence: true).first else {
                 last = "absent"
                 return nil
             }
@@ -97,6 +97,23 @@ public struct Locator {
         }
     }
 
+    /// Returns the exact table snapshot that satisfied the predicate. Read
+    /// both AX and native state here. The predicate must be free of side effects.
+    public func waitForTable(
+        timeout: Duration = .seconds(1), until predicate: @MainActor (TableSnapshot) throws -> Bool
+    ) async throws -> TableSnapshot {
+        var last = "absent"
+        return try await host.poll(for: "\(lookup.description), last observed \(last)", timeout: timeout) {
+            guard let table = try host.matches(lookup, count: .optional, retryAbsence: true).first else {
+                last = "absent"
+                return nil
+            }
+            let snapshot = try table.tableSnapshot()
+            last = snapshot.summary
+            return try predicate(snapshot) ? snapshot : nil
+        }
+    }
+
     /// Waits for exactly this many matches. Zero can succeed on the first read.
     public func waitForCount(_ count: Int, timeout: Duration = .seconds(1)) async throws -> [Element] {
         guard count >= 0 else { throw AppKitTestError(.unsupported, "A match count cannot be negative.") }
@@ -104,7 +121,7 @@ public struct Locator {
         return try await host.poll(
             for: "\(count) matches for \(lookup.description), last observed \(observed)", timeout: timeout
         ) {
-            let matches = try all()
+            let matches = try host.matches(lookup, count: .any, retryAbsence: count > 0)
             observed = matches.count
             return observed == count ? matches : nil
         }
