@@ -24,15 +24,47 @@ struct RecipeTests {
         _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
     }
 
+    private let source = URL(fileURLWithPath: #filePath)
+    private var root: URL {
+        source.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private func snippet(_ marker: String) throws -> String {
+        let markdown = try String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8)
+        let samples = markdown.components(separatedBy: "```swift\n")
+            .dropFirst().compactMap { $0.components(separatedBy: "\n```").first }
+        let matches = samples.filter { $0.contains(marker) }
+        try #require(matches.count == 1, "Expected one README sample containing \(marker)")
+        return try #require(matches.first)
+    }
+
+    @Test func guideUsesTheCheckedConsumerExamplesAndManifest() throws {
+        let example = root.appendingPathComponent("Examples/Tags")
+        let manifest = try String(
+            contentsOf: example.appendingPathComponent("Package.swift"), encoding: .utf8)
+        let package = try snippet(".package(")
+        let product = try snippet(".product(")
+        // The guide places the dependency next to the consumer. Tags lives inside it.
+        let sibling = "../appkit-testing-library"
+        #expect(package.contains(sibling))
+        #expect(manifest.contains(package.replacingOccurrences(of: sibling, with: "../..")))
+        #expect(manifest.contains(product))
+
+        for (file, marker, prefix) in [
+            ("CheckboxTests", "func togglingPin", ""),
+            ("TagEditorTests", "func addingATag", ""),
+            ("ScopedEditTests", "let row = try host.byRole", "    "),
+        ] {
+            let block = try snippet(marker)
+            let indented = block.components(separatedBy: "\n").map { $0.isEmpty ? "" : prefix + $0 }
+            let path = example.appendingPathComponent("Tests/TagsTests/\(file).swift")
+            let test = try String(contentsOf: path, encoding: .utf8)
+            #expect(test.contains(indented.joined(separator: "\n")))
+        }
+    }
+
     @Test func guideRunsThePublishedTableSnippet() throws {
-        let source = URL(fileURLWithPath: #filePath)
-        let readme = source.deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("README.md")
-        let markdown = try String(contentsOf: readme, encoding: .utf8)
-        let block = try #require(
-            markdown.components(separatedBy: "```swift\n")
-                .dropFirst().compactMap { $0.components(separatedBy: "\n```").first }
-                .first { $0.contains("spaces.waitForTable") })
+        let block = try snippet("spaces.waitForTable")
         let indented = block.components(separatedBy: "\n").map { $0.isEmpty ? "" : "        " + $0 }
         let test = try String(contentsOf: source, encoding: .utf8)
         #expect(test.contains(indented.joined(separator: "\n")))

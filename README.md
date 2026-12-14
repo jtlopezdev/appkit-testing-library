@@ -125,7 +125,7 @@ For a [field with a linked caption](Tests/AppKitTestingTests/NameTests.swift), k
 | `queryAllByRole` or `locator.all()` | Empty array | Array | Array |
 | `findByRole` or `locator.wait()` | Waits to deadline | Element | Throws immediately |
 
-For repeated groups, start with a direct child. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
+For repeated groups, start with a direct child. [This test](Examples/Tags/Tests/TagsTests/ScopedEditTests.swift) checks that only Ada's row receives Edit in either row order. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
 
 <!--
 SPDX-SnippetBegin
