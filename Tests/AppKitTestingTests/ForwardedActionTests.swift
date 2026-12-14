@@ -1,0 +1,310 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct ForwardedActionTests {
+    enum Input: CaseIterable { case press, shortcut, adjust, submit, focus }
+    enum Link: CaseIterable { case click, cell, press, twoButtons }
+    enum Change: CaseIterable { case swap, disable, detach, cell }
+
+    @Test func aCustomActionCanHaveTheSameNameAsANativeClick() throws {
+        let form = Form()
+        let start = NSButton(checkboxWithTitle: "Start", target: form, action: #selector(Form.performClick))
+        form.install([start])
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        try host.getByRole(.checkBox, name: "Start").press()
+        #expect(form.received == ["Start"])
+        #expect(start.state == .on)
+        try host.checkIsolation()
+    }
+
+    @Test func aDisabledLocalDestinationKeepsItsNativeNoOp() throws {
+        let form = Form()
+        let relay = NSButton(checkboxWithTitle: "Finish", target: form, action: #selector(Form.receive))
+        relay.isEnabled = false
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+        form.install([start, relay])
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        try host.getByRole(.checkBox, name: "Start").press()
+        #expect(start.state == .on && relay.state == .off)
+        #expect(form.received.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func searchCancellationFollowsTheCancelCellsNativeReceiver(remote: Bool) throws {
+        let local = Form()
+        let destination = Form()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(destination)
+        defer {
+            host.close()
+            other.close()
+        }
+        let search = NSSearchField()
+        search.sendsWholeSearchString = true
+        search.setAccessibilityLabel("Find")
+        let relay = NSButton(
+            checkboxWithTitle: "Finish", target: remote ? destination : local, action: #selector(Form.receive)
+        )
+        local.install([search, relay])
+        let field = try host.getByRole(.textField, name: "Find")
+        try field.focus()
+        try host.typeText("sample")
+        let cancel = try #require((search.cell as? NSSearchFieldCell)?.cancelButtonCell)
+        cancel.target = relay
+        cancel.action = #selector(NSControl.performClick(_:))
+        if remote {
+            expectFailure(.isolation) { try host.pressKey(.escape) }
+            #expect(local.received.isEmpty && relay.state == .off)
+        } else {
+            try host.pressKey(.escape)
+            #expect(local.received == ["Finish"] && relay.state == .on)
+        }
+        #expect(destination.received.isEmpty)
+        #expect(search.currentEditor()?.string == "sample")
+        #expect(try field.hasFocus())
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test(arguments: Change.allCases)
+    func anIntermediateControlCannotChangeDuringValidation(_ change: Change) throws {
+        let local = Form()
+        let remote = Form()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        let relay = CountingReceiver(
+            checkboxWithTitle: "Relay", target: local, action: #selector(Form.receive))
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+        local.install([start, relay])
+        let button = try host.getByRole(.checkBox, name: "Start")
+        let original = try #require(relay.cell)
+        relay.onCheck = {
+            switch change {
+            case .swap: relay.target = remote
+            case .disable: relay.isEnabled = false
+            case .detach: relay.removeFromSuperview()
+            case .cell: relay.cell = original.copy() as? NSCell
+            }
+        }
+        expectFailure(.stale) { try button.press() }
+        #expect(relay.onCheck == nil)
+        #expect(start.state == .off && relay.clicks == 0)
+        #expect(local.received.isEmpty && remote.received.isEmpty)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test func forwardingCyclesAndImplicitActionsStopBeforeTheFirstClick() throws {
+        for cycle in [false, true] {
+            let local = Form()
+            let host = try AppKitHost(local)
+            defer { host.close() }
+            let relay = CountingReceiver()
+            let start = NSButton(
+                checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+            local.install([start, relay])
+            relay.action = cycle ? #selector(NSControl.performClick(_:)) : #selector(Form.receive)
+            if cycle { relay.target = start }
+            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            #expect(start.state == .off && relay.clicks == 0)
+            #expect(local.received.isEmpty)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test func anInertReceiverCannotAuthorizeAnUnsupportedNextLink() throws {
+        // No action reaches the last control, even if preflight is broken.
+        for control: NSControl in [NSStepper(), NSSegmentedControl(), NSPopUpButton()] {
+            let panel = Form()
+            let relay = CountingReceiver()
+            let start = NSButton(
+                checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+            panel.install([start, relay, control])
+            relay.target = control
+            relay.action = #selector(NSControl.performClick(_:))
+            let host = try AppKitHost(panel)
+            defer { host.close() }
+            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            #expect(relay.clicks == 0 && start.state == .off)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test(arguments: Input.allCases, Link.allCases)
+    func anExplicitLocalReceiverCanStillForwardIntoAnotherWindow(_ input: Input, link: Link) throws {
+        for crossWindow in [true, false] {
+            let panel = Form()
+            let remote = Form()
+            let host = try AppKitHost(panel)
+            let other = try AppKitHost(remote)
+            defer {
+                host.close()
+                other.close()
+            }
+            let source = NSButton(checkboxWithTitle: "Start", target: nil, action: nil)
+            source.keyEquivalent = "s"
+            source.keyEquivalentModifierMask = .command
+            let via = NSButton(checkboxWithTitle: "Relay", target: nil, action: nil)
+            let finish = NSButton(
+                checkboxWithTitle: "Finish", target: crossWindow ? remote : panel,
+                action: #selector(Form.receive))
+            let title = NSTextField()
+            let notes = NSTextField()
+            title.setAccessibilityLabel("Title")
+            notes.setAccessibilityLabel("Notes")
+            let slider = NSSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
+            panel.install([source, via, finish, title, notes, slider])
+            let start = try host.getByRole(.checkBox, name: "Start")
+            let volume = try host.getByRole(.slider)
+            let field = try host.getByRole(.textField, name: "Title")
+            let next = try host.getByRole(.textField, name: "Notes")
+            let control: NSControl
+            switch input {
+            case .adjust: control = slider
+            case .focus, .submit:
+                title.cell?.sendsActionOnEndEditing = true
+                try field.focus()
+                try host.typeText("draft")
+                control = title
+            default: control = source
+            }
+            switch link {
+            case .click, .press: control.target = finish
+            case .cell:
+                let cell = try #require(finish.cell)
+                control.target = cell
+            case .twoButtons:
+                via.target = finish
+                via.action = #selector(NSControl.performClick(_:))
+                control.target = via
+            }
+            control.action =
+                link == .press
+                ? #selector(NSAccessibilityProtocol.accessibilityPerformPress)
+                : #selector(NSControl.performClick(_:))
+
+            func perform() throws {
+                switch input {
+                case .press: try start.press(requiringCenterHit: true)
+                case .shortcut: #expect(try start.performKeyEquivalent(command: "s"))
+                case .adjust: try volume.adjust(.increment)
+                case .submit: try host.pressKey(.return)
+                case .focus: try next.focus()
+                }
+            }
+            if crossWindow {
+                expectFailure(.isolation) { try perform() }
+                #expect(panel.received.isEmpty && remote.received.isEmpty)
+                #expect(source.state == .off && via.state == .off && finish.state == .off)
+                #expect(slider.doubleValue == 5)
+                if control === title {
+                    #expect(try field.hasFocus())
+                    #expect(title.currentEditor()?.string == "draft")
+                }
+            } else {
+                try perform()
+                #expect(panel.received == ["Finish"] && remote.received.isEmpty)
+                #expect(finish.state == .on)
+                #expect(via.state == (link == .twoButtons ? .on : .off))
+                #expect(source.state == (control === source ? .on : .off))
+                if control === slider { #expect(slider.doubleValue > 5) }
+                if input == .focus { #expect(try next.hasFocus()) }
+            }
+            try host.checkIsolation()
+            try other.checkIsolation()
+        }
+    }
+
+    @Test(arguments: Adjustment.allCases, [true, false])
+    func aButtonCanForwardAnAXAdjustmentToASliderOrItsCell(
+        _ direction: Adjustment, useCell: Bool
+    ) throws {
+        for crossWindow in [true, false] {
+            let local = Form()
+            let remote = Form()
+            let host = try AppKitHost(local)
+            let other = try AppKitHost(remote)
+            defer {
+                host.close()
+                other.close()
+            }
+            let slider = NSSlider(
+                value: 5, minValue: 0, maxValue: 10, target: crossWindow ? remote : local,
+                action: #selector(Form.receive))
+            let button = NSButton(checkboxWithTitle: "Slide", target: nil, action: nil)
+            local.install([slider, button])
+            if useCell {
+                let cell = try #require(slider.cell)
+                button.target = cell
+            } else {
+                button.target = slider
+            }
+            button.action =
+                direction == .increment
+                ? #selector(NSAccessibilityProtocol.accessibilityPerformIncrement)
+                : #selector(NSAccessibilityProtocol.accessibilityPerformDecrement)
+            let slide = try host.getByRole(.checkBox, name: "Slide")
+            if crossWindow {
+                expectFailure(.isolation) { try slide.press() }
+                #expect(slider.doubleValue == 5 && button.state == .off)
+                #expect(local.received.isEmpty && remote.received.isEmpty)
+            } else {
+                try slide.press()
+                #expect(button.state == .on)
+                #expect(direction == .increment ? slider.doubleValue > 5 : slider.doubleValue < 5)
+                #expect(local.received == ["Slider"] && remote.received.isEmpty)
+            }
+            try host.checkIsolation()
+            try other.checkIsolation()
+        }
+    }
+}
+
+// Never forward a cycle, implicit action or unsafe native activation. A bug
+// can at most deliver one inert click into this counter.
+private final class CountingReceiver: NSButton {
+    var clicks = 0
+    var onCheck: (() -> Void)?
+
+    override func performClick(_ sender: Any?) { clicks += 1 }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if selector == #selector(NSControl.performClick(_:)) {
+            MainActor.assumeIsolated {
+                let change = onCheck
+                onCheck = nil
+                change?()
+            }
+        }
+        return super.responds(to: selector)
+    }
+}
+
+private final class Form: NSView {
+    var received: [String] = []
+
+    @objc func performClick(_ sender: NSControl) { receive(sender) }
+
+    func install(_ controls: [NSControl]) {
+        for (i, control) in controls.enumerated() {
+            control.frame = NSRect(x: 20, y: 20 + i * 50, width: 160, height: 26)
+            if control is NSButton { control.sizeToFit() }
+            addSubview(control)
+        }
+    }
+
+    @objc func receive(_ sender: NSControl) {
+        received.append((sender as? NSButton)?.title ?? (sender is NSSlider ? "Slider" : "Unexpected sender"))
+    }
+}

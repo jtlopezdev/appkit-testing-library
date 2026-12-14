@@ -1,0 +1,234 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct ControlCellTests {
+    enum Path: CaseIterable { case direct, button, cell, accessibility }
+    enum Operation: CaseIterable { case submit, focus, adjust }
+
+    @Test(arguments: Operation.allCases, [false, true])
+    func editorsAndSlidersCanSendThePrimaryCellAction(_ operation: Operation, hideAction: Bool) throws {
+        let local = Receiver()
+        let remote = Receiver()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        let field = IndirectField()
+        field.setAccessibilityLabel("Entry")
+        field.cell?.sendsActionOnEndEditing = true
+        let next = NSTextField()
+        next.setAccessibilityLabel("Next")
+        let slider = IndirectSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
+        for (i, control) in [field, next, slider].enumerated() {
+            control.frame = NSRect(x: 20, y: 20 + i * 50, width: 180, height: 26)
+            local.addSubview(control)
+        }
+        let entry = try host.getByRole(.textField, name: "Entry")
+        if operation != .adjust {
+            try entry.focus()
+            try host.typeText("draft")
+        }
+        let control: NSControl = operation == .adjust ? slider : field
+        control.target = remote
+        control.action = #selector(Receiver.receive)
+        field.reportedTarget = hideAction ? nil : local
+        field.hideAction = hideAction
+        slider.reportedTarget = field.reportedTarget
+        slider.hideAction = hideAction
+        try #require(control.cell?.target === remote && control.cell?.action == #selector(Receiver.receive))
+        expectFailure(.isolation) {
+            switch operation {
+            case .submit: try host.pressKey(.return)
+            case .focus: try host.getByRole(.textField, name: "Next").focus()
+            case .adjust: try host.getByRole(.slider).adjust(.increment)
+            }
+        }
+        #expect(local.calls == 0 && remote.calls == 0)
+        #expect(slider.doubleValue == 5)
+        if operation != .adjust {
+            #expect(try entry.hasFocus())
+            #expect(field.currentEditor()?.string == "draft")
+        }
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test func closingAnEditorAlsoSuspendsACellActionHiddenByItsControl() throws {
+        let remote = Receiver()
+        let other = try AppKitHost(remote)
+        defer { other.close() }
+        let field = IndirectField()
+        field.cell?.sendsActionOnEndEditing = true
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        try host.getByRole(.textField).focus()
+        try host.typeText("pending")
+        field.target = remote
+        field.action = #selector(Receiver.receive)
+        field.hideAction = true
+        try #require(field.action == nil && field.cell?.action == #selector(Receiver.receive))
+        try host.checkIsolation()
+        host.close()
+        #expect(remote.calls == 0)
+        #expect(field.cell?.target === remote && field.cell?.action == #selector(Receiver.receive))
+        #expect(field.window == nil)
+        try other.checkIsolation()
+    }
+
+    @Test(arguments: Path.allCases, [false, true])
+    func aControlCanReportALocalTargetWhileItsCellDispatchesElsewhere(
+        _ path: Path, shortcut: Bool
+    ) throws {
+        let local = Receiver()
+        let remote = Receiver()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        let finish = IndirectButton(
+            checkboxWithTitle: "Finish", target: remote, action: #selector(Receiver.receive))
+        finish.reportedTarget = local
+        finish.keyEquivalent = "f"
+        finish.keyEquivalentModifierMask = .command
+        let cell = try #require(finish.cell)
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: finish, action: #selector(NSControl.performClick(_:)))
+        if path == .cell { start.target = cell }
+        if path == .accessibility {
+            start.action = #selector(NSAccessibilityProtocol.accessibilityPerformPress)
+        }
+        start.keyEquivalent = "s"
+        start.keyEquivalentModifierMask = .command
+        local.addSubview(start)
+        local.addSubview(finish)
+        try #require(finish.target === local && cell.target === remote)
+        let button = try host.getByRole(.checkBox, name: path == .direct ? "Finish" : "Start")
+        expectFailure(.isolation) {
+            if shortcut {
+                _ = try button.performKeyEquivalent(command: path == .direct ? "f" : "s")
+            } else {
+                try button.press()
+            }
+        }
+        #expect(start.state == .off && finish.state == .off)
+        #expect(local.calls == 0 && remote.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test(arguments: [true, false])
+    func disagreeingLocalActionsAreAmbiguousEvenIfOneIsNil(_ hidden: Bool) throws {
+        let local = Receiver()
+        let button = IndirectButton(
+            checkboxWithTitle: "Send", target: local, action: #selector(Receiver.receive))
+        let alternate = Receiver()
+        if hidden { button.hideAction = true } else { button.reportedTarget = alternate }
+        local.addSubview(button)
+        let host = try AppKitHost(local)
+        defer { host.close() }
+        let send = try host.getByRole(.checkBox)
+        try #require(button.action != button.cell?.action || button.target !== button.cell?.target)
+        expectFailure(.unsupported) { try send.press() }
+        #expect(local.calls == 0 && alternate.calls == 0)
+        #expect(button.state == .off)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func aCellCannotChangeAfterAConsistentTargetCheck(forwarded: Bool) throws {
+        let local = Receiver()
+        let remote = Receiver()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        let finish = IndirectButton(
+            checkboxWithTitle: "Finish", target: local, action: #selector(Receiver.receive))
+        finish.reportedTarget = local
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: finish, action: #selector(NSControl.performClick(_:)))
+        local.addSubview(start)
+        local.addSubview(finish)
+        let check = try host.getByRole(.checkBox, name: forwarded ? "Start" : "Finish")
+        let cell = try #require(finish.cell)
+        local.onCheck = { cell.target = remote }
+        expectFailure(.stale) { try check.press() }
+        #expect(finish.target === local && cell.target === remote)
+        #expect(start.state == .off && finish.state == .off)
+        #expect(local.calls == 0 && remote.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+}
+
+private final class IndirectField: NSTextField {
+    weak var reportedTarget: Receiver?
+    var hideAction = false
+    override func abortEditing() -> Bool { false }
+
+    override var target: AnyObject? {
+        get { reportedTarget ?? super.target }
+        set { super.target = newValue }
+    }
+
+    override var action: Selector? {
+        get { hideAction ? nil : super.action }
+        set { super.action = newValue }
+    }
+}
+
+private final class IndirectSlider: NSSlider {
+    weak var reportedTarget: Receiver?
+    var hideAction = false
+
+    override var target: AnyObject? {
+        get { reportedTarget ?? super.target }
+        set { super.target = newValue }
+    }
+
+    override var action: Selector? {
+        get { hideAction ? nil : super.action }
+        set { super.action = newValue }
+    }
+}
+
+private final class IndirectButton: NSButton {
+    weak var reportedTarget: Receiver?
+    var hideAction = false
+
+    override var target: AnyObject? {
+        get { reportedTarget ?? super.target }
+        set { super.target = newValue }
+    }
+
+    override var action: Selector? {
+        get { hideAction ? nil : super.action }
+        set { super.action = newValue }
+    }
+}
+
+private final class Receiver: NSView {
+    var calls = 0
+    var onCheck: (() -> Void)?
+
+    @objc func receive(_ sender: NSControl) { calls += 1 }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if selector == #selector(Receiver.receive) {
+            MainActor.assumeIsolated {
+                let change = onCheck
+                onCheck = nil
+                change?()
+            }
+        }
+        return super.responds(to: selector)
+    }
+}

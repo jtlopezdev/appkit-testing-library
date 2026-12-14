@@ -1,0 +1,238 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import AppKit
+
+@MainActor
+extension AppKitHost.Mount {
+    var focusedField: NSTextField? {
+        let responder = window.firstResponder
+        if let editor = responder as? NSTextView, editor.isFieldEditor {
+            return editor.delegate as? NSTextField
+        }
+        return responder as? NSTextField
+    }
+
+    // Inherited keyDown and keyUp can forward to the next responder. Inspect
+    // the chain to the hosted window without walking on into NSApp. A later
+    // target's responds(to:) can change an earlier link or action.
+    func requireLocalKeyRoute(
+        from first: NSView, client: NSControl?, route: KeyRoute, rechecking validate: () throws -> Void
+    ) throws {
+        var links: [(NSResponder, NSResponder?)] = []
+        var actions: [ControlAction] = []
+        var seen = Set<ObjectIdentifier>()
+        if let client { actions.append(try ControlAction(client, in: window, route: route)) }
+        var responder: NSResponder = first
+        while responder !== window {
+            guard seen.insert(ObjectIdentifier(responder)).inserted else {
+                throw AppKitTestError(.unsupported, "Keyboard input requires an acyclic responder chain.")
+            }
+            try requireLocalDestination(responder, in: window)
+            if responder !== first, responder !== client, let view = responder as? NSView {
+                try route.requireSafeReceiver(view)
+            }
+            if let control = responder as? NSControl, control !== client {
+                actions.append(try ControlAction(control, in: window, route: route))
+            }
+            let next = responder.nextResponder
+            links.append((responder, next))
+            guard let next else { break }
+            responder = next
+        }
+        try validate()
+        for (receiver, next) in links {
+            if receiver !== first, receiver !== client, let view = receiver as? NSView {
+                try route.requireSafeReceiver(view)
+            }
+            guard receiver.nextResponder === next else {
+                throw AppKitTestError(.stale, "The keyboard responder chain changed during validation.")
+            }
+            try requireLocalDestination(receiver, in: window)
+        }
+        for action in actions { try action.confirm(in: window) }
+    }
+
+    func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
+        let action = try ControlAction(control, in: window)
+        try validate()
+        try action.confirm(in: window)
+    }
+}
+
+@MainActor
+private struct ControlAction {
+    @MainActor
+    private struct Binding {
+        let action: Selector?
+        let target: AnyObject?
+
+        func requireHandler() throws {
+            guard let action else { return }
+            // An implicit target can dispatch to the application's key window.
+            guard let target, target.responds(to: action) else {
+                throw AppKitTestError(
+                    .unsupported, "Control routing needs an explicit target that handles its action.")
+            }
+        }
+
+        func confirm(action current: Selector?, target receiver: AnyObject?, in window: NSWindow) throws {
+            guard current == action, action == nil || receiver === target else {
+                throw AppKitTestError(.stale, "The control's action changed during validation.")
+            }
+            if action != nil, let target { try requireLocalDestination(target, in: window) }
+        }
+
+        // These selectors cause a second native dispatch without any
+        // application callback. Inspect the route without performing it.
+        func forwardedControl(in window: NSWindow) throws -> NSControl? {
+            guard let action, let target else { return nil }
+            let click =
+                action == #selector(NSControl.performClick(_:))
+                || action == #selector(NSAccessibilityProtocol.accessibilityPerformPress)
+            let adjust =
+                action == #selector(NSAccessibilityProtocol.accessibilityPerformIncrement)
+                || action == #selector(NSAccessibilityProtocol.accessibilityPerformDecrement)
+            // A plain view may use performClick: as its own action name.
+            guard click || adjust, target is NSControl || target is NSCell || target is NSAccessibilityElement
+            else { return nil }
+            try requireLocalDestination(target, in: window)
+            let cell = target as? NSCell
+            guard let control = (target as? NSControl) ?? (cell?.controlView as? NSControl),
+                control.window === window, cell == nil || cell === control.cell,
+                !Node.hasReadOnlyOwner(control),
+                click ? control is NSButton || control is NSSwitch : control is NSSlider
+            else {
+                throw AppKitTestError(
+                    .unsupported, "Forward to a local button, switch, slider or its primary cell.")
+            }
+            return control
+        }
+    }
+
+    @MainActor
+    private struct Link {
+        let control: NSControl
+        let cell: NSCell?
+        let parent: NSView?
+        let enabled: Bool
+        let binding: Binding
+
+        init(_ control: NSControl, in window: NSWindow) throws {
+            guard control.window === window else {
+                throw AppKitTestError(.stale, "The control left the hosted window.")
+            }
+            self.control = control
+            cell = control.cell
+            parent = control.superview
+            enabled = control.isEnabled
+            binding = Binding(action: control.action, target: control.target)
+
+            // AppKit can dispatch through an action cell even if the
+            // control's overridden getters report a different binding.
+            if let cell = cell as? NSActionCell {
+                let action = cell.action
+                let target = cell.target
+                guard cell.controlView === control, action == binding.action,
+                    action == nil || target === binding.target
+                else {
+                    try requireLocalDestination(cell, in: window)
+                    if action != nil, let target { try requireLocalDestination(target, in: window) }
+                    throw AppKitTestError(
+                        .unsupported, "The control and its action cell must agree on routing.")
+                }
+            }
+        }
+
+        static func chain(from source: NSControl, via first: Binding, in window: NSWindow) throws -> [Self] {
+            var next = first
+            var seen = Set<ObjectIdentifier>()
+            var result: [Self] = []
+            while let control = try next.forwardedControl(in: window) {
+                guard control !== source, seen.insert(ObjectIdentifier(control)).inserted else {
+                    throw AppKitTestError(.unsupported, "Native control actions cannot form a cycle.")
+                }
+                let link = try Self(control, in: window)
+                result.append(link)
+                next = link.binding
+            }
+            return result
+        }
+
+        func confirm(in window: NSWindow, forwarded: Bool = false) throws {
+            guard control.window === window, control.superview === parent, control.cell === cell,
+                control.isEnabled == enabled, !forwarded || !Node.hasReadOnlyOwner(control)
+            else {
+                throw AppKitTestError(.stale, "A control changed during action validation.")
+            }
+            try binding.confirm(action: control.action, target: control.target, in: window)
+            if let cell = cell as? NSActionCell {
+                guard cell.controlView === control else {
+                    throw AppKitTestError(.stale, "The action cell changed owners during validation.")
+                }
+                try binding.confirm(action: cell.action, target: cell.target, in: window)
+            }
+        }
+    }
+
+    private let primary: Link
+    private let cancellation: (button: NSButtonCell?, binding: Binding)?
+    private let forwarded: [Link]
+
+    init(_ control: NSControl, in window: NSWindow, route: AppKitHost.Mount.KeyRoute? = nil) throws {
+        primary = try Link(control, in: window)
+        // Escape in a search field can fire the cancel cell's own action.
+        // Snapshot both bindings before either target can run responds(to:).
+        if route?.canCancelSearch == true, let search = control as? NSSearchField {
+            let button = (search.cell as? NSSearchFieldCell)?.cancelButtonCell
+            cancellation = (button, Binding(action: button?.action, target: button?.target))
+        } else {
+            cancellation = nil
+        }
+        // Snapshot all native links before any responds(to:) callback can
+        // retarget a later button or mutate an earlier one.
+        var links = try Link.chain(from: control, via: primary.binding, in: window)
+        if let cancellation {
+            links += try Link.chain(from: control, via: cancellation.binding, in: window)
+        }
+        forwarded = links
+        try primary.binding.requireHandler()
+        try cancellation?.binding.requireHandler()
+        for link in forwarded { try link.binding.requireHandler() }
+    }
+
+    // Selector checks and the final scope lookup can both run fixture code.
+    // A target can also keep its identity while moving to another window.
+    func confirm(in window: NSWindow) throws {
+        for link in forwarded.reversed() { try link.confirm(in: window, forwarded: true) }
+        if let (button, binding) = cancellation {
+            guard (primary.control.cell as? NSSearchFieldCell)?.cancelButtonCell === button else {
+                throw AppKitTestError(.stale, "The search cancel button changed during validation.")
+            }
+            if let button { try requireLocalDestination(button, in: window) }
+            try binding.confirm(action: button?.action, target: button?.target, in: window)
+        }
+        try primary.confirm(in: window)
+    }
+}
+
+@MainActor
+private func requireLocalDestination(_ target: AnyObject, in window: NSWindow) throws {
+    guard !(target is NSApplication) else {
+        throw AppKitTestError(.isolation, "The application is outside the hosted window's scope.")
+    }
+    // Reject targets tied to a different window without loading a controller
+    // just to inspect its owner. Ordinary model targets have no window.
+    let destination: NSWindow? =
+        switch target {
+        case let view as NSView: view.window
+        case let cell as NSCell: cell.controlView?.window
+        case let controller as NSViewController: controller.viewIfLoaded?.window
+        case let controller as NSWindowController where controller.isWindowLoaded: controller.window
+        case let window as NSWindow: window
+        default: nil
+        }
+    if let destination, destination !== window {
+        throw AppKitTestError(.isolation, "The input route reaches a different window.")
+    }
+}

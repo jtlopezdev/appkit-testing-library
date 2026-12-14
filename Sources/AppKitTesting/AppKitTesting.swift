@@ -97,7 +97,7 @@ public final class AppKitHost {
     /// Detaches the fixture and closes owned windows. Repeated calls have no effect.
     /// Asks an active text field in an owned window to abort editing before
     /// teardown. Commit explicitly and verify the effect before closing.
-    /// The field's action is suspended during cancellation and detachment.
+    /// The field and its cell's actions are suspended during cancellation and detachment.
     /// Continuous binding updates and earlier callbacks are not undone.
     /// Borrowed windows keep their editors.
     public func close() {
@@ -110,10 +110,14 @@ public final class AppKitHost {
         let field = mount.activeTextField
         let cell = field?.cell
         let action = field?.action
+        let cellAction = cell?.action
         if action != nil { field?.action = nil }
+        // A subclass can hide the cell's action or keep a separate one.
+        if cell?.action != nil { cell?.action = nil }
         defer {
-            if let action, let field, field.cell === cell, field.action == nil {
-                field.action = action
+            if let field, field.cell === cell, field.action == nil, cell?.action == nil {
+                if let action { field.action = action }
+                if cell?.action != cellAction { cell?.action = cellAction }
             }
         }
         _ = field?.abortEditing()
