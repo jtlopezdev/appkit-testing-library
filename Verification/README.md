@@ -18,7 +18,7 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Space picker](../Tests/VerificationTests) | 36 | 7 | 288 |
 | [Notification settings](../Tests/VerificationTests) | 22 | 4 | 110 |
 | [Invoice archive](../Tests/VerificationTests) | 27 | 7 | 216 |
-| [Draft editor](../Tests/VerificationTests) | 38 | 8 | 342 |
+| [Draft editor](../Tests/VerificationTests) | 58 | 8 | 362 |
 | [Document transfer](../Tests/VerificationTests) | 51 | 8 | 459 |
 | [Schedule](../Tests/VerificationTests) | 28 | 5 | 168 |
 | [Order form](../Tests/VerificationTests) | 39 | 7 | 312 |

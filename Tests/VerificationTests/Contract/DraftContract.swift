@@ -68,6 +68,25 @@ func expectedDraft(_ fault: Fault) -> Run {
     run.record("save.before", "Unsaved")
     run.record("draft.saved", "Saved 1 " + (fault == .savedOldDraft ? original : final))
     run.record("draft.afterSave", final)
+    if fault == .draftHealthy {
+        // A separate first responder consumes each event without text editing,
+        // tab traversal or a command handler changing the keyboard destination.
+        let keys = [
+            ("tab", "48/0/9/9"), ("shiftTab", "48/2/25/25"), ("delete", "51/0/127/127"),
+            ("escape", "53/0/27/27"), ("return", "36/0/13/13"),
+            ("left", "123/128/63234/63234"), ("right", "124/128/63235/63235"),
+            ("up", "126/128/63232/63232"), ("down", "125/128/63233/63233"),
+            ("home", "115/128/63273/63273"), ("end", "119/128/63275/63275"),
+            ("forwardDelete", "117/128/63272/63272"), ("optionDelete", "51/8/127/127"),
+            ("optionForwardDelete", "117/136/63272/63272"), ("shiftReturn", "36/2/13/13"),
+            ("optionReturn", "36/8/13/13"), ("shiftHome", "115/130/63273/63273"),
+            ("shiftEnd", "119/130/63275/63275"), ("extend", "124/138/63235/63235"),
+            ("shiftDelete", "51/2/127/127"),
+        ]
+        for (index, key) in keys.enumerated() {
+            run.record("keys." + key.0, "\(index + 1) D\(key.1) U\(key.1)")
+        }
+    }
     return run
 }
 

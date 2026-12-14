@@ -58,6 +58,17 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
         save.setAccessibilityLabel("Save draft")
         save.frame = NSRect(x: 24, y: 272, width: 180, height: 36)
         root.addSubview(save)
+        if fault == .draftHealthy {
+            let receiver = KeyReceiver(frame: NSRect(x: 224, y: 272, width: 292, height: 36))
+            receiver.setAccessibilityElement(true)
+            receiver.setAccessibilityRole(.textArea)
+            receiver.setAccessibilityLabel("Key sample")
+            receiver.setAccessibilityEnabled(true)
+            receiver.trace.setAccessibilityIdentifier("keySample")
+            receiver.trace.frame = NSRect(x: 24, y: 444, width: 492, height: 24)
+            root.addSubview(receiver)
+            root.addSubview(receiver.trace)
+        }
         for (field, identifier, y) in [
             (shortcut, "shortcut", 238), (review, "review", 208), (route, "menuRoute", 178),
             (selection, "selection", 148), (edits, "edits", 120), (lastSaved, "saved", 92),
@@ -151,10 +162,40 @@ private final class DraftView: NSTextView {
         return super.performKeyEquivalent(with: event)
     }
 
-    private func signature(_ event: NSEvent) -> String {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue >> 16
-        let characters = event.characters?.utf16.map(String.init).joined(separator: "+") ?? "-"
-        let ignoring = event.charactersIgnoringModifiers?.utf16.map(String.init).joined(separator: "+") ?? "-"
-        return "\(event.keyCode)/\(flags)/\(characters)/\(ignoring)"
+}
+
+private final class KeyReceiver: NSView {
+    override var acceptsFirstResponder: Bool { true }
+    let trace = NSTextField(labelWithString: "Waiting for a key")
+    private var count = 0
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.textBackgroundColor.setFill()
+        bounds.fill()
+        NSAttributedString(
+            string: "Key sample", attributes: [.foregroundColor: NSColor.textColor]
+        ).draw(at: NSPoint(x: 12, y: 10))
     }
+
+    override func mouseDown(with event: NSEvent) {
+        _ = window?.makeFirstResponder(self)
+    }
+
+    override func mouseUp(with event: NSEvent) {}
+
+    override func keyDown(with event: NSEvent) {
+        count += 1
+        trace.stringValue = "\(count) D" + signature(event)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        trace.stringValue += " U" + signature(event)
+    }
+}
+
+private func signature(_ event: NSEvent) -> String {
+    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue >> 16
+    let characters = event.characters?.utf16.map(String.init).joined(separator: "+") ?? "-"
+    let ignoring = event.charactersIgnoringModifiers?.utf16.map(String.init).joined(separator: "+") ?? "-"
+    return "\(event.keyCode)/\(flags)/\(characters)/\(ignoring)"
 }

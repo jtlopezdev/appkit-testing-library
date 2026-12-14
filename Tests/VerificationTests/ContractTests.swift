@@ -116,6 +116,22 @@ struct ContractTests {
         }
     }
 
+    @Test func matchingButIncorrectKeyEventsFailEvenAfterASuccessfulSave() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .draftHealthy })
+        let checks = hidden[index].checks
+        let shiftTab = try #require(checks.firstIndex { $0.key == "keys.shiftTab" })
+        #expect(checks[shiftTab] == Check("keys.shiftTab", "2 D48/2/25/25 U48/2/25/25"))
+        for bad in ["2 D48/2/25/25", "2 D48/0/9/9 U48/0/9/9", "1 D48/2/25/25 U48/2/25/25"] {
+            var local = hidden
+            var external = visible
+            local[index].checks[shiftTab] = Check("keys.shiftTab", bad)
+            external[index].checks[shiftTab] = Check("keys.shiftTab", bad)
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        }
+    }
+
     @Test func visibleActivationAndQuietRefusalNeedSeparateEffects() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
@@ -383,7 +399,8 @@ extension ContractTests {
             ]
         #expect(transfers.first?.checks.map(\.key) == transferKeys)
         let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
-        #expect(drafts.flatMap(\.checks).count == 342)
+        #expect(drafts.flatMap(\.checks).count == 362)
+        #expect(drafts.dropFirst().allSatisfy { $0.checks.count == 38 })
         #expect(
             drafts.first?.checks.map(\.key) == [
                 "draft.ready", "draft.count", "save.count", "draft.initial",
@@ -395,6 +412,10 @@ extension ContractTests {
                 "word.edits",
                 "tag.text", "tag.selection", "tag.edits", "review.before", "review.shortcut",
                 "review.result", "review.text", "save.before", "draft.saved", "draft.afterSave",
+                "keys.tab", "keys.shiftTab", "keys.delete", "keys.escape", "keys.return", "keys.left",
+                "keys.right", "keys.up", "keys.down", "keys.home", "keys.end", "keys.forwardDelete",
+                "keys.optionDelete", "keys.optionForwardDelete", "keys.shiftReturn", "keys.optionReturn",
+                "keys.shiftHome", "keys.shiftEnd", "keys.extend", "keys.shiftDelete",
             ])
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
         #expect(archive.flatMap(\.checks).count == 216)

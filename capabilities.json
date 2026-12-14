@@ -152,10 +152,10 @@
     "swift": "6.4.2",
     "scenarios": 87,
     "injectedFaults": 76,
-    "observationsPerDriver": 2960,
+    "observationsPerDriver": 2980,
     "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
-  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Home and End keys", "Virtual controls", "Resizing", "Modified drags"],
+  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Default Home and End editing behavior", "Virtual controls", "Resizing", "Modified drags"],
   "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }

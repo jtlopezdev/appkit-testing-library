@@ -80,6 +80,25 @@ extension HiddenDriver {
         run.record("draft.saved", try status("saved"))
         run.record("draft.afterSave", try editor.get().value)
         run.mouseDowns = try status("pointer")
+        if fault == .draftHealthy {
+            host.arrowKeyFlags = .functionOnly
+            try host.getByRole(.textArea, name: "Key sample").requestFirstResponder()
+            let samples: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
+                ("tab", .tab, []), ("shiftTab", .shiftTab, []), ("delete", .delete, []),
+                ("escape", .escape, []), ("return", .return, []), ("left", .leftArrow, []),
+                ("right", .rightArrow, []), ("up", .upArrow, []), ("down", .downArrow, []),
+                ("home", .home, []), ("end", .end, []), ("forwardDelete", .forwardDelete, []),
+                ("optionDelete", .delete, .option), ("optionForwardDelete", .forwardDelete, .option),
+                ("shiftReturn", .return, .shift), ("optionReturn", .return, .option),
+                ("shiftHome", .home, .shift), ("shiftEnd", .end, .shift),
+                ("extend", .rightArrow, [.shift, .option]), ("shiftDelete", .delete, .shift),
+            ]
+            for (id, key, flags) in samples {
+                try host.pressKey(key, modifiers: flags)
+                run.record("keys." + id, try status("keySample"))
+                try monitor.check()
+            }
+        }
         try host.checkIsolation()
         try monitor.check()
         return run

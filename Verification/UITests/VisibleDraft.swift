@@ -64,6 +64,26 @@ extension VisibleDriver {
         run.record("draft.saved", status("saved"))
         run.record("draft.afterSave", editor.value as? String)
         run.mouseDowns = status("pointer")
+        if fault == .draftHealthy {
+            let samples: [(String, XCUIKeyboardKey, XCUIElement.KeyModifierFlags)] = [
+                ("tab", .tab, []), ("shiftTab", .tab, .shift), ("delete", .delete, []),
+                ("escape", .escape, []), ("return", .return, []), ("left", .leftArrow, []),
+                ("right", .rightArrow, []), ("up", .upArrow, []), ("down", .downArrow, []),
+                ("home", .home, []), ("end", .end, []), ("forwardDelete", .forwardDelete, []),
+                ("optionDelete", .delete, .option), ("optionForwardDelete", .forwardDelete, .option),
+                ("shiftReturn", .return, .shift), ("optionReturn", .return, .option),
+                ("shiftHome", .home, .shift), ("shiftEnd", .end, .shift),
+                ("extend", .rightArrow, [.shift, .option]), ("shiftDelete", .delete, .shift),
+            ]
+            let sample = window.textViews.matching(NSPredicate(format: "label == %@", "Key sample")).element
+            XCTAssertTrue(sample.isHittable, window.debugDescription)
+            sample.click()
+            for (id, key, flags) in samples {
+                XCTAssertEqual(app.state, .runningForeground)
+                app.typeKey(key, modifierFlags: flags)
+                run.record("keys." + id, status("keySample"))
+            }
+        }
         XCTAssertEqual(app.state, .runningForeground)
         return run
     }
