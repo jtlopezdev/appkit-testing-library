@@ -18,14 +18,14 @@ struct UISummary: Decodable {
 
 /// Per workflow, the healthy trace plus each ordered prefix and its differences
 /// reconstructs every paired observation. The pointer-only gap is reported separately.
-struct Proof: Encodable {
-    struct Baseline: Encodable {
+struct Proof: Codable, Equatable {
+    struct Baseline: Codable, Equatable {
         let workflow: Workflow
         let checks: [Check]
     }
 
-    struct PointerOnlyFault: Encodable {
-        let control = "Clear selection"
+    struct PointerOnlyFault: Codable, Equatable {
+        let control: String
         let afterAccessibilityPress: String
         let afterMouseClick: String
         let openedRecordAfterProbe: String
@@ -33,7 +33,7 @@ struct Proof: Encodable {
         let visibleMouseDownsAfterProbe: String
     }
 
-    struct Scenario: Encodable {
+    struct Scenario: Codable, Equatable {
         let workflow: Workflow
         let fault: Fault
         let compared: Int
@@ -56,7 +56,8 @@ struct Proof: Encodable {
             let visibleCount = visibleProbe?.boundaryMouseDowns
         else { throw Discrepancy("Missing the negative control.") }
         pointerOnlyFault = PointerOnlyFault(
-            afterAccessibilityPress: local, afterMouseClick: external, openedRecordAfterProbe: outcome,
+            control: "Clear selection", afterAccessibilityPress: local, afterMouseClick: external,
+            openedRecordAfterProbe: outcome,
             hiddenMouseDownsAfterProbe: hiddenCount, visibleMouseDownsAfterProbe: visibleCount)
         observationsPerDriver = hidden.reduce(0) { $0 + $1.checks.count }
         baselines = hidden.compactMap { run in

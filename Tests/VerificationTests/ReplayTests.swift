@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+
+struct ReplayTests {
+    @Test func reconstructsBothWorkflowsAndRejectsADifferentHiddenResult() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let proof = try Proof(hidden: hidden, visible: visible)
+        let data = try JSONEncoder().encode(proof)
+        let saved = try JSONDecoder().decode(Proof.self, from: data)
+        #expect(try saved.visibleRuns() == visible)
+        try saved.replay(hidden: hidden)
+        var changed = hidden
+        changed[0].checks[0] = Check("ready", "Not ready")
+        #expect(throws: Discrepancy.self) { try saved.replay(hidden: changed) }
+        #expect(throws: Discrepancy.self) { try saved.replay(hidden: visible) }
+    }
+
+    @Test func invalidPrefixesAndExtraneousDeltasDoNotPassReplay() throws {
+        let hidden = simulated(.hidden)
+        let proof = try Proof(hidden: hidden, visible: simulated(.visible))
+        let bytes = try JSONEncoder().encode(proof)
+        let document = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let original = try #require(document["scenarios"] as? [[String: Any]])
+        let mutations: [(String, Any)] = [
+            ("compared", -1), ("compared", 1000), ("compared", 0),
+            ("workflow", "picker"), ("visibleMouseDowns", "0"), ("hiddenMouseDowns", "1"),
+            ("differences", [["key": "extra", "value": "wrong"]]),
+            ("differences", [["key": "ready", "value": "Ready"]]),
+        ]
+        for (key, value) in mutations {
+            var body = document
+            var scenarios = original
+            scenarios[0][key] = value
+            body["scenarios"] = scenarios
+            let altered = try JSONSerialization.data(withJSONObject: body)
+            let saved = try JSONDecoder().decode(Proof.self, from: altered)
+            #expect(throws: Discrepancy.self) { try saved.replay(hidden: hidden) }
+        }
+    }
+
+    @Test func incompleteProvenanceCannotBecomeAReference() throws {
+        let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
+        func report(schema: Int, revision: String, clean: Bool) -> Report {
+            Report(
+                schema: schema, date: Date(timeIntervalSince1970: 0), revision: revision,
+                cleanCheckout: clean,
+                operatingSystem: "macOS", architecture: "arm64", xcode: "Xcode", swift: "Swift", proof: proof)
+        }
+        let revision = String(repeating: "a", count: 40)
+        let valid = report(schema: 2, revision: revision, clean: true)
+        try valid.requireProvenance()
+        for invalid in [
+            report(schema: 1, revision: revision, clean: true),
+            report(schema: 2, revision: "unversioned", clean: true),
+            report(schema: 2, revision: revision, clean: false),
+        ] {
+            #expect(throws: Discrepancy.self) { try invalid.requireProvenance() }
+        }
+    }
+}

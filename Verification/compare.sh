@@ -35,3 +35,4 @@ fi
 "$out/compare" "$out" "$revision" "$state" \
     "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))" "$(uname -m)" \
     "$(xcodebuild -version)" "$(xcrun swift --version | head -n 1)"
+./Verification/visible-inputs.sh "$out/report.json" > "$out/report.sha256"

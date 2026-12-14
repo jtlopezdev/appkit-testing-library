@@ -2,7 +2,7 @@ SWIFT_TEST = swift test -Xswiftc -warnings-as-errors
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test release examples lint check compare
+.PHONY: help capabilities test release examples lint check replay compare
 
 help:
 	@echo "make test          Run the quiet SwiftPM suite"
@@ -11,6 +11,7 @@ help:
 	@echo "make lint          Check Swift formatting and lint"
 	@echo "make check         Run all quiet checks above"
 	@echo "make capabilities  Print machine-readable commands and limits"
+	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"
 
 capabilities:
@@ -28,7 +29,10 @@ examples:
 lint:
 	swift format lint --strict --recursive $(SWIFT_FILES)
 
-check: lint test examples release
+check: lint test examples release replay
+
+replay:
+	./Verification/replay.sh
 
 compare:
 	./Verification/compare.sh

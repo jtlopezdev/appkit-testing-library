@@ -1,18 +1,5 @@
 import Foundation
 
-/// Never include device identifiers, developer paths, screenshots or XCTest logs.
-private struct Report: Encodable {
-    let schema = 2
-    let date = Date()
-    let revision: String
-    let cleanCheckout: Bool
-    let operatingSystem: String
-    let architecture: String
-    let xcode: String
-    let swift: String
-    let proof: Proof
-}
-
 @main
 enum Compare {
     static func main() {
@@ -42,7 +29,7 @@ enum Compare {
         let visible: [Run] = try read("attachments/" + attachment)
         let proof = try Proof(hidden: hidden, visible: visible)
         let report = Report(
-            revision: args[2], cleanCheckout: args[3] == "clean",
+            schema: 2, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof
         )
         let encoder = JSONEncoder()

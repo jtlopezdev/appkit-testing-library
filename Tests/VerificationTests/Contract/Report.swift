@@ -1,0 +1,58 @@
+import Foundation
+
+/// Keep paths, device identifiers, screenshots and raw logs out of the report.
+struct Report: Codable {
+    let schema: Int
+    let date: Date
+    let revision: String
+    let cleanCheckout: Bool
+    let operatingSystem: String
+    let architecture: String
+    let xcode: String
+    let swift: String
+    let proof: Proof
+
+    func requireProvenance() throws {
+        guard schema == 2, cleanCheckout, revision.utf8.count == 40,
+            revision.allSatisfy({ $0.isASCII && $0.isHexDigit }),
+            [operatingSystem, architecture, xcode, swift].allSatisfy({ !$0.isEmpty })
+        else {
+            throw Discrepancy("Replay requires a version 2 report from a clean, recorded revision.")
+        }
+    }
+}
+
+extension Proof {
+    /// Reconstruct the external observations from each workflow's recorded
+    /// baseline and ordered changes. Never fill missing steps from the contract.
+    func visibleRuns() throws -> [Run] {
+        try scenarios.map { scenario in
+            guard let baseline = baselines.first(where: { $0.workflow == scenario.workflow }),
+                scenario.compared > 0,
+                scenario.compared <= baseline.checks.count
+            else {
+                throw Discrepancy("Invalid recorded prefix for \(scenario.fault.rawValue).")
+            }
+            var run = Run(fault: scenario.fault)
+            run.checks = baseline.checks.prefix(scenario.compared).map { step in
+                scenario.differences.first { $0.key == step.key } ?? step
+            }
+            run.mouseDowns = scenario.visibleMouseDowns
+            if scenario.fault == .pickerHealthy {
+                run.boundarySelection = pointerOnlyFault.afterMouseClick
+                run.boundaryMouseDowns = pointerOnlyFault.visibleMouseDownsAfterProbe
+                run.boundaryOutcome = pointerOnlyFault.openedRecordAfterProbe
+            }
+            return run
+        }
+    }
+
+    func replay(hidden: [Run]) throws {
+        // Rebuild and compare the complete proof, including route counters.
+        // Redundant, duplicated or unknown deltas must never disappear silently.
+        let rebuilt = try Proof(hidden: hidden, visible: visibleRuns())
+        guard rebuilt == self else {
+            throw Discrepancy("The recorded proof does not match its reconstructed observations.")
+        }
+    }
+}
