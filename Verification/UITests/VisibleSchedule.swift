@@ -19,8 +19,10 @@ extension VisibleDriver {
         for query in [daily, weekly, notify, apply, copies, audience] {
             XCTAssertEqual(query.count, 1, window.debugDescription)
         }
-        let mine = audience.element.radioButtons.matching(titled("Mine"))
-        let team = audience.element.radioButtons.matching(titled("Team"))
+        // AppKit exposes the segment captions as labels, unlike the native
+        // titles of the separate Daily and Weekly radio buttons.
+        let mine = audience.element.radioButtons.matching(labeled("Mine"))
+        let team = audience.element.radioButtons.matching(labeled("Team"))
         XCTAssertEqual(mine.count, 1, window.debugDescription)
         XCTAssertEqual(team.count, 1, window.debugDescription)
 
