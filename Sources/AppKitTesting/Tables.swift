@@ -48,8 +48,9 @@ public struct TableSnapshot: Equatable, Sendable {
 extension Element {
     /// Reads a view-based NSTableView without scrolling it or creating offscreen
     /// cells. Selection comes from accessibility, even if the native view disagrees.
-    /// A change to the native count, selection or viewport while reading rows
-    /// throws `.stale`. The caller can query again after the update finishes.
+    /// Reads mounted contents twice and compares AX rows and selection across
+    /// the read. Observed changes throw `.stale`. Stable AX/native disagreements
+    /// stay visible. This is a consistency check, not an atomic snapshot.
     public func tableSnapshot() throws -> TableSnapshot {
         let (_, node) = try live()
         guard let table = node.item as? NSTableView, role == .table || role == .outline else {
@@ -130,7 +131,8 @@ private struct TableViewport {
 
 extension TableSnapshot {
     @MainActor
-    fileprivate init(reading table: NSTableView, viewport: TableViewport) throws {
+    private static func accessibilityState(_ table: NSTableView) throws -> (rows: NSArray, selected: NSArray)
+    {
         // AppKit can vend row proxies that do not conform to NSAccessibilityRow
         // at runtime. Avoid bridging individual entries to that Swift type.
         guard table.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityRows)),
@@ -141,6 +143,12 @@ extension TableSnapshot {
         else {
             throw AppKitTestError(.unsupported, "The table does not expose AXRows and AXSelectedRows.")
         }
+        return (rows, selected)
+    }
+
+    @MainActor
+    fileprivate init(reading table: NSTableView, viewport: TableViewport) throws {
+        let (rows, selected) = try Self.accessibilityState(table)
         // Equal row proxies in the two arrays can be distinct objects.
         // Index by public NSObject equality rather than pointer identity.
         var positions: [NSObject: Int] = [:]
@@ -150,28 +158,49 @@ extension TableSnapshot {
                 throw AppKitTestError(.rejected, "AXRows does not identify each row uniquely.")
             }
         }
-        var indexes = IndexSet()
-        for entry in selected {
-            guard let row = entry as? NSObject, let index = positions[row], !indexes.contains(index) else {
-                throw AppKitTestError(.rejected, "AXSelectedRows contains an unknown or repeated row.")
+        func selection(_ entries: NSArray) throws -> IndexSet {
+            var indexes = IndexSet()
+            for entry in entries {
+                guard let row = entry as? NSObject, let index = positions[row], !indexes.contains(index)
+                else {
+                    throw AppKitTestError(.rejected, "AXSelectedRows contains an unknown or repeated row.")
+                }
+                indexes.insert(index)
             }
-            indexes.insert(index)
+            return indexes
         }
         axRowCount = rows.count
-        axSelectedRowIndexes = indexes
+        axSelectedRowIndexes = try selection(selected)
         nativeRowCount = viewport.count
         nativeSelectedRowIndexes = viewport.selected
-        visibleRows = try viewport.indexes.compactMap { index in
-            guard let view = try viewport.view(at: index, in: table),
+        visibleRows = try viewport.mountedRows(in: table)
+
+        // A later cell can refresh the earlier ones in place. Read only the
+        // viewport again and reuse the AX index instead of rebuilding it.
+        let confirmed = try viewport.mountedRows(in: table)
+        let final = try Self.accessibilityState(table)
+        guard confirmed == visibleRows, rows.isEqual(final.rows),
+            try selection(final.selected) == axSelectedRowIndexes
+        else {
+            throw AppKitTestError(
+                .stale, "Table contents or accessibility selection changed during the read.")
+        }
+    }
+}
+
+extension TableViewport {
+    func mountedRows(in table: NSTableView) throws -> [TableSnapshot.Row] {
+        try indexes.compactMap { index in
+            guard let view = try self.view(at: index, in: table),
                 !view.isHiddenOrHasHiddenAncestor
             else { return nil }
             let contents = try Node.tree(view).nodes.map(\.snapshot)
-            guard try viewport.view(at: index, in: table) === view, !view.isHiddenOrHasHiddenAncestor else {
+            guard try self.view(at: index, in: table) === view, !view.isHiddenOrHasHiddenAncestor else {
                 throw AppKitTestError(.stale, "A mounted table row changed while it was being read.")
             }
-            try viewport.requireUnchanged(in: table)
-            return Row(
-                index: index, isFullyVisible: viewport.rect.contains(table.rect(ofRow: index)),
+            try requireUnchanged(in: table)
+            return TableSnapshot.Row(
+                index: index, isFullyVisible: rect.contains(table.rect(ofRow: index)),
                 contents: contents)
         }
     }

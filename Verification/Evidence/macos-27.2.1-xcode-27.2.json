@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T04:51:07Z",
+  "date" : "2026-12-14T05:06:29Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -963,6 +963,167 @@
           }
         ],
         "workflow" : "schedule"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "order.ready",
+            "value" : "Pending"
+          },
+          {
+            "key" : "quantity.count",
+            "value" : "1"
+          },
+          {
+            "key" : "reference.count",
+            "value" : "1"
+          },
+          {
+            "key" : "confirm.count",
+            "value" : "1"
+          },
+          {
+            "key" : "initial.quantity",
+            "value" : ""
+          },
+          {
+            "key" : "initial.reference",
+            "value" : "draft"
+          },
+          {
+            "key" : "initial.note",
+            "value" : "seed"
+          },
+          {
+            "key" : "initial.validation",
+            "value" : "Ready"
+          },
+          {
+            "key" : "initial.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "initial.review",
+            "value" : "Not reviewed"
+          },
+          {
+            "key" : "zero.quantity",
+            "value" : "0"
+          },
+          {
+            "key" : "zero.edits",
+            "value" : "1/0/0"
+          },
+          {
+            "key" : "zero.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "rejected.quantity",
+            "value" : "0"
+          },
+          {
+            "key" : "rejected.validation",
+            "value" : "Enter a positive quantity"
+          },
+          {
+            "key" : "rejected.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "cleared.quantity",
+            "value" : ""
+          },
+          {
+            "key" : "cleared.reference",
+            "value" : "draft"
+          },
+          {
+            "key" : "cleared.edits",
+            "value" : "2/0/0"
+          },
+          {
+            "key" : "corrected.quantity",
+            "value" : "12"
+          },
+          {
+            "key" : "corrected.reference",
+            "value" : "draft"
+          },
+          {
+            "key" : "corrected.edits",
+            "value" : "4/0/0"
+          },
+          {
+            "key" : "corrected.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "tab.validation",
+            "value" : "Accepted 12"
+          },
+          {
+            "key" : "tab.commit",
+            "value" : "Committed 1 | 12"
+          },
+          {
+            "key" : "tab.reference",
+            "value" : "draft"
+          },
+          {
+            "key" : "typed.quantity",
+            "value" : "12"
+          },
+          {
+            "key" : "typed.reference",
+            "value" : "ok"
+          },
+          {
+            "key" : "typed.note",
+            "value" : "seed"
+          },
+          {
+            "key" : "typed.edits",
+            "value" : "4/2/0"
+          },
+          {
+            "key" : "typed.review",
+            "value" : "Not reviewed"
+          },
+          {
+            "key" : "return.review",
+            "value" : "Review 1 | 12 | ok"
+          },
+          {
+            "key" : "return.reference",
+            "value" : "ok"
+          },
+          {
+            "key" : "return.result",
+            "value" : "Pending"
+          },
+          {
+            "key" : "confirm.result",
+            "value" : "Confirmed 1 | 12 | ok"
+          },
+          {
+            "key" : "confirm.commit",
+            "value" : "Committed 1 | 12"
+          },
+          {
+            "key" : "confirm.review",
+            "value" : "Review 1 | 12 | ok"
+          },
+          {
+            "key" : "append.before",
+            "value" : "seed"
+          },
+          {
+            "key" : "append.after",
+            "value" : "seedx"
+          }
+        ],
+        "workflow" : "order"
       }
     ],
     "menuRoutingFault" : {
@@ -1076,7 +1237,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 1832,
+    "observationsPerDriver" : 2144,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -2648,6 +2809,239 @@
         "hiddenMouseDowns" : "0",
         "visibleMouseDowns" : "1",
         "workflow" : "schedule"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+
+        ],
+        "fault" : "orderHealthy",
+        "hiddenMouseDowns" : "0",
+        "hiddenPrefilledField" : [
+          {
+            "key" : "before",
+            "value" : "seed"
+          },
+          {
+            "key" : "after",
+            "value" : "x"
+          },
+          {
+            "key" : "mouseDowns",
+            "value" : "0"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visiblePrefilledField" : [
+          {
+            "key" : "before",
+            "value" : "seed"
+          },
+          {
+            "key" : "after",
+            "value" : "seedx"
+          },
+          {
+            "key" : "mouseDowns",
+            "value" : "1"
+          }
+        ],
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "rejected.validation",
+            "value" : "Accepted 0"
+          },
+          {
+            "key" : "rejected.commit",
+            "value" : "Committed 1 | 0"
+          },
+          {
+            "key" : "cleared.quantity",
+            "value" : "0"
+          },
+          {
+            "key" : "cleared.reference",
+            "value" : ""
+          },
+          {
+            "key" : "cleared.edits",
+            "value" : "1/1/0"
+          },
+          {
+            "key" : "corrected.quantity",
+            "value" : "0"
+          },
+          {
+            "key" : "corrected.reference",
+            "value" : "12"
+          },
+          {
+            "key" : "corrected.edits",
+            "value" : "1/3/0"
+          },
+          {
+            "key" : "corrected.commit",
+            "value" : "Committed 1 | 0"
+          },
+          {
+            "key" : "tab.validation",
+            "value" : "Accepted 0"
+          },
+          {
+            "key" : "tab.commit",
+            "value" : "Committed 1 | 0"
+          },
+          {
+            "key" : "tab.reference",
+            "value" : "12"
+          },
+          {
+            "key" : "typed.quantity",
+            "value" : "0"
+          },
+          {
+            "key" : "typed.reference",
+            "value" : "12"
+          },
+          {
+            "key" : "typed.note",
+            "value" : "ok"
+          },
+          {
+            "key" : "typed.edits",
+            "value" : "1/3/2"
+          },
+          {
+            "key" : "return.review",
+            "value" : "Not reviewed"
+          },
+          {
+            "key" : "return.reference",
+            "value" : "12"
+          },
+          {
+            "key" : "confirm.result",
+            "value" : "Not ready"
+          },
+          {
+            "key" : "confirm.commit",
+            "value" : "Committed 1 | 0"
+          },
+          {
+            "key" : "confirm.review",
+            "value" : "Not reviewed"
+          }
+        ],
+        "fault" : "acceptedZero",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "rejected.validation",
+            "value" : "Ready"
+          }
+        ],
+        "fault" : "silentRejection",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "tab.validation",
+            "value" : "Enter a positive quantity"
+          }
+        ],
+        "fault" : "staleValidation",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "tab.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "return.review",
+            "value" : "Not reviewed"
+          },
+          {
+            "key" : "confirm.result",
+            "value" : "Not ready"
+          },
+          {
+            "key" : "confirm.commit",
+            "value" : "No quantity"
+          },
+          {
+            "key" : "confirm.review",
+            "value" : "Not reviewed"
+          }
+        ],
+        "fault" : "missedCommit",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "return.review",
+            "value" : "Review 1 | 12 | draft"
+          },
+          {
+            "key" : "confirm.result",
+            "value" : "Confirmed 1 | 12 | draft"
+          },
+          {
+            "key" : "confirm.review",
+            "value" : "Review 1 | 12 | draft"
+          }
+        ],
+        "fault" : "reviewedOldReference",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "confirm.result",
+            "value" : "Confirmed 1 | 1 | ok"
+          }
+        ],
+        "fault" : "wrongQuantity",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "confirm.result",
+            "value" : "Confirmed 2 | 12 | ok"
+          }
+        ],
+        "fault" : "doubleOrder",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "order"
       }
     ],
     "windowRoutingFault" : {
@@ -2661,7 +3055,7 @@
       }
     }
   },
-  "revision" : "735591df35d3951e84c5151f0389fdb1d4418312",
+  "revision" : "4034fa2de74aa59c15e82dc195ca63d860941d65",
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"

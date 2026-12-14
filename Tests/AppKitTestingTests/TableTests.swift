@@ -281,8 +281,8 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
         table.reloadData()
     }
     var producedRows: [Int] = []
-    var changesWhileReading = false
-    weak var firstLabel: ChangingRowLabel?
+    var observedRow: Int?
+    weak var observedLabel: ChangingRowLabel?
 
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
@@ -308,9 +308,9 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
     func numberOfRows(in tableView: NSTableView) -> Int { count }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         producedRows.append(row)
-        if changesWhileReading && row == 0 {
+        if row == observedRow {
             let label = ChangingRowLabel(labelWithString: "\(prefix) \(row)")
-            firstLabel = label
+            observedLabel = label
             return label
         }
         return NSTextField(labelWithString: "\(prefix) \(row)")
@@ -321,13 +321,13 @@ extension TableTests {
     @Test func aShrinkingTableCannotRequestRowsThatNoLongerExist() throws {
         let list = ListFixture()
         list.count = 20
-        list.changesWhileReading = true
+        list.observedRow = 0
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.getByRole(.table)
         let before = try table.tableSnapshot()
         try #require(before.visibleRows.count > 3)
-        let label = try #require(list.firstLabel)
+        let label = try #require(list.observedLabel)
         label.beforeLabel = {
             list.count = 3
             list.replaceNames(with: "New")
@@ -363,13 +363,13 @@ extension TableTests {
         for change in ["selection", "scroll", "reload"] {
             let list = ListFixture()
             list.count = 20
-            list.changesWhileReading = true
+            list.observedRow = 0
             let host = try AppKitHost(list)
             defer { host.close() }
             let table = try host.getByRole(.table)
             let initial = try table.tableSnapshot()
             try #require(initial.visibleRows.first?.index == 0)
-            let label = try #require(list.firstLabel)
+            let label = try #require(list.observedLabel)
             label.beforeLabel = {
                 switch change {
                 case "selection": list.table.selectRowIndexes([1], byExtendingSelection: false)
@@ -514,5 +514,76 @@ extension TableTests {
             )
             try host.checkIsolation()
         }
+    }
+}
+
+extension TableTests {
+    @Test func aLaterCellCannotReturnACombinationOfOldAndNewRecords() throws {
+        let list = ListFixture()
+        list.count = 4
+        list.observedRow = 2
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let people = try host.getByRole(.table, name: "People")
+        list.table.selectRowIndexes([0], byExtendingSelection: false)
+        let before = try people.tableSnapshot()
+        let labels = try (0..<4).map { index in
+            try #require(list.table.view(atColumn: 0, row: index, makeIfNecessary: false) as? NSTextField)
+        }
+        let hook = try #require(list.observedLabel)
+        // A synchronous refresh updates mounted views in place. Count, native
+        // indexes, row view identity and the viewport are all unchanged.
+        hook.beforeLabel = {
+            for (index, label) in labels.enumerated() {
+                label.stringValue = "Updated \(index)"
+            }
+        }
+        expectFailure(.stale) { _ = try people.tableSnapshot() }
+        let after = try people.tableSnapshot()
+        #expect(before.visibleRows.flatMap(\.staticTexts) == (0..<4).map { "Person \($0)" })
+        #expect(after.visibleRows.flatMap(\.staticTexts) == (0..<4).map { "Updated \($0)" })
+        #expect(after.nativeSelectedRowIndexes == [0])
+        #expect(after.axSelectedRowIndexes == [0])
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test func selectionExposedByAccessibilityCannotChangeBetweenRowReads() throws {
+        let list = ListFixture()
+        list.count = 4
+        list.observedRow = 2
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let people = try host.getByRole(.table, name: "People")
+        list.table.selectRowIndexes([0], byExtendingSelection: false)
+        let before = try people.tableSnapshot()
+        let hook = try #require(list.observedLabel)
+        hook.beforeLabel = { list.table.maskSelection = true }
+        expectFailure(.stale) { _ = try people.tableSnapshot() }
+        let after = try people.tableSnapshot()
+        #expect(before.axSelectedRowIndexes == [0])
+        #expect(after.axSelectedRowIndexes.isEmpty)
+        #expect(after.nativeSelectedRowIndexes == [0])
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test func aChangingAXRowListIsDifferentFromAStableCountDisagreement() throws {
+        let list = ListFixture()
+        list.count = 4
+        list.observedRow = 2
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let people = try host.getByRole(.table, name: "People")
+        let before = try people.tableSnapshot()
+        let hook = try #require(list.observedLabel)
+        hook.beforeLabel = { list.table.exposedRows = [RowProxy()] }
+        expectFailure(.stale) { _ = try people.tableSnapshot() }
+        let after = try people.tableSnapshot()
+        #expect(before.axRowCount == 4)
+        #expect(after.axRowCount == 1)
+        #expect(after.nativeRowCount == 4)
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
     }
 }
