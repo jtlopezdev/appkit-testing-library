@@ -42,6 +42,35 @@ struct RunCompletionTests {
             filter: filter, buildDescription: buildDescription)
     }
 
+    @Test func unicodeLineSeparatorsInTestArgumentsBelongToOneJSONRecord() throws {
+        for separator in ["\u{85}", "\u{2028}", "\u{2029}"] {
+            var rows = run(first) + run(second)
+            rows[3] = event("testEnded", first, text: "A\(separator)B")
+            #expect(try verify(rows) == 2)
+        }
+    }
+
+    @Test func requireLineFeedsBetweenRecordsInAllThreeInputs() throws {
+        let rows = run(first) + run(second)
+        let console = [opened, started, passed, suite]
+        for ending in ["\n", "\r\n"] {
+            #expect(
+                try verify(
+                    [rows.joined(separator: ending)], discovery: [first, second].joined(separator: ending))
+                    == 2)
+            #expect(
+                try verify(run(first), discovery: discovered, console: console.joined(separator: ending)) == 2
+            )
+        }
+        for separator in ["\u{85}", "\u{2028}", "\u{2029}"] {
+            #expect(throws: (any Error).self) { try verify([rows.joined(separator: separator)]) }
+            #expect(throws: (any Error).self) { try verify(rows, discovery: first + separator + second) }
+            #expect(throws: (any Error).self) {
+                try verify(run(first), discovery: discovered, console: console.joined(separator: separator))
+            }
+        }
+    }
+
     @Test func aSuccessfulFirstTargetDoesNotCoverAPartialOrMissingSecondTarget() throws {
         let a = run(first)
         let b = run(second)

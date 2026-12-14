@@ -33,6 +33,12 @@ struct RunCompletion {
     private var caseTotals: [String: Int] = [:]
     private var cases: [String: Int] = [:]
 
+    // A test argument can contain U+0085, U+2028 or U+2029 even in JSON.
+    // Swift treats CRLF as a single Character.
+    private static func isRecordBoundary(_ character: Character) -> Bool {
+        character == "\n" || character == "\r\n"
+    }
+
     static func verify(
         discovery: String, events: String, console: String, filter: String, buildDescription: Data? = nil
     ) throws -> Int {
@@ -44,7 +50,7 @@ struct RunCompletion {
                 throw Failure("\(tool) reported a problem. Inspect this run's console.log.")
             }
         }
-        let names = discovery.split(whereSeparator: \.isNewline).map(String.init).filter {
+        let names = discovery.split(whereSeparator: isRecordBoundary).map(String.init).filter {
             filter.isEmpty || $0.range(of: filter, options: .regularExpression) != nil
         }
         guard !names.isEmpty, Set(names).count == names.count else {
@@ -53,7 +59,7 @@ struct RunCompletion {
 
         var check = RunCompletion()
         let decoder = JSONDecoder()
-        for line in events.split(whereSeparator: \.isNewline) {
+        for line in events.split(whereSeparator: isRecordBoundary) {
             try check.consume(decoder.decode(Record.self, from: Data(line.utf8)))
         }
         guard !check.running, check.declared == check.finished else {
@@ -92,7 +98,7 @@ struct RunCompletion {
     private static func requireXCTest(
         _ names: Set<String>, in console: String, buildDescription: Data?
     ) throws {
-        let lines = console.split(whereSeparator: \.isNewline)
+        let lines = console.split(whereSeparator: isRecordBoundary)
         let cases = lines.indices.filter { lines[$0].hasPrefix("Test Case '-[") }
         guard cases.count == names.count * 2 else {
             throw Failure("Missing, repeated or unexpected XCTest results.")
