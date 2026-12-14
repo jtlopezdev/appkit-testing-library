@@ -1,6 +1,32 @@
+import AppKit
 import XCTest
 
 extension VisibleDriver {
+    /// Inspect only a 5×5 patch inside the reference button. Avoid its border,
+    /// caption and center pointer position. Never attach a screenshot.
+    @MainActor
+    private func fill(of button: XCUIElement) throws -> String {
+        let image = try XCTUnwrap(NSBitmapImageRep(data: button.screenshot().pngRepresentation))
+        let x = image.pixelsWide / 10
+        let y = image.pixelsHigh / 2
+        guard x >= 3, y >= 3 else { return "empty" }
+        var light = 0
+        var blue = 0
+        for i in (x - 2)...(x + 2) {
+            for j in (y - 2)...(y + 2) {
+                let rgb = try XCTUnwrap(image.colorAt(x: i, y: j)?.usingColorSpace(.sRGB))
+                let r = rgb.redComponent
+                let g = rgb.greenComponent
+                let b = rgb.blueComponent
+                if min(r, g, b) > 0.75, max(r, g, b) - min(r, g, b) < 0.1 { light += 1 }
+                if b > 0.5, b - r > 0.35, b - g > 0.2 { blue += 1 }
+            }
+        }
+        if light == 25 { return "light" }
+        if blue == 25 { return "blue" }
+        return "ambiguous (\(light) light, \(blue) blue)"
+    }
+
     @MainActor
     func exerciseArchive(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
         let archives = window.buttons.matching(NSPredicate(format: "label == %@", "Archive invoice"))
@@ -15,31 +41,34 @@ extension VisibleDriver {
             return matches.element.value as? String
         }
         var run = Run(fault: fault)
-        func observe(_ step: String) {
+        var colors: [String] = []
+        func observe(_ step: String) throws {
             XCTAssertEqual(app.state, .runningForeground)
             run.record(step + ".status", text("status"))
             run.record(step + ".phase", text("phase"))
             run.record(step + ".state", text("highlight"))
             run.record(step + ".route", text("delivery"))
             run.record(step + ".undo", text("undoRoute"))
+            colors.append(try fill(of: archive))
         }
 
         run.record("archive.ready", text("record"))
         run.record("archive.count", String(archives.count))
         run.record("undo.count", String(undos.count))
-        observe("initial")
+        try observe("initial")
         XCTAssertTrue(archive.isHittable)
         XCTAssertTrue(undo.isHittable)
         archive.click(forDuration: 0.25, thenDragTo: undo)
-        observe("outside")
+        try observe("outside")
         XCTAssertTrue(archive.isHittable)
         archive.click()
-        observe("click")
+        try observe("click")
         XCTAssertTrue(archive.isHittable)
         let start = archive.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = archive.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
         start.click(forDuration: 0.25, thenDragTo: end)
-        observe("inside")
+        try observe("inside")
+        run.visibleFill = colors
         run.windowMouseDowns = text("windowDowns")
         if fault == .archiveHealthy {
             XCTAssertTrue(undo.isHittable)

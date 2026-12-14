@@ -123,11 +123,16 @@ final class ArchiveButton: NSView {
     required init?(coder: NSCoder) { nil }
 
     override func draw(_ dirtyRect: NSRect) {
-        (armed ? NSColor.selectedControlColor : NSColor.controlBackgroundColor).setFill()
+        // Fixed high-contrast colors make a stuck highlight distinguishable in
+        // either appearance. The external test samples away from the caption.
+        let blue = NSColor(srgbRed: 0.08, green: 0.27, blue: 0.72, alpha: 1)
+        (armed ? blue : NSColor(white: 0.90, alpha: 1)).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
         let label = NSAttributedString(
             string: title,
-            attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor.labelColor])
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 15), .foregroundColor: armed ? NSColor.white : NSColor.black,
+            ])
         let size = label.size()
         label.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
     }

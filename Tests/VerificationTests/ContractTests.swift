@@ -18,6 +18,11 @@ func simulated(_ lane: Lane) -> [Run] {
         }
         if fault.workflow == .archive {
             run.windowMouseDowns = lane == .hidden ? "0" : "3"
+            if lane == .visible {
+                run.visibleFill =
+                    fault == .stuckHighlight
+                    ? ["light", "blue", "blue", "blue"] : Array(repeating: "light", count: 4)
+            }
             if fault == .archiveHealthy {
                 run.undo =
                     lane == .hidden
@@ -46,6 +51,23 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func aStatusLabelCannotStandInForTheVisibleButtonColor() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .stuckHighlight })
+        var local = hidden
+        local[index].visibleFill = visible[index].visibleFill
+        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+        for bad: [String]? in [
+            nil, [], ["light", "blue", "blue"], ["light", "light", "light", "light"],
+            ["light", "ambiguous", "blue", "blue"],
+        ] {
+            var external = visible
+            external[index].visibleFill = bad
+            #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
+        }
+    }
+
     @Test func aDeclinedShortcutMustRetainBothItsSideEffectAndTheMenuResult() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)

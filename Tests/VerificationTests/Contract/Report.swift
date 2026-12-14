@@ -40,6 +40,7 @@ extension Proof {
             run.mouseDowns = scenario.visibleMouseDowns
             run.previewRoute = scenario.visiblePreviewRoute
             run.windowMouseDowns = scenario.visibleWindowMouseDowns
+            run.visibleFill = scenario.visibleFill
             run.draftKeys = scenario.visibleDraftKeys
             if scenario.fault == .draftHealthy { run.menu = menuRoutingFault.visibleShortcut }
             if scenario.fault == .scheduleHealthy { run.nativeControls = nativeControls.visible }

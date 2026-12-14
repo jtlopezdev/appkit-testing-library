@@ -110,6 +110,15 @@ func validate(_ runs: [Run], lane: Lane) throws {
         guard actual.windowMouseDowns == windowDowns else {
             throw Discrepancy("\(context) has an unexpected window mouse-down count.")
         }
+        var fill: [String]?
+        if actual.fault.workflow == .archive && lane == .visible {
+            fill =
+                actual.fault == .stuckHighlight
+                ? ["light", "blue", "blue", "blue"] : ["light", "light", "light", "light"]
+        }
+        guard actual.visibleFill == fill else {
+            throw Discrepancy("\(context) unexpected button colors \(actual.visibleFill.debugDescription).")
+        }
         var undo: UndoProbe?
         if actual.fault == .archiveHealthy {
             undo =

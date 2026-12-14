@@ -2,6 +2,19 @@ import Foundation
 import Testing
 
 struct ReportTests {
+    @Test func theStuckHighlightNeedsVisiblePixelEvidenceAtEveryStep() throws {
+        let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
+        let bytes = try JSONEncoder().encode(proof)
+        let document = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let scenarios = try #require(document["scenarios"] as? [[String: Any]])
+        for scenario in scenarios where scenario["workflow"] as? String == "archive" {
+            let fill = try #require(scenario["visibleFill"] as? [String])
+            let stuck = scenario["fault"] as? String == "stuckHighlight"
+            #expect(
+                fill == (stuck ? ["light", "blue", "blue", "blue"] : Array(repeating: "light", count: 4)))
+        }
+    }
+
     @Test func onlyOneCompletedUIRunCountsAsEvidence() throws {
         let success = UISummary(
             result: "Passed", totalTestCount: 1, passedTests: 1, failedTests: 0, skippedTests: 0,

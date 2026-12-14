@@ -114,6 +114,8 @@ struct Run: Equatable, Codable, Sendable {
     var boundaryOutcome: String?
     var pickerHandlers: PickerHandlerProbe?
     var windowMouseDowns: String?
+    /// External pixel observations, in initial, outside, click, inside order.
+    var visibleFill: [String]?
     var undo: UndoProbe?
     var draftKeys: String?
     var functionOnlyDraftKeys: String?

@@ -59,6 +59,7 @@ struct Proof: Codable, Equatable {
         let visiblePreviewRoute: String?
         let hiddenWindowMouseDowns: String?
         let visibleWindowMouseDowns: String?
+        let visibleFill: [String]?
         let hiddenDraftKeys: String?
         let visibleDraftKeys: String?
         let functionOnlyDraftKeys: String?
@@ -125,6 +126,7 @@ struct Proof: Codable, Equatable {
                 hiddenPreviewRoute: run.previewRoute, visiblePreviewRoute: external.previewRoute,
                 hiddenWindowMouseDowns: run.windowMouseDowns,
                 visibleWindowMouseDowns: external.windowMouseDowns,
+                visibleFill: external.visibleFill,
                 hiddenDraftKeys: run.draftKeys, visibleDraftKeys: external.draftKeys,
                 functionOnlyDraftKeys: run.functionOnlyDraftKeys,
                 differences: differences

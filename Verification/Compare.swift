@@ -50,6 +50,7 @@ enum Compare {
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
         )
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
+        print("VISIBLE ONLY  Archive button pixels confirmed the resting and stuck highlights.")
         print(
             "EXPECTED GAP  Arrow flags omitted numericPad in XCUITest. The function-only run matched all draft events."
         )
