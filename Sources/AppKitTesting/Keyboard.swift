@@ -71,22 +71,21 @@ extension AppKitHost {
     }
 
     /// Offers a Unicode string once to the focused text input client.
-    /// The client can transform or decline the edit. Assert the resulting state.
+    /// Rechecks editability, focus and the field editor's client during validation.
+    /// The client can transform or decline the edit. One offer can trigger
+    /// multiple delegate calls for marked text. Check the result and selection.
     /// This does not synthesize keystrokes or exercise an input method.
     public func insertText(_ text: String) throws {
-        let responder = try context().contentResponder()
+        let responder = try context().contentResponder(for: .commit)
         guard let client = responder as? any NSTextInputClient else {
             throw AppKitTestError(.unsupported, "The focused view does not accept text input.")
-        }
-        if let editor = responder as? NSTextView, !editor.isEditable {
-            throw AppKitTestError(.disabled, "The focused editor is read-only.")
         }
         try deliver {
             client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
     }
 
-    private func send(_ stroke: Stroke, for route: Mount.KeyRoute = .text) throws {
+    private func send(_ stroke: Stroke, for route: Mount.KeyRoute = .typing) throws {
         let mount = try context()
         let window = mount.window
         // The foreground editor receives no keyUp with Command held.
@@ -110,7 +109,8 @@ extension AppKitHost {
 
 extension AppKitHost.Mount {
     enum KeyRoute {
-        case text
+        case typing
+        case commit
         case shortcut(Key, NSEvent.ModifierFlags)
         case editing(Key, NSEvent.ModifierFlags)
 
@@ -118,6 +118,23 @@ extension AppKitHost.Mount {
             switch self {
             case .editing(.escape, _), .shortcut(.escape, _): true
             default: false
+            }
+        }
+
+        // Custom text input clients need not subclass NSTextView. Check
+        // editability inside route validation because a getter can move focus.
+        @MainActor
+        func requireEditorIfNeeded(_ responder: NSView) throws {
+            switch self {
+            case .commit: break
+            case .editing(_, let modifiers) where modifiers.contains(.command):
+                guard responder is NSTextView else {
+                    throw AppKitTestError(.unsupported, "Command-arrow navigation requires a text editor.")
+                }
+            default: return
+            }
+            if let editor = responder as? NSTextView, !editor.isEditable {
+                throw AppKitTestError(.disabled, "The focused editor is read-only.")
             }
         }
 
@@ -150,7 +167,7 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    fileprivate func contentResponder(for route: KeyRoute = .text) throws -> NSView {
+    fileprivate func contentResponder(for route: KeyRoute) throws -> NSView {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
@@ -161,14 +178,7 @@ extension AppKitHost.Mount {
         func requireEligibleResponder() throws {
             try route.requireSafeReceiver(responder)
             if let field, field !== responder { try route.requireSafeReceiver(field) }
-            if case .editing(_, let modifiers) = route, modifiers.contains(.command) {
-                guard let editor = responder as? NSTextView else {
-                    throw AppKitTestError(.unsupported, "Command-arrow navigation requires a text editor.")
-                }
-                guard editor.isEditable else {
-                    throw AppKitTestError(.disabled, "The focused editor is read-only.")
-                }
-            }
+            try route.requireEditorIfNeeded(responder)
             // A field may keep its shared editor after becoming disabled.
             // A standalone text view can be editable with AXEnabled false.
             guard let client else { return }

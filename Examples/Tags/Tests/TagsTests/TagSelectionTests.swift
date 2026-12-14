@@ -21,3 +21,27 @@ func revisingATagUsesTheSelectedText() throws {
     #expect(try host.getByRole(.staticText, name: "Added appkit").value == "Added appkit")
     #expect(try field.get().value == "")
 }
+
+@Test @MainActor
+func replacingAnEmojiPreservesTheAccentedTag() throws {
+    let host = try AppKitHost(TagEditor())
+    defer { host.close() }
+    let tag = host.byRole(.textField, name: "Tag")
+    try tag.get().focus()
+    #expect(try tag.get().hasFocus())
+    let prefix = "cafe\u{301}"
+    try host.insertText(prefix + "🌱")
+    #expect(try tag.get().value == "café🌱")
+    try host.pressKey(.leftArrow, modifiers: .shift)
+    let selection = try tag.get().textSelection()
+    #expect(selection.text == "🌱")
+    #expect(selection.range.location == prefix.utf16.count && selection.range.length == 2)
+
+    try host.insertText("☕")
+    let edited = try tag.get()
+    #expect(edited.value?.utf16.elementsEqual((prefix + "☕").utf16) == true)
+    #expect(try edited.textSelection().range.length == 0)
+    try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
+    #expect(try host.getByRole(.staticText, name: "Added café☕").value == "Added café☕")
+    #expect(try tag.get().value == "")
+}
