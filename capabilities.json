@@ -101,12 +101,14 @@
     "Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift",
     "Examples/Tags/Tests/TagsTests/ButtonShortcutTests.swift",
     "Examples/Tags/Tests/TagsTests/TagSelectionTests.swift",
+    "Examples/Tags/Tests/TagsTests/BoundFieldTests.swift",
     "Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift",
     "Examples/Tags/Tests/TagsTests/CustomActionTests.swift",
     "Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift",
     "Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift",
     "Tests/AppKitTestingTests/OutlineTests.swift",
     "Tests/AppKitTestingTests/EditingSequenceTests.swift",
+    "Tests/AppKitTestingTests/FormattedFieldTests.swift",
     "Tests/AppKitTestingTests/CommandNavigationTests.swift",
     "Tests/AppKitTestingTests/SearchCancelTests.swift",
     "Tests/AppKitTestingTests/MouseTests.swift",
@@ -169,7 +171,7 @@
     "observationsPerDriver": 3260,
     "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
-  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],
+  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Number formatting and Cocoa bindings", "Search cancel target routing", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],
   "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }
