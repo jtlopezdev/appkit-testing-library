@@ -21,6 +21,33 @@ extension Element {
     /// tracking loops, timing, pressure, real drag and drop or pointer motion.
     /// An error may follow partial delivery. Never retry the interaction.
     public func sendMouseSequence(draggingThrough points: [NSPoint] = []) throws {
+        try sendMouseSequence(draggingThrough: points, modifiers: [])
+    }
+
+    /// Sends a single direct click or drag with the same Shift, Command or
+    /// Option flags on each event. This does not send flagsChanged events or
+    /// change the state of the keyboard. Control-click needs a visible test.
+    public func sendMouseSequence(
+        draggingThrough points: [NSPoint] = [], modifiers: NSEvent.ModifierFlags
+    ) throws {
+        try deliverMouseEvents(points, modifiers: modifiers, doubleClick: false)
+    }
+
+    /// Delivers two down/up pairs with click counts 1 and 2 to the same
+    /// opted-in view, at the same center. Rechecks the hit before the second
+    /// pair. Earlier effects survive an error. Never retry the interaction.
+    /// Use this to test clickCount handlers. System timing, gesture recognition
+    /// and window dispatch require a visible test.
+    public func sendDoubleClick(modifiers: NSEvent.ModifierFlags = []) throws {
+        try deliverMouseEvents([], modifiers: modifiers, doubleClick: true)
+    }
+
+    private func deliverMouseEvents(
+        _ points: [NSPoint], modifiers: NSEvent.ModifierFlags, doubleClick: Bool
+    ) throws {
+        guard modifiers.isSubset(of: [.shift, .option, .command]) else {
+            throw AppKitTestError(.unsupported, "Local mouse input supports Shift, Option and Command only.")
+        }
         let (host, node) = try activationTarget()
         guard let view = item as? any LocalMouseEventTarget,
             !(view is NSControl), !(view is NSText), [.button, .checkBox, .radioButton].contains(role)
@@ -33,28 +60,44 @@ extension Element {
         guard points.allSatisfy({ $0.x.isFinite && $0.y.isFinite && mount.root.bounds.contains($0) }) else {
             throw AppKitTestError(.unsupported, "Provide finite drag positions within the host's content.")
         }
-        try node.requireCenterHit(in: host)
-        let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
-        let start = view.convert(center, to: nil)
+        func center() -> NSPoint {
+            view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        }
+        let start = center()
         let path = points.map { mount.root.convert($0, to: nil) }
 
-        func send(_ type: NSEvent.EventType, at position: NSPoint, to handler: (NSEvent) -> Void) throws {
+        func send(
+            _ type: NSEvent.EventType, at position: NSPoint, count: Int, to handler: (NSEvent) -> Void
+        ) throws {
+            if type == .leftMouseDown {
+                // A first release can remove the original target, install a
+                // cover or move the view while leaving its old center inside.
+                if count == 2 { try revalidateActivation() }
+                try node.requireCenterHit(in: host)
+            }
             try revalidateActivation()
             try requireNoGestures(on: view, in: mount)
+            if type == .leftMouseDown, center() != start {
+                throw AppKitTestError(.notHittable, "The control's center moved before mouse down.")
+            }
             guard
                 let event = NSEvent.mouseEvent(
-                    with: type, location: position, modifierFlags: [],
+                    with: type, location: position, modifierFlags: modifiers,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
-                    context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1),
+                    context: nil, eventNumber: 0, clickCount: count, pressure: type == .leftMouseUp ? 0 : 1),
                 event.window === mount.window
             else {
                 throw AppKitTestError(.rejected, "Could not construct a mouse event for the hosted window.")
             }
             try host.deliver { handler(event) }
         }
-        try send(.leftMouseDown, at: start, to: view.mouseDown)
-        for point in path { try send(.leftMouseDragged, at: point, to: view.mouseDragged) }
-        try send(.leftMouseUp, at: path.last ?? start, to: view.mouseUp)
+        try send(.leftMouseDown, at: start, count: 1, to: view.mouseDown)
+        for point in path { try send(.leftMouseDragged, at: point, count: 1, to: view.mouseDragged) }
+        try send(.leftMouseUp, at: path.last ?? start, count: 1, to: view.mouseUp)
+        if doubleClick {
+            try send(.leftMouseDown, at: start, count: 2, to: view.mouseDown)
+            try send(.leftMouseUp, at: start, count: 2, to: view.mouseUp)
+        }
     }
 
     // An inherited NSView handler can forward along the responder chain.

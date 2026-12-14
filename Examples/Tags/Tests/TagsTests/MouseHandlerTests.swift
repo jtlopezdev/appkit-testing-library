@@ -51,3 +51,52 @@ private final class RemoveTagButton: NSView {
         return true
     }
 }
+
+// Test a view that reads NSEvent.clickCount itself. A view using
+// NSClickGestureRecognizer needs a visible test to recognize the gesture.
+@Test @MainActor
+func commandClickPinsAndDoubleClickOpensTheTag() throws {
+    let root = NSView()
+    let tag = TagButton(frame: NSRect(x: 20, y: 20, width: 100, height: 36))
+    tag.setAccessibilityElement(true)
+    tag.setAccessibilityRole(.button)
+    tag.setAccessibilityLabel("Swift")
+    tag.setAccessibilityEnabled(true)
+    let status = NSTextField(labelWithString: "Ready")
+    status.frame = NSRect(x: 140, y: 24, width: 200, height: 24)
+    tag.show = { status.stringValue = $0 }
+    root.addSubview(tag)
+    root.addSubview(status)
+    let host = try AppKitHost(root)
+    defer { host.close() }
+
+    let button = host.byRole(.button, name: "Swift")
+    try button.get().sendMouseSequence(modifiers: .command)
+    #expect(try host.getByRole(.staticText).value == "Pinned Swift")
+    try button.get().sendDoubleClick()
+    #expect(try host.getByRole(.staticText).value == "Opened Swift once")
+    try host.checkIsolation()
+}
+
+private final class TagButton: NSView, LocalMouseEventTarget {
+    var show: ((String) -> Void)?
+    private var armed = false
+    private var opened = 0
+
+    override func mouseDown(with event: NSEvent) {
+        armed = bounds.contains(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { armed = false }
+        guard armed && bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        if event.modifierFlags.contains(.command) {
+            show?("Pinned Swift")
+        } else if event.clickCount == 2 {
+            opened += 1
+            show?(opened == 1 ? "Opened Swift once" : "Opened Swift \(opened) times")
+        } else {
+            show?("Selected Swift")
+        }
+    }
+}

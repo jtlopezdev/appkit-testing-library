@@ -56,21 +56,26 @@ struct ReplayTests {
         #expect(throws: Discrepancy.self) { try saved.replay(hidden: visible) }
     }
 
-    @Test func replayRequiresBothRecordedPreviewRoutes() throws {
+    @Test func replayRequiresBothSidesOfEveryRecordedRoute() throws {
         let hidden = simulated(.hidden)
         let proof = try Proof(hidden: hidden, visible: simulated(.visible))
         let data = try JSONEncoder().encode(proof)
         let saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let original = try #require(saved["scenarios"] as? [[String: Any]])
-        let index = try #require(original.firstIndex { $0["workflow"] as? String == "settings" })
-        for key in ["hiddenPreviewRoute", "visiblePreviewRoute"] {
-            var document = saved
-            var scenarios = original
-            scenarios[index].removeValue(forKey: key)
-            document["scenarios"] = scenarios
-            let bytes = try JSONSerialization.data(withJSONObject: document)
-            let altered = try JSONDecoder().decode(Proof.self, from: bytes)
-            #expect(throws: Discrepancy.self) { try altered.replay(hidden: hidden) }
+        for (fault, name) in [
+            (Fault.settingsHealthy, "PreviewRoute"), (.orderHealthy, "PrefilledField"),
+            (.shortcutsHealthy, "LinkRoute"), (.galleryHealthy, "WindowMouseDowns"),
+        ] {
+            let index = try #require(original.firstIndex { $0["fault"] as? String == fault.rawValue })
+            for key in ["hidden" + name, "visible" + name] {
+                var document = saved
+                var scenarios = original
+                try #require(scenarios[index].removeValue(forKey: key) != nil)
+                document["scenarios"] = scenarios
+                let bytes = try JSONSerialization.data(withJSONObject: document)
+                let altered = try JSONDecoder().decode(Proof.self, from: bytes)
+                #expect(throws: Discrepancy.self) { try altered.replay(hidden: hidden) }
+            }
         }
     }
 

@@ -29,6 +29,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case directoryHealthy, lateContactList, staleContactID, resetContactSelection
     case previewFirstContact, duplicateContactOpen, staleContactStatus
 
+    case galleryHealthy, missingRange, ignoredCommandToggle, optionChangesSelection
+    case ignoredFrameOpen, wrongFrame, duplicateFrameOpen, ignoredAlternateOpen
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -59,12 +62,15 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .directoryHealthy, .lateContactList, .staleContactID, .resetContactSelection,
             .previewFirstContact, .duplicateContactOpen, .staleContactStatus:
             .directory
+        case .galleryHealthy, .missingRange, .ignoredCommandToggle, .optionChangesSelection,
+            .ignoredFrameOpen, .wrongFrame, .duplicateFrameOpen, .ignoredAlternateOpen:
+            .gallery
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory
+    case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
 
     var baseline: Fault {
         switch self {
@@ -78,6 +84,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .order: .orderHealthy
         case .shortcuts: .shortcutsHealthy
         case .directory: .directoryHealthy
+        case .gallery: .galleryHealthy
         }
     }
 }

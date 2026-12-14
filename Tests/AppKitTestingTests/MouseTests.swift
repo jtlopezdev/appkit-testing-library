@@ -111,6 +111,7 @@ private final class MouseButton: NSView, LocalMouseEventTarget {
     var armed = false
     var exited = false
     var didReceive: ((NSEvent.EventType) -> Void)?
+    var doubleActions = 0
     var moveOnHit = false
     var onHit: (() -> Void)?
 
@@ -158,6 +159,7 @@ private final class MouseButton: NSView, LocalMouseEventTarget {
         events.append(event)
         if armed && !ignoreRelease && bounds.contains(convert(event.locationInWindow, from: nil)) {
             actions += 1
+            if event.clickCount == 2 { doubleActions += 1 }
         }
         armed = false
         didReceive?(event.type)
@@ -227,6 +229,7 @@ extension MouseTests {
             defer { host.close() }
             let item = try host.getByRole(view is NSButton ? .checkBox : .button)
             expectFailure(.unsupported) { try item.sendMouseSequence() }
+            expectFailure(.unsupported) { try item.sendDoubleClick() }
             try host.checkIsolation()
         }
         #expect(button.state == .off)
@@ -344,4 +347,107 @@ private final class OrdinaryButton: NSView {
     var downs = 0
     override func mouseDown(with event: NSEvent) { downs += 1 }
     override func mouseUp(with event: NSEvent) {}
+}
+
+extension MouseTests {
+    @Test func twoIndependentClicksAreDifferentFromOneDoubleClick() throws {
+        let view = MouseButton()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let button = try host.getByRole(.button)
+        try button.sendMouseSequence()
+        try button.sendMouseSequence()
+        #expect(view.events.map(\.clickCount) == [1, 1, 1, 1])
+        #expect(view.doubleActions == 0)
+
+        view.events.removeAll()
+        try button.sendDoubleClick(modifiers: [.option, .shift])
+        let events = view.events
+        #expect(events.map(\.type) == [.leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp])
+        #expect(events.map(\.clickCount) == [1, 1, 2, 2])
+        #expect(events.map(\.pressure) == [1, 0, 1, 0])
+        #expect(events.allSatisfy { $0.buttonNumber == 0 && $0.modifierFlags == [.option, .shift] })
+        let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
+        #expect(events.allSatisfy { view.convert($0.locationInWindow, from: nil) == center })
+        #expect(events.allSatisfy { $0.window === view.window })
+        #expect(view.actions == 4)
+        #expect(view.doubleActions == 1)
+        #expect(view.presses == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func modifierFlagsAreLocalToOneSequenceAndUnsupportedOnesStopBeforeDelivery() throws {
+        let view = MouseButton()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let button = try host.getByRole(.button)
+        for flag in [NSEvent.ModifierFlags.control, .capsLock, .numericPad, .function, [.control, .shift]] {
+            expectFailure(.unsupported) { try button.sendMouseSequence(modifiers: flag) }
+            expectFailure(.unsupported) { try button.sendDoubleClick(modifiers: flag) }
+        }
+        #expect(view.events.isEmpty)
+        try button.sendMouseSequence(modifiers: .shift)
+        try button.sendMouseSequence(modifiers: .command)
+        try button.sendMouseSequence(draggingThrough: [NSPoint(x: 12, y: 34)], modifiers: .option)
+        try button.sendMouseSequence()
+        #expect(
+            view.events.map(\.modifierFlags) == [
+                .shift, .shift, .command, .command, .option, .option, .option, [], [],
+            ])
+        #expect(view.events.map(\.clickCount) == Array(repeating: 1, count: 9))
+        #expect(view.actions == 4)
+        #expect(view.doubleActions == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func aDoubleClickCannotFollowAButtonOrCrossAnOverlayBetweenClicks() throws {
+        for move in [true, false] {
+            let root = NSView()
+            let view = MouseButton(frame: NSRect(x: 20, y: 70, width: 120, height: 40))
+            root.addSubview(view)
+            let host = try AppKitHost(root)
+            defer { host.close() }
+            let button = try host.getByRole(.button)
+            view.didReceive = { [weak view, weak root] type in
+                guard type == .leftMouseUp, let view else { return }
+                if move {
+                    view.setFrameOrigin(NSPoint(x: 40, y: 70))
+                } else {
+                    root?.addSubview(NSView(frame: view.frame))
+                }
+            }
+            expectFailure(.notHittable) { try button.sendDoubleClick() }
+            #expect(view.events.map(\.clickCount) == [1, 1])
+            #expect(view.actions == 1)
+            #expect(view.doubleActions == 0)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test func aDoubleClickStopsOnReplacementDisablementOrGestureInstallation() throws {
+        for reason in [AppKitTestError.Reason.stale, .disabled, .unsupported] {
+            let root = NSView()
+            let view = MouseButton(frame: NSRect(x: 20, y: 70, width: 120, height: 40))
+            let replacement = MouseButton(frame: view.frame)
+            root.addSubview(view)
+            let host = try AppKitHost(root)
+            defer { host.close() }
+            let button = try host.getByRole(.button)
+            view.didReceive = { [weak view, weak root] type in
+                guard type == .leftMouseUp, let view else { return }
+                if reason == .stale {
+                    root?.replaceSubview(view, with: replacement)
+                } else if reason == .disabled {
+                    view.setAccessibilityEnabled(false)
+                } else {
+                    root?.addGestureRecognizer(NSClickGestureRecognizer())
+                }
+            }
+            expectFailure(reason) { try button.sendDoubleClick() }
+            #expect(view.events.map(\.clickCount) == [1, 1])
+            #expect(replacement.events.isEmpty)
+            #expect(view.doubleActions == 0)
+            try host.checkIsolation()
+        }
+    }
 }

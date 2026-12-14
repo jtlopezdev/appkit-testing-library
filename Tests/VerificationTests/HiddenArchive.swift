@@ -6,7 +6,7 @@ extension ArchiveButton: LocalMouseEventTarget {}
 extension HiddenDriver {
     func exerciseArchive(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
         _ = NSApplication.shared
-        let window = ArchiveWindow(
+        let window = PointerWindow(
             contentRect: NSRect(origin: .zero, size: ArchivePane.size), styleMask: [.titled, .closable],
             backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

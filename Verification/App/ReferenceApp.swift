@@ -31,12 +31,13 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .order: OrderPane.size
             case .shortcuts: ShortcutPane.size
             case .directory: DirectoryPane.size
+            case .gallery: GalleryPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
         let window =
-            fault.workflow == .archive
-            ? ArchiveWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+            fault.workflow == .archive || fault.workflow == .gallery
+            ? PointerWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         self.window = window
         window.isReleasedWhenClosed = false
@@ -55,6 +56,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .order: window.contentViewController = OrderPane(fault: fault)
         case .shortcuts: window.contentViewController = ShortcutPane(fault: fault)
         case .directory: window.contentViewController = DirectoryPane(fault: fault)
+        case .gallery: window.contentViewController = GalleryPane(fault: fault)
         }
         window.setContentSize(size)
         window.center()

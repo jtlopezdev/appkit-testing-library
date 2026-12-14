@@ -11,6 +11,7 @@ func expected(_ fault: Fault) -> Run {
     case .order: return expectedOrder(fault)
     case .shortcuts: return expectedShortcuts(fault)
     case .directory: return expectedDirectory(fault)
+    case .gallery: return expectedGallery(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -120,7 +121,12 @@ func validate(_ runs: [Run], lane: Lane) throws {
         } else if actual.pickerHandlers != nil {
             throw Discrepancy("\(context) has an unexpected local mouse probe.")
         }
-        let windowDowns: String? = actual.fault.workflow == .archive ? (lane == .hidden ? "0" : "3") : nil
+        let windowDowns: String? =
+            switch actual.fault.workflow {
+            case .archive: lane == .hidden ? "0" : "3"
+            case .gallery: lane == .hidden ? "0" : "8"
+            default: nil
+            }
         guard actual.windowMouseDowns == windowDowns else {
             throw Discrepancy("\(context) has an unexpected window mouse-down count.")
         }

@@ -1,23 +1,5 @@
 import AppKit
 
-/// The same window is borrowed while hidden and presented by the reference
-/// app. The normal window route deliberately swallows clicks on Undo.
-@MainActor
-final class ArchiveWindow: NSWindow {
-    private var intercepting = false
-
-    override func sendEvent(_ event: NSEvent) {
-        if let pane = contentViewController as? ArchivePane {
-            if event.type == .leftMouseDown { intercepting = pane.intercept(event) }
-            if intercepting && [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) {
-                if event.type == .leftMouseUp { intercepting = false }
-                return
-            }
-        }
-        super.sendEvent(event)
-    }
-}
-
 /// A release-driven button beside a second button. A drag over the second
 /// button must cancel the first action without invoking the other button.
 @MainActor
