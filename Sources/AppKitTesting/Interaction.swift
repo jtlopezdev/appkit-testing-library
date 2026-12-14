@@ -21,7 +21,7 @@ extension Element {
             try host.context().requireLocalTarget(control) {
                 // Resolving the target can install an overlay or revoke Press.
                 // The hit test and permission check can in turn change the tree.
-                if requiringCenterHit { try node.requireCenterHit(in: host) }
+                if requiringCenterHit { try requireCenterHit(of: node, in: host) }
                 try node.requirePress()
                 try revalidatePress()
             }
@@ -132,7 +132,7 @@ extension Element {
         let wholeSearch = search?.sendsWholeSearchString
         let canFocus = view.acceptsFirstResponder
         func validateDestination() throws {
-            if requiringCenterHit { try activationTarget().1.requireCenterHit(in: host) }
+            if requiringCenterHit { try requireCenterHit(of: activationTarget().1, in: host) }
             let (_, current) = try activationTarget()
             if requiresEditing { _ = try current.editableView() }
             if view is NSTableView { try current.requireEnabled() }
@@ -200,17 +200,6 @@ extension Node {
         else {
             throw AppKitTestError(
                 .unsupported, "Press requires an accessible button, checkbox, radio button or switch.")
-        }
-    }
-
-    func requireCenterHit(in host: AppKitHost) throws {
-        let measurement = try geometry(in: host.context())
-        try host.checkIsolation()
-        guard measurement.isCenterHittable else {
-            throw AppKitTestError(
-                .notHittable,
-                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit its target."
-            )
         }
     }
 }

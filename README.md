@@ -156,7 +156,7 @@ If a long pause between reads would invalidate the result, set a sample budget a
 | `element.performAccessibilityPress()` | The standard accessibility Press action on a custom NSView or virtual button | A refusal throws even if the handler fired. Never retry automatically. |
 | `element.sendMouseSequence()` | Direct down and up calls on an opted-in custom button view | Check the effect of a release inside and outside the button. |
 | `element.sendDoubleClick()` | Two down/up pairs with click counts 1 and 2 on the same opted-in view | Verify the selected and opened records separately. Use XCUITest for gesture recognition. |
-| `element.geometry()` | Frame, clipped bounds and local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` to reject a covered center or a hit that changes during validation. |
+| `element.geometry()` | Frame, clipped bounds and local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` to reject a cover that appears [during layout or an accessibility read](Tests/AppKitTestingTests/CenterValidationTests.swift). |
 | `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. Use `requestFirstResponder()` for a custom text area, table or outline. |
 | `host.typeText("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
 | `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection()` for the primary AX text and UTF-16 range. |

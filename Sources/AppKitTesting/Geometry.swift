@@ -25,17 +25,38 @@ extension Element {
     /// Measures a native view or its primary cell after laying out the current tree.
     /// Virtual elements have no backing view. This does not test screen occlusion,
     /// pointer tracking, or whether a control is enabled. An unstable center
-    /// hit or a change in the view's geometry throws `.notHittable`.
+    /// hit or a change in the view's geometry throws `.notHittable`. Rechecks
+    /// layout, identity and scope between a positive hit and its confirmation.
     public func geometry() throws -> ElementGeometry {
         let (host, node) = try live()
-        let measurement = try node.geometry(in: host.context())
+        return try measure(node, in: host, forActivation: false)
+    }
+
+    func requireCenterHit(of node: Node, in host: AppKitHost) throws {
+        let measurement = try measure(node, in: host, forActivation: true)
+        guard measurement.isCenterHittable else {
+            throw AppKitTestError(
+                .notHittable,
+                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit its target."
+            )
+        }
+    }
+
+    private func measure(_ node: Node, in host: AppKitHost, forActivation: Bool) throws -> ElementGeometry {
+        let measurement = try node.geometry(in: host.context()) {
+            // A hit can schedule layout. A neighboring getter can also install
+            // an overlay without moving or reparenting the original control.
+            _ = try live(forActivation: forActivation)
+        }
         try host.checkIsolation()
         return measurement
     }
 }
 
 extension Node {
-    func geometry(in mount: AppKitHost.Mount) throws -> ElementGeometry {
+    fileprivate func geometry(in mount: AppKitHost.Mount, revalidate: () throws -> Void) throws
+        -> ElementGeometry
+    {
         guard let view, item === view || item === (view as? NSControl)?.cell else {
             throw AppKitTestError(.unsupported, "Geometry requires a native view or its primary cell.")
         }
@@ -58,10 +79,10 @@ extension Node {
             }
         }
         try checkPosition()
-        // A hit-test callback can install an intercepting sibling without
-        // moving the control or changing its clip. Confirm a positive hit
-        // before it can authorize input. Never retry a miss.
+        // Confirm a positive hit after the tree update. Never retry a miss.
         if hit == .target {
+            try revalidate()
+            try checkPosition()
             guard centerHit(view, center: center, in: mount) == hit else {
                 throw AppKitTestError(.notHittable, "The control lost its center hit during hit testing.")
             }

@@ -1,0 +1,236 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct CenterValidationTests {
+    enum Change: CaseIterable { case layout, sibling }
+    enum Operation: CaseIterable { case geometry, press, focus, click, doubleClick, secondClick }
+
+    @Test func anInterceptedHitIsNeverTriedAgainEvenIfTheCoverDisappears() throws {
+        let panel = Panel()
+        let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+        box.sizeToFit()
+        panel.addSubview(box)
+        let cover = NSView(frame: box.frame)
+        panel.addSubview(cover)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        let share = try host.getByRole(.checkBox, name: "Share")
+        panel.hits = 0
+        panel.onHit = { cover.isHidden = true }
+        expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
+        #expect(panel.hits == 1 && cover.isHidden)
+        #expect(panel.commits == 0 && box.state == .off)
+        #expect(try share.geometry().isCenterHittable)
+        #expect(panel.hits == 3)
+        try host.checkIsolation()
+    }
+
+    @Test func pendingLayoutCannotMoveAPressToAnotherHittablePosition() throws {
+        let panel = Panel()
+        let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+        box.sizeToFit()
+        panel.addSubview(box)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        let share = try host.getByRole(.checkBox, name: "Share")
+        let origin = NSPoint(x: 120, y: 90)
+        panel.onHit = { [unowned panel] in
+            panel.nextLayout = { box.setFrameOrigin(origin) }
+            panel.needsLayout = true
+        }
+        expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
+        #expect(box.frame.origin == origin)
+        #expect(panel.commits == 0 && box.state == .off)
+        #expect(try share.geometry().isCenterHittable)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: Change.allCases, Operation.allCases)
+    func revalidationCannotCoverTheCenterAndStillAllowDelivery(
+        _ change: Change, operation: Operation
+    ) throws {
+        let panel = Panel()
+        let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+        box.sizeToFit()
+        let field = NSTextField()
+        field.setAccessibilityLabel("Title")
+        let custom = MouseButton()
+        custom.setAccessibilityElement(true)
+        custom.setAccessibilityRole(.button)
+        custom.setAccessibilityLabel("Open")
+        custom.setAccessibilityEnabled(true)
+
+        let view: NSView
+        switch operation {
+        case .geometry, .press: view = box
+        case .focus: view = field
+        default: view = custom
+        }
+        if view !== box { view.frame.size = NSSize(width: 180, height: 28) }
+        view.frame.origin = NSPoint(x: 20, y: 40)
+        let status = Status(frame: NSRect(x: 20, y: 100, width: 150, height: 28))
+        let cover = NSView(frame: view.frame)
+        cover.isHidden = true
+        panel.addSubview(view)
+        panel.addSubview(status)
+        panel.addSubview(cover)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+
+        let item: Element
+        switch operation {
+        case .geometry, .press: item = try host.getByRole(.checkBox, name: "Share")
+        case .focus: item = try host.getByRole(.textField, name: "Title")
+        default: item = try host.getByRole(.button, name: "Open")
+        }
+        try #require(try item.geometry().isCenterHittable)
+
+        // Both immediate hits can succeed. AppKit applies the pending layout
+        // or reads the neighboring status during the next tree inspection.
+        func scheduleCover() {
+            panel.onHit = { [unowned panel] in
+                switch change {
+                case .layout:
+                    panel.nextLayout = { cover.isHidden = false }
+                    panel.needsLayout = true
+                case .sibling:
+                    status.onRead = { cover.isHidden = false }
+                }
+            }
+        }
+        if operation == .secondClick {
+            custom.onRelease = { scheduleCover() }
+        } else {
+            scheduleCover()
+        }
+        defer {
+            panel.onHit = nil
+            custom.onRelease = nil
+        }
+        expectFailure(.notHittable) {
+            switch operation {
+            case .geometry: _ = try item.geometry()
+            case .press: try item.press(requiringCenterHit: true)
+            case .focus: try item.focus(requiringCenterHit: true)
+            case .click: try item.sendMouseSequence()
+            case .doubleClick, .secondClick: try item.sendDoubleClick()
+            }
+        }
+        #expect(!cover.isHidden)
+        #expect(panel.commits == 0 && box.state == .off)
+        #expect(field.currentEditor() == nil)
+        #expect(custom.counts == (operation == .secondClick ? [1, 1] : []))
+        #expect(try item.geometry().centerHit == .missed)
+        try host.checkIsolation()
+    }
+}
+
+private final class Panel: NSView {
+    var onHit: (() -> Void)?
+    var nextLayout: (() -> Void)?
+    var commits = 0
+    var hits = 0
+
+    @objc func toggle(_ sender: NSButton) { commits += 1 }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let result = super.hitTest(point)
+        hits += 1
+        let update = onHit
+        onHit = nil
+        update?()
+        return result
+    }
+
+    override func layout() {
+        super.layout()
+        let update = nextLayout
+        nextLayout = nil
+        update?()
+    }
+}
+
+extension CenterValidationTests {
+    @Test func measurePressesAcrossFormSizes() async throws {
+        let extended = ProcessInfo.processInfo.environment["APPKIT_TESTING_MEASURE"] == "1"
+        for count in (extended ? [40, 160, 640] : [40]) {
+            let panel = Panel()
+            for index in 0..<count {
+                let label = NSTextField(labelWithString: "Field \(index)")
+                label.frame = NSRect(
+                    x: 8 + 128 * (index % 8), y: 52 + 20 * (index / 8), width: 120, height: 18)
+                panel.addSubview(label)
+            }
+            let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+            box.sizeToFit()
+            box.frame.origin = NSPoint(x: 10, y: 12)
+            panel.addSubview(box)
+            let size = NSSize(width: 1040, height: 60 + 20 * (count / 8))
+            let host = try AppKitHost(panel, size: size)
+            defer { host.close() }
+            try #require(try host.getAllByRole(.staticText).count == count)
+            let share = host.byRole(.checkBox, name: "Share")
+            let retained = try share.get()
+            try #require(try retained.geometry().isCenterHittable)
+            var times: [Bool: [Duration]] = [:]
+            for round in 0...(extended ? 21 : 2) {
+                for strict in [round.isMultiple(of: 2), !round.isMultiple(of: 2)] {
+                    panel.hits = 0
+                    let expected = panel.commits + 1
+                    let start = ContinuousClock.now
+                    try retained.press(requiringCenterHit: strict)
+                    let elapsed = start.duration(to: .now)
+                    if round > 0 { times[strict, default: []].append(elapsed) }
+                    try #require(panel.commits == expected)
+                    try #require(panel.hits == (strict ? 2 : 0))
+                    let checked = !expected.isMultiple(of: 2)
+                    try #require(box.state == (checked ? .on : .off))
+                    try #require(try share.get().checkState == (checked ? .on : .off))
+                    try host.checkIsolation()
+                    await Task.yield()
+                }
+            }
+            if extended {
+                for strict in [false, true] {
+                    let sorted = try #require(times[strict]?.sorted())
+                    try #require(sorted.count == 21)
+                    func ms(_ duration: Duration) -> String {
+                        let parts = duration.components
+                        return String(
+                            format: "%.3f", Double(parts.seconds) * 1000 + Double(parts.attoseconds) / 1e15)
+                    }
+                    print(
+                        "MEASURE  \(count) labels, center check \(strict), 21 warm presses, "
+                            + "median \(ms(sorted[10])) ms, p95 \(ms(sorted[19])) ms"
+                    )
+                }
+            }
+        }
+    }
+}
+
+private final class Status: NSView {
+    var onRead: (() -> Void)?
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func accessibilityLabel() -> String? {
+        let update = onRead
+        onRead = nil
+        update?()
+        return "Status"
+    }
+}
+
+private final class MouseButton: NSView, LocalMouseEventTarget {
+    var counts: [Int] = []
+    var onRelease: (() -> Void)?
+    override func mouseDown(with event: NSEvent) { counts.append(event.clickCount) }
+    override func mouseUp(with event: NSEvent) {
+        counts.append(event.clickCount)
+        let update = onRelease
+        onRelease = nil
+        update?()
+    }
+}

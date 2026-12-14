@@ -16,7 +16,7 @@ help:
 	@echo "make check         Run all quiet checks above"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
-	@echo "make measure       Measure Release text editing and table snapshots with correctness checks"
+	@echo "make measure       Measure Release presses, text editing and table snapshots with correctness checks"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
 	@echo "make stress        Check editor sequences, 16 active windows, table navigation and 49,146 altered comparisons"
 	@echo "make capabilities  Print machine-readable commands and limits"
@@ -52,7 +52,7 @@ sanitize:
 	$(SWIFT_TEST) --sanitize thread --default-scheduling
 
 measure:
-	$(SWIFT_TEST) -c release --filter 'EditingSequenceTests|measureSnapshotsAcrossTableSizes'
+	APPKIT_TESTING_MEASURE=1 $(SWIFT_TEST) -c release --filter 'measurePressesAcrossFormSizes|EditingSequenceTests|measureSnapshotsAcrossTableSizes'
 
 sampling:
 	APPKIT_TESTING_SAMPLING=1 $(SWIFT_TEST) -c release --filter AbsenceSamplingTests

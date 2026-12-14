@@ -73,7 +73,7 @@ extension Element {
                 // A first release can remove the original target, install a
                 // cover or move the view while leaving its old center inside.
                 if count == 2 { try revalidateActivation() }
-                try node.requireCenterHit(in: host)
+                try requireCenterHit(of: node, in: host)
             }
             try revalidateActivation()
             try requireNoGestures(on: view, in: mount)
