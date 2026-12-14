@@ -9,18 +9,22 @@ struct EditingSequenceTests {
     @Test func compareLiveEditorsWithIndependentUnicodeEdits() async throws {
         let start = ContinuousClock.now
         let extended = ProcessInfo.processInfo.environment["APPKIT_TESTING_STRESS"] == "1"
+        let navigationSeeds: Range<UInt64> = 2000..<2064
         var seeds: [UInt64] = [27, 42, 24680, 0xbeef, 0xfacade, 0x123456]
-        if extended { seeds.append(contentsOf: 1000..<1250) }
+        if extended {
+            seeds.append(contentsOf: 1000..<1250)
+            seeds.append(contentsOf: navigationSeeds)
+        }
         try #require(Set(seeds).count == seeds.count)
         var count = 0
         for kind in EditorKind.allCases {
             for seed in seeds {
-                try await exercise(kind, seed: seed, steps: 150)
+                try await exercise(kind, seed: seed, withJumps: navigationSeeds.contains(seed), steps: 150)
                 count += 150
             }
         }
         let elapsed = start.duration(to: .now)
-        #expect(count == (extended ? 115_200 : 2700))
+        #expect(count == (extended ? 144_000 : 2700))
         print("MEASURE  \(count) verified edits and selections across three editor types in \(elapsed)")
     }
 
@@ -28,7 +32,7 @@ struct EditingSequenceTests {
         case field, search, textView
     }
 
-    private func exercise(_ kind: EditorKind, seed: UInt64, steps: Int) async throws {
+    private func exercise(_ kind: EditorKind, seed: UInt64, withJumps: Bool, steps: Int) async throws {
         let view: NSView =
             switch kind {
             case .field: NSTextField(string: "")
@@ -44,7 +48,7 @@ struct EditingSequenceTests {
         editor.isAutomaticSpellingCorrectionEnabled = false
         editor.isAutomaticTextReplacementEnabled = false
         editor.isAutomaticQuoteSubstitutionEnabled = false
-        var model = EditModel(seed: seed)
+        var model = EditModel(seed: seed, search: kind == .search, withJumps: withJumps)
         for step in 1...steps {
             let input = model.next()
             try apply(input, to: host)
@@ -73,6 +77,7 @@ private struct EditModel {
         case type(String)
         case commit(String)
         case move(Int, extending: Bool)
+        case jump(Int, extending: Bool, vertical: Bool)
         case remove(backward: Bool)
 
         var description: String {
@@ -80,12 +85,16 @@ private struct EditModel {
             case .type(let text): "type \(text)"
             case .commit(let text): "commit \(text)"
             case .move(let step, let extending): "move \(step), extend \(extending)"
+            case .jump(let step, let extending, let vertical):
+                "jump \(step), extend \(extending), vertical \(vertical)"
             case .remove(let backward): "delete backward \(backward)"
             }
         }
     }
 
     private var random: UInt64
+    private let search: Bool
+    private let withJumps: Bool
     private var text: [Character] = []
     private var anchor = 0
     private var head = 0
@@ -96,7 +105,11 @@ private struct EditModel {
         NSRange(location: String(text[..<range.lowerBound]).utf16.count, length: selected.utf16.count)
     }
 
-    init(seed: UInt64) { random = seed }
+    init(seed: UInt64, search: Bool, withJumps: Bool) {
+        self.search = search
+        random = seed
+        self.withJumps = withJumps
+    }
 
     private mutating func choose(_ upperBound: Int) -> Int {
         random = random &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -110,7 +123,7 @@ private struct EditModel {
         let choices = ["🌙", "冬", "é", "e\u{301}", "🧑‍💻", "🇮🇹"]
         let printable = ["x", "B", "7", "!"]
         let input: Input
-        switch text.isEmpty ? choose(4) : choose(10) {
+        switch text.isEmpty ? choose(4) : choose(withJumps ? 12 : 10) {
         case 0, 1: input = .type(printable[choose(printable.count)])
         case 2, 3: input = .commit(choices[choose(choices.count)])
         case 4, 5, 6, 7:
@@ -122,6 +135,18 @@ private struct EditModel {
             }
             if !extend { anchor = head }
             return .move(direction, extending: extend)
+        case 10, 11:
+            let extend = choose(2) == 1
+            let vertical = choose(2) == 1
+            let input = Input.jump(direction, extending: extend, vertical: vertical)
+            // In a stock search field Command-Down leaves selection alone.
+            if search && vertical && direction > 0 && !extend { return input }
+            // Jumping back to the anchor collapses a range. Jumping past
+            // the anchor extends it from the opposite edge.
+            let farEdge = direction == -1 ? range.upperBound : range.lowerBound
+            head = direction == -1 ? 0 : text.count
+            anchor = extend && anchor != head ? farEdge : head
+            return input
         default:
             if range.isEmpty {
                 let target = head + direction
@@ -152,6 +177,11 @@ private func apply(_ input: EditModel.Input, to host: AppKitHost) throws {
     case .commit(let s): try host.insertText(s)
     case .move(let direction, let extending):
         try host.pressKey(direction == -1 ? .leftArrow : .rightArrow, modifiers: extending ? .shift : [])
+    case .jump(let direction, let extending, let vertical):
+        let first: AppKitTesting.Key = vertical ? .upArrow : .leftArrow
+        let last: AppKitTesting.Key = vertical ? .downArrow : .rightArrow
+        try host.pressKey(
+            direction == -1 ? first : last, modifiers: extending ? [.command, .shift] : .command)
     case .remove(let backward): try host.pressKey(backward ? .delete : .forwardDelete)
     }
 }

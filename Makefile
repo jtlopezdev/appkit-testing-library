@@ -16,7 +16,7 @@ help:
 	@echo "make check         Run all quiet checks above"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make measure       Measure Release text editing and table snapshots with correctness checks"
-	@echo "make stress        Verify 115,200 editing steps in three native editor types"
+	@echo "make stress        Verify 144,000 editing steps in three native editor types"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"

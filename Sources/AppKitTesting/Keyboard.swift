@@ -30,13 +30,23 @@ extension AppKitHost {
         for stroke in strokes { try send(stroke) }
     }
 
-    /// Sends one key down and up to the current content responder. Only Shift
-    /// and Option are supported. No menu or key-equivalent lookup is performed.
+    /// Sends a down/up pair to the current responder with Shift or Option.
+    /// Command-arrows, with optional Shift, require an editable NSTextView
+    /// or active field editor. They deliver only keyDown, as observed in
+    /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.
+    /// Use a visible test for Down in a combo box and Command-Down in a
+    /// search field with a menu. Both keys can present a popup.
     public func pressKey(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws {
-        guard modifiers.isSubset(of: [.shift, .option]) else {
-            throw AppKitTestError(.unsupported, "Editing keys support Shift and Option only.")
+        if modifiers.contains(.command) {
+            guard modifiers.isSubset(of: [.command, .shift]),
+                [.leftArrow, .rightArrow, .upArrow, .downArrow].contains(key)
+            else {
+                throw AppKitTestError(.unsupported, "Use Command only with arrows and optional Shift.")
+            }
+        } else if !modifiers.isSubset(of: [.shift, .option]) {
+            throw AppKitTestError(.unsupported, "Use Shift or Option with editing keys.")
         }
-        try send(Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags))
+        try send(Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags), for: .editing(key, modifiers))
     }
 
     /// Asks the focused content responder once whether it handles this key
@@ -49,7 +59,7 @@ extension AppKitHost {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
         let mount = try context()
-        let responder = try mount.contentResponder(forShortcut: true)
+        let responder = try mount.contentResponder(for: .shortcut)
         let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
         let event = try stroke.event(.keyDown, in: mount.window)
         return try deliver { responder.performKeyEquivalent(with: event) }
@@ -71,14 +81,16 @@ extension AppKitHost {
         }
     }
 
-    private func send(_ stroke: Stroke) throws {
+    private func send(_ stroke: Stroke, for route: Mount.KeyRoute = .text) throws {
         let mount = try context()
         let window = mount.window
-        for type in [NSEvent.EventType.keyDown, .keyUp] {
+        // The foreground editor receives no keyUp with Command held.
+        let phases: [NSEvent.EventType] = stroke.flags.contains(.command) ? [.keyDown] : [.keyDown, .keyUp]
+        for type in phases {
             // Editing may end, transfer focus to another field, or leave the
             // content entirely during keyDown. Recheck before every delivery.
             if type == .keyUp && window.firstResponder === window { return }
-            let responder = try mount.contentResponder()
+            let responder = try mount.contentResponder(for: route)
             let event = try stroke.event(type, in: window)
             try deliver {
                 if type == .keyDown {
@@ -92,6 +104,11 @@ extension AppKitHost {
 }
 
 extension AppKitHost.Mount {
+    fileprivate enum KeyRoute: Equatable {
+        case text, shortcut
+        case editing(Key, NSEvent.ModifierFlags)
+    }
+
     @MainActor
     private func contains(_ view: NSView) -> Bool {
         view.window === window && !view.isHiddenOrHasHiddenAncestor
@@ -99,7 +116,7 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    fileprivate func contentResponder(forShortcut: Bool = false) throws -> NSView {
+    fileprivate func contentResponder(for route: KeyRoute = .text) throws -> NSView {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
@@ -111,6 +128,22 @@ extension AppKitHost.Mount {
             guard !Node.hasReadOnlyOwner(responder), field.map(Node.hasReadOnlyOwner) != true else {
                 throw AppKitTestError(
                     .unsupported, "Use a visible test for segment or stepper keyboard input.")
+            }
+            if route == .editing(.downArrow, []), field is NSComboBox {
+                throw AppKitTestError(.unsupported, "Use a visible test to open the combo box.")
+            }
+            if case .editing(let key, let modifiers) = route, modifiers.contains(.command) {
+                guard let editor = responder as? NSTextView else {
+                    throw AppKitTestError(.unsupported, "Command-arrow navigation requires a text editor.")
+                }
+                guard editor.isEditable else {
+                    throw AppKitTestError(.disabled, "The focused editor is read-only.")
+                }
+                if key == .downArrow, modifiers == .command,
+                    let search = field as? NSSearchField, search.searchMenuTemplate != nil
+                {
+                    throw AppKitTestError(.unsupported, "Use a visible test to open the search menu.")
+                }
             }
             // A field may keep its shared editor after becoming disabled.
             // A standalone text view can be editable with AXEnabled false.
@@ -134,7 +167,7 @@ extension AppKitHost.Mount {
         // Check both sides of target resolution, which can run fixture code.
         try requireEligibleResponder()
         try requireLocalKeyRoute(from: responder, client: client) {
-            if forShortcut && hasShortcutHandler(below: responder) {
+            if route == .shortcut && hasShortcutHandler(below: responder) {
                 throw AppKitTestError(
                     .unsupported, "The focused view contains another control or shortcut handler.")
             }
