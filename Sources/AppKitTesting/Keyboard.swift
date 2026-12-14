@@ -21,6 +21,8 @@ extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
     /// Each event goes to the content's current first responder. App-level
     /// shortcuts and custom window event routing require a visible test.
+    /// Calls can share an undo group. For event-based undo, wait for the
+    /// editor's undo manager to close its group before a separate edit.
     /// Checks the responder chain and explicit control targets before each
     /// event. Routes to another window, steppers, segments or pop-up buttons are refused.
     /// An error after key-down can leave a partial edit. Never retry the input.
