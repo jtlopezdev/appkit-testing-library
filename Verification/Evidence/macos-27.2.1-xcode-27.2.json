@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T18:29:47Z",
+  "date" : "2026-12-14T23:02:54Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -364,6 +364,54 @@
           {
             "key" : "preview.final",
             "value" : "Played 1 at 5"
+          },
+          {
+            "key" : "digest.initial.title",
+            "value" : "Daily email"
+          },
+          {
+            "key" : "digest.initial.value",
+            "value" : "0"
+          },
+          {
+            "key" : "digest.initial.native",
+            "value" : "Off, 0 actions"
+          },
+          {
+            "key" : "digest.initial.saved",
+            "value" : "Saved off, writes 0"
+          },
+          {
+            "key" : "digest.on.title",
+            "value" : "Daily email"
+          },
+          {
+            "key" : "digest.on.value",
+            "value" : "1"
+          },
+          {
+            "key" : "digest.on.native",
+            "value" : "On, 1 action"
+          },
+          {
+            "key" : "digest.on.saved",
+            "value" : "Saved on, writes 1"
+          },
+          {
+            "key" : "digest.off.title",
+            "value" : "Daily email"
+          },
+          {
+            "key" : "digest.off.value",
+            "value" : "0"
+          },
+          {
+            "key" : "digest.off.native",
+            "value" : "Off, 2 actions"
+          },
+          {
+            "key" : "digest.off.saved",
+            "value" : "Saved off, writes 2"
           }
         ],
         "workflow" : "settings"
@@ -3126,7 +3174,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 5002,
+    "observationsPerDriver" : 5130,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -3713,7 +3761,7 @@
         "workflow" : "picker"
       },
       {
-        "compared" : 22,
+        "compared" : 34,
         "differences" : [
 
         ],
@@ -3723,7 +3771,7 @@
         "workflow" : "settings"
       },
       {
-        "compared" : 22,
+        "compared" : 34,
         "differences" : [
           {
             "key" : "alerts.after",
@@ -3748,7 +3796,7 @@
         "workflow" : "settings"
       },
       {
-        "compared" : 22,
+        "compared" : 34,
         "differences" : [
           {
             "key" : "level.lastEffect",
@@ -3761,7 +3809,7 @@
         "workflow" : "settings"
       },
       {
-        "compared" : 22,
+        "compared" : 34,
         "differences" : [
           {
             "key" : "preview.outcome",
@@ -3778,7 +3826,7 @@
         "workflow" : "settings"
       },
       {
-        "compared" : 22,
+        "compared" : 34,
         "differences" : [
           {
             "key" : "warning.observed",
@@ -3790,6 +3838,32 @@
           }
         ],
         "fault" : "lateWarning",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 34,
+        "differences" : [
+          {
+            "key" : "digest.off.value",
+            "value" : "1"
+          }
+        ],
+        "fault" : "staleDigestValue",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 34,
+        "differences" : [
+          {
+            "key" : "digest.off.saved",
+            "value" : "Saved on, writes 1"
+          }
+        ],
+        "fault" : "missingDigestWrite",
         "hiddenPreviewRoute" : "Press 1, double 0",
         "visiblePreviewRoute" : "Press 0, double 1",
         "workflow" : "settings"
@@ -10856,7 +10930,7 @@
       }
     }
   },
-  "revision" : "83aad9e56adea3e60681f416966c78e67a63a293",
+  "revision" : "2f0c3f8b7729fde491133175ed8db40400ffa136",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
