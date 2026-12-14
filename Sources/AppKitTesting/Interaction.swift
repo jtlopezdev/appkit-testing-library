@@ -40,6 +40,8 @@ extension Element {
     }
 
     /// Calls a custom NSView or virtual button's accessibility action once.
+    /// A stepper, segment or pop-up button anywhere on a reported path to
+    /// the action makes it read-only, even when the parent link is missing.
     /// A false result throws even if the action already changed the UI. There is
     /// no click fallback. Use press() for native NSButton controls.
     public func performAccessibilityPress() throws {
@@ -60,14 +62,7 @@ extension Element {
     /// Check both snapshots. A virtual child can acquire or lose a read-only
     /// owner between discovery and activation.
     func activationTarget() throws -> (AppKitHost, Node) {
-        let failure = AppKitTestError(
-            .unsupported,
-            "Use a visible test to activate a segment, stepper or pop-up button. Segments and steppers can stop the test run loop."
-        )
-        if requiresVisibleActivation { throw failure }
-        let current = try live()
-        if current.1.requiresVisibleActivation { throw failure }
-        return current
+        try live(forActivation: true)
     }
 
     // Hit tests, selector permissions and target resolution all run fixture
@@ -161,12 +156,22 @@ extension Element {
         try live().1.focused
     }
 
-    func live() throws -> (AppKitHost, Node) {
+    func live(forActivation: Bool = false) throws -> (AppKitHost, Node) {
+        func visibleOnly() -> AppKitTestError {
+            AppKitTestError(
+                .unsupported,
+                "Use a visible test to activate a segment, stepper or pop-up button. Segments and steppers can stop the test run loop."
+            )
+        }
+        if forActivation && requiresVisibleActivation { throw visibleOnly() }
         guard let host else {
             throw AppKitTestError(
                 .closed, "The host has been released. Retain it for the duration of the test.")
         }
-        return (host, try resolve(in: host, traversal: host.traversal()))
+        let tree = try host.traversal()
+        let node = try resolve(in: host, traversal: tree)
+        if forActivation && tree.requiresVisibleActivation(node) { throw visibleOnly() }
+        return (host, node)
     }
 }
 

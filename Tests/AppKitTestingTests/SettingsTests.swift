@@ -182,6 +182,85 @@ struct SettingsTests {
         }
     }
 
+    @Test(arguments: [Exposure.only, .directFirst, .restrictedFirst, .cycle])
+    func aVirtualActionListedUnderAStepperStaysReadOnly(_ exposure: Exposure) throws {
+        let root = NSView()
+        let stepper = ReportingStepper()
+        stepper.integerValue = 5
+        root.addSubview(stepper)
+        // This inert test double only counts calls. Its parent link tells
+        // us nothing about the stepper that later lists it as a child.
+        let action = CountingSegment()
+        action.setAccessibilityRole(.button)
+        action.setAccessibilityLabel("Virtual action")
+        action.setAccessibilityEnabled(true)
+        let group = NSAccessibilityElement()
+        group.setAccessibilityRole(.group)
+        group.setAccessibilityChildren([action])
+        action.setAccessibilityParent(group)
+        group.setAccessibilityParent(nil)
+        root.setAccessibilityChildren([group])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let query = host.byRole(.button, name: "Virtual action")
+        let ordinary = try query.get()
+        stepper.list = [group]
+        switch exposure {
+        case .only: root.setAccessibilityChildren([stepper])
+        case .directFirst: root.setAccessibilityChildren([group, stepper])
+        case .restrictedFirst: root.setAccessibilityChildren([stepper, group])
+        case .cycle:
+            // A list shared with an ancestor must terminate without
+            // letting the action escape its read-only owner.
+            stepper.list = [stepper, group]
+            root.setAccessibilityChildren([stepper])
+        }
+        defer { stepper.list = [] }
+        let restricted = try query.get()
+        expectFailure(.unsupported) { try ordinary.performAccessibilityPress() }
+        expectFailure(.unsupported) { try restricted.performAccessibilityPress() }
+        root.setAccessibilityChildren([group])
+        stepper.list = []
+        expectFailure(.unsupported) { try restricted.performAccessibilityPress() }
+        #expect(action.attempts == 0)
+        #expect(stepper.integerValue == 5)
+        // A fresh lookup through just the ordinary group remains usable.
+        try query.get().performAccessibilityPress()
+        #expect(action.attempts == 1)
+        try host.checkIsolation()
+    }
+
+    @Test func aReadOnlyListThroughAnIgnoredViewDoesNotRestrictItsSibling() throws {
+        for control: NSControl in [
+            NSSegmentedControl(labels: ["One"], trackingMode: .momentary, target: nil, action: nil),
+            NSPopUpButton(frame: .zero, pullsDown: false),
+        ] {
+            let root = NSView()
+            let ignored = NSView()
+            let proxy = CountingSegment()
+            proxy.setAccessibilityRole(.button)
+            proxy.setAccessibilityLabel("Virtual action")
+            proxy.setAccessibilityEnabled(true)
+            ignored.setAccessibilityElement(false)
+            ignored.setAccessibilityChildren([proxy])
+            control.addSubview(ignored)
+            root.addSubview(control)
+            let ordinary = NSButton(checkboxWithTitle: "Notify", target: nil, action: nil)
+            root.addSubview(ordinary)
+            root.setAccessibilityChildren([ignored, try #require(ordinary.cell)])
+            let host = try AppKitHost(root)
+            defer { host.close() }
+            let action = try host.getByRole(.button, name: "Virtual action")
+            expectFailure(.unsupported) { try action.performAccessibilityPress() }
+            #expect(proxy.attempts == 0)
+            try host.getByRole(.checkBox, name: "Notify").press()
+            #expect(ordinary.state == .on)
+            try host.checkIsolation()
+        }
+    }
+
+    enum Exposure: Sendable { case only, directFirst, restrictedFirst, cycle }
+
     @Test func aRefusingSliderReportsItsAnswerWithoutFallbackOrRetry() throws {
         let slider = NSSlider()
         let cell = RefusingSliderCell()
@@ -214,6 +293,11 @@ struct SettingsTests {
             expectFailure(.unsupported) { try host.requireCompleteTree() }
         }
     }
+}
+
+private final class ReportingStepper: NSStepper {
+    var list: [Any] = []
+    override func accessibilityChildren() -> [Any]? { list }
 }
 
 private final class CountingSegment: NSAccessibilityElement {

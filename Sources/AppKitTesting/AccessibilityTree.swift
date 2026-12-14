@@ -53,7 +53,6 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
 struct Node {
     let item: any NSAccessibilityProtocol
     private let location: Owner
-    let requiresVisibleActivation: Bool
     let role: NSAccessibility.Role
     let subrole: NSAccessibility.Subrole?
     let omittedChildren: Int
@@ -136,8 +135,6 @@ struct Node {
     ) throws {
         omittedChildren = omitted
         subrole = item.accessibilitySubrole()
-        requiresVisibleActivation =
-            owner.readOnly || subrole == .incrementArrow || subrole == .decrementArrow
         self.item = item
         location = owner
         self.children = children
@@ -304,9 +301,16 @@ struct Node {
         }
     }
 
+    @MainActor
     struct Traversal {
         let nodes: [Node]
         let hasConflictingParents: Bool
+        let readOnly: Set<ObjectIdentifier>
+
+        func requiresVisibleActivation(_ node: Node) -> Bool {
+            node.subrole == .incrementArrow || node.subrole == .decrementArrow
+                || readOnly.contains(ObjectIdentifier(node.item))
+        }
 
         func requireTree() throws {
             guard !hasConflictingParents else {
@@ -318,16 +322,22 @@ struct Node {
 
     static func tree(_ root: NSView) throws -> Traversal {
         guard !root.isHiddenOrHasHiddenAncestor else {
-            return Traversal(nodes: [], hasConflictingParents: false)
+            return Traversal(nodes: [], hasConflictingParents: false, readOnly: [])
         }
         // A mounted table cell can refer to a caption outside its subtree.
         let content = root.window?.contentView ?? root
         // Keep ignored and transient objects alive and remember which list
         // exposed each child. Repetition within one list is harmless.
+        struct Visit {
+            let item: any NSAccessibilityProtocol
+            let parent: Int?
+            let owner: Owner
+            var children: [Int] = []
+        }
         var seen: [ObjectIdentifier: Int] = [:]
-        var visited: [(item: any NSAccessibilityProtocol, parent: ObjectIdentifier?, owner: Owner)] = []
+        var visited: [Visit] = []
         var conflict = false
-        func visit(_ objects: [Any], parent: ObjectIdentifier?, depth: Int) throws -> [Node] {
+        func visit(_ objects: [Any], parent: Int?, depth: Int) throws -> [Node] {
             guard depth < 128 else {
                 throw AppKitTestError(.unsupported, "Accessibility tree exceeds 128 levels.")
             }
@@ -341,12 +351,17 @@ struct Node {
                 }
                 let identity = ObjectIdentifier(item)
                 if let previous = seen[identity] {
-                    if visited[previous].parent != parent { conflict = true }
+                    if let parent, visited[previous].parent != parent {
+                        conflict = true
+                        visited[parent].children.append(previous)
+                    }
                     continue
                 }
                 guard let owner = try owner(of: item, in: root) else { continue }
-                seen[identity] = visited.count
-                visited.append((item, parent, owner))
+                let index = visited.count
+                seen[identity] = index
+                visited.append(Visit(item: item, parent: parent, owner: owner))
+                if let parent { visited[parent].children.append(index) }
                 guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
                     permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
                 else {
@@ -359,7 +374,7 @@ struct Node {
                     item is NSSearchFieldCell || item is NSComboBoxCell || item is NSTabView
                     || item is NSTableView || item is NSTableHeaderView
                 let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
-                let children = try visit(readable, parent: identity, depth: depth + 1)
+                let children = try visit(readable, parent: index, depth: depth + 1)
                 if item.isAccessibilityElement() {
                     guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
                         permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item),
@@ -388,8 +403,22 @@ struct Node {
         // A later sibling's getter can hide or reparent an earlier view,
         // move a cell to another control or redirect a virtual button. Check
         // ownership before the caller reads values or authorizes an action.
-        for entry in visited { try entry.owner.confirm(entry.item) }
-        return Traversal(nodes: nodes, hasConflictingParents: conflict)
+        var pending: [Int] = []
+        for (index, entry) in visited.enumerated() {
+            try entry.owner.confirm(entry.item)
+            if entry.owner.readOnly { pending.append(index) }
+        }
+        // A child list can be the only link to a virtual action. Follow
+        // every such path, including ignored groups and later references to
+        // a shared subtree. Never let the order of traversal grant access.
+        var readOnly = Set<ObjectIdentifier>()
+        while let index = pending.popLast() {
+            let entry = visited[index]
+            if readOnly.insert(ObjectIdentifier(entry.item)).inserted {
+                pending.append(contentsOf: entry.children)
+            }
+        }
+        return Traversal(nodes: nodes, hasConflictingParents: conflict, readOnly: readOnly)
     }
 }
 

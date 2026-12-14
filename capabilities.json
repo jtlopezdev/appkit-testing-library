@@ -69,7 +69,7 @@
   ],
   "responsiveness": "Checks main-actor scheduling gaps during a single operation. Includes unrelated actor work. Operation errors, cancellation and isolation checks take precedence over the gap assertion. It cannot stop blocked code or measure frame or input latency.",
   "customActionNames": "Read names on the exposed node in order with duplicates. Recheck the original scope, identity and permission around the read. Empty means none, denied access throws unsupported. Standard Press is separate. Named actions cannot be invoked.",
-  "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Read segment and stepper state only.",
+  "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Segments, steppers and pop-up buttons are read-only, including actions exposed through their child lists and shared groups.",
   "observations": [
     "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
     "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()",

@@ -39,12 +39,15 @@ public final class Element {
     // A cell may be reused on an entirely different control with the same name.
     private weak var originalView: NSView?
 
-    fileprivate init(host: AppKitHost, node: Node, query: Query, requiresUnique: Bool) throws {
+    fileprivate init(
+        host: AppKitHost, node: Node, query: Query, requiresUnique: Bool,
+        traversal: Node.Traversal
+    ) throws {
         self.query = query
         self.requiresUnique = requiresUnique
         self.host = host
         item = node.item
-        requiresVisibleActivation = node.requiresVisibleActivation
+        requiresVisibleActivation = traversal.requiresVisibleActivation(node)
         originalView = node.view
         role = node.role
         subrole = node.subrole
@@ -201,7 +204,8 @@ extension AppKitHost {
         return try checkedObservation {
             try found.map {
                 try Element(
-                    host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional)
+                    host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional,
+                    traversal: result)
             }
         }
     }
