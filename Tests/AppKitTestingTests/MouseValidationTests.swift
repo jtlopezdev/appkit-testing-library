@@ -218,3 +218,80 @@ struct MouseValidationTests {
         try host.checkIsolation()
     }
 }
+extension MouseValidationTests {
+    enum LayoutChange: CaseIterable { case shrink, scroll, scale }
+    enum Before: CaseIterable { case down, drag, release }
+
+    @Test(arguments: LayoutChange.allCases, Before.allCases)
+    func aDragStopsWhenTheNextPointLeavesTheHostOrChangesWindowCoordinates(
+        _ change: LayoutChange, before: Before
+    ) throws {
+        let root = NSView()
+        let button = MouseButton(frame: NSRect(x: 20, y: 20, width: 100, height: 40))
+        root.addSubview(button)
+        let host = try AppKitHost(root, size: NSSize(width: 360, height: 220))
+        defer { host.close() }
+        let item = try host.getByRole(.button)
+        var changed = false
+        func update() {
+            changed = true
+            switch change {
+            case .shrink: root.window?.setContentSize(NSSize(width: 180, height: 220))
+            case .scroll: root.setBoundsOrigin(NSPoint(x: 12, y: 0))
+            case .scale: root.setBoundsSize(NSSize(width: 320, height: 220))
+            }
+        }
+        if before == .down {
+            button.onHit = update
+        } else {
+            button.didReceive = { event in
+                if (before == .drag && event == .leftMouseDown)
+                    || (before == .release && event == .leftMouseDragged)
+                {
+                    update()
+                }
+            }
+        }
+        defer {
+            button.onHit = nil
+            button.didReceive = nil
+        }
+        // Scrolling or scaling during hit testing moves the center itself.
+        let movedCenter = before == .down && change != .shrink
+        expectFailure(movedCenter ? .notHittable : .stale) {
+            try item.sendMouseSequence(draggingThrough: [NSPoint(x: 264, y: 56)])
+        }
+        #expect(changed)
+        let expected: [NSEvent.EventType] =
+            switch before {
+            case .down: []
+            case .drag: [.leftMouseDown]
+            case .release: [.leftMouseDown, .leftMouseDragged]
+            }
+        #expect(button.events.map(\.type) == expected)
+        #expect(button.actions == 0)
+        try host.checkIsolation()
+    }
+}
+extension MouseValidationTests {
+    @Test func movingTheReceiverDoesNotRetargetTheDragOrTheWindowPoint() throws {
+        let root = NSView()
+        let button = MouseButton(frame: NSRect(x: 20, y: 20, width: 100, height: 40))
+        root.addSubview(button)
+        let host = try AppKitHost(root, size: NSSize(width: 360, height: 220))
+        defer { host.close() }
+        let item = try host.getByRole(.button)
+        let point = NSPoint(x: 264, y: 56)
+        button.didReceive = { [weak button, weak root] event in
+            if event == .leftMouseDown {
+                root?.window?.setContentSize(NSSize(width: 500, height: 220))
+                button?.setFrameOrigin(NSPoint(x: 210, y: 30))
+            }
+        }
+        try item.sendMouseSequence(draggingThrough: [point])
+        #expect(button.events.map(\.type) == [.leftMouseDown, .leftMouseDragged, .leftMouseUp])
+        #expect(button.events.suffix(2).allSatisfy { root.convert($0.locationInWindow, from: nil) == point })
+        #expect(button.actions == 1)
+        try host.checkIsolation()
+    }
+}

@@ -77,3 +77,29 @@ func expectedPrefilledField(_ lane: Lane) -> [Check] {
         Check("mouseDowns", lane == .hidden ? "0" : "1"),
     ]
 }
+// This alternate input is never substituted for the original focus-only
+// measurement. The two hidden fixtures must disagree on the following text.
+func validateCenterOrder(_ order: Run) throws {
+    var reference = expectedOrder(.orderHealthy)
+    reference.mouseDowns = "0"
+    reference.prefilledField = [
+        Check("before", "seed"), Check("after", "seedx"), Check("mouseDowns", "0"),
+    ]
+    guard order == reference else {
+        throw Discrepancy("The independent center caret order changed its workflow, edit or mouse route.")
+    }
+}
+
+extension Proof {
+    /// Compare against the recorded external click, never an inferred edit.
+    func verifyCenterOrder(_ order: Run) throws {
+        try validateCenterOrder(order)
+        guard let actual = order.prefilledField, actual.count == 3,
+            let external = try visibleRuns().first(where: { $0.fault == .orderHealthy }),
+            external.checks == order.checks, external.mouseDowns == "1",
+            external.prefilledField == [actual[0], actual[1], Check("mouseDowns", "1")]
+        else {
+            throw Discrepancy("The independent center caret order does not match the external click.")
+        }
+    }
+}

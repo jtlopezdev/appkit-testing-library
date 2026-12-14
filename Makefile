@@ -65,7 +65,7 @@ sampling:
 	APPKIT_TESTING_SAMPLING=1 $(SWIFT_TEST) -c release --filter AbsenceSamplingTests
 
 stress:
-	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|DirectionalEditingTests|InterleavedEditorTests|TableSequenceTests|ComparisonStressTests'
+	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|DirectionalEditingTests|CaretLayoutTests|FieldHandoffTests|InterleavedEditorTests|TableSequenceTests|ComparisonStressTests'
 
 replay:
 	./Verification/replay.sh

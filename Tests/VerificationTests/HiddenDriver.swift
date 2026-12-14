@@ -50,6 +50,15 @@ struct HiddenDriver {
             }
         }
         try validate(runs, lane: .hidden)
+
+        // A new fixture preserves the original focus-only negative control.
+        let beforeOrder = audit?.count
+        let order = try exerciseOrder(.orderHealthy, monitor: monitor, noteInput: .centerCaret)
+        try validateCenterOrder(order)
+        if let audit, let beforeOrder, audit.count != beforeOrder + 1 {
+            throw Discrepancy("Missing independent center caret fixture.")
+        }
+        try monitor.check()
         if let audit {
             try await audit.requireReleased()
             try monitor.check()
@@ -59,6 +68,9 @@ struct HiddenDriver {
                 try JSONEncoder().encode(result).write(
                     to: URL(fileURLWithPath: drawingPath), options: .atomic)
             }
+        }
+        if let path = environment["APPKIT_TESTING_ORDER_EXPORT"] {
+            try JSONEncoder().encode(order).write(to: URL(fileURLWithPath: path), options: .atomic)
         }
         if let path = environment["APPKIT_TESTING_EXPORT"] {
             try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)

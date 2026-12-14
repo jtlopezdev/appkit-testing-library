@@ -15,6 +15,8 @@ extension Element {
     /// Starts at the hit-tested center. Each point in host content coordinates
     /// adds one drag. Releases at the last point, or the center for a click.
     /// The original view retains the sequence, even outside its bounds.
+    /// A drag point that leaves the host or moves in window coordinates
+    /// during validation or delivery stops the sequence with a stale error.
     /// Each event rechecks the original scope and enabled state around
     /// gesture inspection. Validation cost grows with the tree and path.
     ///
@@ -68,6 +70,12 @@ extension Element {
         let start = center()
         let path = points.map { mount.root.convert($0, to: nil) }
 
+        func requirePosition(_ point: NSPoint, _ position: NSPoint) throws {
+            guard mount.root.bounds.contains(point), mount.root.convert(point, to: nil) == position else {
+                throw AppKitTestError(.stale, "The requested drag point moved or left the hosted content.")
+            }
+        }
+
         func requireReceiver() throws {
             // Do not inspect a view that a previous event moved elsewhere.
             // A recognizer getter can itself change eligibility or ownership.
@@ -77,7 +85,8 @@ extension Element {
         }
 
         func send(
-            _ type: NSEvent.EventType, at position: NSPoint, count: Int, to handler: (NSEvent) -> Void
+            _ type: NSEvent.EventType, at position: NSPoint, from point: NSPoint? = nil, count: Int,
+            to handler: (NSEvent) -> Void
         ) throws {
             // Inspecting gestures can cover the next click. Conversely a hit
             // or another getter can install a recognizer on the current path.
@@ -88,6 +97,12 @@ extension Element {
             try requireReceiver()
             if type == .leftMouseDown, center() != start {
                 throw AppKitTestError(.notHittable, "The control's center moved before mouse down.")
+            }
+            if type == .leftMouseDown {
+                // A hit can resize the host without moving the button.
+                for (point, position) in zip(points, path) { try requirePosition(point, position) }
+            } else if let point {
+                try requirePosition(point, position)
             }
             guard
                 let event = NSEvent.mouseEvent(
@@ -101,8 +116,10 @@ extension Element {
             try host.deliver { handler(event) }
         }
         try send(.leftMouseDown, at: start, count: 1, to: view.mouseDown)
-        for point in path { try send(.leftMouseDragged, at: point, count: 1, to: view.mouseDragged) }
-        try send(.leftMouseUp, at: path.last ?? start, count: 1, to: view.mouseUp)
+        for (point, position) in zip(points, path) {
+            try send(.leftMouseDragged, at: position, from: point, count: 1, to: view.mouseDragged)
+        }
+        try send(.leftMouseUp, at: path.last ?? start, from: points.last, count: 1, to: view.mouseUp)
         if doubleClick {
             try send(.leftMouseDown, at: start, count: 2, to: view.mouseDown)
             try send(.leftMouseUp, at: start, count: 2, to: view.mouseUp)

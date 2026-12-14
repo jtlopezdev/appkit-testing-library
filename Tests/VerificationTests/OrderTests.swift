@@ -64,4 +64,42 @@ struct OrderTests {
             try monitor.check()
         }
     }
+
+    @Test @MainActor func aCenterCaretAppendsLikeTheExternalClickWithoutAMouseDown() throws {
+        let monitor = DesktopMonitor()
+        defer { monitor.stop() }
+        let order = try HiddenDriver().exerciseOrder(.orderHealthy, monitor: monitor, noteInput: .centerCaret)
+        #expect(order.checks == expected(.orderHealthy).checks)
+        #expect(order.mouseDowns == "0")
+        #expect(
+            order.prefilledField == [
+                Check("before", "seed"), Check("after", "seedx"), Check("mouseDowns", "0"),
+            ])
+        try monitor.check()
+    }
+
+    @Test func theCenterProbeCannotReuseEitherExistingRouteOrSkipTheOrder() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let proof = try Proof(hidden: hidden, visible: visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .orderHealthy })
+        var center = hidden[index]
+        center.prefilledField = [
+            Check("before", "seed"), Check("after", "seedx"), Check("mouseDowns", "0"),
+        ]
+        try proof.verifyCenterOrder(center)
+        for wrong in [hidden[index], visible[index]] {
+            #expect(throws: Discrepancy.self) { try proof.verifyCenterOrder(wrong) }
+        }
+        for position in center.checks.indices {
+            var incomplete = center
+            incomplete.checks.remove(at: position)
+            #expect(throws: Discrepancy.self) { try proof.verifyCenterOrder(incomplete) }
+        }
+        for missing in 0..<3 {
+            var incomplete = center
+            incomplete.prefilledField?.remove(at: missing)
+            #expect(throws: Discrepancy.self) { try proof.verifyCenterOrder(incomplete) }
+        }
+    }
 }

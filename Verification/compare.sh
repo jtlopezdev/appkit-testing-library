@@ -11,8 +11,10 @@ printf 'Collecting evidence under %s\n' "$out"
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Compare.swift -o "$out/compare"
-APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter VerificationTests
+APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" APPKIT_TESTING_ORDER_EXPORT="$out/center-order.json" \
+    ./Verification/test.sh --filter VerificationTests
 test -s "$out/hidden.json"
+test -s "$out/center-order.json"
 
 ./Verification/comparison-revision.sh "$revision"
 printf 'Starting the visible reference app. XCUITest will use the keyboard and pointer.\n'

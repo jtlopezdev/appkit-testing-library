@@ -47,9 +47,11 @@ replay() {
     shift 2
     local drawing=""
     if [[ "$mode" == --drawing ]]; then drawing="$out/$result-drawing.json"; fi
+    APPKIT_TESTING_ORDER_EXPORT="$out/$result-order.json" \
     APPKIT_TESTING_DRAWING="$drawing" APPKIT_TESTING_APPEARANCE="$appearance" APPKIT_TESTING_EXPORT="$out/$result.json" \
         ./Verification/test.sh --filter HiddenDriver "$@" | tee "$out/$result.log"
     test -s "$out/$result.json"
+    test -s "$out/$result-order.json"
     if [[ -n "$appearance" ]]; then
         grep -F "MEASURE  $appearance verified and released " "$out/$result.log" >/dev/null || {
             echo "Missing appearance and teardown checks for $appearance" >&2
@@ -59,9 +61,9 @@ replay() {
     check_inputs
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
-        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" Verification/Evidence/*.json
+        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" Verification/Evidence/*.json
     else
-        "$out/replay" "$out/$result.json" Verification/Evidence/*.json
+        "$out/replay" "$out/$result.json" "$out/$result-order.json" Verification/Evidence/*.json
     fi
 }
 

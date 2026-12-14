@@ -28,6 +28,7 @@ enum Compare {
         let hidden: [Run] = try read("hidden.json")
         let visible: [Run] = try read("attachments/" + attachment)
         let proof = try Proof(hidden: hidden, visible: visible)
+        try proof.verifyCenterOrder(read("center-order.json"))
         let report = Report(
             schema: 3, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof,
@@ -52,6 +53,7 @@ enum Compare {
         print(
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
         )
+        print("CARET  A fresh order using center placement matched the clicked Note with zero mouse-downs.")
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
         print("VISIBLE ONLY  Archive button pixels confirmed the resting and stuck highlights.")
         print(

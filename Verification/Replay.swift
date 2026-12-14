@@ -9,22 +9,26 @@ enum Replay {
             decoder.dateDecodingStrategy = .iso8601
             var drawing: (requested: String, result: ArchiveDrawingResult)?
             if paths.first == "--drawing" {
-                guard paths.count >= 5 else { throw Discrepancy("Use make drawing with a saved report.") }
+                guard paths.count >= 6 else { throw Discrepancy("Use make drawing with a saved report.") }
                 paths.removeFirst()
                 let name = paths.removeFirst()
                 let data = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
                 drawing = (name, try decoder.decode(ArchiveDrawingResult.self, from: data))
             }
-            guard paths.count >= 2, let first = paths.first else {
+            guard paths.count >= 3 else {
                 throw Discrepancy("Use make replay with at least one saved comparison.")
             }
-            let fresh = try Data(contentsOf: URL(fileURLWithPath: first))
+            let fresh = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
+            let center = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
+            let order = try decoder.decode(Run.self, from: center)
             let hidden = try decoder.decode([Run].self, from: fresh)
-            for path in paths.dropFirst() {
+            for path in paths {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
                 let report = try decoder.decode(Report.self, from: data)
                 try report.requireProvenance()
                 try report.proof.replay(hidden: hidden)
+                try report.proof.verifyCenterOrder(order)
+                print("CARET  A fresh order matched the saved Note click with zero mouse-downs.")
                 if let drawing {
                     try drawing.result.verify(against: report.proof, requested: drawing.requested)
                     print(

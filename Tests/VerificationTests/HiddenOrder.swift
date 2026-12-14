@@ -1,7 +1,10 @@
 import AppKitTesting
+import Foundation
 
 extension HiddenDriver {
-    func exerciseOrder(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+    enum NoteInput { case focus, centerCaret }
+
+    func exerciseOrder(_ fault: Fault, monitor: DesktopMonitor, noteInput: NoteInput = .focus) throws -> Run {
         let host = try monitor.mount(OrderPane(fault: fault), size: OrderPane.size)
         defer { host.close() }
         let quantity = host.byRole(.textField, name: "Quantity")
@@ -72,7 +75,15 @@ extension HiddenDriver {
         run.record("append.after", try suffix.get().value)
         if fault == .orderHealthy {
             let before = try note.get()
-            try before.focus(requiringCenterHit: true)
+            switch noteInput {
+            case .focus:
+                try before.focus(requiringCenterHit: true)
+            case .centerCaret:
+                try before.placeCaretAtCenter()
+                guard try before.hasFocus(),
+                    try before.textSelection().range == NSRange(location: 4, length: 0)
+                else { throw Discrepancy("The caret missed the end of Note.") }
+            }
             try host.typeText("x")
             run.prefilledField = [
                 Check("before", before.value), Check("after", try note.get().value),
