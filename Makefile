@@ -5,7 +5,7 @@ SWIFT_TEST = ./Verification/test.sh
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage measure stress replay compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize measure stress replay compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -15,6 +15,7 @@ help:
 	@echo "make lint          Check Swift formatting and lint"
 	@echo "make check         Run all quiet checks above"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
+	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
 	@echo "make measure       Measure Release text editing and table snapshots with correctness checks"
 	@echo "make stress        Verify 288,000 editing steps and 6,000 table moves with both arrow modes"
 	@echo "make capabilities  Print machine-readable commands and limits"
@@ -43,6 +44,10 @@ check: lint test test-default examples release replay
 
 coverage:
 	$(SWIFT_TEST) --coverage
+
+sanitize:
+	$(SWIFT_TEST) --sanitize address
+	$(SWIFT_TEST) --sanitize thread --default-scheduling
 
 measure:
 	$(SWIFT_TEST) -c release --filter 'EditingSequenceTests|measureSnapshotsAcrossTableSizes'

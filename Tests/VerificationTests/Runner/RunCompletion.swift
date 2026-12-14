@@ -28,6 +28,14 @@ struct RunCompletion {
     private var cases: [String: Int] = [:]
 
     static func verify(discovery: String, events: String, console: String, filter: String) throws -> Int {
+        // A runtime diagnostic can accompany passing tests if the sanitizer
+        // has been configured to exit successfully after reporting a problem.
+        for tool in ["AddressSanitizer", "ThreadSanitizer"] {
+            let markers = ["ERROR: ", "WARNING: ", "SUMMARY: "].map { $0 + tool + ":" }
+            if markers.contains(where: { console.contains($0) }) || console.contains(tool + ":DEADLYSIGNAL") {
+                throw Failure("\(tool) reported a problem. Inspect this run's console.log.")
+            }
+        }
         let names = discovery.split(whereSeparator: \.isNewline).map(String.init).filter {
             filter.isEmpty || $0.range(of: filter, options: .regularExpression) != nil
         }

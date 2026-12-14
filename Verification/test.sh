@@ -6,10 +6,11 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 args=(-Xswiftc -warnings-as-errors)
 serial=1
 coverage=0
+sanitizer=""
 filter=""
 package=""
 usage() {
-    printf 'Usage: test.sh --coverage or test.sh [--default-scheduling] [--filter PATTERN] [-c CONFIGURATION] [--package-path PATH]\n' >&2
+    printf 'Usage: test.sh --coverage or test.sh [--sanitize address|thread] [--default-scheduling] [--filter PATTERN] [-c CONFIGURATION] [--package-path PATH]\n' >&2
     exit 2
 }
 # A coverage report is always for this package's entire test suite.
@@ -27,6 +28,11 @@ while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 && -n "${2:-}" ]] || usage
     case "$1" in
         -c|--configuration) args+=("$1" "$2") ;;
+        --sanitize)
+            [[ -z "$sanitizer" && ( "$2" == address || "$2" == thread ) ]] || usage
+            sanitizer="$2"
+            args+=(--sanitize "$sanitizer")
+            ;;
         --package-path)
             [[ -z "$package" ]] || usage
             package="$(cd -- "$2" && pwd -P)"
@@ -42,10 +48,11 @@ done
 cd "${package:-$root}"
 mkdir -p .build/test-runs
 out="$(mktemp -d "$PWD/.build/test-runs/run.XXXXXXXX")"
-if [[ $coverage -eq 1 ]]; then
+if [[ $coverage -eq 1 || -n "$sanitizer" ]]; then
     # Keep the logs and remove this run’s temporary instrumented build on exit.
     trap 'rm -rf -- "$out/build"' EXIT
-    args+=(--enable-code-coverage --scratch-path "$out/build")
+    args+=(--scratch-path "$out/build")
+    if [[ $coverage -eq 1 ]]; then args+=(--enable-code-coverage); fi
 fi
 
 run=("${args[@]}")
@@ -53,6 +60,19 @@ if [[ $serial -eq 1 ]]; then run+=(--no-parallel); fi
 if [[ -n "$filter" ]]; then run+=(--filter "$filter"); fi
 swift test "${run[@]}" --event-stream-output-path "$out/events.jsonl" 2>&1 | tee "$out/console.log"
 swift test "${args[@]}" --skip-build list > "$out/discovery.txt"
+if [[ -n "$sanitizer" ]]; then
+    bin="$(swift build "${args[@]}" --show-bin-path)"
+    if [[ "$sanitizer" == address ]]; then runtime=asan; else runtime=tsan; fi
+    for bundle in "$bin"/*.xctest; do
+        name="$(basename "$bundle" .xctest)"
+        executable="$bundle/Contents/MacOS/$name"
+        if ! xcrun otool -L "$executable" | grep -F "libclang_rt.${runtime}_osx_dynamic.dylib" >/dev/null; then
+            echo "Could not verify $sanitizer sanitizer instrumentation in $name." >&2
+            exit 1
+        fi
+        echo "Verified $sanitizer sanitizer runtime in $name"
+    done
+fi
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     "$root/Tests/VerificationTests/Runner/RunCompletion.swift" "$root/Verification/CheckTests.swift" -o "$out/check"
 "$out/check" "$out/discovery.txt" "$out/events.jsonl" "$out/console.log" "$filter"

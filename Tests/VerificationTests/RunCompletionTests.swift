@@ -47,6 +47,19 @@ struct RunCompletionTests {
         #expect(throws: (any Error).self) { try verify(outOfOrder) }
     }
 
+    @Test func aSanitizerReportCannotHideBehindCompletedTests() throws {
+        let all = run(first) + run(second)
+        #expect(try verify(all, console: "Building with ThreadSanitizer") == 2)
+        for report in [
+            "==941==ERROR: AddressSanitizer: heap-use-after-free",
+            "WARNING: ThreadSanitizer: data race (pid=941)",
+            "SUMMARY: ThreadSanitizer: Swift access race",
+            "AddressSanitizer:DEADLYSIGNAL",
+        ] {
+            #expect(throws: (any Error).self) { try verify(all, console: report) }
+        }
+    }
+
     @Test func skippedCancelledAndUnfinishedCasesFail() throws {
         for kind in [
             "testSkipped", "issueRecorded", "testCancelled", "testCaseCancelled", "testCaseStarted",

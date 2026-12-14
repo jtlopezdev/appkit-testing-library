@@ -52,6 +52,7 @@ struct DiscoverabilityTests {
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make stress" && !$0.usesDesktop })
+        #expect(inventory.commands.contains { $0.command == "make sanitize" && !$0.usesDesktop })
         for path in inventory.examples + inventory.visibleExamples + [
             inventory.comparison, inventory.readme,
         ] {
