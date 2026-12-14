@@ -1,6 +1,8 @@
 {
   "schema": 2,
-  "package": "AppKitTesting",
+  "name": "AppKit Testing Library",
+  "repository": "appkit-testing-library",
+  "package": "AppKitTestingLibrary",
   "product": "AppKitTesting",
   "license": "MPL-2.0",
   "copyableExamples": {

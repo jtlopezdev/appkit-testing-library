@@ -3,11 +3,11 @@ SPDX-FileCopyrightText: 2026 AppKitTesting contributors
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# AppKitTesting
+# AppKit Testing Library
 
 Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in an unordered window. It never launches your app, posts desktop events or asks for Accessibility permission.
 
-This is an experimental Swift package with a working name. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
+This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
 ## A first test
 
@@ -43,7 +43,7 @@ The locator reads a fresh control state each time. A resolved `Element` retains 
 
 ## Use it in a project
 
-Give the test target access to your AppKit view or controller. In a sibling Swift package, add the dependency and link the product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).
+Give the test target access to your AppKit view or controller. With `appkit-testing-library` next to your Swift package, add the dependency and link the `AppKitTesting` product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).
 
 <!--
 SPDX-SnippetBegin
@@ -52,7 +52,7 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-.package(name: "AppKitTesting", path: "../appkit-testing")
+.package(name: "AppKitTestingLibrary", path: "../appkit-testing-library")
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -64,7 +64,7 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-.product(name: "AppKitTesting", package: "AppKitTesting")
+.product(name: "AppKitTesting", package: "AppKitTestingLibrary")
 ```
 
 <!-- SPDX-SnippetEnd -->

@@ -5,7 +5,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "AppKitTesting",
+    name: "AppKitTestingLibrary",
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "AppKitTesting", targets: ["AppKitTesting"])
