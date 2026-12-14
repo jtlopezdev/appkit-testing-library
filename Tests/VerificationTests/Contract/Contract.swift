@@ -15,6 +15,7 @@ func expected(_ fault: Fault) -> Run {
     case .revision: return expectedRevision(fault)
     case .label: return expectedLabel(fault)
     case .estimate: return expectedEstimate(fault)
+    case .inventory: return expectedInventory(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -177,7 +178,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
                 "confirm.result", "click.effect", "contact.open", "revision.receipt",
-                "label.receipt", "estimate.receipt",
+                "label.receipt", "estimate.receipt", "ship.receipt",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence

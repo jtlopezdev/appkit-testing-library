@@ -41,6 +41,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case estimateHealthy, lateBase, earlyFee, missingGrouping, staleTotal, wrongBase, wrongFee
     case duplicateEstimate
 
+    case inventoryHealthy, lostInventoryEnd, lostInventoryHome, wrongTypeMatch, lostInventoryRange
+    case stalePartBadge, firstPartOnly, staleStock, duplicateShipment
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -83,13 +86,16 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .estimateHealthy, .lateBase, .earlyFee, .missingGrouping, .staleTotal, .wrongBase,
             .wrongFee, .duplicateEstimate:
             .estimate
+        case .inventoryHealthy, .lostInventoryEnd, .lostInventoryHome, .wrongTypeMatch, .lostInventoryRange,
+            .stalePartBadge, .firstPartOnly, .staleStock, .duplicateShipment:
+            .inventory
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
     case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
-    case revision, label, estimate
+    case revision, label, estimate, inventory
 
     var baseline: Fault {
         switch self {
@@ -107,6 +113,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .revision: .revisionHealthy
         case .label: .labelHealthy
         case .estimate: .estimateHealthy
+        case .inventory: .inventoryHealthy
         }
     }
 }

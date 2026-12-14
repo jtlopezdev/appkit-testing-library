@@ -35,6 +35,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .revision: RevisionPane.size
             case .label: LabelPane.size
             case .estimate: EstimatePane.size
+            case .inventory: InventoryPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -64,6 +65,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .label:
             window.contentViewController = LabelPane(fault: fault)
             installEditMenu()
+        case .inventory: window.contentViewController = InventoryPane(fault: fault)
         case .estimate:
             window.contentViewController = EstimatePane(fault: fault)
             installEditMenu()

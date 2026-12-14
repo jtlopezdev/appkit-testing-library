@@ -37,6 +37,7 @@ struct HiddenDriver {
             case .revision: runs.append(try exerciseRevision(fault, monitor: monitor))
             case .label: runs.append(try exerciseLabel(fault, monitor: monitor))
             case .estimate: runs.append(try exerciseEstimate(fault, monitor: monitor))
+            case .inventory: runs.append(try exerciseInventory(fault, monitor: monitor))
             case .settings: runs.append(try await exerciseSettings(fault, monitor: monitor))
             case .form: runs.append(try exercise(fault, monitor: monitor))
             case .picker: runs.append(try exercisePicker(fault, monitor: monitor))

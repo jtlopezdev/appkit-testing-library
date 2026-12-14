@@ -17,6 +17,7 @@ extension Workflow {
         case .revision: "revision.receipt"
         case .label: "label.receipt"
         case .estimate: "estimate.receipt"
+        case .inventory: "ship.receipt"
         }
     }
 }

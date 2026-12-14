@@ -27,7 +27,7 @@
     { "command": "make sdk-check", "usesDesktop": false, "purpose": "Run Release tests and the external consumer with the selected macOS SDK. Pass SDK=/path/to/MacOSX.sdk to choose an installed SDK. Check Swift object and linked bundle versions. The OS runtime stays the same." },
     { "command": "make measure", "usesDesktop": false, "purpose": "Run verified Release measurements for 21 warm checkbox presses per mode, center caret placements and Select All calls at 40, 160 and 640 labels, 21 warm 18-event drags at 8, 40 and 160 labels, 2,700 edits and 21 warm snapshots each at 100, 1,000 and 10,000 rows" },
     { "command": "make sampling", "usesDesktop": false, "purpose": "Compare warning lifetimes with actual UI reads across 2,800 Release trials including 400 controls without warnings. Count matches, misses and timing overruns separately." },
-    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Require rejection of 61,374 altered comparisons on simulated traces." },
+    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Require rejection of 66,663 altered comparisons on simulated traces." },
     { "command": "make check", "usesDesktop": false, "purpose": "Lint, serial and default Debug scheduling, consumer, Release and replay checks" },
     { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer." }
   ],
@@ -172,7 +172,8 @@
     "Tests/VerificationTests/HiddenGallery.swift",
     "Tests/VerificationTests/HiddenRevision.swift",
     "Tests/VerificationTests/HiddenLabel.swift",
-    "Tests/VerificationTests/HiddenEstimate.swift"
+    "Tests/VerificationTests/HiddenEstimate.swift",
+    "Tests/VerificationTests/HiddenInventory.swift"
   ],
   "comparison": "Verification/README.md",
   "visibleExamples": [
@@ -189,12 +190,13 @@
     "Verification/UITests/VisibleGallery.swift",
     "Verification/UITests/VisibleRevision.swift",
     "Verification/UITests/VisibleLabel.swift",
-    "Verification/UITests/VisibleEstimate.swift"
+    "Verification/UITests/VisibleEstimate.swift",
+    "Verification/UITests/VisibleInventory.swift"
   ],
   "pairedWorkflows": [
     "Task form", "Space picker", "Notification settings", "Invoice archive", "Draft editor",
     "Document transfer", "Schedule", "Order form", "Button shortcuts", "Contact search", "Frame gallery",
-    "Revision editor", "Shipping label", "Cost estimate"
+    "Revision editor", "Shipping label", "Cost estimate", "Parts inventory"
   ],
   "pairedEvidence": {
     "report": "Verification/Evidence/macos-27.2.1-xcode-27.2.json",
@@ -202,11 +204,11 @@
     "architecture": "arm64",
     "xcode": "Xcode 27.2 (27B52)",
     "swift": "6.4.2",
-    "scenarios": 112,
-    "injectedFaults": 98,
-    "observationsPerDriver": 4072,
+    "scenarios": 121,
+    "injectedFaults": 106,
+    "observationsPerDriver": 4423,
     "xcodeSummaryRuntimeWarnings": 1,
-    "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
+    "limits": "Fresh evidence pending for Parts inventory. Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
   "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo groups and text history", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],
   "readme": "README.md",

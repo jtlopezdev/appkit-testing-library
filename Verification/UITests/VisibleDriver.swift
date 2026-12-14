@@ -37,6 +37,7 @@ final class VisibleDriver: XCTestCase {
         case .revision: return try exerciseRevision(fault, in: window, app: app)
         case .label: return try exerciseLabel(fault, in: window, app: app)
         case .estimate: return try exerciseEstimate(fault, in: window, app: app)
+        case .inventory: return try exerciseInventory(fault, in: window, app: app)
         case .settings: return try exerciseSettings(fault, in: window, app: app)
         case .picker: return try exercisePicker(fault, in: window, app: app)
         case .form: break
