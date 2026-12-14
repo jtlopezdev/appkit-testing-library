@@ -129,7 +129,7 @@ private final class DraftView: NSTextView {
 
     override func keyDown(with event: NSEvent) {
         defer { changed?() }
-        events.append("D" + signature(event))
+        events.append("D" + keySignature(event))
         if fault == .shortSelection, !swallowed, event.keyCode == 123, event.modifierFlags.contains(.shift) {
             swallowed = true
             return
@@ -140,7 +140,7 @@ private final class DraftView: NSTextView {
     }
 
     override func keyUp(with event: NSEvent) {
-        events.append("U" + signature(event))
+        events.append("U" + keySignature(event))
         super.keyUp(with: event)
         changed?()
     }
@@ -149,7 +149,7 @@ private final class DraftView: NSTextView {
         if event.keyCode == 36 {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if flags == .command {
-                review?(signature(event))
+                review?(keySignature(event))
                 return true
             }
             if flags == [.command, .shift] {
@@ -161,7 +161,6 @@ private final class DraftView: NSTextView {
         }
         return super.performKeyEquivalent(with: event)
     }
-
 }
 
 private final class KeyReceiver: NSView {
@@ -185,17 +184,10 @@ private final class KeyReceiver: NSView {
 
     override func keyDown(with event: NSEvent) {
         count += 1
-        trace.stringValue = "\(count) D" + signature(event)
+        trace.stringValue = "\(count) D" + keySignature(event)
     }
 
     override func keyUp(with event: NSEvent) {
-        trace.stringValue += " U" + signature(event)
+        trace.stringValue += " U" + keySignature(event)
     }
-}
-
-private func signature(_ event: NSEvent) -> String {
-    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue >> 16
-    let characters = event.characters?.utf16.map(String.init).joined(separator: "+") ?? "-"
-    let ignoring = event.charactersIgnoringModifiers?.utf16.map(String.init).joined(separator: "+") ?? "-"
-    return "\(event.keyCode)/\(flags)/\(characters)/\(ignoring)"
 }

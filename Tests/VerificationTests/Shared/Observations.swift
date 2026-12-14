@@ -32,6 +32,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case galleryHealthy, missingRange, ignoredCommandToggle, optionChangesSelection
     case ignoredFrameOpen, wrongFrame, duplicateFrameOpen, ignoredAlternateOpen
 
+    case revisionHealthy, missedLineStart, partialRevision, vetoedInitial, staleMatchCount
+    case publishedOldHeading, publishedOldBody
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -65,12 +68,16 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .galleryHealthy, .missingRange, .ignoredCommandToggle, .optionChangesSelection,
             .ignoredFrameOpen, .wrongFrame, .duplicateFrameOpen, .ignoredAlternateOpen:
             .gallery
+        case .revisionHealthy, .missedLineStart, .partialRevision, .vetoedInitial, .staleMatchCount,
+            .publishedOldHeading, .publishedOldBody:
+            .revision
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
     case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
+    case revision
 
     var baseline: Fault {
         switch self {
@@ -85,6 +92,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .shortcuts: .shortcutsHealthy
         case .directory: .directoryHealthy
         case .gallery: .galleryHealthy
+        case .revision: .revisionHealthy
         }
     }
 }
@@ -154,6 +162,8 @@ struct Run: Equatable, Codable, Sendable {
     var prefilledField: [Check]?
     /// A parent handles Command-K before the visible button can receive it.
     var linkRoute: String?
+    /// Command-arrow shortcut offers and the visible-only popup probes.
+    var revisionRoute: [Check]?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

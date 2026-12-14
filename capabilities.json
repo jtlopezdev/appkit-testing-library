@@ -127,7 +127,8 @@
     "Tests/VerificationTests/HiddenOrder.swift",
     "Tests/VerificationTests/HiddenShortcuts.swift",
     "Tests/VerificationTests/HiddenDirectory.swift",
-    "Tests/VerificationTests/HiddenGallery.swift"
+    "Tests/VerificationTests/HiddenGallery.swift",
+    "Tests/VerificationTests/HiddenRevision.swift"
   ],
   "comparison": "Verification/README.md",
   "visibleExamples": [
@@ -141,11 +142,13 @@
     "Verification/UITests/VisibleOrder.swift",
     "Verification/UITests/VisibleShortcuts.swift",
     "Verification/UITests/VisibleDirectory.swift",
-    "Verification/UITests/VisibleGallery.swift"
+    "Verification/UITests/VisibleGallery.swift",
+    "Verification/UITests/VisibleRevision.swift"
   ],
   "pairedWorkflows": [
     "Task form", "Space picker", "Notification settings", "Invoice archive", "Draft editor",
-    "Document transfer", "Schedule", "Order form", "Button shortcuts", "Contact search", "Frame gallery"
+    "Document transfer", "Schedule", "Order form", "Button shortcuts", "Contact search", "Frame gallery",
+    "Revision editor"
   ],
   "pairedEvidence": {
     "report": "Verification/Evidence/macos-27.2.1-xcode-27.2.json",
@@ -153,9 +156,9 @@
     "architecture": "arm64",
     "xcode": "Xcode 27.2 (27B52)",
     "swift": "6.4.2",
-    "scenarios": 87,
-    "injectedFaults": 76,
-    "observationsPerDriver": 2980,
+    "scenarios": 94,
+    "injectedFaults": 82,
+    "observationsPerDriver": 3260,
     "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
   "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Default Home and End editing behavior", "Virtual controls", "Resizing", "Modified drags"],

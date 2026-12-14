@@ -25,3 +25,4 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Button shortcuts](../Tests/VerificationTests) | 28 | 6 | 196 |
 | [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
 | [Frame gallery](../Tests/VerificationTests) | 46 | 7 | 368 |
+| [Revision editor](../Tests/VerificationTests) | 40 | 6 | 280 |

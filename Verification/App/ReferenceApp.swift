@@ -32,6 +32,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .shortcuts: ShortcutPane.size
             case .directory: DirectoryPane.size
             case .gallery: GalleryPane.size
+            case .revision: RevisionPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -57,6 +58,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .shortcuts: window.contentViewController = ShortcutPane(fault: fault)
         case .directory: window.contentViewController = DirectoryPane(fault: fault)
         case .gallery: window.contentViewController = GalleryPane(fault: fault)
+        case .revision: window.contentViewController = RevisionPane(fault: fault)
         }
         window.setContentSize(size)
         window.center()

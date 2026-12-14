@@ -74,6 +74,10 @@ enum Compare {
         print(
             "EXPECTED GAP  Link handled Command-K directly. The parent intercepted it in the application."
         )
+        print(
+            "EXPECTED GAP  The note received eight shortcut offers before focus and eight during editing. Intercepting the heading's Command-Left produced Log! visibly and !Log locally."
+        )
+        print("VISIBLE ONLY  Command-Down opened the search menu and Down opened the combo box list.")
         print("Report saved to \(output.path)")
     }
 }

@@ -25,7 +25,7 @@ enum Replay {
                     "Recorded on \(report.operatingSystem) \(report.architecture), \(version), revision \(report.revision)."
                 )
                 print(
-                    "Verified Clear, Undo, shortcuts, arrow flags, prefilled text, stepper and segment boundaries. Replay did not launch a visible app."
+                    "Verified Clear, Undo, shortcuts, arrow flags, prefilled text, popup, stepper and segment boundaries. Replay did not launch a visible app."
                 )
             }
         } catch {

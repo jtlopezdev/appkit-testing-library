@@ -147,11 +147,7 @@ private final class ShortcutControl: NSButton {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let handled = super.performKeyEquivalent(with: event)
         if handled, let accepted {
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue >> 16
-            let text = event.characters?.utf16.map(String.init).joined(separator: "+") ?? "-"
-            let ignoring =
-                event.charactersIgnoringModifiers?.utf16.map(String.init).joined(separator: "+") ?? "-"
-            let signature = "\(event.keyCode)/\(flags)/\(text)/\(ignoring)"
+            let signature = keySignature(event)
             let prior = accepted.stringValue
             accepted.stringValue = prior == "None" ? signature : prior + " " + signature
         }
