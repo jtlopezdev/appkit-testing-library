@@ -10,7 +10,10 @@ struct HiddenDriver {
         var runs: [Run] = []
         for fault in Fault.allCases {
             try monitor.check()
-            runs.append(try exercise(fault, monitor: monitor))
+            switch fault.workflow {
+            case .form: runs.append(try exercise(fault, monitor: monitor))
+            case .picker: runs.append(try exercisePicker(fault, monitor: monitor))
+            }
             try monitor.check()
         }
         try validate(runs, lane: .hidden)

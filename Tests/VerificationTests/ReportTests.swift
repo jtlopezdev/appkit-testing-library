@@ -28,12 +28,18 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 12)
+        #expect(proof.scenarios.count == 20)
+        #expect(proof.observationsPerDriver == 537)
+        #expect(proof.baselines.map(\.workflow) == [.form, .picker])
+        #expect(
+            proof.baselines.map(\.checks) == [expected(.healthy).checks, expected(.pickerHealthy).checks])
+        #expect(proof.pointerOnlyFault.afterAccessibilityPress == "none")
+        #expect(proof.pointerOnlyFault.afterMouseClick == "0")
         #expect(proof.observationsPerDriver == all.flatMap(\.checks).count)
         #expect(proof.scenarios.first?.differences.isEmpty == true)
-        #expect(proof.scenarios.dropFirst().allSatisfy { !$0.differences.isEmpty })
+        #expect(proof.scenarios.filter { $0.differences.isEmpty }.map(\.fault) == [.healthy, .pickerHealthy])
         #expect(
-            proof.scenarios.last?.differences.map(\.key) == [
+            proof.scenarios.first { $0.fault == .wrongFocus }?.differences.map(\.key) == [
                 "task.afterFocus", "notes.afterFocus", "task.backTab", "notes.backTab", "task.tab",
                 "notes.tab", "details.initial", "details.return", "details.complete",
             ])

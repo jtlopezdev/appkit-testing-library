@@ -19,14 +19,18 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        let size = fault.workflow == .picker ? SpacePicker.size : TaskForm.size
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: TaskForm.size),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         self.window = window
         window.isReleasedWhenClosed = false
         window.title = "AppKit Reference"
-        window.contentViewController = TaskForm(fault: fault)
-        window.setContentSize(TaskForm.size)
+        switch fault.workflow {
+        case .form: window.contentViewController = TaskForm(fault: fault)
+        case .picker: window.contentViewController = SpacePicker(fault: fault)
+        }
+        window.setContentSize(size)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()

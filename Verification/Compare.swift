@@ -2,7 +2,7 @@ import Foundation
 
 /// Never include device identifiers, developer paths, screenshots or XCTest logs.
 private struct Report: Encodable {
-    let schema = 1
+    let schema = 2
     let date = Date()
     let revision: String
     let cleanCheckout: Bool
@@ -57,6 +57,10 @@ enum Compare {
             print("PASS  \(scenario.fault.rawValue)  \(scenario.compared) observations  \(changes)")
         }
         print("Matched \(proof.observationsPerDriver) observations per driver. Mouse-down checks passed.")
+        let gap = proof.pointerOnlyFault
+        print(
+            "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
+        )
         print("Report saved to \(output.path)")
     }
 }

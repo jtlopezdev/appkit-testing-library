@@ -3,7 +3,12 @@ import Testing
 func simulated(_ lane: Lane) -> [Run] {
     Fault.allCases.map { fault in
         var run = expected(fault)
-        if run.checks.contains(where: { $0.key == "feedback" }) {
+        if fault == .pickerHealthy {
+            run.boundarySelection = lane == .hidden ? "none" : "0"
+            run.boundaryMouseDowns = lane == .hidden ? "0" : "1"
+            run.boundaryOutcome = "Opened 2 Personal"
+        }
+        if run.checks.contains(where: { $0.key == "feedback" || $0.key == "press.outcome" }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
         return run
@@ -12,14 +17,50 @@ func simulated(_ lane: Lane) -> [Run] {
 
 struct ContractTests {
     @Test func everyFaultHasADifferentExplanationFromTheHealthyRun() throws {
-        let healthy = expected(.healthy).checks
-        for fault in Fault.allCases where fault != .healthy {
+        for fault in Fault.allCases where fault != fault.workflow.baseline {
+            let healthy = expected(fault.workflow.baseline).checks
             let observed = expected(fault).checks
             #expect(!observed.isEmpty)
             #expect(observed.first == healthy.first)
             #expect(observed.count <= healthy.count)
             #expect(zip(observed, healthy).contains { $0 != $1 })
         }
+    }
+
+    @Test func aPointerOnlyGapIsMeasuredOutsideThePairedObservations() throws {
+        let local = simulated(.hidden)
+        var external = simulated(.visible)
+        let index = try #require(local.firstIndex { $0.fault == .pickerHealthy })
+        #expect(local[index].boundarySelection == "none")
+        #expect(external[index].boundarySelection == "0")
+        #expect(local[index].checks == external[index].checks)
+        let withheld = external[index].boundaryMouseDowns
+        external[index].boundaryMouseDowns = "0"
+        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        external[index].boundaryMouseDowns = withheld
+        external[index].boundaryOutcome = "Opened 3 Personal"
+        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        external[index].boundaryOutcome = "Opened 2 Personal"
+        for falseAgreement in [nil, local[index].boundarySelection, "1"] {
+            external[index].boundarySelection = falseAgreement
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        }
+    }
+
+    @Test func agreementOnTheWrongPersonCannotPassTheContract() throws {
+        var local = simulated(.hidden)
+        var external = simulated(.visible)
+        let index = try #require(local.firstIndex { $0.fault == .pickerHealthy })
+        let key = "return.outcome"
+        let step = try #require(local[index].checks.firstIndex { $0.key == key })
+        #expect(local[index].checks[step].value == "Opened 1 Work")
+        local[index].checks[step] = Check(key, "Opened 1 Personal")
+        external[index].checks[step] = local[index].checks[step]
+        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+    }
+
+    @Test func observationsCompareExactTextBytesRatherThanCanonicalEquivalence() {
+        #expect(Check("selection", "é") != Check("selection", "e\u{301}"))
     }
 
     @Test func acceptsOnlyCompleteOrderedResults() throws {
@@ -43,11 +84,12 @@ struct ContractTests {
 
     @Test func aMissedFaultOrAnUnrelatedDifferenceMustFailBothLanes() throws {
         let all = simulated(.hidden)
-        for index in all.indices where all[index].fault != .healthy {
+        for index in all.indices where all[index].fault != all[index].fault.workflow.baseline {
+            let baseline = all[index].fault.workflow.baseline
             var missed = all
-            missed[index].checks = expected(.healthy).checks
+            missed[index].checks = expected(baseline).checks
             var other = simulated(.visible)
-            other[index].checks = expected(.healthy).checks
+            other[index].checks = expected(baseline).checks
             #expect(throws: Discrepancy.self) { try compare(hidden: missed, visible: other) }
             var unrelated = all
             unrelated[index].checks[0] = Check("ready", "app launch failed")
@@ -76,7 +118,21 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 12)
+        #expect(runs.count == 20)
+        #expect(runs.filter { $0.fault.workflow == .form }.flatMap(\.checks).count == 249)
+        #expect(
+            expected(.pickerHealthy).checks.map(\.key) == [
+                "picker.ready", "search.count", "table.count", "actions.count", "open.globalCount",
+                "open.count",
+                "initial.filter", "initial.rows", "initial.selection", "initial.text", "initial.status",
+                "empty.filter", "empty.rows", "empty.selection", "empty.text", "empty.status",
+                "empty.beforeReturn", "empty.return",
+                "edited.filter", "edited.rows", "edited.selection", "edited.text", "edited.status",
+                "firstDown.selection", "secondDown.selection", "narrowed.filter", "narrowed.rows",
+                "narrowed.selection", "narrowed.text", "narrowed.status", "narrowed.beforeReturn",
+                "return.outcome",
+                "up.selection", "up.outcome", "press.outcome", "press.selection",
+            ])
         #expect(
             expected(.healthy).checks.map(\.key) == [
                 "ready", "task.count", "notes.count", "pin.count", "task.initial", "notes.initial",

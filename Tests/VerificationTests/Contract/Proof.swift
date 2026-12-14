@@ -16,10 +16,25 @@ struct UISummary: Decodable {
     }
 }
 
-/// Compact evidence. The healthy trace plus each ordered prefix and its
-/// differences can reconstruct every observation made by each driver.
+/// Per workflow, the healthy trace plus each ordered prefix and its differences
+/// reconstructs every paired observation. The pointer-only gap is reported separately.
 struct Proof: Encodable {
+    struct Baseline: Encodable {
+        let workflow: Workflow
+        let checks: [Check]
+    }
+
+    struct PointerOnlyFault: Encodable {
+        let control = "Clear selection"
+        let afterAccessibilityPress: String
+        let afterMouseClick: String
+        let openedRecordAfterProbe: String
+        let hiddenMouseDownsAfterProbe: String
+        let visibleMouseDownsAfterProbe: String
+    }
+
     struct Scenario: Encodable {
+        let workflow: Workflow
         let fault: Fault
         let compared: Int
         let hiddenMouseDowns: String?
@@ -28,17 +43,31 @@ struct Proof: Encodable {
     }
 
     let observationsPerDriver: Int
-    let healthy: [Check]
+    let baselines: [Baseline]
+    let pointerOnlyFault: PointerOnlyFault
     let scenarios: [Scenario]
 
     init(hidden: [Run], visible: [Run]) throws {
         try compare(hidden: hidden, visible: visible)
-        guard let baseline = hidden.first, baseline.fault == .healthy else {
-            throw Discrepancy("Missing the healthy scenario.")
-        }
+        let localProbe = hidden.first { $0.fault == .pickerHealthy }
+        let visibleProbe = visible.first { $0.fault == .pickerHealthy }
+        guard let local = localProbe?.boundarySelection, let external = visibleProbe?.boundarySelection,
+            let outcome = localProbe?.boundaryOutcome, let hiddenCount = localProbe?.boundaryMouseDowns,
+            let visibleCount = visibleProbe?.boundaryMouseDowns
+        else { throw Discrepancy("Missing the negative control.") }
+        pointerOnlyFault = PointerOnlyFault(
+            afterAccessibilityPress: local, afterMouseClick: external, openedRecordAfterProbe: outcome,
+            hiddenMouseDownsAfterProbe: hiddenCount, visibleMouseDownsAfterProbe: visibleCount)
         observationsPerDriver = hidden.reduce(0) { $0 + $1.checks.count }
-        healthy = baseline.checks
+        baselines = hidden.compactMap { run in
+            guard run.fault == run.fault.workflow.baseline else { return nil }
+            return Baseline(workflow: run.fault.workflow, checks: run.checks)
+        }
         scenarios = try zip(hidden, visible).map { run, external in
+            let workflow = run.fault.workflow
+            guard let baseline = hidden.first(where: { $0.fault == workflow.baseline }) else {
+                throw Discrepancy("Missing the healthy scenario for \(workflow).")
+            }
             let pairs = zip(baseline.checks, run.checks)
             guard run.checks.count <= baseline.checks.count,
                 pairs.allSatisfy({ $0.key == $1.key })
@@ -46,11 +75,11 @@ struct Proof: Encodable {
                 throw Discrepancy("Unexpected step order for \(run.fault.rawValue).")
             }
             let differences = pairs.compactMap { $0 == $1 ? nil : $1 }
-            guard run.fault == .healthy || !differences.isEmpty else {
+            guard run.fault == workflow.baseline || !differences.isEmpty else {
                 throw Discrepancy("The injected fault \(run.fault.rawValue) was undetected.")
             }
             return Scenario(
-                fault: run.fault, compared: run.checks.count,
+                workflow: workflow, fault: run.fault, compared: run.checks.count,
                 hiddenMouseDowns: run.mouseDowns, visibleMouseDowns: external.mouseDowns,
                 differences: differences
             )

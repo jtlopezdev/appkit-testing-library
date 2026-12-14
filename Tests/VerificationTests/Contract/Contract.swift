@@ -1,6 +1,7 @@
 // This specification is never compiled into the visible application or its driver.
 // Controls that cannot safely be activated have an explicit stopping point.
 func expected(_ fault: Fault) -> Run {
+    if fault.workflow == .picker { return expectedPicker(fault) }
     var run = Run(fault: fault)
     run.record("ready", "Ready")
     run.record("task.count", "1")
@@ -86,7 +87,22 @@ func validate(_ runs: [Run], lane: Lane) throws {
                 "\(context) expected \(wanted.key)=\(wanted.value.debugDescription), got \(found.key)=\(found.value.debugDescription)."
             )
         }
-        let pressed = reference.contains { $0.key == "feedback" }
+        let pressed = reference.contains { $0.key == "feedback" || $0.key == "press.outcome" }
+        let boundary: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "none" : "0") : nil
+        let total: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "0" : "1") : nil
+        let afterProbe: String? = actual.fault == .pickerHealthy ? "Opened 2 Personal" : nil
+        guard actual.boundaryOutcome == afterProbe else {
+            throw Discrepancy("\(context) changed the opened record during the negative control.")
+        }
+        guard actual.boundaryMouseDowns == total else {
+            throw Discrepancy(
+                "\(context) did not observe the expected mouse route through the negative control.")
+        }
+        guard actual.boundarySelection == boundary else {
+            throw Discrepancy(
+                "\(context) unexpected selection in the pointer-only fault probe. Expected \(boundary.debugDescription), observed \(actual.boundarySelection.debugDescription)."
+            )
+        }
         let expectedMouseDowns: String? = pressed ? (lane == .visible ? "1" : "0") : nil
         guard actual.mouseDowns == expectedMouseDowns else {
             throw Discrepancy(
