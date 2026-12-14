@@ -13,11 +13,11 @@ struct Report: Codable {
     let proof: Proof
 
     func requireProvenance() throws {
-        guard schema == 2, cleanCheckout, revision.utf8.count == 40,
+        guard schema == 3, cleanCheckout, revision.utf8.count == 40,
             revision.allSatisfy({ $0.isASCII && $0.isHexDigit }),
             [operatingSystem, architecture, xcode, swift].allSatisfy({ !$0.isEmpty })
         else {
-            throw Discrepancy("Replay requires a version 2 report from a clean, recorded revision.")
+            throw Discrepancy("Replay requires a version 3 report from a clean, recorded revision.")
         }
     }
 }
@@ -39,6 +39,8 @@ extension Proof {
             }
             run.mouseDowns = scenario.visibleMouseDowns
             run.previewRoute = scenario.visiblePreviewRoute
+            run.windowMouseDowns = scenario.visibleWindowMouseDowns
+            if scenario.fault == .archiveHealthy { run.undo = windowRoutingFault.visibleClick }
             if scenario.fault == .pickerHealthy {
                 run.boundarySelection = pointerOnlyFault.afterMouseClick
                 run.boundaryMouseDowns = pointerOnlyFault.visibleMouseDownsAfterProbe

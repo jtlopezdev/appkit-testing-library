@@ -9,6 +9,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
 
     case settingsHealthy, revertedSwitch, staleLevel, duplicatePreview, lateWarning
 
+    case archiveHealthy, archivedOnDown, archivedOutside, ignoredRelease, duplicateArchive
+    case wrongArchive, stuckHighlight
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -19,18 +22,22 @@ enum Fault: String, CaseIterable, Codable, Sendable {
             .picker
         case .settingsHealthy, .revertedSwitch, .staleLevel, .duplicatePreview, .lateWarning:
             .settings
+        case .archiveHealthy, .archivedOnDown, .archivedOutside, .ignoredRelease, .duplicateArchive,
+            .wrongArchive, .stuckHighlight:
+            .archive
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings
+    case form, picker, settings, archive
 
     var baseline: Fault {
         switch self {
         case .form: .healthy
         case .picker: .pickerHealthy
         case .settings: .settingsHealthy
+        case .archive: .archiveHealthy
         }
     }
 }
@@ -54,6 +61,21 @@ struct Check: Equatable, Codable, Sendable {
     }
 }
 
+/// A second fresh picker driven through direct mouse handlers, including
+/// the same broken Clear button. Kept out of the paired observation count.
+struct PickerHandlerProbe: Equatable, Codable, Sendable {
+    let checks: [Check]
+    let openMouseDowns: String?
+    let clearMouseDowns: String?
+    let selection: String?
+    let opened: String?
+}
+
+struct UndoProbe: Equatable, Codable, Sendable {
+    let route: String?
+    let result: String?
+}
+
 struct Run: Equatable, Codable, Sendable {
     let fault: Fault
     var checks: [Check] = []
@@ -64,6 +86,9 @@ struct Run: Equatable, Codable, Sendable {
     var boundarySelection: String?
     var boundaryMouseDowns: String?
     var boundaryOutcome: String?
+    var pickerHandlers: PickerHandlerProbe?
+    var windowMouseDowns: String?
+    var undo: UndoProbe?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

@@ -29,7 +29,7 @@ enum Compare {
         let visible: [Run] = try read("attachments/" + attachment)
         let proof = try Proof(hidden: hidden, visible: visible)
         let report = Report(
-            schema: 2, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
+            schema: 3, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof
         )
         try report.requireProvenance()
@@ -48,6 +48,11 @@ enum Compare {
         let gap = proof.pointerOnlyFault
         print(
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
+        )
+        print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
+        let routing = proof.windowRoutingFault
+        print(
+            "EXPECTED GAP  Undo had \(routing.localHandlers.route ?? "no route") locally and \(routing.visibleClick.route ?? "no route") through the window."
         )
         print("Report saved to \(output.path)")
     }

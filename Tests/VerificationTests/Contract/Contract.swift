@@ -4,6 +4,7 @@ func expected(_ fault: Fault) -> Run {
     switch fault.workflow {
     case .picker: return expectedPicker(fault)
     case .settings: return expectedSettings(fault)
+    case .archive: return expectedArchive(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -86,6 +87,31 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        if actual.fault == .pickerHealthy && lane == .hidden {
+            guard let probe = actual.pickerHandlers, probe.checks == reference,
+                probe.openMouseDowns == "1", probe.clearMouseDowns == "1",
+                probe.selection == "0", probe.opened == "Opened 2 Personal"
+            else {
+                throw Discrepancy(
+                    "\(context) failed to reproduce the broken Clear handler on a fresh picker.")
+            }
+        } else if actual.pickerHandlers != nil {
+            throw Discrepancy("\(context) has an unexpected local mouse probe.")
+        }
+        let windowDowns: String? = actual.fault.workflow == .archive ? (lane == .hidden ? "0" : "3") : nil
+        guard actual.windowMouseDowns == windowDowns else {
+            throw Discrepancy("\(context) has an unexpected window mouse-down count.")
+        }
+        var undo: UndoProbe?
+        if actual.fault == .archiveHealthy {
+            undo =
+                lane == .hidden
+                ? UndoProbe(route: "1 undo, 0 intercepted", result: "Restored Invoice")
+                : UndoProbe(route: "0 undo, 1 intercepted", result: "Archived 2 Invoice")
+        }
+        guard actual.undo == undo else {
+            throw Discrepancy("\(context) unexpected Undo routing \(actual.undo.debugDescription).")
+        }
         for (wanted, found) in zip(reference, actual.checks) where wanted != found {
             throw Discrepancy(
                 "\(context) expected \(wanted.key)=\(wanted.value.debugDescription), got \(found.key)=\(found.value.debugDescription)."

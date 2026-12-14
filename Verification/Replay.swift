@@ -25,7 +25,7 @@ enum Replay {
                     "Recorded on \(report.operatingSystem) \(report.architecture), \(version), revision \(report.revision)."
                 )
                 print(
-                    "The recorded mouse-only fault still distinguishes the two paths. Replay did not launch a visible app."
+                    "Verified the broken Clear handler and window-intercepted Undo. Replay did not launch a visible app."
                 )
             }
         } catch {

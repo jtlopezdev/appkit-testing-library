@@ -2,6 +2,28 @@ import Foundation
 import Testing
 
 struct ReplayTests {
+    @Test func replayRejectsAnAlteredHandlerOrWindowProbe() throws {
+        let hidden = simulated(.hidden)
+        let proof = try Proof(hidden: hidden, visible: simulated(.visible))
+        let bytes = try JSONEncoder().encode(proof)
+        let document = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        for (group, probe, key, value) in [
+            ("pointerOnlyFault", "localHandlers", "selection", "none"),
+            ("windowRoutingFault", "localHandlers", "route", "0 undo, 1 intercepted"),
+            ("windowRoutingFault", "visibleClick", "result", "Restored Invoice"),
+        ] {
+            var body = document
+            var gap = try #require(body[group] as? [String: Any])
+            var measurements = try #require(gap[probe] as? [String: Any])
+            measurements[key] = value
+            gap[probe] = measurements
+            body[group] = gap
+            let altered = try JSONSerialization.data(withJSONObject: body)
+            let saved = try JSONDecoder().decode(Proof.self, from: altered)
+            #expect(throws: Discrepancy.self) { try saved.replay(hidden: hidden) }
+        }
+    }
+
     @Test func reconstructsAllWorkflowsAndRejectsADifferentHiddenResult() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
@@ -66,12 +88,12 @@ struct ReplayTests {
                 operatingSystem: "macOS", architecture: "arm64", xcode: "Xcode", swift: "Swift", proof: proof)
         }
         let revision = String(repeating: "a", count: 40)
-        let valid = report(schema: 2, revision: revision, clean: true)
+        let valid = report(schema: 3, revision: revision, clean: true)
         try valid.requireProvenance()
         for invalid in [
             report(schema: 1, revision: revision, clean: true),
-            report(schema: 2, revision: "unversioned", clean: true),
-            report(schema: 2, revision: revision, clean: false),
+            report(schema: 3, revision: "unversioned", clean: true),
+            report(schema: 3, revision: revision, clean: false),
         ] {
             #expect(throws: Discrepancy.self) { try invalid.requireProvenance() }
         }

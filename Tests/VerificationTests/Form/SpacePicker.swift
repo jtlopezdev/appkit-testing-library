@@ -178,7 +178,7 @@ final class SpacePicker: NSViewController, NSSearchFieldDelegate, NSTableViewDat
 }
 
 /// Custom NSView with independent AX and pointer entry points.
-private final class ActionView: NSView {
+final class ActionView: NSView {
     var perform: (() -> Void)?
     weak var counter: NSTextField?
     var ignorePointer = false
@@ -217,4 +217,7 @@ private final class ActionView: NSView {
         counter?.integerValue += 1
         if !ignorePointer { perform?() }
     }
+
+    // This button acts on down. End the sequence here without forwarding it.
+    override func mouseUp(with event: NSEvent) {}
 }

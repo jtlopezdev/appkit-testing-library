@@ -24,10 +24,14 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .form: TaskForm.size
             case .picker: SpacePicker.size
             case .settings: NotificationSettings.size
+            case .archive: ArchivePane.size
             }
-        let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let frame = NSRect(origin: .zero, size: size)
+        let style: NSWindow.StyleMask = [.titled, .closable]
+        let window =
+            fault.workflow == .archive
+            ? ArchiveWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+            : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         self.window = window
         window.isReleasedWhenClosed = false
         window.title = "AppKit Reference"
@@ -35,6 +39,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .form: window.contentViewController = TaskForm(fault: fault)
         case .picker: window.contentViewController = SpacePicker(fault: fault)
         case .settings: window.contentViewController = NotificationSettings(fault: fault)
+        case .archive: window.contentViewController = ArchivePane(fault: fault)
         }
         window.setContentSize(size)
         window.center()

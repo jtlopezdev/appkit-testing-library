@@ -31,6 +31,12 @@ struct Proof: Codable, Equatable {
         let openedRecordAfterProbe: String
         let hiddenMouseDownsAfterProbe: String
         let visibleMouseDownsAfterProbe: String
+        let localHandlers: PickerHandlerProbe
+    }
+
+    struct WindowRoutingFault: Codable, Equatable {
+        let localHandlers: UndoProbe
+        let visibleClick: UndoProbe
     }
 
     struct Scenario: Codable, Equatable {
@@ -41,12 +47,15 @@ struct Proof: Codable, Equatable {
         let visibleMouseDowns: String?
         let hiddenPreviewRoute: String?
         let visiblePreviewRoute: String?
+        let hiddenWindowMouseDowns: String?
+        let visibleWindowMouseDowns: String?
         let differences: [Check]
     }
 
     let observationsPerDriver: Int
     let baselines: [Baseline]
     let pointerOnlyFault: PointerOnlyFault
+    let windowRoutingFault: WindowRoutingFault
     let scenarios: [Scenario]
 
     init(hidden: [Run], visible: [Run]) throws {
@@ -55,12 +64,18 @@ struct Proof: Codable, Equatable {
         let visibleProbe = visible.first { $0.fault == .pickerHealthy }
         guard let local = localProbe?.boundarySelection, let external = visibleProbe?.boundarySelection,
             let outcome = localProbe?.boundaryOutcome, let hiddenCount = localProbe?.boundaryMouseDowns,
-            let visibleCount = visibleProbe?.boundaryMouseDowns
+            let visibleCount = visibleProbe?.boundaryMouseDowns,
+            let handlers = localProbe?.pickerHandlers
         else { throw Discrepancy("Missing the negative control.") }
         pointerOnlyFault = PointerOnlyFault(
             control: "Clear selection", afterAccessibilityPress: local, afterMouseClick: external,
             openedRecordAfterProbe: outcome,
-            hiddenMouseDownsAfterProbe: hiddenCount, visibleMouseDownsAfterProbe: visibleCount)
+            hiddenMouseDownsAfterProbe: hiddenCount, visibleMouseDownsAfterProbe: visibleCount,
+            localHandlers: handlers)
+        guard let hiddenUndo = hidden.first(where: { $0.fault == .archiveHealthy })?.undo,
+            let visibleUndo = visible.first(where: { $0.fault == .archiveHealthy })?.undo
+        else { throw Discrepancy("Missing the window routing control.") }
+        windowRoutingFault = WindowRoutingFault(localHandlers: hiddenUndo, visibleClick: visibleUndo)
         observationsPerDriver = hidden.reduce(0) { $0 + $1.checks.count }
         baselines = hidden.compactMap { run in
             guard run.fault == run.fault.workflow.baseline else { return nil }
@@ -85,6 +100,8 @@ struct Proof: Codable, Equatable {
                 workflow: workflow, fault: run.fault, compared: run.checks.count,
                 hiddenMouseDowns: run.mouseDowns, visibleMouseDowns: external.mouseDowns,
                 hiddenPreviewRoute: run.previewRoute, visiblePreviewRoute: external.previewRoute,
+                hiddenWindowMouseDowns: run.windowMouseDowns,
+                visibleWindowMouseDowns: external.windowMouseDowns,
                 differences: differences
             )
         }

@@ -1,0 +1,57 @@
+import AppKit
+import AppKitTesting
+
+extension ArchiveButton: LocalMouseEventTarget {}
+
+extension HiddenDriver {
+    func exerciseArchive(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        _ = NSApplication.shared
+        let window = ArchiveWindow(
+            contentRect: NSRect(origin: .zero, size: ArchivePane.size), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentViewController = ArchivePane(fault: fault)
+        window.setContentSize(ArchivePane.size)
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        var run = Run(fault: fault)
+        let archive = host.byRole(.button, name: "Archive invoice")
+        let undo = host.byRole(.button, name: "Undo archive")
+        func text(_ id: String) throws -> String? {
+            try host.getByRole(.staticText, identifier: id).value
+        }
+        func observe(_ step: String) throws {
+            run.record(step + ".status", try text("status"))
+            run.record(step + ".phase", try text("phase"))
+            run.record(step + ".state", try text("highlight"))
+            run.record(step + ".route", try text("delivery"))
+            run.record(step + ".undo", try text("undoRoute"))
+            try monitor.check()
+        }
+
+        run.record("archive.ready", try text("record"))
+        run.record("archive.count", String(try archive.all().count))
+        run.record("undo.count", String(try undo.all().count))
+        try observe("initial")
+        let other = try undo.get().geometry().frame
+        try archive.get().sendMouseSequence(draggingThrough: [NSPoint(x: other.midX, y: other.midY)])
+        try observe("outside")
+        try archive.get().sendMouseSequence()
+        try observe("click")
+        let frame = try archive.get().geometry().frame
+        try archive.get().sendMouseSequence(draggingThrough: [
+            NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)
+        ])
+        try observe("inside")
+        run.windowMouseDowns = try text("windowDowns")
+        // Keep this deliberately divergent window probe outside the paired trace.
+        if fault == .archiveHealthy {
+            try undo.get().sendMouseSequence()
+            run.undo = try UndoProbe(route: text("undoRoute"), result: text("status"))
+        }
+        try host.checkIsolation()
+        try monitor.check()
+        return run
+    }
+}

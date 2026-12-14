@@ -7,9 +7,23 @@ func simulated(_ lane: Lane) -> [Run] {
             run.previewRoute = lane == .hidden ? "Press 1, double 0" : "Press 0, double 1"
         }
         if fault == .pickerHealthy {
+            if lane == .hidden {
+                run.pickerHandlers = PickerHandlerProbe(
+                    checks: run.checks, openMouseDowns: "1", clearMouseDowns: "1",
+                    selection: "0", opened: "Opened 2 Personal")
+            }
             run.boundarySelection = lane == .hidden ? "none" : "0"
             run.boundaryMouseDowns = lane == .hidden ? "0" : "1"
             run.boundaryOutcome = "Opened 2 Personal"
+        }
+        if fault.workflow == .archive {
+            run.windowMouseDowns = lane == .hidden ? "0" : "3"
+            if fault == .archiveHealthy {
+                run.undo =
+                    lane == .hidden
+                    ? UndoProbe(route: "1 undo, 0 intercepted", result: "Restored Invoice")
+                    : UndoProbe(route: "0 undo, 1 intercepted", result: "Archived 2 Invoice")
+            }
         }
         if run.checks.contains(where: { $0.key == "feedback" || $0.key == "press.outcome" }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
@@ -19,6 +33,39 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func aMissingOrDuplicatedMouseProbeCannotStandInForIndependentInput() throws {
+        var local = simulated(.hidden)
+        let external = simulated(.visible)
+        let picker = try #require(local.firstIndex { $0.fault == .pickerHealthy })
+        let original = try #require(local[picker].pickerHandlers)
+        for invalid: PickerHandlerProbe? in [
+            nil,
+            PickerHandlerProbe(
+                checks: original.checks, openMouseDowns: "0", clearMouseDowns: "0",
+                selection: "none", opened: original.opened),
+            PickerHandlerProbe(
+                checks: Array(original.checks.dropLast()), openMouseDowns: "1",
+                clearMouseDowns: "1", selection: "0", opened: original.opened),
+        ] {
+            local[picker].pickerHandlers = invalid
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        }
+        local[picker].pickerHandlers = original
+        let archive = try #require(local.firstIndex { $0.fault == .archiveHealthy })
+        let undo = local[archive].undo
+        for wrong in [nil, external[archive].undo, UndoProbe(route: undo?.route, result: "Inbox")] {
+            local[archive].undo = wrong
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        }
+        local[archive].undo = undo
+        for index in local.indices where local[index].fault.workflow == .archive {
+            var visible = external
+            visible[index].windowMouseDowns = local[index].windowMouseDowns
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+        }
+        try compare(hidden: local, visible: external)
+    }
+
     @Test func everyFaultHasADifferentExplanationFromTheHealthyRun() throws {
         for fault in Fault.allCases where fault != fault.workflow.baseline {
             let healthy = expected(fault.workflow.baseline).checks
@@ -139,7 +186,17 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 25)
+        #expect(runs.count == 32)
+        let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
+        #expect(archive.flatMap(\.checks).count == 161)
+        #expect(
+            archive.first?.checks.map(\.key) == [
+                "archive.ready", "archive.count", "undo.count",
+                "initial.status", "initial.phase", "initial.state", "initial.route", "initial.undo",
+                "outside.status", "outside.phase", "outside.state", "outside.route", "outside.undo",
+                "click.status", "click.phase", "click.state", "click.route", "click.undo",
+                "inside.status", "inside.phase", "inside.state", "inside.route", "inside.undo",
+            ])
         #expect(runs.filter { $0.fault.workflow == .settings }.flatMap(\.checks).count == 110)
         #expect(
             expected(.settingsHealthy).checks.map(\.key) == [

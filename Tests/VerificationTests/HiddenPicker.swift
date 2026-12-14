@@ -1,8 +1,24 @@
 import AppKit
 import AppKitTesting
 
+extension ActionView: LocalMouseEventTarget {}
+
 extension HiddenDriver {
     func exercisePicker(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        var run = try picker(fault, monitor: monitor, mouse: false)
+        if run.boundarySelection != nil {
+            // A separate controller preserves the original, unmodified AX
+            // comparison. Repeat the entire healthy trace with local handlers.
+            let probe = try picker(fault, monitor: monitor, mouse: true)
+            run.pickerHandlers = PickerHandlerProbe(
+                checks: probe.checks, openMouseDowns: probe.mouseDowns,
+                clearMouseDowns: probe.boundaryMouseDowns, selection: probe.boundarySelection,
+                opened: probe.boundaryOutcome)
+        }
+        return run
+    }
+
+    private func picker(_ fault: Fault, monitor: DesktopMonitor, mouse: Bool) throws -> Run {
         let host = try AppKitHost(SpacePicker(fault: fault), size: SpacePicker.size)
         defer { host.close() }
         try monitor.check()
@@ -11,6 +27,13 @@ extension HiddenDriver {
         let results = host.byRole(.table, name: "Spaces")
         let actions = try host.byRole(.group, name: "Space actions").get()
         let open = host.byRole(.button, name: "Open space", within: actions)
+        func activate(_ element: Element) throws {
+            if mouse {
+                try element.sendMouseSequence()
+            } else {
+                try element.performAccessibilityPress()
+            }
+        }
         func outcome() throws -> String? {
             try host.getByRole(.staticText, identifier: "opened").value
         }
@@ -79,7 +102,7 @@ extension HiddenDriver {
         try host.pressKey(.upArrow)
         run.record("up.selection", try selection(snapshot()))
         run.record("up.outcome", try outcome())
-        try open.get().performAccessibilityPress()
+        try activate(open.get())
         run.record("press.outcome", try outcome())
         run.record("press.selection", try selection(snapshot()))
         run.mouseDowns = try host.getByRole(.staticText, identifier: "pointer").value
@@ -88,7 +111,7 @@ extension HiddenDriver {
             guard try host.getByRole(.staticText, identifier: "clearPointer").value == "0" else {
                 throw Discrepancy("Clear received an unexpected mouse event before its probe.")
             }
-            try probe.performAccessibilityPress()
+            try activate(probe)
             run.boundarySelection = try selection(snapshot())
             run.boundaryMouseDowns = try host.getByRole(.staticText, identifier: "clearPointer").value
             run.boundaryOutcome = try outcome()
