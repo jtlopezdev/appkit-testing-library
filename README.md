@@ -294,6 +294,8 @@ Use XCUITest for application launch, key windows, menus, shortcuts, sheets, real
 
 For example, the [settings test](Tests/VerificationTests/HiddenSettings.swift) presses an accessible button and checks the preview. The [visible test](Verification/UITests/VisibleSettings.swift) double-clicks the view to verify the gesture recognizer.
 
+The [Transmission controller example](Verification/Independent/README.md) shows why the submitted value matters. The rename fields looked correct even when the controller sent the old filename.
+
 ## Run the package tests
 
 From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite. The suite includes `make replay`, which compares a fresh hidden run with saved observations. It does not operate the desktop.
