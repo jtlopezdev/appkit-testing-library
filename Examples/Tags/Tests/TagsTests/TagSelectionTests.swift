@@ -54,7 +54,7 @@ func appendingAndReplacingATagUseDifferentSelections() throws {
     try host.typeText("mac")
     #expect(try tag.get().value == "mac")
 
-    try tag.get().placeCaretAtCenter()
+    try tag.get().placeCaretAtCenterIfStable()
     let caret = try tag.get().textSelection()
     #expect(caret.range.location == 3 && caret.range.length == 0)
     try host.typeText("OS")

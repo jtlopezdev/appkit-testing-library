@@ -26,17 +26,26 @@ struct SelectionTimingTests {
             try item.focus()
             let editor = try #require(field.currentEditor() as? NSTextView)
             var times: [String: [Double]] = [:]
+            let full = NSRange(location: 0, length: 6)
+            let caret = NSRange(location: 3, length: 0)
+            let operations: [(String, NSRange, () throws -> Void)] = [
+                ("center caret", caret, { try item.placeCaretAtCenter() }),
+                ("stable center caret", caret, { try item.placeCaretAtCenterIfStable() }),
+                ("Select All", full, { try item.selectAllText() }),
+            ]
             for round in 0...(extended ? 21 : 2) {
-                for all in [false, true] {
-                    let operation = all ? "Select All" : "center caret"
+                for position in operations.indices {
+                    let (operation, expected, perform) = operations[(position + round) % operations.count]
+                    let initial = expected == full ? caret : full
+                    editor.setSelectedRange(initial)
+                    try #require(editor.selectedRange() == initial)
                     let start = ContinuousClock.now
-                    if all { try item.selectAllText() } else { try item.placeCaretAtCenter() }
+                    try perform()
                     let duration = start.duration(to: .now).components
                     if round > 0 {
                         let ms = Double(duration.seconds) * 1000 + Double(duration.attoseconds) / 1e15
                         times[operation, default: []].append(ms)
                     }
-                    let expected = all ? NSRange(location: 0, length: 6) : NSRange(location: 3, length: 0)
                     try #require(try item.textSelection().range == expected)
                     try #require(editor.selectedRange() == expected && editor.string == "A🌙🌙A")
                     try #require(field.currentEditor() === editor && panel.window?.firstResponder === editor)

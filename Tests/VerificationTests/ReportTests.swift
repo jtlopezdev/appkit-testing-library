@@ -169,7 +169,8 @@ struct ReportTests {
         for (entries, count, notice) in cases {
             let data = try summaryData(warnings: entries)
             let summary = try JSONDecoder().decode(UISummary.self, from: data)
-            try summary.check()
+            _ = try summary.checkedFinish(
+                operatingSystem: TestUIRecord.system, architecture: TestUIRecord.architecture)
             let report = Report(
                 schema: 3, date: Date(timeIntervalSince1970: 0),
                 revision: String(repeating: "a", count: 40), cleanCheckout: true,
@@ -186,34 +187,28 @@ struct ReportTests {
     }
 
     private func summaryData(warnings: Any?) throws -> Data {
-        var summary: [String: Any] = [
-            "result": "Passed", "totalTestCount": 1, "passedTests": 1, "failedTests": 0,
-            "skippedTests": 0, "expectedFailures": 0,
-        ]
+        var summary = TestUIRecord.result
         summary["runtimeWarnings"] = warnings
         return try JSONSerialization.data(withJSONObject: summary)
     }
 
     @Test func onlyOneCompletedUIRunCountsAsEvidence() throws {
-        let success = UISummary(
-            result: "Passed", totalTestCount: 1, passedTests: 1, failedTests: 0, skippedTests: 0,
-            expectedFailures: 0)
-        try success.check()
-        for bad in [
-            UISummary(
-                result: "Passed", totalTestCount: 0, passedTests: 0, failedTests: 0, skippedTests: 0,
-                expectedFailures: 0),
-            UISummary(
-                result: "Passed", totalTestCount: 1, passedTests: 0, failedTests: 0, skippedTests: 1,
-                expectedFailures: 0),
-            UISummary(
-                result: "Failed", totalTestCount: 1, passedTests: 0, failedTests: 1, skippedTests: 0,
-                expectedFailures: 0),
-            UISummary(
-                result: "Passed", totalTestCount: 1, passedTests: 1, failedTests: 0, skippedTests: 0,
-                expectedFailures: 1),
-        ] {
-            #expect(throws: Discrepancy.self) { try bad.check() }
+        func check(_ overrides: [String: Any]) throws {
+            let result = TestUIRecord.result.merging(overrides) { _, replacement in replacement }
+            let data = try JSONSerialization.data(withJSONObject: result)
+            let summary = try JSONDecoder().decode(UISummary.self, from: data)
+            _ = try summary.checkedFinish(
+                operatingSystem: TestUIRecord.system, architecture: TestUIRecord.architecture)
+        }
+        try check([:])
+        let invalid: [[String: Any]] = [
+            ["totalTestCount": 0, "passedTests": 0],
+            ["passedTests": 0, "skippedTests": 1],
+            ["result": "Failed", "passedTests": 0, "failedTests": 1],
+            ["expectedFailures": 1],
+        ]
+        for changes in invalid {
+            #expect(throws: Discrepancy.self) { try check(changes) }
         }
     }
 

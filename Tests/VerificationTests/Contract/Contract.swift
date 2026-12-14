@@ -82,12 +82,6 @@ private func expectedSubmitLabel(_ fault: Fault) -> String? {
     }
 }
 
-struct Discrepancy: Error, CustomStringConvertible {
-    let description: String
-
-    init(_ description: String) { self.description = description }
-}
-
 enum Lane: String {
     case hidden, visible
 }

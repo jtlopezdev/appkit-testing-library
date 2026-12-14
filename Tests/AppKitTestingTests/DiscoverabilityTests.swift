@@ -38,6 +38,7 @@ struct DiscoverabilityTests {
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.adjust(_:)"))
         #expect(inventory.actions.contains("element.placeCaretAtCenter()"))
+        #expect(inventory.actions.contains("element.placeCaretAtCenterIfStable()"))
         #expect(inventory.actions.contains("element.selectAllText()"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:)"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:modifiers:)"))
@@ -72,8 +73,8 @@ struct DiscoverabilityTests {
             Set(inventory.queries) == [
                 "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole",
             ])
-        #expect(
-            inventory.commands.filter(\.usesDesktop).map(\.command) == ["make desktop-probe", "make compare"])
+        let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
+        #expect(visible == ["make desktop-probe", "make caret-study", "make compare"])
         let makefile = try file("Makefile")
         for entry in inventory.commands {
             let name = entry.command.split(separator: " ").last.map(String.init) ?? ""

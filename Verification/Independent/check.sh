@@ -76,7 +76,8 @@ done
 "${swift[@]}" -I "$work" -L "$work" -lAppKitTesting -lc++ -Xlinker -rpath -Xlinker "$work" \
     -Xcc -I -Xcc "$form" -import-objc-header "$here/Quiet/Capture.h" \
     "$here"/Quiet/Quiet.swift "$shared"/Trace.swift ./*.o -o "$bundle/MacOS/Hidden"
-"${swift[@]}" "$here"/Validate.swift "$shared"/Trace.swift -o validate
+"${swift[@]}" "$here"/Validate.swift "$shared"/Trace.swift \
+    "$root"/Tests/VerificationTests/Contract/{Discrepancy,UISummary}.swift -o validate
 "$bundle/MacOS/Hidden" "$work/hidden.json"
 "${validate[@]}" hidden.json
 if [[ -n "$fault" ]]; then
@@ -95,6 +96,7 @@ if [[ "$visible" == 0 ]]; then exit 0; fi
 project=Verification/Reference.xcodeproj
 mkdir -p "$project/xcshareddata/xcschemes"
 cp -R "$here"/{App,UITests} Verification/
+cp "$root/$project/FixtureInfo.plist" "$project/"
 cp "$root/$project/xcshareddata/xcschemes/Reference.xcscheme" "$project/xcshareddata/xcschemes/"
 sed -e 's/local.appkittesting.reference/local.appkittesting.sheetstudy/g' \
     -e 's/buildPhases = (AC0000000000000000000021);/buildPhases = (AC0000000000000000000021, AC0000000000000000000023);/' \
@@ -119,4 +121,5 @@ if [[ ${#exports[@]} != 1 || ! -s "${exports[0]}" ]]; then
     echo "Expected one exported controller trace." >&2
     exit 1
 fi
-"${validate[@]}" hidden.json "${exports[0]}"
+"${validate[@]}" hidden.json "${exports[0]}" \
+    "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))" "$(uname -m)"

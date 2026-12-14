@@ -1,27 +1,3 @@
-struct UISummary: Decodable {
-    // Xcode messages can contain machine-specific paths. Decode only the type.
-    struct Warning: Decodable {
-        let issueType: String
-    }
-
-    let result: String
-    let totalTestCount: Int
-    let passedTests: Int
-    let failedTests: Int
-    let skippedTests: Int
-    let expectedFailures: Int
-    var runtimeWarnings: [Warning]?
-
-    func check() throws {
-        guard result == "Passed", totalTestCount == 1, passedTests == 1,
-            failedTests == 0, skippedTests == 0, expectedFailures == 0
-        else {
-            throw Discrepancy(
-                "A complete passing XCUITest run is required. Skips and expected failures are inconclusive.")
-        }
-    }
-}
-
 /// Per workflow, the healthy trace plus each ordered prefix and its differences
 /// reconstructs every paired observation. The pointer-only gap is reported separately.
 struct Proof: Codable, Equatable {
@@ -178,6 +154,7 @@ struct UIManifest: Decodable {
     enum Test: String {
         case comparison = "VisibleDriver/testVisibleObservations()"
         case desktopProbe = "VisibleDriver/testDesktopInput()"
+        case caretStudy = "VisibleDriver/testCaretPlacements()"
     }
 
     static func file(from entries: [Self], for test: Test = .comparison) throws -> String {

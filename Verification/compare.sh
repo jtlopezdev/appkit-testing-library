@@ -7,8 +7,11 @@ if [[ $# -eq 0 ]]; then
 elif [[ $# -eq 1 && "$1" == --probe ]]; then
     revision=""
     test_name=testDesktopInput
+elif [[ $# -eq 1 && "$1" == --carets ]]; then
+    revision=""
+    test_name=testCaretPlacements
 else
-    printf 'Usage: compare.sh [--probe]\n' >&2
+    printf 'Usage: compare.sh [--probe|--carets]\n' >&2
     exit 2
 fi
 
@@ -26,10 +29,14 @@ if [[ -n "$revision" ]]; then
     test -s "$out/hidden.json"
     test -s "$out/center-order.json"
     ./Verification/comparison-revision.sh "$revision"
+elif [[ "$test_name" == testCaretPlacements ]]; then
+    APPKIT_TESTING_CARET_EXPORT="$out/placements.json" ./Verification/test.sh --filter HiddenCaretTests
+    test -s "$out/placements.json"
 fi
 printf 'Starting the visible reference app. XCUITest will use the keyboard and pointer.\n'
+arch="$(uname -m)"
 if ! xcodebuild -project Verification/Reference.xcodeproj -scheme Reference \
-    -destination "platform=macOS,arch=$(uname -m)" -parallel-testing-enabled NO \
+    -destination "platform=macOS,arch=$arch" -parallel-testing-enabled NO \
     -derivedDataPath "$PWD/.build/Reference" -resultBundlePath "$out/visible.xcresult" \
     "-only-testing:AppKitReferenceUITests/VisibleDriver/$test_name" test >"$out/xcodebuild.log" 2>&1; then
     tail -n 60 "$out/xcodebuild.log" >&2
@@ -41,12 +48,13 @@ xcrun xcresulttool get test-results summary --path "$out/visible.xcresult" > "$o
 xcrun xcresulttool export attachments --path "$out/visible.xcresult" \
     --output-path "$out/attachments" --filter '*visible-observations*'
 
+os="macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
 if [[ -z "$revision" ]]; then
-    exec "$out/compare" "$out" --probe
+    exec "$out/compare" "$out" "$1" "$os" "$arch"
 fi
 ./Verification/comparison-revision.sh "$revision"
 "$out/compare" "$out" "$revision" clean \
-    "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))" "$(uname -m)" \
+    "$os" "$arch" \
     "$(xcodebuild -version)" "$(xcrun swift --version | head -n 1)"
 ./Verification/comparison-revision.sh "$revision"
 ./Verification/visible-inputs.sh "$out/report.json" > "$out/report.sha256"

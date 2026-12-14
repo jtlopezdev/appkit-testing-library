@@ -29,7 +29,38 @@ extension Element {
     /// or received the selection request.
     /// Check textSelection() and the effect of subsequent input. Use visible
     /// tests for mouse handlers, tracking, rich text and input methods.
+    /// A real click can resolve a character or line boundary differently.
+    /// Use `placeCaretAtCenterIfStable()` to check nearby points.
     public func placeCaretAtCenter() throws {
+        try requestCenterCaret(requiringStableIndex: false)
+    }
+
+    /// Places the caret as in `placeCaretAtCenter()` after checking the
+    /// four side midpoints and four corners of a one-point
+    /// square centered on the hit in window coordinates. Each point must be
+    /// visible in the active editor, fall within the insertion line's vertical
+    /// extent and give the same insertion index. Refuses the empty line
+    /// after a final line break, explicit direction controls, and text
+    /// mixing right-to-left letters with left-to-right letters or numbers.
+    /// Ambiguity throws `.notHittable` before the selection request.
+    /// Obtaining focus can already have selected text or committed a prior edit.
+    /// This samples layout. It cannot predict mouse handling or window routing.
+    public func placeCaretAtCenterIfStable() throws {
+        try requestCenterCaret(requiringStableIndex: true)
+    }
+
+    // A visual boundary can have two logical positions. Digits can form a
+    // separate run among right-to-left letters even without a Latin letter.
+    // Use Unicode bidirectional classes to include letters across scripts.
+    private func hasCompetingDirections(_ text: String) -> Bool {
+        if text.unicodeScalars.contains(where: { $0.properties.isBidiControl }) { return true }
+        guard text.range(of: #"[\p{bc=R}\p{bc=AL}]"#, options: .regularExpression) != nil else {
+            return false
+        }
+        return text.range(of: #"[\p{bc=L}\p{bc=EN}\p{bc=AN}]"#, options: .regularExpression) != nil
+    }
+
+    private func requestCenterCaret(requiringStableIndex: Bool) throws {
         let (host, node) = try activationTarget()
         try requireSelectionAccess(to: node, in: host)
         let view = try node.editableView()
@@ -45,9 +76,19 @@ extension Element {
             throw AppKitTestError(.notHittable, "The center moved or missed the active text editor.")
         }
         let original = editor.string
+        if requiringStableIndex && hasCompetingDirections(original) {
+            throw AppKitTestError(
+                .notHittable,
+                "The text contains competing directions or direction controls. Check the visible click.")
+        }
         let selection = editor.selectedRange()
         func confirmEditor(beforeDelivery: Bool = false) throws {
             let (_, current) = try activationTarget()
+            func confirmFocus() throws {
+                guard current.focused, try host.context().window.firstResponder === editor else {
+                    throw AppKitTestError(.noFocus, "The editor lost focus during insertion point lookup.")
+                }
+            }
             if beforeDelivery {
                 guard
                     try selectionEditor(for: current, in: host, checkingCenter: true, matching: original)
@@ -57,11 +98,13 @@ extension Element {
                 }
             } else {
                 try requireSelectionAccess(to: current, in: host)
+                // A shared field editor can still be first responder for
+                // another control. Do not inspect the new client's selection.
+                try confirmFocus()
                 try requirePlainText(current.editableView(), editor: editor)
+                try requireSingleRange(in: editor)
             }
-            guard current.focused, try host.context().window.firstResponder === editor else {
-                throw AppKitTestError(.noFocus, "The editor lost focus during insertion point lookup.")
-            }
+            try confirmFocus()
             guard editor.string.utf16.elementsEqual(original.utf16), editor.selectedRange() == selection
             else {
                 throw AppKitTestError(.stale, "The editor changed during insertion point lookup.")
@@ -86,6 +129,45 @@ extension Element {
         // Changing alignment can move the insertion index without moving
         // the view or changing a single character.
         try confirmEditor()
+        if requiringStableIndex {
+            // A terminal break creates an extra line without a character.
+            // Its rectangle can contain every sample while a real click
+            // chooses a position on the preceding line.
+            if index == original.utf16.count, original.last?.isNewline == true {
+                throw AppKitTestError(
+                    .notHittable, "The center falls after the final line break. Check the visible click.")
+            }
+            // A whole neighborhood below the last line can report the end
+            // of the document. A mouse-down in TextKit 1 can still land
+            // inside that line. Check its vertical extent independently.
+            let window = try host.context().window
+            let rect = editor.firstRect(forCharacterRange: range, actualRange: nil)
+            try confirmEditor()
+            let line = editor.convert(window.convertFromScreen(rect), from: nil)
+            let offsets: [CGFloat] = [-0.5, 0, 0.5]
+            for dx in offsets {
+                for dy in offsets where dx != 0 || dy != 0 {
+                    let nearby = NSPoint(x: start.x + dx, y: start.y + dy)
+                    let sample = editor.convert(nearby, from: nil)
+                    guard editor.visibleRect.contains(sample),
+                        sample.y >= line.minY, sample.y < line.maxY
+                    else {
+                        throw AppKitTestError(
+                            .notHittable,
+                            "A point near the center missed the editor or its text line. Check the visible click."
+                        )
+                    }
+                    let candidate = editor.characterIndexForInsertion(at: sample)
+                    try confirmEditor()
+                    guard candidate == index else {
+                        throw AppKitTestError(
+                            .notHittable,
+                            "The insertion index changes near the center. Check this click in a visible test."
+                        )
+                    }
+                }
+            }
+        }
         guard editor.characterIndexForInsertion(at: point) == index else {
             throw AppKitTestError(.notHittable, "Text layout changed under the center point.")
         }
@@ -119,6 +201,12 @@ extension Element {
         }
     }
 
+    private func requireSingleRange(in editor: NSTextView) throws {
+        guard editor.isSelectable, !editor.hasMarkedText(), editor.selectedRanges.count == 1 else {
+            throw AppKitTestError(.unsupported, "Selection requires a single range without marked text.")
+        }
+    }
+
     private func selectionEditor(
         for node: Node, in host: AppKitHost, checkingCenter: Bool, matching original: String? = nil
     ) throws -> NSTextView {
@@ -132,9 +220,7 @@ extension Element {
             guard node.focused, mount.window.firstResponder === editor else {
                 throw AppKitTestError(.noFocus, "The editor lost focus.")
             }
-            guard editor.isSelectable, !editor.hasMarkedText(), editor.selectedRanges.count == 1 else {
-                throw AppKitTestError(.unsupported, "Selection requires a single range without marked text.")
-            }
+            try requireSingleRange(in: editor)
         }
         try requireSingleSelection()
         // Resolve the original scope after inspecting control targets and

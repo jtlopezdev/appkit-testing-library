@@ -135,6 +135,77 @@ struct ControlValueTests {
         try host.checkIsolation()
     }
 
+    @Test func aTitleControlCannotSupplyItsCellsRestrictedValue() throws {
+        let root = NSView()
+        let name = NSTextField(string: "")
+        let label = ReportedField(labelWithString: "Printed")
+        let cell = ReportedCell(textCell: "Printed")
+        label.cell = cell
+        label.isEditable = false
+        label.isSelectable = false
+        label.reported = "Alternate"
+        label.plainSubrole = true
+        cell.protected = true
+        root.addSubview(label)
+        root.addSubview(name)
+        name.setAccessibilityTitleUIElement(label)
+        root.setAccessibilityChildren([try #require(name.cell)])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        try #require(label.accessibilitySubrole() == nil)
+        try #require(cell.accessibilitySubrole() == .secureTextField)
+        label.reads = 0
+        #expect(try host.getByRole(.textField).name == nil)
+        #expect(label.reads == 0)
+        #expect(try !host.debugTree().contains("Alternate"))
+        cell.protected = false
+        #expect(try host.getByRole(.textField).name == "Alternate")
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func losingValueAccessStopsBeforeTheFirstSelectionRead(_ owner: Bool) throws {
+        let field = ReportedField(string: "Entry")
+        let cell = ReportedCell(textCell: "Entry")
+        cell.isEditable = true
+        field.cell = cell
+        field.reported = "Entry"
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let entry = try host.getByRole(.textField)
+        try #require(entry.value == "Entry")
+        field.denyValue = owner
+        cell.denyValue = !owner
+        field.reads = 0
+        cell.ranges = 0
+        expectFailure(.unsupported) { _ = try entry.textSelection() }
+        #expect(cell.ranges == 0)
+        #expect(field.reads == 0)
+        #expect(field.currentEditor() == nil)
+        #expect(try !entry.hasFocus())
+        try host.checkIsolation()
+    }
+
+    @Test func aReplacedCellsSelectorsAreNotConsultedAfterReadingTheValue() throws {
+        let field = ReportedField(string: "Entry")
+        let cell = ReportedCell(textCell: "Entry")
+        cell.isEditable = true
+        field.cell = cell
+        field.reported = "Entry"
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        field.onRead = {
+            field.cell = NSTextFieldCell(textCell: "New")
+            cell.controlView = field
+            cell.recordAfterRemoval = true
+        }
+        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        #expect(cell.recordAfterRemoval)
+        #expect(cell.queriesAfterRemoval == 0)
+        #expect(field.cell !== cell)
+        try host.checkIsolation()
+    }
+
     enum Revocation: CaseIterable { case owner, cell, secure }
 
     @Test(arguments: Revocation.allCases)
@@ -378,6 +449,7 @@ private final class ReportedField: NSTextField {
     var reported: String?
     var denyValue = false
     var protected = false
+    var plainSubrole = false
     var reads = 0
     var onRead: (() -> Void)?
     var onLabel: (() -> Void)?
@@ -390,7 +462,8 @@ private final class ReportedField: NSTextField {
     }
 
     override func accessibilitySubrole() -> NSAccessibility.Subrole? {
-        protected ? .secureTextField : super.accessibilitySubrole()
+        if plainSubrole { return nil }
+        return protected ? .secureTextField : super.accessibilitySubrole()
     }
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
@@ -408,13 +481,20 @@ private final class ReportedField: NSTextField {
 }
 
 private final class ReportedCell: NSTextFieldCell {
+    var protected = false
+    var recordAfterRemoval = false
+    var queriesAfterRemoval = 0
     var ranges = 0
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        protected ? .secureTextField : super.accessibilitySubrole()
+    }
     override func accessibilitySelectedTextRange() -> NSRange {
         ranges += 1
         return super.accessibilitySelectedTextRange()
     }
     var denyValue = false
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if recordAfterRemoval { queriesAfterRemoval += 1 }
         if denyValue && selector == #selector(NSAccessibilityProtocol.accessibilityValue) { return false }
         return super.isAccessibilitySelectorAllowed(selector)
     }

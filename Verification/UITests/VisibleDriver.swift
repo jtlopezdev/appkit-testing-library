@@ -28,6 +28,13 @@ final class VisibleDriver: XCTestCase {
         try attach([exercise(.healthy)])
     }
 
+    @MainActor
+    func testCaretPlacements() throws {
+        continueAfterFailure = false
+        rejectUIInterruptions()
+        try attach(CaretLayout.all.map { try exercisePlacement($0) })
+    }
+
     private func rejectUIInterruptions() {
         addUIInterruptionMonitor(withDescription: "Require an uninterrupted input sequence") { _ in
             XCTFail("Unexpected UI blocked a reference interaction. Discard this run.")
@@ -35,7 +42,7 @@ final class VisibleDriver: XCTestCase {
         }
     }
 
-    private func attach(_ runs: [Run]) throws {
+    private func attach<Record: Encodable>(_ runs: [Record]) throws {
         let data = try JSONEncoder().encode(runs)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "visible-observations"

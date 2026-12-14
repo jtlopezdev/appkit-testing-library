@@ -46,16 +46,27 @@ struct InputReceiptTests {
         #expect(throws: Discrepancy.self) { try validate([run], lane: .visible) }
     }
 
-    @Test func aProbeCannotSupplyAComparisonAttachmentOrViceVersa() throws {
+    @Test func eachForegroundSuiteRequiresItsOwnAttachment() throws {
         let file = UIManifest.Attachment(
             exportedFileName: "file.json", suggestedHumanReadableName: "visible-observations.json",
             isAssociatedWithFailure: false)
         let probe = UIManifest(testIdentifier: "VisibleDriver/testDesktopInput()", attachments: [file])
         let full = UIManifest(testIdentifier: "VisibleDriver/testVisibleObservations()", attachments: [file])
-        #expect(try UIManifest.file(from: [probe], for: .desktopProbe) == "file.json")
-        #expect(throws: Discrepancy.self) { try UIManifest.file(from: [probe]) }
-        for bad in [[full], [probe, full], [probe, probe], []] {
-            #expect(throws: Discrepancy.self) { try UIManifest.file(from: bad, for: .desktopProbe) }
+        let study = UIManifest(testIdentifier: "VisibleDriver/testCaretPlacements()", attachments: [file])
+        let choices: [(UIManifest, UIManifest.Test)] = [
+            (probe, .desktopProbe), (full, .comparison), (study, .caretStudy),
+        ]
+        for (entry, expected) in choices {
+            #expect(try UIManifest.file(from: [entry], for: expected) == "file.json")
+            for (other, target) in choices where target != expected {
+                #expect(throws: Discrepancy.self) { try UIManifest.file(from: [other], for: expected) }
+                #expect(throws: Discrepancy.self) {
+                    try UIManifest.file(from: [entry, other], for: expected)
+                }
+            }
+            for bad in [[entry, entry], []] {
+                #expect(throws: Discrepancy.self) { try UIManifest.file(from: bad, for: expected) }
+            }
         }
     }
 

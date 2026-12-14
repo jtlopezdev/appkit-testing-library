@@ -100,6 +100,7 @@
 		AC0000000000000000000061 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				INFOPLIST_FILE = Reference.xcodeproj/FixtureInfo.plist;
 				PRODUCT_BUNDLE_IDENTIFIER = local.appkittesting.reference;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 			};

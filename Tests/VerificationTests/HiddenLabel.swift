@@ -32,7 +32,7 @@ extension HiddenDriver {
             let prefix = name.lowercased() + "."
             run.record(prefix + "count", String(try field.all().count))
             run.record(prefix + "initial", try field.get().value)
-            try field.get().placeCaretAtCenter()
+            try field.get().placeCaretAtCenterIfStable()
             run.record(prefix + "caret", try position(name, in: field.get()))
             try host.typeText(key)
             run.record(prefix + "edited", try field.get().value)
@@ -43,7 +43,7 @@ extension HiddenDriver {
         let note = host.byRole(.textArea, name: "Note")
         run.record("note.count", String(try note.all().count))
         run.record("note.initial", try note.get().value)
-        try note.get().placeCaretAtCenter()
+        try note.get().placeCaretAtCenterIfStable()
         run.record("note.caret", try position("note", in: note.get()))
         try host.typeText("!")
         run.record("note.edited", try note.get().value)
@@ -71,7 +71,7 @@ extension HiddenDriver {
         run.windowMouseDowns = try status("windowDowns")
         if fault == .labelHealthy {
             let sender = host.byRole(.textField, name: "Sender")
-            try sender.get().placeCaretAtCenter()
+            try sender.get().placeCaretAtCenterIfStable()
             route.append(Check("sender.overrides", try status("overrides")))
             route.append(Check("sender.position", try position("sender", in: sender.get())))
             try host.typeText("q")

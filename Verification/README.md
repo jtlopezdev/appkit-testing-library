@@ -10,6 +10,10 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 
 `make compare` launches a visible app and takes over the pointer and keyboard. Run it only with permission on an exclusive, unlocked Mac with XCUITest enabled and US keyboard input. Keep the raw logs, attachments and screenshots private.
 
+### Measure center clicks
+
+`make caret-study` also requires permission to use the desktop.
+
 ## Workflow checks
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |

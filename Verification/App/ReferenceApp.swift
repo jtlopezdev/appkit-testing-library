@@ -14,6 +14,22 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let id = ProcessInfo.processInfo.environment["REFERENCE_CARET"] {
+            guard let layout = CaretLayout.all.first(where: { $0.id == id }) else {
+                NSApp.terminate(nil)
+                return
+            }
+            let trial = CaretWindow(layout)
+            window = trial
+            trial.center()
+            trial.makeKeyAndOrderFront(nil)
+            guard trial.firstResponder === trial.pane.start else {
+                NSApp.terminate(nil)
+                return
+            }
+            NSApp.activate()
+            return
+        }
         let argument = ProcessInfo.processInfo.environment["REFERENCE_FAULT"] ?? "healthy"
         guard let fault = Fault(rawValue: argument) else {
             NSApp.terminate(nil)

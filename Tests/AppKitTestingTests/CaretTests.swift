@@ -18,8 +18,8 @@ struct CaretTests {
         }
     }
 
-    @Test(arguments: Example.allCases)
-    func aCenterInsertionPreservesTheSurroundingText(_ example: Example) throws {
+    @Test(arguments: Example.allCases, [false, true])
+    func aCenterInsertionPreservesTheSurroundingText(_ example: Example, stable: Bool) throws {
         let (alignment, initial, offset, expected) = example.setup
         let field = NSTextField(string: initial)
         field.setAccessibilityLabel("Note")
@@ -32,7 +32,13 @@ struct CaretTests {
         defer { host.close() }
         let note = host.byRole(.textField, name: "Note")
         let original = try note.get()
-        try original.placeCaretAtCenter()
+        if stable {
+            try original.placeCaretAtCenterIfStable()
+        } else {
+            // Preserve source compatibility with an inferred method reference.
+            let place = original.placeCaretAtCenter
+            try place()
+        }
         let editor = try #require(field.currentEditor() as? NSTextView)
         let point = field.convert(NSPoint(x: field.bounds.midX, y: field.bounds.midY), to: editor)
         let hit = editor.characterIndexForInsertion(at: point)
@@ -50,8 +56,8 @@ struct CaretTests {
     }
 }
 extension CaretTests {
-    @Test(arguments: [false, true])
-    func theMiddleLineOfAPlainTextViewUsesItsOwnLayoutEngine(_ modern: Bool) throws {
+    @Test(arguments: [false, true], [false, true])
+    func theMiddleLineOfAPlainTextViewUsesItsOwnLayoutEngine(_ modern: Bool, stable: Bool) throws {
         let editor = NSTextView(usingTextLayoutManager: modern)
         editor.isRichText = false
         editor.isVerticallyResizable = false
@@ -62,7 +68,11 @@ extension CaretTests {
         let host = try AppKitHost(editor, size: NSSize(width: 260, height: 57))
         defer { host.close() }
         let text = try host.getByRole(.textArea)
-        try text.placeCaretAtCenter()
+        if stable {
+            try text.placeCaretAtCenterIfStable()
+        } else {
+            try text.placeCaretAtCenter()
+        }
         #expect(editor.selectedRange() == NSRange(location: 8, length: 0))
         #expect(try text.textSelection().range == editor.selectedRange())
         #expect(try text.hasFocus())
@@ -73,7 +83,8 @@ extension CaretTests {
         try host.checkIsolation()
     }
 
-    @Test func losingTheFieldEditorDuringLookupDoesNotSelectInTheNextClient() throws {
+    @Test(arguments: [false, true])
+    func losingTheEditorStopsBeforeReadingOrSelectingInTheNextClient(_ neighboringPoint: Bool) throws {
         let root = NSView()
         let first = NSTextField(string: "first")
         let next = NSTextField(string: "next")
@@ -94,8 +105,27 @@ extension CaretTests {
         try source.focus()
         let editor = owner.editor
         try #require(first.currentEditor() === editor)
-        editor.afterIndex = { _ = window.makeFirstResponder(next) }
-        expectFailure(.noFocus) { try source.placeCaretAtCenter() }
+        let transfer = {
+            _ = window.makeFirstResponder(next)
+            // Let AppKit finish the new field's own initial layout before
+            // counting any further inspection of its composition.
+            root.layoutSubtreeIfNeeded()
+            editor.checkForLateReads = true
+        }
+        if neighboringPoint {
+            editor.afterIndex = { editor.afterIndex = transfer }
+        } else {
+            editor.afterIndex = transfer
+        }
+        expectFailure(.noFocus) {
+            if neighboringPoint {
+                try source.placeCaretAtCenterIfStable()
+            } else {
+                try source.placeCaretAtCenter()
+            }
+        }
+        editor.checkForLateReads = false
+        #expect(editor.lateReads == 0)
         #expect(editor.afterIndex == nil)
         #expect(first.stringValue == "first")
         #expect(next.currentEditor() === editor && window.firstResponder === editor)
@@ -275,6 +305,13 @@ private final class CaretEditorOwner: NSObject, NSWindowDelegate {
 private final class CaretEditor: NSTextView {
     var afterIndex: (() -> Void)?
     var reportedIndex: Int?
+    var checkForLateReads = false
+    var lateReads = 0
+
+    override func hasMarkedText() -> Bool {
+        if checkForLateReads { lateReads += 1 }
+        return super.hasMarkedText()
+    }
     var denied = false
     var denySubrole = false
     var rejectProposal = false
