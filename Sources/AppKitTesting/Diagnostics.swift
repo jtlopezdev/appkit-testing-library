@@ -1,0 +1,133 @@
+import AppKit
+
+/// A match or nearby alternative from the same traversal that failed. No
+/// editable values, object addresses, selection text or live handles are stored.
+public struct QueryCandidate: Equatable, Codable, Sendable {
+    /// Nearest named or identified ancestors in outer-to-inner order.
+    public let path: [String]
+    public let role: String
+    public let subrole: String?
+    public let name: String?
+    public let identifier: String?
+    public let isEnabled: Bool
+    public let isEditable: Bool?
+    public let isFocused: Bool
+    public let checkState: CheckState?
+    /// A verified unique refinement for a duplicate. No code is proposed for a
+    /// missing control, an indistinguishable duplicate, or an unverified scope.
+    public let suggestedQuery: String?
+
+    fileprivate var line: String {
+        var label = role
+        if let subrole { label += " (\(subrole))" }
+        label += " " + (name?.debugDescription ?? "<unnamed>")
+        if let identifier { label += " id=" + identifier.debugDescription }
+        if !isEnabled { label += " [disabled]" }
+        if isFocused { label += " [focused]" }
+        if let checkState { label += " [" + checkState.rawValue + "]" }
+        let full = (path + [label]).joined(separator: " / ")
+        let text = full.count > 216 ? "…" + full.suffix(215) : full
+        return "  " + text + (suggestedQuery.map { "\n    " + $0 } ?? "")
+    }
+}
+
+extension Query {
+    func failure(_ found: [Node], within roots: [Node], tree: [Node]) -> AppKitTestError {
+        let missing = found.isEmpty
+        let nodes = missing ? alternatives(roots.flattened) : found
+        let all = tree.flattened
+        let candidates = nodes.prefix(5).map { node in
+            let parents = tree.ancestors(of: node) ?? []
+            let path = parents.filter { $0.name != nil || $0.identifier != nil }.suffix(3).map {
+                Pattern(role: $0.role, subrole: $0.subrole, name: $0.name, identifier: $0.identifier)
+                    .description
+            }
+            let code = missing ? nil : refinement(for: node, ancestors: parents, all: all)
+            return QueryCandidate(
+                path: path, role: node.role.rawValue, subrole: node.subrole?.rawValue,
+                name: node.name, identifier: node.identifier, isEnabled: node.enabled,
+                isEditable: node.editable, isFocused: node.focused, checkState: node.checkState,
+                suggestedQuery: code.flatMap { $0.count <= 240 ? $0 : nil })
+        }
+        let heading =
+            missing
+            ? "No match for \(description)."
+            : "Found \(found.count) matches for \(description). Use within or an identifier."
+        var lines = [heading]
+        if !candidates.isEmpty {
+            lines.append(missing ? "Nearby controls" : "Matching controls")
+            lines += candidates.map(\.line)
+        }
+        lines.append(roots.diagnosticTree)
+        return AppKitTestError(
+            missing ? .missing : .ambiguous, lines.joined(separator: "\n"), candidates: candidates)
+    }
+
+    private func alternatives(_ nodes: [Node]) -> [Node] {
+        let named = nodes.filter { pattern.name != nil && $0.name == pattern.name }
+        let byRole = nodes.filter {
+            $0.role == pattern.role && (pattern.name == nil || $0.name != pattern.name)
+        }
+        guard let name = pattern.name else { return byRole }
+        return named
+            + byRole.sorted {
+                ($0.name?.commonPrefix(with: name).count ?? 0)
+                    > ($1.name?.commonPrefix(with: name).count ?? 0)
+            }
+    }
+
+    private func refinement(for node: Node, ancestors: [Node], all: [Node]) -> String? {
+        guard scope == nil, descendants.isEmpty, !requiresTableChildren else { return nil }
+        let byName = Pattern(
+            role: node.role, subrole: pattern.subrole, name: node.name, identifier: pattern.identifier)
+        if all.filter(byName.accepts).count == 1 { return "try " + byName.source() }
+        if let id = node.identifier {
+            let refined = Pattern(role: node.role, subrole: pattern.subrole, name: node.name, identifier: id)
+            if all.filter(refined.accepts).count == 1 { return "try " + refined.source() }
+        }
+        for group in ancestors.reversed() where group.role == .group && group.omittedChildren == 0 {
+            guard let name = group.name else { continue }
+            let parent = Pattern(role: .group, subrole: nil, name: name, identifier: nil)
+            if all.filter(parent.accepts).count == 1,
+                group.children.flattened.filter(byName.accepts).count == 1
+            {
+                return "try " + byName.source(within: parent.source())
+            }
+        }
+        return nil
+    }
+}
+
+extension Pattern {
+    fileprivate func source(within group: String? = nil) -> String {
+        let symbol: String =
+            switch role {
+            case .button: ".button"
+            case .checkBox: ".checkBox"
+            case .radioButton: ".radioButton"
+            case .group: ".group"
+            case .textArea: ".textArea"
+            case .textField: ".textField"
+            case .staticText: ".staticText"
+            case .table: ".table"
+            default: ".init(rawValue: \(role.rawValue.debugDescription))"
+            }
+        var arguments = [symbol]
+        if let name { arguments.append("name: " + name.debugDescription) }
+        if let subrole { arguments.append("subrole: .init(rawValue: \(subrole.rawValue.debugDescription))") }
+        if let identifier { arguments.append("identifier: " + identifier.debugDescription) }
+        if let group { arguments.append("within: " + group) }
+        return "host.getByRole(" + arguments.joined(separator: ", ") + ")"
+    }
+}
+
+@MainActor
+extension Array where Element == Node {
+    fileprivate func ancestors(of node: Node) -> [Node]? {
+        for parent in self {
+            if parent.item === node.item { return [] }
+            if let path = parent.children.ancestors(of: node) { return [parent] + path }
+        }
+        return nil
+    }
+}

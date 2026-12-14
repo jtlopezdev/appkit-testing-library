@@ -256,7 +256,7 @@ extension Array where Element == Node {
     var diagnosticTree: String {
         let lines = flatMap { $0.snapshot.lines() }
         guard !lines.isEmpty else { return "<empty accessibility tree>" }
-        let shown = lines.prefix(30).map { $0.count > 220 ? String($0.prefix(217)) + "..." : $0 }
+        let shown = lines.prefix(23).map { $0.count > 220 ? String($0.prefix(217)) + "..." : $0 }
         var text = shown.joined(separator: "\n")
         if lines.count > shown.count || shown != lines {
             text += "\nTree truncated. Call host.debugTree() for the complete hierarchy."

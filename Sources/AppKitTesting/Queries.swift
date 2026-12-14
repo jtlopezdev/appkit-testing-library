@@ -139,16 +139,12 @@ extension AppKitHost {
                 "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
         }
         let found = nodes.filter(query.accepts)
-        if found.isEmpty && (count == .one || count == .some) {
-            throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.diagnosticTree)")
-        }
-        if found.count > 1 && (count == .optional || count == .one) {
-            throw AppKitTestError(
-                .ambiguous,
-                """
-                Found \(found.count) matches for \(query.description). Use within or an identifier.
-                \(roots.diagnosticTree)
-                """)
+        if (found.isEmpty && (count == .one || count == .some))
+            || (found.count > 1 && (count == .optional || count == .one))
+        {
+            let error = query.failure(found, within: roots, tree: tree)
+            try checkIsolation()
+            throw error
         }
         let matches = found.map {
             Element(host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional)

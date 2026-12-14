@@ -133,9 +133,12 @@ public struct AppKitTestError: LocalizedError, CustomStringConvertible {
 
     public let reason: Reason
     public let description: String
+    /// Up to five matching or nearby controls from a failed query.
+    public let candidates: [QueryCandidate]
     public var errorDescription: String? { description }
 
-    init(_ reason: Reason, _ description: String) {
+    init(_ reason: Reason, _ description: String, candidates: [QueryCandidate] = []) {
+        self.candidates = candidates
         self.reason = reason
         self.description = description
     }
