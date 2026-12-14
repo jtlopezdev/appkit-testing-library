@@ -352,3 +352,46 @@ extension TableTests {
         try host.checkIsolation()
     }
 }
+
+extension TableTests {
+    /// Report costs without asserting a timing budget on a shared builder.
+    /// Full AX row enumeration must not mount an offscreen cell.
+    @Test func measureSnapshotsAcrossTableSizes() async throws {
+        for size in [100, 1000, 10_000] {
+            let list = ListFixture()
+            list.count = size
+            let host = try AppKitHost(list)
+            defer { host.close() }
+            list.table.headerView = nil
+            list.table.selectRowIndexes([0], byExtendingSelection: false)
+            let table = try host.getByRole(.table)
+            let initial = try table.tableSnapshot()
+            let prior = list.producedRows
+            let origin = list.table.visibleRect.origin
+            var times: [Duration] = []
+            for _ in 0..<21 {
+                let start = ContinuousClock.now
+                let current = try table.tableSnapshot()
+                times.append(start.duration(to: .now))
+                try #require(current.axRowCount == size && current.nativeRowCount == size)
+                try #require(current.axSelectedRowIndexes == [0] && current.nativeSelectedRowIndexes == [0])
+                try #require(current.visibleRows == initial.visibleRows)
+                try #require(current.visibleRows.first?.staticTexts == ["Person 0"])
+                try #require(list.table.rowView(atRow: size - 1, makeIfNecessary: false) == nil)
+                try #require(list.table.visibleRect.origin == origin)
+                try #require(list.producedRows == prior)
+                await Task.yield()
+            }
+            times.sort()
+            func milliseconds(_ value: Duration) -> String {
+                let components = value.components
+                let ms = Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
+                return String(format: "%.3f", ms)
+            }
+            print(
+                "MEASURE  \(size) rows, 21 warm snapshots, median \(milliseconds(times[10])) ms, p95 \(milliseconds(times[19])) ms"
+            )
+            try host.checkIsolation()
+        }
+    }
+}

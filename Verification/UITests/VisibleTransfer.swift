@@ -49,7 +49,23 @@ extension VisibleDriver {
         }
         func destination(_ step: String) throws {
             XCTAssertEqual(app.state, .runningForeground)
-            let current = try elements(in: outline.snapshot(), of: .outlineRow)
+            // During disclosure, XCUIAutomation can see the new rows before
+            // their cells expose any text. Poll only for readable rows, never
+            // a particular count, label or selection. Do not send another key.
+            let clock = ContinuousClock()
+            let start = clock.now
+            var current = try elements(in: outline.snapshot(), of: .outlineRow)
+            var incomplete = 0
+            while current.contains(where: { elements(in: $0, of: .staticText).isEmpty }),
+                clock.now - start < .seconds(2)
+            {
+                incomplete += 1
+                Thread.sleep(forTimeInterval: 0.01)
+                current = try elements(in: outline.snapshot(), of: .outlineRow)
+            }
+            if incomplete > 0 {
+                print("Outline \(step) had \(incomplete) incomplete snapshots in \(clock.now - start).")
+            }
             run.record("folders." + step, try current.map(title).joined(separator: ", "))
             run.record("folders." + step + "Selection", selection(current))
             run.record("folders." + step + "Path", text("path"))
