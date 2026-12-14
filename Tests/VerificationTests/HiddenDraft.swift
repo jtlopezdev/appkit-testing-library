@@ -3,8 +3,20 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseDraft(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        var run = try draft(fault, monitor: monitor, functionOnly: false)
+        // Independent fixture. Do not replay an action in a live editor.
+        let alternate = try draft(fault, monitor: monitor, functionOnly: true)
+        guard run.checks == alternate.checks, run.mouseDowns == alternate.mouseDowns else {
+            throw Discrepancy("Arrow metadata changed an editor observation in \(fault).")
+        }
+        run.functionOnlyDraftKeys = alternate.draftKeys
+        return run
+    }
+
+    private func draft(_ fault: Fault, monitor: DesktopMonitor, functionOnly: Bool) throws -> Run {
         let host = try AppKitHost(DraftPane(fault: fault), size: DraftPane.size)
         defer { host.close() }
+        if functionOnly { host.arrowKeyFlags = .functionOnly }
         var run = Run(fault: fault)
         let editor = host.byRole(.textArea, name: "Draft")
         let save = host.byRole(.button, name: "Save draft")

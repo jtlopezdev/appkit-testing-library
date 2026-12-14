@@ -49,7 +49,7 @@ extension Element {
     /// Reads a view-based NSTableView without scrolling it or creating offscreen
     /// cells. Selection comes from accessibility, even if the native view disagrees.
     public func tableSnapshot() throws -> TableSnapshot {
-        let (host, node) = try live()
+        let (_, node) = try live()
         guard let table = node.item as? NSTableView, role == .table || role == .outline else {
             throw AppKitTestError(.unsupported, "tableSnapshot() needs a native table or outline view.")
         }
@@ -67,7 +67,9 @@ extension Element {
             _ = try live()
         }
         let observation = try TableSnapshot(reading: table)
-        try host.checkIsolation()
+        // Reading AX rows or a mounted cell may run app code that removes,
+        // hides or replaces the table. Keep the original scope authoritative.
+        _ = try live()
         return observation
     }
 }

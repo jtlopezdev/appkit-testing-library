@@ -66,3 +66,11 @@ let draftKeySequence = [
     "11/2/66/66", "117/128/63272/63272", "49/0/32/32", "8/0/99/99", "2/0/100/100",
     "123/170/63234/63234", "17/0/116/116", "0/0/97/97", "5/0/103/103",
 ].joined(separator: " ")
+
+// XCUITest 27.2 omitted numericPad on all five arrows. Preserve the exact
+// default signature above and verify this second trace without masking flags.
+let functionOnlyDraftKeySequence = [
+    "125/128/63233/63233", "123/128/63234/63234", "123/130/63234/63234", "123/130/63234/63234",
+    "11/2/66/66", "117/128/63272/63272", "49/0/32/32", "8/0/99/99", "2/0/100/100",
+    "123/138/63234/63234", "17/0/116/116", "0/0/97/97", "5/0/103/103",
+].joined(separator: " ")

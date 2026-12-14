@@ -127,11 +127,17 @@ func validate(_ runs: [Run], lane: Lane) throws {
             )
         }
         let pressed = reference.contains { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }
-        let keySequence = actual.fault.workflow == .draft ? draftKeySequence : nil
+        let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
+        let keySequence = actual.fault.workflow == .draft ? arrows : nil
         guard actual.draftKeys == keySequence else {
             throw Discrepancy(
                 "\(context) expected key events \(keySequence.debugDescription), got \(actual.draftKeys.debugDescription)."
             )
+        }
+        let alternate =
+            lane == .hidden && actual.fault.workflow == .draft ? functionOnlyDraftKeySequence : nil
+        guard actual.functionOnlyDraftKeys == alternate else {
+            throw Discrepancy("\(context) has an unexpected or missing function-only arrow measurement.")
         }
         let boundary: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "none" : "0") : nil
         let total: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "0" : "1") : nil

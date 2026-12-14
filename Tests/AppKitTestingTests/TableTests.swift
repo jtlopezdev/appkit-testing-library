@@ -219,6 +219,7 @@ private final class ResultsTable: NSTableView {
     var exposedSelection: [any NSAccessibilityRow]?
     var refuseSelection = false
     var maskSelection = false
+    var hideDuringSelection = false
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         if selector == #selector(NSAccessibilityProtocol.accessibilitySelectedRows), refuseSelection {
             return false
@@ -232,6 +233,10 @@ private final class ResultsTable: NSTableView {
     }
 
     override func accessibilitySelectedRows() -> [any NSAccessibilityRow]? {
+        if hideDuringSelection {
+            hideDuringSelection = false
+            isHidden = true
+        }
         if let exposedSelection { return exposedSelection }
         return maskSelection ? [] : super.accessibilitySelectedRows()
     }
@@ -274,5 +279,76 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         producedRows.append(row)
         return NSTextField(labelWithString: "\(prefix) \(row)")
+    }
+}
+
+extension TableTests {
+    @Test func nativeKeyboardNavigationExtendsAndShrinksASelectionWhileScrolling() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        list.table.headerView = nil
+        list.table.selectRowIndexes([0], byExtendingSelection: false)
+        let table = try host.getByRole(.table, name: "People")
+        let initial = try table.tableSnapshot()
+        #expect(!initial.visibleRows.contains { $0.index == 10 })
+        try table.requestFirstResponder()
+        #expect(try table.hasFocus())
+        #expect(list.table.window?.firstResponder === list.table)
+        func verify(_ indexes: IndexSet) throws {
+            let current = try table.tableSnapshot()
+            #expect(current.axSelectedRowIndexes == indexes)
+            #expect(current.nativeSelectedRowIndexes == indexes)
+            #expect(try table.hasFocus())
+            for index in indexes {
+                let row = try #require(current.visibleRows.first { $0.index == index })
+                #expect(row.staticTexts == ["Person \(index)"])
+                #expect(row.isFullyVisible)
+            }
+        }
+        try verify([0])
+        for row in 1...8 {
+            try host.pressKey(.downArrow)
+            try verify(IndexSet(integer: row))
+        }
+        try host.pressKey(.downArrow, modifiers: .shift)
+        try verify([8, 9])
+        try host.pressKey(.downArrow, modifiers: .shift)
+        try verify([8, 9, 10])
+        try host.pressKey(.upArrow, modifiers: .shift)
+        try verify([8, 9])
+        #expect(initial.axSelectedRowIndexes == [0])
+        #expect(!list.producedRows.contains(500))
+        try host.checkIsolation()
+    }
+
+    @Test func aDisabledOrDetachedTableCannotTakeFocusFromAnEditor() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let filter = try host.getByRole(.textField, name: "Filter")
+        let table = try host.getByRole(.table)
+        try filter.focus()
+        try host.typeText("test")
+        list.table.isEnabled = false
+        expectFailure(.disabled) { try table.requestFirstResponder() }
+        #expect(try filter.hasFocus())
+        list.table.isEnabled = true
+        list.table.isHidden = true
+        expectFailure(.stale) { try table.requestFirstResponder() }
+        #expect(try filter.hasFocus())
+        #expect(try host.getByRole(.textField, name: "Filter").value == "test")
+        try host.checkIsolation()
+    }
+
+    @Test func aSelectionGetterCannotHideTheTableAndReturnAUsableSnapshot() throws {
+        let list = ListFixture()
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table)
+        list.table.hideDuringSelection = true
+        expectFailure(.stale) { _ = try table.tableSnapshot() }
+        #expect(list.table.isHidden)
+        try host.checkIsolation()
     }
 }

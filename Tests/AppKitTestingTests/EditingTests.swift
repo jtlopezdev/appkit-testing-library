@@ -5,6 +5,38 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct EditingTests {
+    @Test func arrowFlagsAreExplicitAndConfinedToOneHost() throws {
+        let first = KeyRecorder()
+        let second = KeyRecorder()
+        let host = try AppKitHost(first)
+        let other = try AppKitHost(second)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(first.window?.makeFirstResponder(first) == true)
+        try #require(second.window?.makeFirstResponder(second) == true)
+        #expect(host.arrowKeyFlags == .functionAndNumericPad)
+        host.arrowKeyFlags = .functionOnly
+        for direction in [Key.leftArrow, .rightArrow, .upArrow, .downArrow] {
+            try host.pressKey(direction, modifiers: [.option, .shift])
+            try other.pressKey(direction, modifiers: [.option, .shift])
+            #expect(try !host.performKeyEquivalent(direction, modifiers: .command))
+        }
+        #expect(first.keys.count == 8)
+        #expect(first.keys.allSatisfy { $0.modifierFlags == [.option, .shift, .function] })
+        #expect(first.equivalents.count == 4)
+        #expect(first.equivalents.allSatisfy { $0.modifierFlags == [.command, .function] })
+        #expect(first.keys.map(\.keyCode) == second.keys.map(\.keyCode))
+        #expect(first.keys.map(\.characters) == second.keys.map(\.characters))
+        #expect(second.keys.allSatisfy { $0.modifierFlags == [.option, .shift, .function, .numericPad] })
+        try host.pressKey(.forwardDelete)
+        try host.typeText("B")
+        #expect(first.keys.suffix(4).map(\.modifierFlags) == [.function, .function, .shift, .shift])
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
     @Test func selectionReplacementUsesTheSharedEditorAndPreservesUnicode() throws {
         let field = NSTextField(string: "")
         field.setAccessibilityLabel("Tag")

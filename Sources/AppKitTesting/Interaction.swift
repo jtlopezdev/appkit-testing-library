@@ -85,17 +85,23 @@ extension Element {
         try makeFirstResponder(view, in: host, requiresEditing: true)
     }
 
-    /// Requests keyboard focus for a custom NSView with the text-area role.
+    /// Requests keyboard focus for a native table or outline, or for a custom
+    /// NSView with the text-area role. Leaves row selection to AppKit.
     /// Plain NSView can report AXEnabled false even when it accepts keys. AppKit
     /// decides responder eligibility here. Verify the effect of subsequent input.
     /// For editable NSTextField and NSTextView controls use focus().
     public func requestFirstResponder() throws {
-        let (host, _) = try live()
+        let (host, node) = try activationTarget()
+        if let table = item as? NSTableView, role == .table || role == .outline {
+            try node.requireEnabled()
+            try makeFirstResponder(table, in: host, requiresEditing: false)
+            return
+        }
         guard role == .textArea, let view = item as? NSView,
             !(view is NSControl), !(view is NSTextView)
         else {
             throw AppKitTestError(
-                .unsupported, "Request a custom text area or use focus() for a text control.")
+                .unsupported, "Request a table, outline or custom text area. Use focus() for a text control.")
         }
         try makeFirstResponder(view, in: host, requiresEditing: false)
     }
@@ -103,8 +109,9 @@ extension Element {
     private func makeFirstResponder(_ view: NSView, in host: AppKitHost, requiresEditing: Bool) throws {
         let mount = try host.context()
         let canFocus = view.acceptsFirstResponder
-        let (_, current) = try live()
+        let (_, current) = try activationTarget()
         if requiresEditing { _ = try current.editableView() }
+        if view is NSTableView { try current.requireEnabled() }
         // Even refocusing the same field can commit its current editor.
         if let field = mount.focusedField, field.cell?.sendsActionOnEndEditing == true {
             try mount.requireLocalTarget(field)

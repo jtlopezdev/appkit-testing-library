@@ -50,6 +50,9 @@ enum Compare {
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
         )
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
+        print(
+            "EXPECTED GAP  Arrow key-downs omitted numericPad in XCUITest. The function-only run matched all draft events."
+        )
         let routing = proof.windowRoutingFault
         print(
             "EXPECTED GAP  Undo had \(routing.localHandlers.route ?? "no route") locally and \(routing.visibleClick.route ?? "no route") through the window."

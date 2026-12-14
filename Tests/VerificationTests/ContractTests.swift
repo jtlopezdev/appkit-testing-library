@@ -25,7 +25,10 @@ func simulated(_ lane: Lane) -> [Run] {
                     : UndoProbe(route: "0 undo, 1 intercepted", result: "Archived 2 Invoice")
             }
         }
-        if fault.workflow == .draft { run.draftKeys = draftKeySequence }
+        if fault.workflow == .draft {
+            run.draftKeys = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
+            if lane == .hidden { run.functionOnlyDraftKeys = functionOnlyDraftKeySequence }
+        }
         if run.checks.contains(where: { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
@@ -34,6 +37,24 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func theAlternateArrowRunIsRequiredAndCannotReplaceEitherOriginal() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .draftHealthy })
+        try compare(hidden: hidden, visible: visible)
+        for bad in [nil, "", draftKeySequence] {
+            var local = hidden
+            local[index].functionOnlyDraftKeys = bad
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+        }
+        var local = hidden
+        local[index].draftKeys = visible[index].draftKeys
+        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+        var external = visible
+        external[index].draftKeys = hidden[index].draftKeys
+        #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
+    }
+
     @Test func changedKeyCodesOrMissingModifiersFailEvenWhenTheFinalTextMatches() throws {
         let local = simulated(.hidden)
         let external = simulated(.visible)

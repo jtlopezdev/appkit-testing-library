@@ -3,6 +3,14 @@
 
 import AppKit
 
+/// Additional flags attached to arrow events, independent of user modifiers.
+public enum ArrowKeyFlags: String, CaseIterable, Sendable {
+    /// Both flags documented by AppKit for the arrow keys.
+    case functionAndNumericPad
+    /// The flag combination observed with XCUITest on macOS 27.2.1.
+    case functionOnly
+}
+
 /// Navigation and editing keys sent directly to the window's current responder.
 public enum Key: String, CaseIterable, Sendable {
     case tab, shiftTab, delete, escape, `return`
@@ -27,7 +35,7 @@ extension AppKitHost {
         guard modifiers.isSubset(of: [.shift, .option]) else {
             throw AppKitTestError(.unsupported, "Editing keys support Shift and Option only.")
         }
-        try send(Stroke(key, modifiers: modifiers))
+        try send(Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags))
     }
 
     /// Asks the focused content responder once whether it handles this key
@@ -40,7 +48,7 @@ extension AppKitHost {
         }
         let mount = try context()
         let responder = try mount.contentResponder()
-        let stroke = Stroke(key, modifiers: modifiers)
+        let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
         let event = try stroke.event(.keyDown, in: mount.window)
         return try deliver { responder.performKeyEquivalent(with: event) }
     }
@@ -153,9 +161,9 @@ private struct Stroke {
         return event
     }
 
-    init(_ key: Key, modifiers: NSEvent.ModifierFlags) {
+    init(_ key: Key, modifiers: NSEvent.ModifierFlags, arrowFlags: ArrowKeyFlags) {
         func string(_ special: NSEvent.SpecialKey) -> String { String(special.unicodeScalar) }
-        let arrow: NSEvent.ModifierFlags = [.function, .numericPad]
+        let arrow: NSEvent.ModifierFlags = arrowFlags == .functionOnly ? .function : [.function, .numericPad]
         let metadata: NSEvent.ModifierFlags
         switch key {
         case .tab, .shiftTab:

@@ -97,6 +97,7 @@ struct Run: Equatable, Codable, Sendable {
     var windowMouseDowns: String?
     var undo: UndoProbe?
     var draftKeys: String?
+    var functionOnlyDraftKeys: String?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

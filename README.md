@@ -148,7 +148,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 | `element.performAccessibilityPress()` | The standard accessibility Press action on a custom NSView or virtual button | A refusal throws even if the handler fired. Never retry automatically. |
 | `element.sendMouseSequence()` | Direct down and up calls on an opted-in custom button view | Check the effect of a release inside and outside the button. |
 | `element.geometry()` | Frame and clipped bounds in host points, plus local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` for a strict local check. |
-| `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. A custom text-area view can use `requestFirstResponder()`. |
+| `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. Use `requestFirstResponder()` for a custom text area, table or outline. |
 | `host.typeText("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
 | `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection()` for the primary AX text and UTF-16 range. |
 | `host.insertText("café")` | One Unicode commit through the focused text input client | Verify the resulting edit. Input method composition requires a real session. |
@@ -157,6 +157,8 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. Read `checkState` again after pressing it. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
 
 Keyboard input goes to the current content responder. The host checks it again before key-up. A field editor can change clients without changing identity. If focus moves during input validation, the host stops. It never refocuses the intended field. A control with a configured action needs an explicit local target, including a field that can dispatch an edit. Steppers, segments and their subviews cannot receive keyboard input through the host. See [delivery checks](Tests/AppKitTestingTests/DeliveryTests.swift), [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
+
+Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeyFlags = .functionOnly` too. This affects `pressKey` and `performKeyEquivalent`. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
 
 ## Test a custom mouse handler
 
@@ -167,6 +169,8 @@ The [working example](Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift) che
 The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
 
 ## Test a table
+
+For native keyboard navigation, call `try table.requestFirstResponder()` and verify `try table.hasFocus()`. Send arrow keys with `host.pressKey`. The host leaves selection, scrolling and [outline expansion](Tests/AppKitTestingTests/OutlineTests.swift) to AppKit. A table driven by a search field instead needs focus on that field.
 
 [This recipe](Tests/VerificationTests/RecipeTests.swift) starts with the [space picker](Tests/VerificationTests/Form/SpacePicker.swift) mounted as `host`. Search for `a`, move to the second Atlas, then narrow to `at`. Check the owner before committing the selection.
 

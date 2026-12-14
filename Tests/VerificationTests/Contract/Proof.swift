@@ -51,6 +51,7 @@ struct Proof: Codable, Equatable {
         let visibleWindowMouseDowns: String?
         let hiddenDraftKeys: String?
         let visibleDraftKeys: String?
+        let functionOnlyDraftKeys: String?
         let differences: [Check]
     }
 
@@ -105,6 +106,7 @@ struct Proof: Codable, Equatable {
                 hiddenWindowMouseDowns: run.windowMouseDowns,
                 visibleWindowMouseDowns: external.windowMouseDowns,
                 hiddenDraftKeys: run.draftKeys, visibleDraftKeys: external.draftKeys,
+                functionOnlyDraftKeys: run.functionOnlyDraftKeys,
                 differences: differences
             )
         }

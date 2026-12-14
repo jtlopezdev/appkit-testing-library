@@ -11,6 +11,11 @@ import AppKit
 public final class AppKitHost {
     private var mount: Mount?
 
+    /// Arrow metadata for `pressKey` and `performKeyEquivalent`. The default
+    /// includes the numeric pad flag. Use `.functionOnly` to exercise handlers
+    /// with the flag combination observed in the recorded XCUITest run.
+    public var arrowKeyFlags: ArrowKeyFlags = .functionAndNumericPad
+
     /// Mounts a detached view on a canvas measured in points.
     public convenience init(_ view: NSView, size: NSSize = NSSize(width: 640, height: 480)) throws {
         try self.init(view: view, controller: nil, size: size)

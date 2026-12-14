@@ -34,6 +34,7 @@ struct DiscoverabilityTests {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
         #expect(inventory.schema == 2)
+        #expect(Set(inventory.arrowKeyFlags) == Set(ArrowKeyFlags.allCases.map(\.rawValue)))
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.adjust(_:)"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:)"))
@@ -91,6 +92,7 @@ private struct Inventory: Decodable {
     let actions: [String]
     let observations: [String]
     let adjustments: [String]
+    let arrowKeyFlags: [String]
     let locatorMethods: [String]
     let examples: [String]
     let visibleExamples: [String]
