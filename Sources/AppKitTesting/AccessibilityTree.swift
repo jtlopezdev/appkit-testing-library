@@ -52,6 +52,7 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
 @MainActor
 struct Node {
     let item: any NSAccessibilityProtocol
+    private let location: Owner
     let requiresVisibleActivation: Bool
     let role: NSAccessibility.Role
     let subrole: NSAccessibility.Subrole?
@@ -79,11 +80,15 @@ struct Node {
         return nil
     }
 
-    var value: String? {
-        guard Self.canReadValue(item) else {
-            return nil
-        }
-        switch item.accessibilityValue() {
+    func readValue() throws -> String? {
+        // Reading an earlier match or checking access can reparent this
+        // element. The value getter itself can do the same. Read it once.
+        try location.confirm(item)
+        guard Self.canReadValue(item) else { return nil }
+        try location.confirm(item)
+        let raw = item.accessibilityValue()
+        try location.confirm(item)
+        switch raw {
         case let string as String: return string
         case let number as NSNumber: return number.stringValue
         default: return nil
@@ -113,14 +118,16 @@ struct Node {
         role == .checkBox || role == .radioButton || (role == .button && subrole == .switch)
     }
 
-    var checkState: CheckState? { hasCheckState ? CheckState(value: value) : nil }
+    func checkState() throws -> CheckState? {
+        hasCheckState ? CheckState(value: try readValue()) : nil
+    }
 
-    var snapshot: AccessibilitySnapshot {
+    func snapshot() throws -> AccessibilitySnapshot {
         AccessibilitySnapshot(
             role: role.rawValue, subrole: subrole?.rawValue, isEditable: editable,
-            isFocused: focused, checkState: checkState,
+            isFocused: focused, checkState: try checkState(),
             omittedChildren: omittedChildren, name: name, identifier: identifier,
-            isEnabled: enabled, children: children.map(\.snapshot))
+            isEnabled: enabled, children: try children.map { try $0.snapshot() })
     }
 
     private init(
@@ -130,10 +137,10 @@ struct Node {
         omittedChildren = omitted
         subrole = item.accessibilitySubrole()
         requiresVisibleActivation =
-            owner == .readOnly || subrole == .incrementArrow || subrole == .decrementArrow
+            owner.readOnly || subrole == .incrementArrow || subrole == .decrementArrow
         self.item = item
+        location = owner
         self.children = children
-        let view = Self.view(for: item)
         role = item.accessibilityRole() ?? .unknown
         name =
             try Self.labelOrTitle(of: item) ?? Self.linkedTitle(of: item, in: content)
@@ -143,10 +150,26 @@ struct Node {
             ? Self.first(
                 (item as? NSCell)?.controlView?.accessibilityIdentifier(), item.accessibilityIdentifier())
             : nil
-        let control = view as? NSControl
-        enabled =
-            item.isAccessibilityEnabled() && control?.isEnabled != false
+        enabled = Self.isEnabled(item)
+    }
+
+    private static func isEnabled(_ item: any NSAccessibilityProtocol) -> Bool {
+        let control = view(for: item) as? NSControl
+        return item.isAccessibilityEnabled() && control?.isEnabled != false
             && control?.isAccessibilityEnabled() != false
+    }
+
+    func requireEnabled() throws {
+        // A later sibling may have disabled a control or virtual action
+        // after this node was inspected. Never upgrade a disabled snapshot.
+        guard Self.permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item) else {
+            throw AppKitTestError(.unsupported, "The control denied an enabled-state check.")
+        }
+        guard enabled, Self.isEnabled(item) else {
+            throw AppKitTestError(
+                .disabled, "The \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") is disabled.")
+        }
+        try location.confirm(item)
     }
 
     private static func first(_ choices: String?...) -> String? {
@@ -226,24 +249,37 @@ struct Node {
         return false
     }
 
-    private enum Owner {
-        case local, readOnly
+    private struct Owner {
+        let root: NSView
+        let view: NSView?
+        let superview: NSView?
+        let readOnly: Bool
 
-        @MainActor init(_ view: NSView) {
-            self = Node.hasReadOnlyOwner(view) ? .readOnly : .local
+        @MainActor init(in root: NSView, view: NSView? = nil) {
+            self.root = root
+            self.view = view
+            superview = view?.superview
+            readOnly = view.map(Node.hasReadOnlyOwner) ?? false
+        }
+
+        @MainActor func confirm(_ item: any NSAccessibilityProtocol) throws {
+            guard let current = try Node.owner(of: item, in: root), view === current.view,
+                superview === current.superview, readOnly == current.readOnly
+            else {
+                throw AppKitTestError(.stale, "An accessibility item's owner changed during inspection.")
+            }
         }
     }
 
-    // Resolve the owner once. Controls may sit behind virtual groups, so
-    // inspecting just the immediate parent can allow an unsafe activation.
+    // Inspect the chain through virtual groups to the native owner.
     private static func owner(of item: any NSAccessibilityProtocol, in root: NSView) throws -> Owner? {
         func contains(_ view: NSView) -> Bool {
             !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
         }
-        if let view = view(for: item) { return contains(view) ? Owner(view) : nil }
+        if let view = view(for: item) { return contains(view) ? Owner(in: root, view: view) : nil }
         if item is NSCell { return nil }
-        if let window = item as? NSWindow { return window === root.window ? .local : nil }
-        guard let virtual = item as? NSAccessibilityElement else { return .local }
+        if let window = item as? NSWindow { return window === root.window ? Owner(in: root) : nil }
+        guard let virtual = item as? NSAccessibilityElement else { return Owner(in: root) }
         var child = virtual
         var ancestors = Set<ObjectIdentifier>()
         while true {
@@ -254,8 +290,8 @@ struct Node {
                     .unsupported, "Cannot verify a virtual accessibility element's parent chain.")
             }
             // An explicit children list can be the only link for a virtual node.
-            guard let parent = child.accessibilityParent() else { return .local }
-            if let window = parent as? NSWindow { return window === root.window ? .local : nil }
+            guard let parent = child.accessibilityParent() else { return Owner(in: root) }
+            if let window = parent as? NSWindow { return window === root.window ? Owner(in: root) : nil }
             if let next = parent as? NSAccessibilityElement {
                 child = next
                 continue
@@ -264,7 +300,7 @@ struct Node {
                 throw AppKitTestError(.unsupported, "Cannot verify a virtual accessibility element's owner.")
             }
             guard contains(view) else { return nil }
-            return Owner(view)
+            return Owner(in: root, view: view)
         }
     }
 
@@ -288,7 +324,8 @@ struct Node {
         let content = root.window?.contentView ?? root
         // Keep ignored and transient objects alive and remember which list
         // exposed each child. Repetition within one list is harmless.
-        var seen: [ObjectIdentifier: (item: any NSAccessibilityProtocol, parent: ObjectIdentifier?)] = [:]
+        var seen: [ObjectIdentifier: Int] = [:]
+        var visited: [(item: any NSAccessibilityProtocol, parent: ObjectIdentifier?, owner: Owner)] = []
         var conflict = false
         func visit(_ objects: [Any], parent: ObjectIdentifier?, depth: Int) throws -> [Node] {
             guard depth < 128 else {
@@ -304,11 +341,12 @@ struct Node {
                 }
                 let identity = ObjectIdentifier(item)
                 if let previous = seen[identity] {
-                    if previous.parent != parent { conflict = true }
+                    if visited[previous].parent != parent { conflict = true }
                     continue
                 }
                 guard let owner = try owner(of: item, in: root) else { continue }
-                seen[identity] = (item, parent)
+                seen[identity] = visited.count
+                visited.append((item, parent, owner))
                 guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
                     permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
                 else {
@@ -347,6 +385,10 @@ struct Node {
             return nodes
         }
         let nodes = try visit([root], parent: nil, depth: 0)
+        // A later sibling's getter can hide or reparent an earlier view,
+        // move a cell to another control or redirect a virtual button. Check
+        // ownership before the caller reads values or authorizes an action.
+        for entry in visited { try entry.owner.confirm(entry.item) }
         return Traversal(nodes: nodes, hasConflictingParents: conflict)
     }
 }
@@ -355,8 +397,8 @@ struct Node {
 extension Array where Element == Node {
     var flattened: [Node] { flatMap { [$0] + $0.children.flattened } }
 
-    var diagnosticTree: String {
-        let lines = flatMap { $0.snapshot.lines() }
+    func diagnosticTree() throws -> String {
+        let lines = try flatMap { try $0.snapshot().lines() }
         guard !lines.isEmpty else { return "<empty accessibility tree>" }
         let shown = lines.prefix(23).map { $0.count > 220 ? String($0.prefix(217)) + "..." : $0 }
         var text = shown.joined(separator: "\n")
@@ -366,8 +408,8 @@ extension Array where Element == Node {
         return text
     }
 
-    var descriptionTree: String {
-        let lines = flatMap { $0.snapshot.lines() }
+    func descriptionTree() throws -> String {
+        let lines = try flatMap { try $0.snapshot().lines() }
         return lines.isEmpty ? "<empty accessibility tree>" : lines.joined(separator: "\n")
     }
 }

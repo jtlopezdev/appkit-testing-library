@@ -33,7 +33,7 @@ extension Element {
         try requireAccess()
         let range = item.accessibilitySelectedTextRange()
         try host.checkIsolation()
-        let current = node.value
+        let current = try node.readValue()
         try host.checkIsolation()
         guard range.location != NSNotFound, range.location >= 0,
             range.length >= 0, let current, range.length <= current.utf16.count - range.location
@@ -55,7 +55,7 @@ extension Element {
         try requireAccess()
         let finalRange = item.accessibilitySelectedTextRange()
         try host.checkIsolation()
-        let value = confirmed.value
+        let value = try confirmed.readValue()
         try requireAccess()
         guard range == finalRange, confirmed.focused == focused,
             value?.utf16.elementsEqual(current.utf16) == true

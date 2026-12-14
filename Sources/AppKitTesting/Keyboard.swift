@@ -243,7 +243,7 @@ extension Element {
         let event = try stroke(host.arrowKeyFlags).event(.keyDown, in: mount.window)
         try mount.requireLocalTarget(button) {
             try node.requirePress()
-            try revalidateActivation()
+            try revalidatePress()
             guard !hasShortcutHandler(below: button), button.keyEquivalent == key,
                 button.keyEquivalentModifierMask == modifiers
             else {

@@ -4,6 +4,45 @@ import Testing
 
 @MainActor
 struct ObservationTests {
+    @Test(arguments: [false, true])
+    func closingDuringAValueReadTakesPriorityOverStaleOwnership(_ missing: Bool) throws {
+        let box = ClosingCheckbox()
+        box.setAccessibilityElement(true)
+        box.setAccessibilityRole(.checkBox)
+        let host = try AppKitHost(box)
+        defer { host.close() }
+        box.onValue = { [weak host] in host?.close() }
+        expectFailure(.closed) {
+            _ = try host.getByRole(missing ? .button : .checkBox)
+        }
+        #expect(box.window == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func movingACheckboxWhileReadingItsStateCannotPublishAStaleSnapshot(_ dump: Bool) throws {
+        let root = NSView()
+        let second = NSView()
+        let box = MovingCheckbox()
+        box.setAccessibilityElement(true)
+        box.setAccessibilityRole(.checkBox)
+        root.addSubview(box)
+        root.setAccessibilityChildren([box])
+        let host = try AppKitHost(root)
+        let other = try AppKitHost(second)
+        defer {
+            host.close()
+            other.close()
+        }
+        #expect(try host.getByRole(.checkBox).checkState == .off)
+        box.destination = second
+        expectFailure(.stale) {
+            if dump { _ = try host.debugTree() } else { _ = try host.snapshot() }
+        }
+        #expect(box.window === second.window)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
     @Test func aRawFieldEditorCannotBypassItsOwnersValuePolicy() throws {
         let root = NSView()
         let editor = NSTextView()
@@ -33,6 +72,26 @@ struct ObservationTests {
                 if snapshot { _ = try host.snapshot() } else { _ = try host.debugTree() }
             }
         }
+    }
+}
+
+private final class ClosingCheckbox: NSView {
+    var onValue: (() -> Void)?
+    override func accessibilityValue() -> Any? {
+        onValue?()
+        return 1
+    }
+}
+
+private final class MovingCheckbox: NSView {
+    weak var destination: NSView?
+    override func accessibilityValue() -> Any? {
+        if let destination {
+            self.destination = nil
+            destination.addSubview(self)
+            return 1
+        }
+        return 0
     }
 }
 

@@ -194,7 +194,7 @@ extension TableViewport {
             guard let view = try self.view(at: index, in: table),
                 !view.isHiddenOrHasHiddenAncestor
             else { return nil }
-            let contents = try Node.tree(view).nodes.map(\.snapshot)
+            let contents = try Node.tree(view).nodes.map { try $0.snapshot() }
             guard try self.view(at: index, in: table) === view, !view.isHiddenOrHasHiddenAncestor else {
                 throw AppKitTestError(.stale, "A mounted table row changed while it was being read.")
             }

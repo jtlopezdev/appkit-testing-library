@@ -8,6 +8,7 @@ extension Element {
     /// through its accessibility action, exactly once. Always assert the outcome.
     /// Configured actions need an explicit target. A changed action or target
     /// during final validation, an application target or another window is rejected.
+    /// Rechecks permission and enabled state after inspecting the tree.
     /// With `requiringCenterHit`, first check the window's content view and the
     /// native button cell at its midpoint. No mouse event is dispatched. Use a
     /// visible test for pointer tracking, occlusion by other windows, and routing.
@@ -22,7 +23,7 @@ extension Element {
                 // The hit test and permission check can in turn change the tree.
                 if requiringCenterHit { try node.requireCenterHit(in: host) }
                 try node.requirePress()
-                try revalidateActivation()
+                try revalidatePress()
             }
             try host.deliver { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
@@ -71,12 +72,21 @@ extension Element {
 
     // Hit tests, selector permissions and target resolution all run fixture
     // code. Re-resolve the original identity and scope after those callbacks.
-    func revalidateActivation() throws {
-        try activationTarget().1.requireEnabled()
+    func revalidateActivation(permitting selector: Selector? = nil) throws {
+        let (_, current) = try activationTarget()
+        // A sibling may withdraw one action without disabling the control.
+        if let selector, !Node.permits(selector, on: item) {
+            throw AppKitTestError(.unsupported, "The control no longer permits the requested action.")
+        }
+        try current.requireEnabled()
+    }
+
+    func revalidatePress() throws {
+        try revalidateActivation(permitting: #selector(NSAccessibilityProtocol.accessibilityPerformPress))
     }
 
     private func deliverAccessibilityPress(in host: AppKitHost) throws {
-        try revalidateActivation()
+        try revalidatePress()
         let accepted = try host.deliver { item.accessibilityPerformPress() }
         guard accepted else {
             throw AppKitTestError(.rejected, "The element rejected its accessibility press.")
@@ -189,13 +199,6 @@ extension Node {
                 .notHittable,
                 "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit its target."
             )
-        }
-    }
-
-    func requireEnabled() throws {
-        guard enabled else {
-            throw AppKitTestError(
-                .disabled, "The \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") is disabled.")
         }
     }
 }

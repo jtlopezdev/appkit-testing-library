@@ -5,6 +5,8 @@ import AppKit
 
 /// A match with values captured at query time. Query again after an interaction.
 /// Live operations recheck the original scope, filters and object identity.
+/// Traversals and value reads can throw `.stale` when a getter hides a
+/// native owner, moves it to a new parent or changes a cell's control.
 @MainActor
 public final class Element {
     /// The role exposed by AppKit, including for virtual accessibility children.
@@ -37,7 +39,7 @@ public final class Element {
     // A cell may be reused on an entirely different control with the same name.
     private weak var originalView: NSView?
 
-    fileprivate init(host: AppKitHost, node: Node, query: Query, requiresUnique: Bool) {
+    fileprivate init(host: AppKitHost, node: Node, query: Query, requiresUnique: Bool) throws {
         self.query = query
         self.requiresUnique = requiresUnique
         self.host = host
@@ -51,7 +53,7 @@ public final class Element {
         isEditable = node.editable
         identifier = node.identifier
         isFocused = node.focused
-        value = node.value
+        value = try node.readValue()
         checkState = node.hasCheckState ? CheckState(value: value) : nil
     }
 
@@ -113,17 +115,14 @@ extension AppKitHost {
     }
 
     /// Serializes the accessible hierarchy under the host's content view.
+    /// A changed owner while reading check state can throw `.stale`.
     public func snapshot() throws -> [AccessibilitySnapshot] {
-        try observe { $0.map(\.snapshot) }
+        try checkedObservation { try nodes().map { try $0.snapshot() } }
     }
 
     /// A readable outline of role, name, identifier and enabled state.
-    public func debugTree() throws -> String { try observe { $0.descriptionTree } }
-
-    private func observe<T>(_ read: ([Node]) -> T) throws -> T {
-        let observation = try read(nodes())
-        try checkIsolation()
-        return observation
+    public func debugTree() throws -> String {
+        try checkedObservation { try nodes().descriptionTree() }
     }
 
     /// Fails on cycles, conflicting parents or known opaque children. Use before
@@ -143,12 +142,11 @@ extension AppKitHost {
             $0.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
         }
         guard found.isEmpty || !unnamed.isEmpty else { return }
-        let failure =
+        throw try checkedObservation {
             found.isEmpty
-            ? query.failure([], within: roots, tree: tree)
-            : query.unnamed(unnamed, tree: tree)
-        try checkIsolation()
-        throw failure
+                ? try query.failure([], within: roots, tree: tree)
+                : try query.unnamed(unnamed, tree: tree)
+        }
     }
 
     func unexpectedMatch(_ query: Query) throws -> AppKitTestError? {
@@ -159,7 +157,7 @@ extension AppKitHost {
                 "Cannot establish absence of \(query.description) in an empty accessibility tree.")
         }
         let found = roots.flattened.filter(query.accepts)
-        return found.isEmpty ? nil : query.unexpected(found, tree: tree)
+        return found.isEmpty ? nil : try checkedObservation { try query.unexpected(found, tree: tree) }
     }
 
     private func completeScope(within scope: Element?) throws -> (tree: [Node], roots: [Node]) {
@@ -198,15 +196,14 @@ extension AppKitHost {
         if (found.isEmpty && (count == .one || count == .some))
             || (found.count > 1 && (count == .optional || count == .one))
         {
-            let error = query.failure(found, within: roots, tree: tree)
-            try checkIsolation()
-            throw error
+            throw try checkedObservation { try query.failure(found, within: roots, tree: tree) }
         }
-        let matches = found.map {
-            Element(host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional)
+        return try checkedObservation {
+            try found.map {
+                try Element(
+                    host: self, node: $0, query: query, requiresUnique: count == .one || count == .optional)
+            }
         }
-        try checkIsolation()
-        return matches
     }
 }
 
@@ -328,7 +325,7 @@ extension AppKitHost {
         if let result = try await sample(for: timeout, until: read) { return result }
         throw AppKitTestError(
             .timedOut,
-            "Timed out after \(timeout) waiting for \(description()).\n\(try observe { $0.diagnosticTree })"
+            "Timed out after \(timeout) waiting for \(description()).\n\(try checkedObservation { try nodes().diagnosticTree() })"
         )
     }
 

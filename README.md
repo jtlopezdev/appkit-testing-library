@@ -41,6 +41,8 @@ func togglingPinChangesItsAccessibleState() throws {
 
 The locator reads a fresh control state each time. A resolved `Element` retains its original identity and the properties captured at lookup. The host rechecks that identity before acting. A replacement button cannot silently inherit a pending press.
 
+An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
+
 ## Use it in a project
 
 Give the test target access to your AppKit view or controller. With `appkit-testing-library` next to your Swift package, add the dependency and link the `AppKitTesting` product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).

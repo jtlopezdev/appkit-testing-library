@@ -121,6 +121,14 @@ public final class AppKitHost {
         return result
     }
 
+    // Closing the host detaches its root. Report the lifecycle failure
+    // even when that same callback also invalidated a node's owner.
+    func checkedObservation<T>(_ read: () throws -> T) throws -> T {
+        let observation = Result(catching: read)
+        try checkIsolation()
+        return try observation.get()
+    }
+
     struct Mount {
         let window: NSWindow
         let root: NSView
@@ -147,9 +155,8 @@ public final class AppKitHost {
     func traversal() throws -> Node.Traversal {
         let root = try context().root
         root.layoutSubtreeIfNeeded()
-        let tree = try Node.tree(root)
         try checkIsolation()
-        return tree
+        return try checkedObservation { try Node.tree(root) }
     }
 }
 

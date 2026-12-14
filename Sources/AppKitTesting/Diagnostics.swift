@@ -35,23 +35,23 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
 }
 
 extension Query {
-    func unexpected(_ nodes: [Node], tree: [Node]) -> AppKitTestError {
-        let candidates = candidates(for: nodes, tree: tree, suggesting: false)
+    func unexpected(_ nodes: [Node], tree: [Node]) throws -> AppKitTestError {
+        let candidates = try candidates(for: nodes, tree: tree, suggesting: false)
         let heading = "Expected no matches for \(description), found \(nodes.count)."
         let lines = [heading] + candidates.map(\.line)
         return AppKitTestError(.unexpectedMatch, lines.joined(separator: "\n"), candidates: candidates)
     }
 
-    func unnamed(_ nodes: [Node], tree: [Node]) -> AppKitTestError {
-        let candidates = candidates(for: nodes, tree: tree, suggesting: false)
+    func unnamed(_ nodes: [Node], tree: [Node]) throws -> AppKitTestError {
+        let candidates = try candidates(for: nodes, tree: tree, suggesting: false)
         let heading = "Missing accessible names on \(nodes.count) matches for \(description)."
         let lines = [heading] + candidates.map(\.line)
         return AppKitTestError(.unlabeled, lines.joined(separator: "\n"), candidates: candidates)
     }
 
-    private func candidates(for nodes: [Node], tree: [Node], suggesting: Bool) -> [QueryCandidate] {
+    private func candidates(for nodes: [Node], tree: [Node], suggesting: Bool) throws -> [QueryCandidate] {
         let all = tree.flattened
-        return nodes.prefix(5).map { node in
+        return try nodes.prefix(5).map { node in
             let parents = tree.ancestors(of: node) ?? []
             let path = parents.filter { $0.name != nil || $0.identifier != nil }.suffix(3).map {
                 Pattern(role: $0.role, subrole: $0.subrole, name: $0.name, identifier: $0.identifier)
@@ -61,15 +61,15 @@ extension Query {
             return QueryCandidate(
                 path: path, role: node.role.rawValue, subrole: node.subrole?.rawValue,
                 name: node.name, identifier: node.identifier, isEnabled: node.enabled,
-                isEditable: node.editable, isFocused: node.focused, checkState: node.checkState,
+                isEditable: node.editable, isFocused: node.focused, checkState: try node.checkState(),
                 suggestedQuery: code.flatMap { $0.count <= 240 ? $0 : nil })
         }
     }
 
-    func failure(_ found: [Node], within roots: [Node], tree: [Node]) -> AppKitTestError {
+    func failure(_ found: [Node], within roots: [Node], tree: [Node]) throws -> AppKitTestError {
         let missing = found.isEmpty
         let nodes = missing ? alternatives(roots.flattened) : found
-        let candidates = candidates(for: nodes, tree: tree, suggesting: !missing)
+        let candidates = try candidates(for: nodes, tree: tree, suggesting: !missing)
         let heading =
             missing
             ? "No match for \(description)."
@@ -79,7 +79,7 @@ extension Query {
             lines.append(missing ? "Nearby controls" : "Matching controls")
             lines += candidates.map(\.line)
         }
-        lines.append(roots.diagnosticTree)
+        lines.append(try roots.diagnosticTree())
         return AppKitTestError(
             missing ? .missing : .ambiguous, lines.joined(separator: "\n"), candidates: candidates)
     }

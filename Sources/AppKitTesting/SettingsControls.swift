@@ -30,7 +30,7 @@ extension Element {
             guard Node.permits(selector, on: item) else {
                 throw AppKitTestError(.unsupported, "The slider denied the requested adjustment.")
             }
-            try revalidateActivation()
+            try revalidateActivation(permitting: selector)
         }
         return try host.deliver {
             direction == .increment
