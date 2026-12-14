@@ -48,6 +48,10 @@ struct ReportTests {
                 let scenarios: Int
                 let injectedFaults: Int
                 let observationsPerDriver: Int
+                let visibleLaunches: Int
+                let additionalEditorRuns: Int
+                let additionalEditorObservationsPerDriver: Int
+                let textKit2HistoryDifferences: Int
             }
             let pairedWorkflows: [String]
             let visibleExamples: [String]
@@ -63,6 +67,16 @@ struct ReportTests {
         #expect(summary.scenarios == scenarios.count)
         #expect(summary.injectedFaults == scenarios.count - workflows.count)
         #expect(summary.observationsPerDriver == scenarios.flatMap(\.checks).count)
+        let hidden = simulated(.hidden).flatMap { $0.alternateHistories ?? [] }
+        let visible = simulated(.visible).flatMap { $0.alternateHistories ?? [] }
+        #expect(summary.visibleLaunches == scenarios.count + visible.count)
+        #expect(summary.additionalEditorRuns == visible.count)
+        #expect(summary.additionalEditorObservationsPerDriver == visible.flatMap(\.checks).count)
+        let differences = zip(hidden, visible).reduce(0) { total, pair in
+            guard pair.0.mode == .textKit2 || pair.0.mode == .omitRefresh2 else { return total }
+            return total + zip(pair.0.checks, pair.1.checks).filter { $0 != $1 }.count
+        }
+        #expect(summary.textKit2HistoryDifferences == differences)
         let guide = try String(
             contentsOf: root.appendingPathComponent("Verification/README.md"), encoding: .utf8)
         for (name, workflow) in zip(inventory.pairedWorkflows, workflows) {

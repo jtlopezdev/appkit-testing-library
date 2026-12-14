@@ -2,9 +2,10 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@Test @MainActor
-func undoingATagCorrectionPreservesTheOriginalTag() async throws {
-    let editor = NSTextView(frame: NSRect(x: 20, y: 80, width: 260, height: 100))
+@Test(arguments: [false, true]) @MainActor
+func undoingATagCorrectionPreservesTheOriginalTag(textKit2: Bool) async throws {
+    let editor = NSTextView(usingTextLayoutManager: textKit2)
+    editor.frame = NSRect(x: 20, y: 80, width: 260, height: 100)
     editor.isRichText = false
     editor.allowsUndo = true
     editor.isAutomaticSpellingCorrectionEnabled = false
@@ -39,10 +40,20 @@ func undoingATagCorrectionPreservesTheOriginalTag() async throws {
     try host.getByRole(.button, name: "Undo").press(requiringCenterHit: true)
     let restored = try tags.get()
     #expect(restored.value == "cat")
+    // In this unordered window TextKit 2 leaves a caret. In the
+    // foreground key window both engines selected the restored letter.
+    let selection = try restored.textSelection()
+    let range = textKit2 ? NSRange(location: 3, length: 0) : NSRange(location: 2, length: 1)
+    #expect(selection.range == range)
+    #expect(selection.text == (textKit2 ? "" : "t"))
+    #expect(editor.selectedRange() == range)
+    #expect(try restored.hasFocus())
     #expect(history.manager.canUndo && history.manager.canRedo)
     try host.getByRole(.button, name: "Redo").press(requiringCenterHit: true)
     #expect(try tags.get().value == "car")
+    #expect(try tags.get().textSelection().range == NSRange(location: 3, length: 0))
     #expect(!history.manager.canRedo)
+    #expect((editor.textLayoutManager != nil) == textKit2)
     #expect(try tags.get().hasFocus())
     try host.checkIsolation()
 }
