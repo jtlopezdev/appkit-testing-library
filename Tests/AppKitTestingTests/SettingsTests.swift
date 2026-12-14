@@ -182,8 +182,8 @@ struct SettingsTests {
         }
     }
 
-    @Test(arguments: [Exposure.only, .directFirst, .restrictedFirst, .cycle])
-    func aVirtualActionListedUnderAStepperStaysReadOnly(_ exposure: Exposure) throws {
+    @Test(arguments: [Exposure.only, .directFirst, .restrictedFirst, .cycle], [false, true])
+    func aVirtualActionListedUnderAStepperStaysReadOnly(_ exposure: Exposure, anchored: Bool) throws {
         let root = NSView()
         let stepper = ReportingStepper()
         stepper.integerValue = 5
@@ -198,7 +198,7 @@ struct SettingsTests {
         group.setAccessibilityRole(.group)
         group.setAccessibilityChildren([action])
         action.setAccessibilityParent(group)
-        group.setAccessibilityParent(nil)
+        group.setAccessibilityParent(anchored ? root : nil)
         root.setAccessibilityChildren([group])
         let host = try AppKitHost(root)
         defer { host.close() }
@@ -217,14 +217,22 @@ struct SettingsTests {
         }
         defer { stepper.list = [] }
         let restricted = try query.get()
-        expectFailure(.unsupported) { try ordinary.performAccessibilityPress() }
-        expectFailure(.unsupported) { try restricted.performAccessibilityPress() }
+        for item in [ordinary, restricted] {
+            let reason = expectFailure(.unsupported) { try item.performAccessibilityPress() }
+            #expect(reason.contains("stepper"))
+        }
         root.setAccessibilityChildren([group])
         stepper.list = []
         expectFailure(.unsupported) { try restricted.performAccessibilityPress() }
         #expect(action.attempts == 0)
         #expect(stepper.integerValue == 5)
-        // A fresh lookup through just the ordinary group remains usable.
+        if !anchored {
+            let reason = expectFailure(.unsupported) { try query.get().performAccessibilityPress() }
+            #expect(reason.contains("native parent"))
+            #expect(action.attempts == 0)
+            group.setAccessibilityParent(root)
+        }
+        // A fresh lookup through just the verified ordinary group remains usable.
         try query.get().performAccessibilityPress()
         #expect(action.attempts == 1)
         try host.checkIsolation()

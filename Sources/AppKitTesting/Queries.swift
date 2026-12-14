@@ -6,7 +6,8 @@ import AppKit
 /// A match with values captured at query time. Query again after an interaction.
 /// Live operations recheck the original scope, filters and object identity.
 /// Traversals and value reads can throw `.stale` when a getter hides a
-/// native owner, moves it to a new parent or changes a cell's control.
+/// native owner, moves it to a new parent or changes the native owner
+/// of a cell or virtual element.
 @MainActor
 public final class Element {
     /// The role exposed by AppKit, including for virtual accessibility children.
@@ -36,8 +37,10 @@ public final class Element {
 
     private let query: Query
     private let requiresUnique: Bool
-    // A cell may be reused on an entirely different control with the same name.
-    private weak var originalView: NSView?
+    // A cell or virtual item may be reused by a different control with the
+    // same name. Losing the weak reference must not turn it into an unowned item.
+    private weak var originalOwner: NSView?
+    private let hadOwner: Bool
 
     fileprivate init(
         host: AppKitHost, node: Node, query: Query, requiresUnique: Bool,
@@ -48,7 +51,8 @@ public final class Element {
         self.host = host
         item = node.item
         requiresVisibleActivation = traversal.requiresVisibleActivation(node)
-        originalView = node.view
+        originalOwner = node.nativeOwner
+        hadOwner = node.nativeOwner != nil
         role = node.role
         subrole = node.subrole
         name = node.name
@@ -63,7 +67,8 @@ public final class Element {
     func resolve(in host: AppKitHost, traversal: Node.Traversal) throws -> Node {
         let candidates = try query.selection(in: host, traversal: traversal).found
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
-            node.view === originalView, node.role == role, node.subrole == subrole, node.name == name,
+            node.nativeOwner === originalOwner, (node.nativeOwner != nil) == hadOwner,
+            node.role == role, node.subrole == subrole, node.name == name,
             node.identifier == identifier
         else {
             throw AppKitTestError(

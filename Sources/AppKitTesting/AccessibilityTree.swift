@@ -62,6 +62,9 @@ struct Node {
     let children: [Node]
 
     var view: NSView? { Self.view(for: item) }
+    // Includes the native owner of a virtual item. This is an identity
+    // check only. A virtual item cannot use its ancestor's control APIs.
+    var nativeOwner: NSView? { location.view }
 
     // AppKit frequently exposes the cell as the accessible object. Only its
     // owning control is eligible to supply the corresponding view metadata.
@@ -157,6 +160,7 @@ struct Node {
     }
 
     func requireEnabled() throws {
+        try location.requireWindowCheck()
         // A later sibling may have disabled a control or virtual action
         // after this node was inspected. Never upgrade a disabled snapshot.
         guard Self.permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item) else {
@@ -251,25 +255,51 @@ struct Node {
         let view: NSView?
         let superview: NSView?
         let readOnly: Bool
+        let windowChecked: Bool
 
-        @MainActor init(in root: NSView, view: NSView? = nil) {
+        @MainActor init(in root: NSView, view: NSView? = nil, windowChecked: Bool = true) {
             self.root = root
             self.view = view
             superview = view?.superview
             readOnly = view.map(Node.hasReadOnlyOwner) ?? false
+            self.windowChecked = windowChecked
         }
 
-        @MainActor func confirm(_ item: any NSAccessibilityProtocol) throws {
-            guard let current = try Node.owner(of: item, in: root), view === current.view,
-                superview === current.superview, readOnly == current.readOnly
+        func requireWindowCheck() throws {
+            guard windowChecked else {
+                throw AppKitTestError(
+                    .unsupported, "Link the outer virtual group to its native parent before activation.")
+            }
+        }
+
+        @MainActor func confirm(
+            _ item: any NSAccessibilityProtocol, listed: [ObjectIdentifier: Int] = [:]
+        ) throws {
+            guard let current = try Node.owner(of: item, in: root, listed: listed), view === current.view,
+                superview === current.superview, readOnly == current.readOnly,
+                windowChecked == current.windowChecked
             else {
                 throw AppKitTestError(.stale, "An accessibility item's owner changed during inspection.")
             }
         }
     }
 
+    // An explicit target can be a virtual element outside the queried tree.
+    // Apply the same ownership checks before probing or sending its action.
+    static func requireLocalTarget(_ target: NSAccessibilityElement, in window: NSWindow) throws {
+        guard let root = window.contentView,
+            let owner = try owner(of: target, in: root, explicitTarget: true)
+        else {
+            throw AppKitTestError(.isolation, "The accessibility target is outside the hosted content.")
+        }
+        try owner.requireWindowCheck()
+    }
+
     // Inspect the chain through virtual groups to the native owner.
-    private static func owner(of item: any NSAccessibilityProtocol, in root: NSView) throws -> Owner? {
+    private static func owner(
+        of item: any NSAccessibilityProtocol, in root: NSView, explicitTarget: Bool = false,
+        listed: [ObjectIdentifier: Int] = [:]
+    ) throws -> Owner? {
         func contains(_ view: NSView) -> Bool {
             !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
         }
@@ -277,28 +307,85 @@ struct Node {
         if item is NSCell { return nil }
         if let window = item as? NSWindow { return window === root.window ? Owner(in: root) : nil }
         guard let virtual = item as? NSAccessibilityElement else { return Owner(in: root) }
-        var child = virtual
+        var chain: [(item: NSAccessibilityElement, parent: AnyObject?)] = []
         var ancestors = Set<ObjectIdentifier>()
-        while true {
+        var parent: AnyObject? = virtual
+        while let child = parent as? NSAccessibilityElement {
             guard ancestors.count < 128, ancestors.insert(ObjectIdentifier(child)).inserted,
-                permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: child)
+                permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: child),
+                permits(#selector(NSAccessibilityProtocol.accessibilityWindow), on: child)
             else {
                 throw AppKitTestError(
                     .unsupported, "Cannot verify a virtual accessibility element's parent chain.")
             }
-            // An explicit children list can be the only link for a virtual node.
-            guard let parent = child.accessibilityParent() else { return Owner(in: root) }
-            if let window = parent as? NSWindow { return window === root.window ? Owner(in: root) : nil }
-            if let next = parent as? NSAccessibilityElement {
-                child = next
-                continue
-            }
-            guard let owner = parent as? any NSAccessibilityProtocol, let view = view(for: owner) else {
-                throw AppKitTestError(.unsupported, "Cannot verify a virtual accessibility element's owner.")
-            }
-            guard contains(view) else { return nil }
-            return Owner(in: root, view: view)
+            parent = child.accessibilityParent() as AnyObject?
+            chain.append((child, parent))
         }
+        // AppKit can spin inside AXWindow on a nested element with an
+        // unparented group, or a cycle through a cell or window. Only the
+        // outermost getter is safe when the list is the only ownership link.
+        let result: Owner
+        if let parent {
+            guard let native = try virtualContainer(parent, in: root) else { return nil }
+            result = native
+        } else {
+            result = Owner(in: root, windowChecked: chain.count == 1)
+        }
+        for link in chain.reversed() where result.windowChecked || link.parent == nil {
+            // A listed ancestor gets its own window read in each traversal
+            // pass. Unlisted groups, value reads and actions need the entire
+            // path here. Never reuse an answer across passes or calls.
+            if link.item !== virtual, listed[ObjectIdentifier(link.item)] != nil { continue }
+            if let reported = link.item.accessibilityWindow() {
+                guard let window = reported as? NSWindow else {
+                    throw AppKitTestError(.unsupported, "Cannot identify a virtual element's window.")
+                }
+                guard window === root.window else { return nil }
+            } else if explicitTarget && link.parent == nil {
+                throw AppKitTestError(
+                    .unsupported, "Link a virtual action target to the hosted view or window.")
+            }
+        }
+        // A child's getter can redirect an ancestor already inspected.
+        for link in chain {
+            guard permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: link.item),
+                link.item.accessibilityParent() as AnyObject? === link.parent
+            else {
+                throw AppKitTestError(.stale, "A virtual element's parent changed during inspection.")
+            }
+        }
+        if let terminal = parent as? any NSAccessibilityProtocol { try result.confirm(terminal) }
+        return result
+    }
+
+    // The inherited AXWindow getter stops at a view. With a cell or
+    // window it can follow AXParent back into the virtual hierarchy.
+    private static func virtualContainer(_ parent: AnyObject, in root: NSView) throws -> Owner? {
+        func nativeParent(of item: any NSAccessibilityProtocol) throws -> Any? {
+            guard permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: item) else {
+                throw AppKitTestError(.unsupported, "Cannot verify the native accessibility parent.")
+            }
+            return item.accessibilityParent()
+        }
+        guard let terminal = parent as? any NSAccessibilityProtocol,
+            terminal is NSWindow || view(for: terminal) != nil
+        else {
+            throw AppKitTestError(.unsupported, "Cannot verify a virtual accessibility element's owner.")
+        }
+        guard let result = try owner(of: terminal, in: root) else { return nil }
+        if terminal is NSView { return result }
+        let next = terminal is NSCell ? try nativeParent(of: terminal) : terminal
+        if let window = next as? NSWindow {
+            guard window === root.window else { return nil }
+            if let link = try nativeParent(of: window), !(link is NSApplication) {
+                throw AppKitTestError(.unsupported, "Cannot verify the accessibility window's parent.")
+            }
+        } else if let container = next as? NSView {
+            guard try owner(of: container, in: root) != nil else { return nil }
+        } else if next != nil {
+            throw AppKitTestError(.unsupported, "Cannot verify the cell's accessibility parent.")
+        }
+        return result
     }
 
     @MainActor
@@ -357,7 +444,7 @@ struct Node {
                     }
                     continue
                 }
-                guard let owner = try owner(of: item, in: root) else { continue }
+                guard let owner = try owner(of: item, in: root, listed: seen) else { continue }
                 let index = visited.count
                 seen[identity] = index
                 visited.append(Visit(item: item, parent: parent, owner: owner))
@@ -405,7 +492,7 @@ struct Node {
         // ownership before the caller reads values or authorizes an action.
         var pending: [Int] = []
         for (index, entry) in visited.enumerated() {
-            try entry.owner.confirm(entry.item)
+            try entry.owner.confirm(entry.item, listed: seen)
             if entry.owner.readOnly { pending.append(index) }
         }
         // A child list can be the only link to a virtual action. Follow

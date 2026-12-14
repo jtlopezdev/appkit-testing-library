@@ -9,6 +9,8 @@ extension Element {
     /// Configured actions need an explicit target. Checks native click, press
     /// and adjustment forwarding. A control and its action cell must agree.
     /// Rejects changed bindings, the application and other windows.
+    /// Give a virtual target a native parent or a hosted accessibility
+    /// window. A nested virtual action needs a verifiable native parent.
     /// Rechecks permission and enabled state after inspecting the tree.
     /// With `requiringCenterHit`, first check the window's content view and the
     /// native button cell at its midpoint. No mouse event is dispatched. Use a
@@ -177,8 +179,8 @@ extension Element {
                 .closed, "The host has been released. Retain it for the duration of the test.")
         }
         let tree = try host.traversal()
+        if forActivation && tree.readOnly.contains(ObjectIdentifier(item)) { throw visibleOnly() }
         let node = try resolve(in: host, traversal: tree)
-        if forActivation && tree.requiresVisibleActivation(node) { throw visibleOnly() }
         return (host, node)
     }
 }

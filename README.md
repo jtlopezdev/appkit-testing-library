@@ -109,6 +109,8 @@ Mount one detached view or controller per test on the main actor. Set `size:` to
 
 If a control [forwards an action](Tests/AppKitTestingTests/ForwardedActionTests.swift) to another button, switch or slider, keep the entire route local. A control and its [action cell](Tests/AppKitTestingTests/ControlCellTests.swift) must agree on the action and its target. The host refuses known AppKit window presentation, menu and text pasteboard actions along the route. Verify the last control and the resulting application state. A checkbox can toggle even when the button receiving its action is disabled and does nothing.
 
+For [virtual controls](Tests/AppKitTestingTests/VirtualRouteTests.swift), connect the outer group to a native parent in the hosted content. The host checks reported windows along the parent chain. A child list alone can expose a nested control for inspection without making it safe to activate. A retained element becomes stale if a different native view takes ownership. When an `NSAccessibilityElement` is itself the target of a control action, give it a local native parent or an explicit hosted window.
+
 ## Find controls and wait for changes
 
 Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Identifiers, placeholders and editable text never supply a missing name.

@@ -41,6 +41,10 @@ extension AppKitHost.Mount {
             responder = next
         }
         try validate()
+        // A virtual recipient's AXWindow getter can redirect a responder
+        // or the cancel button of an earlier field. Finish all destination
+        // checks before the final comparison of the native links.
+        for action in actions { try action.checkDestinations(in: window) }
         for (receiver, next) in links {
             if receiver !== first, receiver !== client, let view = receiver as? NSView {
                 try route.requireSafeReceiver(view)
@@ -56,6 +60,7 @@ extension AppKitHost.Mount {
     func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
         let action = try ControlAction(control, in: window)
         try validate()
+        try action.checkDestinations(in: window)
         try action.confirm(in: window)
     }
 }
@@ -78,6 +83,10 @@ private struct ControlAction {
             guard let target, target.responds(to: action) else {
                 throw AppKitTestError(
                     .unsupported, "Control routing needs an explicit target that handles its action.")
+            }
+            if target is NSAccessibilityElement {
+                // The selector probe can change the virtual parent itself.
+                try requireLocalDestination(target, in: window)
             }
         }
 
@@ -114,11 +123,14 @@ private struct ControlAction {
             }
         }
 
-        func confirm(action current: Selector?, target receiver: AnyObject?, in window: NSWindow) throws {
+        func checkDestination(in window: NSWindow) throws {
+            if action != nil, let target { try requireLocalDestination(target, in: window) }
+        }
+
+        func confirm(action current: Selector?, target receiver: AnyObject?) throws {
             guard current == action, action == nil || receiver === target else {
                 throw AppKitTestError(.stale, "The control's action changed during validation.")
             }
-            if action != nil, let target { try requireLocalDestination(target, in: window) }
         }
 
         // These selectors cause a second native dispatch without any
@@ -154,6 +166,7 @@ private struct ControlAction {
         let cell: NSCell?
         let parent: NSView?
         let enabled: Bool
+        let hidden: Bool
         let binding: Binding
 
         init(_ control: NSControl, in window: NSWindow) throws {
@@ -164,6 +177,7 @@ private struct ControlAction {
             cell = control.cell
             parent = control.superview
             enabled = control.isEnabled
+            hidden = control.isHiddenOrHasHiddenAncestor
             binding = Binding(action: control.action, target: control.target)
 
             // AppKit can dispatch through an action cell even if the
@@ -199,16 +213,17 @@ private struct ControlAction {
 
         func confirm(in window: NSWindow, forwarded: Bool = false) throws {
             guard control.window === window, control.superview === parent, control.cell === cell,
-                control.isEnabled == enabled, !forwarded || !Node.hasReadOnlyOwner(control)
+                control.isEnabled == enabled, control.isHiddenOrHasHiddenAncestor == hidden,
+                !forwarded || !Node.hasReadOnlyOwner(control)
             else {
                 throw AppKitTestError(.stale, "A control changed during action validation.")
             }
-            try binding.confirm(action: control.action, target: control.target, in: window)
+            try binding.confirm(action: control.action, target: control.target)
             if let cell = cell as? NSActionCell {
                 guard cell.controlView === control else {
                     throw AppKitTestError(.stale, "The action cell changed owners during validation.")
                 }
-                try binding.confirm(action: cell.action, target: cell.target, in: window)
+                try binding.confirm(action: cell.action, target: cell.target)
             }
         }
     }
@@ -241,14 +256,22 @@ private struct ControlAction {
 
     // Selector checks and the final scope lookup can both run fixture code.
     // A target can also keep its identity while moving to another window.
+    func checkDestinations(in window: NSWindow) throws {
+        for link in forwarded.reversed() { try link.binding.checkDestination(in: window) }
+        if let (button, binding) = cancellation {
+            if let button { try requireLocalDestination(button, in: window) }
+            try binding.checkDestination(in: window)
+        }
+        try primary.binding.checkDestination(in: window)
+    }
+
     func confirm(in window: NSWindow) throws {
         for link in forwarded.reversed() { try link.confirm(in: window, forwarded: true) }
         if let (button, binding) = cancellation {
             guard (primary.control.cell as? NSSearchFieldCell)?.cancelButtonCell === button else {
                 throw AppKitTestError(.stale, "The search cancel button changed during validation.")
             }
-            if let button { try requireLocalDestination(button, in: window) }
-            try binding.confirm(action: button?.action, target: button?.target, in: window)
+            try binding.confirm(action: button?.action, target: button?.target)
         }
         try primary.confirm(in: window)
     }
@@ -258,6 +281,10 @@ private struct ControlAction {
 private func requireLocalDestination(_ target: AnyObject, in window: NSWindow) throws {
     guard !(target is NSApplication) else {
         throw AppKitTestError(.isolation, "The application is outside the hosted window's scope.")
+    }
+    if let element = target as? NSAccessibilityElement {
+        try Node.requireLocalTarget(element, in: window)
+        return
     }
     // Reject targets tied to a different window without loading a controller
     // just to inspect its owner. Ordinary model targets have no window.
