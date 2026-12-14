@@ -29,7 +29,9 @@ func simulated(_ lane: Lane) -> [Run] {
             run.draftKeys = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
             if lane == .hidden { run.functionOnlyDraftKeys = functionOnlyDraftKeySequence }
         }
-        if run.checks.contains(where: { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }) {
+        if run.checks.contains(where: {
+            ["feedback", "press.outcome", "draft.saved", "queue.outcome"].contains($0.key)
+        }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
         return run
@@ -223,7 +225,25 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 38)
+        #expect(runs.count == 47)
+        let transfers = runs.filter { $0.fault.workflow.rawValue == "transfer" }
+        #expect(transfers.flatMap(\.checks).count == 459)
+        let selections = [
+            "initial", "down1", "down2", "down3", "down4", "down5", "down6", "down7",
+            "extend", "extendAgain", "contract",
+        ].flatMap { step in
+            [step + ".selection", step + ".names", step + ".feedback"]
+        }
+        let transferKeys =
+            [
+                "transfer.ready", "documents.count", "folders.count", "queue.count", "documents.rows",
+            ] + selections + [
+                "folders.initial", "folders.initialSelection", "folders.initialPath",
+                "folders.expanded", "folders.expandedSelection", "folders.expandedPath",
+                "folders.chosen", "folders.chosenSelection", "folders.chosenPath",
+                "documents.beforeQueue", "queue.before", "queue.outcome", "documents.afterQueue",
+            ]
+        #expect(transfers.first?.checks.map(\.key) == transferKeys)
         let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
         #expect(drafts.flatMap(\.checks).count == 204)
         #expect(

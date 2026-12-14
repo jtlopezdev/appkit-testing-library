@@ -28,6 +28,7 @@ final class VisibleDriver: XCTestCase {
         switch fault.workflow {
         case .archive: return try exerciseArchive(fault, in: window, app: app)
         case .draft: return try exerciseDraft(fault, in: window, app: app)
+        case .transfer: return try exerciseTransfer(fault, in: window, app: app)
         case .settings: return try exerciseSettings(fault, in: window, app: app)
         case .picker: return try exercisePicker(fault, in: window, app: app)
         case .form: break

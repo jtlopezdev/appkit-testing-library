@@ -15,6 +15,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case draftHealthy, shortSelection, vetoedReplacement, ignoredForwardDelete, lostWordSelection
     case savedOldDraft
 
+    case transferHealthy, unlockedRow, singleSelection, staleBatchCount, wrongDocumentLabel
+    case blockedExpansion, wrongFolder, queuedFirstOnly, doubleQueue
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -31,12 +34,15 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .draftHealthy, .shortSelection, .vetoedReplacement, .ignoredForwardDelete, .lostWordSelection,
             .savedOldDraft:
             .draft
+        case .transferHealthy, .unlockedRow, .singleSelection, .staleBatchCount, .wrongDocumentLabel,
+            .blockedExpansion, .wrongFolder, .queuedFirstOnly, .doubleQueue:
+            .transfer
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive, draft
+    case form, picker, settings, archive, draft, transfer
 
     var baseline: Fault {
         switch self {
@@ -45,6 +51,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .settings: .settingsHealthy
         case .archive: .archiveHealthy
         case .draft: .draftHealthy
+        case .transfer: .transferHealthy
         }
     }
 }

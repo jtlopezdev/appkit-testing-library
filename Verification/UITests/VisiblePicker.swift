@@ -100,7 +100,7 @@ extension VisibleDriver {
     }
 
     @MainActor
-    private func elements(
+    func elements(
         in root: any XCUIElementSnapshot, of type: XCUIElement.ElementType
     ) -> [any XCUIElementSnapshot] {
         if root.elementType == type { return [root] }

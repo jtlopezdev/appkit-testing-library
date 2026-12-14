@@ -6,6 +6,7 @@ func expected(_ fault: Fault) -> Run {
     case .settings: return expectedSettings(fault)
     case .archive: return expectedArchive(fault)
     case .draft: return expectedDraft(fault)
+    case .transfer: return expectedTransfer(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -126,7 +127,9 @@ func validate(_ runs: [Run], lane: Lane) throws {
                 "\(context) expected \(previewRoute.debugDescription), observed \(actual.previewRoute.debugDescription)."
             )
         }
-        let pressed = reference.contains { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }
+        let pressed = reference.contains {
+            ["feedback", "press.outcome", "draft.saved", "queue.outcome"].contains($0.key)
+        }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
         let keySequence = actual.fault.workflow == .draft ? arrows : nil
         guard actual.draftKeys == keySequence else {
