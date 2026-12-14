@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T05:06:29Z",
+  "date" : "2026-12-14T05:44:28Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -1124,6 +1124,461 @@
           }
         ],
         "workflow" : "order"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "shortcuts.title",
+            "value" : ""
+          },
+          {
+            "key" : "review.count",
+            "value" : "1"
+          },
+          {
+            "key" : "save.count",
+            "value" : "1"
+          },
+          {
+            "key" : "copy.count",
+            "value" : "1"
+          },
+          {
+            "key" : "dismiss.count",
+            "value" : "1"
+          },
+          {
+            "key" : "typed.title",
+            "value" : "memo"
+          },
+          {
+            "key" : "review.before",
+            "value" : "No review"
+          },
+          {
+            "key" : "review.event",
+            "value" : "36/0/13/13"
+          },
+          {
+            "key" : "review.effect",
+            "value" : "Reviewed 1 memo"
+          },
+          {
+            "key" : "review.title",
+            "value" : "memo"
+          },
+          {
+            "key" : "save.before",
+            "value" : "Not saved"
+          },
+          {
+            "key" : "save.event",
+            "value" : "1/16/115/115"
+          },
+          {
+            "key" : "save.effect",
+            "value" : "Saved 1 memo"
+          },
+          {
+            "key" : "save.title",
+            "value" : "memo"
+          },
+          {
+            "key" : "copy.before",
+            "value" : "No copy"
+          },
+          {
+            "key" : "copy.event",
+            "value" : "1/18/115/83"
+          },
+          {
+            "key" : "copy.effect",
+            "value" : "Copied 1 memo"
+          },
+          {
+            "key" : "copy.original",
+            "value" : "Saved 1 memo"
+          },
+          {
+            "key" : "escape.before",
+            "value" : "Open"
+          },
+          {
+            "key" : "escape.event",
+            "value" : "53/0/27/27"
+          },
+          {
+            "key" : "escape.effect",
+            "value" : "Dismissed 1"
+          },
+          {
+            "key" : "escape.title",
+            "value" : "memo"
+          },
+          {
+            "key" : "flag.before",
+            "value" : "Not flagged"
+          },
+          {
+            "key" : "flag.event",
+            "value" : "18/18/49/33"
+          },
+          {
+            "key" : "flag.effect",
+            "value" : "Flagged 1 memo"
+          },
+          {
+            "key" : "click.before",
+            "value" : "Saved 1 memo"
+          },
+          {
+            "key" : "click.effect",
+            "value" : "Saved 2 memo"
+          },
+          {
+            "key" : "click.title",
+            "value" : "memo"
+          }
+        ],
+        "workflow" : "shortcuts"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "directory.ready",
+            "value" : "No contact opened"
+          },
+          {
+            "key" : "search.count",
+            "value" : "1"
+          },
+          {
+            "key" : "contacts.count",
+            "value" : "1"
+          },
+          {
+            "key" : "preview.count",
+            "value" : "1"
+          },
+          {
+            "key" : "open.count",
+            "value" : "1"
+          },
+          {
+            "key" : "pending.query",
+            "value" : "a"
+          },
+          {
+            "key" : "pending.rows",
+            "value" : "0"
+          },
+          {
+            "key" : "pending.names",
+            "value" : ""
+          },
+          {
+            "key" : "pending.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "pending.status",
+            "value" : "Searching a"
+          },
+          {
+            "key" : "pending.requests",
+            "value" : "1 a"
+          },
+          {
+            "key" : "pending.delivery",
+            "value" : "Waiting"
+          },
+          {
+            "key" : "latest.query",
+            "value" : "al"
+          },
+          {
+            "key" : "latest.rows",
+            "value" : "2"
+          },
+          {
+            "key" : "latest.names",
+            "value" : "Alex | Home, Alex | Work"
+          },
+          {
+            "key" : "latest.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "latest.status",
+            "value" : "2 for al"
+          },
+          {
+            "key" : "latest.requests",
+            "value" : "1 a, 2 al"
+          },
+          {
+            "key" : "latest.delivery",
+            "value" : "2 al"
+          },
+          {
+            "key" : "chosen.query",
+            "value" : "al"
+          },
+          {
+            "key" : "chosen.rows",
+            "value" : "2"
+          },
+          {
+            "key" : "chosen.names",
+            "value" : "Alex | Home, Alex | Work"
+          },
+          {
+            "key" : "chosen.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "chosen.status",
+            "value" : "2 for al"
+          },
+          {
+            "key" : "chosen.preview",
+            "value" : "No preview"
+          },
+          {
+            "key" : "late.query",
+            "value" : "al"
+          },
+          {
+            "key" : "late.rows",
+            "value" : "2"
+          },
+          {
+            "key" : "late.names",
+            "value" : "Alex | Home, Alex | Work"
+          },
+          {
+            "key" : "late.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "late.status",
+            "value" : "2 for al"
+          },
+          {
+            "key" : "late.requests",
+            "value" : "1 a, 2 al"
+          },
+          {
+            "key" : "late.delivery",
+            "value" : "2 al, 1 a"
+          },
+          {
+            "key" : "late.preview",
+            "value" : "Preview T7"
+          },
+          {
+            "key" : "late.outcome",
+            "value" : "No contact opened"
+          },
+          {
+            "key" : "contact.open",
+            "value" : "Opened 1 T7"
+          },
+          {
+            "key" : "open.selection",
+            "value" : "1"
+          }
+        ],
+        "workflow" : "directory"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "a.count",
+            "value" : "1"
+          },
+          {
+            "key" : "b.count",
+            "value" : "1"
+          },
+          {
+            "key" : "c.count",
+            "value" : "1"
+          },
+          {
+            "key" : "d.count",
+            "value" : "1"
+          },
+          {
+            "key" : "initial.selection",
+            "value" : "None"
+          },
+          {
+            "key" : "initial.preview",
+            "value" : "No preview"
+          },
+          {
+            "key" : "initial.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "initial.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "initial.events",
+            "value" : "Idle"
+          },
+          {
+            "key" : "initial.counts",
+            "value" : "0 down, 0 up, 0 AX"
+          },
+          {
+            "key" : "single.selection",
+            "value" : "A"
+          },
+          {
+            "key" : "single.preview",
+            "value" : "No preview"
+          },
+          {
+            "key" : "single.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "single.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "single.events",
+            "value" : "A D1/0/0/1.0/60.0/28.0 U1/0/0/0.0/60.0/28.0"
+          },
+          {
+            "key" : "single.counts",
+            "value" : "1 down, 1 up, 0 AX"
+          },
+          {
+            "key" : "range.selection",
+            "value" : "A B C"
+          },
+          {
+            "key" : "range.preview",
+            "value" : "No preview"
+          },
+          {
+            "key" : "range.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "range.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "range.events",
+            "value" : "C D1/0/2/1.0/60.0/28.0 U1/0/2/0.0/60.0/28.0"
+          },
+          {
+            "key" : "range.counts",
+            "value" : "2 down, 2 up, 0 AX"
+          },
+          {
+            "key" : "toggle.selection",
+            "value" : "A C"
+          },
+          {
+            "key" : "toggle.preview",
+            "value" : "No preview"
+          },
+          {
+            "key" : "toggle.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "toggle.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "toggle.events",
+            "value" : "B D1/0/16/1.0/60.0/28.0 U1/0/16/0.0/60.0/28.0"
+          },
+          {
+            "key" : "toggle.counts",
+            "value" : "3 down, 3 up, 0 AX"
+          },
+          {
+            "key" : "option.selection",
+            "value" : "A C"
+          },
+          {
+            "key" : "option.preview",
+            "value" : "Preview D"
+          },
+          {
+            "key" : "option.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "option.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "option.events",
+            "value" : "D D1/0/8/1.0/60.0/28.0 U1/0/8/0.0/60.0/28.0"
+          },
+          {
+            "key" : "option.counts",
+            "value" : "4 down, 4 up, 0 AX"
+          },
+          {
+            "key" : "double.selection",
+            "value" : "C"
+          },
+          {
+            "key" : "double.preview",
+            "value" : "Preview D"
+          },
+          {
+            "key" : "double.open",
+            "value" : "Opened 1 C"
+          },
+          {
+            "key" : "double.comparison",
+            "value" : "No comparison"
+          },
+          {
+            "key" : "double.events",
+            "value" : "C D1/0/0/1.0/60.0/28.0 U1/0/0/0.0/60.0/28.0 D2/0/0/1.0/60.0/28.0 U2/0/0/0.0/60.0/28.0"
+          },
+          {
+            "key" : "double.counts",
+            "value" : "6 down, 6 up, 0 AX"
+          },
+          {
+            "key" : "compare.selection",
+            "value" : "C"
+          },
+          {
+            "key" : "compare.preview",
+            "value" : "Preview B"
+          },
+          {
+            "key" : "compare.open",
+            "value" : "Opened 1 C"
+          },
+          {
+            "key" : "compare.comparison",
+            "value" : "Compare B with C"
+          },
+          {
+            "key" : "compare.events",
+            "value" : "B D1/0/10/1.0/60.0/28.0 U1/0/10/0.0/60.0/28.0 D2/0/10/1.0/60.0/28.0 U2/0/10/0.0/60.0/28.0"
+          },
+          {
+            "key" : "compare.counts",
+            "value" : "8 down, 8 up, 0 AX"
+          }
+        ],
+        "workflow" : "gallery"
       }
     ],
     "menuRoutingFault" : {
@@ -1237,7 +1692,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 2144,
+    "observationsPerDriver" : 2960,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -3042,6 +3497,361 @@
         "hiddenMouseDowns" : "0",
         "visibleMouseDowns" : "1",
         "workflow" : "order"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+
+        ],
+        "fault" : "shortcutsHealthy",
+        "hiddenLinkRoute" : "1 link, 0 intercepted",
+        "hiddenMouseDowns" : "0",
+        "visibleLinkRoute" : "0 link, 1 intercepted",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "review.event",
+            "value" : "None"
+          },
+          {
+            "key" : "review.effect",
+            "value" : "No review"
+          }
+        ],
+        "fault" : "missingReviewKey",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "save.event",
+            "value" : "None"
+          },
+          {
+            "key" : "save.effect",
+            "value" : "Not saved"
+          },
+          {
+            "key" : "copy.original",
+            "value" : "Not saved"
+          },
+          {
+            "key" : "click.before",
+            "value" : "Not saved"
+          },
+          {
+            "key" : "click.effect",
+            "value" : "Saved 1 memo"
+          }
+        ],
+        "fault" : "missingSaveKey",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "copy.event",
+            "value" : "None"
+          },
+          {
+            "key" : "copy.effect",
+            "value" : "No copy"
+          }
+        ],
+        "fault" : "missingCopyKey",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "save.effect",
+            "value" : "Saved 1 old"
+          },
+          {
+            "key" : "copy.original",
+            "value" : "Saved 1 old"
+          },
+          {
+            "key" : "click.before",
+            "value" : "Saved 1 old"
+          },
+          {
+            "key" : "click.effect",
+            "value" : "Saved 2 old"
+          }
+        ],
+        "fault" : "staleShortcutTitle",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "copy.effect",
+            "value" : "Copied 2 memo"
+          }
+        ],
+        "fault" : "duplicateShortcutCopy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "escape.effect",
+            "value" : "Open"
+          }
+        ],
+        "fault" : "ignoredDismissal",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "shortcuts"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+
+        ],
+        "fault" : "directoryHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "late.names",
+            "value" : "Aaron | Home, Amy | Work"
+          },
+          {
+            "key" : "late.status",
+            "value" : "2 for a"
+          },
+          {
+            "key" : "contact.open",
+            "value" : "Opened 1 Z9"
+          }
+        ],
+        "fault" : "lateContactList",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "contact.open",
+            "value" : "Opened 1 Z9"
+          }
+        ],
+        "fault" : "staleContactID",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "late.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "contact.open",
+            "value" : "No selection"
+          },
+          {
+            "key" : "open.selection",
+            "value" : "none"
+          }
+        ],
+        "fault" : "resetContactSelection",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "late.preview",
+            "value" : "Preview P4"
+          }
+        ],
+        "fault" : "previewFirstContact",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "contact.open",
+            "value" : "Opened 2 T7"
+          }
+        ],
+        "fault" : "duplicateContactOpen",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "late.status",
+            "value" : "2 for a"
+          }
+        ],
+        "fault" : "staleContactStatus",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "directory"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+
+        ],
+        "fault" : "galleryHealthy",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "range.selection",
+            "value" : "C"
+          },
+          {
+            "key" : "toggle.selection",
+            "value" : "B C"
+          },
+          {
+            "key" : "option.selection",
+            "value" : "B C"
+          }
+        ],
+        "fault" : "missingRange",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "toggle.selection",
+            "value" : "A B C"
+          },
+          {
+            "key" : "option.selection",
+            "value" : "A B C"
+          }
+        ],
+        "fault" : "ignoredCommandToggle",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "option.selection",
+            "value" : "D"
+          }
+        ],
+        "fault" : "optionChangesSelection",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "double.open",
+            "value" : "Closed"
+          },
+          {
+            "key" : "compare.open",
+            "value" : "Closed"
+          }
+        ],
+        "fault" : "ignoredFrameOpen",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "double.open",
+            "value" : "Opened 1 A"
+          },
+          {
+            "key" : "compare.open",
+            "value" : "Opened 1 A"
+          }
+        ],
+        "fault" : "wrongFrame",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "double.open",
+            "value" : "Opened 2 C"
+          },
+          {
+            "key" : "compare.open",
+            "value" : "Opened 2 C"
+          }
+        ],
+        "fault" : "duplicateFrameOpen",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
+      },
+      {
+        "compared" : 46,
+        "differences" : [
+          {
+            "key" : "compare.comparison",
+            "value" : "No comparison"
+          }
+        ],
+        "fault" : "ignoredAlternateOpen",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleWindowMouseDowns" : "8",
+        "workflow" : "gallery"
       }
     ],
     "windowRoutingFault" : {
@@ -3055,7 +3865,7 @@
       }
     }
   },
-  "revision" : "4034fa2de74aa59c15e82dc195ca63d860941d65",
+  "revision" : "d4879ead522d877b441d934c93a9793942bb41f3",
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"

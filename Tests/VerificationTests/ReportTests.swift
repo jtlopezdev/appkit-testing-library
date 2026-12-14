@@ -2,6 +2,40 @@ import Foundation
 import Testing
 
 struct ReportTests {
+    @Test func advertisedWorkflowCountsStayInSyncWithTheContract() throws {
+        struct Inventory: Decodable {
+            struct Comparison: Decodable {
+                let scenarios: Int
+                let injectedFaults: Int
+                let observationsPerDriver: Int
+            }
+            let pairedWorkflows: [String]
+            let visibleExamples: [String]
+            let pairedEvidence: Comparison
+        }
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("capabilities.json"))
+        let inventory = try JSONDecoder().decode(Inventory.self, from: data)
+        let workflows = Workflow.allCases
+        let scenarios = Fault.allCases.map(expected)
+        #expect(inventory.pairedWorkflows.count == workflows.count)
+        #expect(Set(inventory.visibleExamples).count == workflows.count)
+        let summary = inventory.pairedEvidence
+        #expect(summary.scenarios == scenarios.count)
+        #expect(summary.injectedFaults == scenarios.count - workflows.count)
+        #expect(summary.observationsPerDriver == scenarios.flatMap(\.checks).count)
+        let guide = try String(
+            contentsOf: root.appendingPathComponent("Verification/README.md"), encoding: .utf8)
+        for (name, workflow) in zip(inventory.pairedWorkflows, workflows) {
+            let results = scenarios.filter { $0.fault.workflow == workflow }
+            let healthy = expected(workflow.baseline).checks.count
+            let total = results.flatMap(\.checks).count
+            let line = try #require(guide.split(separator: "\n").first { $0.contains("[\(name)]") })
+            #expect(line.hasSuffix("| \(healthy) | \(results.count - 1) | \(total) |"))
+        }
+    }
+
     @Test func theStuckHighlightNeedsVisiblePixelEvidenceAtEveryStep() throws {
         let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
         let bytes = try JSONEncoder().encode(proof)

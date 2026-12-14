@@ -13,7 +13,15 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 ## Workflow checks
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
-| --- | --- | --- | --- |
-| Task form | 29 | 11 | 249 |
-| Space picker | 36 | 7 | 288 |
-| Notification settings | 22 | 4 | 110 |
+| --- | ---: | ---: | ---: |
+| [Task form](../Tests/VerificationTests) | 29 | 11 | 249 |
+| [Space picker](../Tests/VerificationTests) | 36 | 7 | 288 |
+| [Notification settings](../Tests/VerificationTests) | 22 | 4 | 110 |
+| [Invoice archive](../Tests/VerificationTests) | 27 | 7 | 216 |
+| [Draft editor](../Tests/VerificationTests) | 38 | 8 | 342 |
+| [Document transfer](../Tests/VerificationTests) | 51 | 8 | 459 |
+| [Schedule](../Tests/VerificationTests) | 28 | 5 | 168 |
+| [Order form](../Tests/VerificationTests) | 39 | 7 | 312 |
+| [Button shortcuts](../Tests/VerificationTests) | 28 | 6 | 196 |
+| [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
+| [Frame gallery](../Tests/VerificationTests) | 46 | 7 | 368 |
