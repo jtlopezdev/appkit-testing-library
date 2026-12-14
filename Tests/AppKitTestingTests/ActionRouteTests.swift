@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct ActionRouteTests {
-    @Test(arguments: [Change.hide, .move, .disable, .revoke])
+    @Test(arguments: [Change.hide, .move, .disable, .revoke, .denyState])
     func aLaterSiblingChangingAnAlreadyInspectedButtonStopsDelivery(_ change: Change) throws {
         let root = ActionReceiver()
         let button = ChangingCommand(
@@ -26,6 +26,7 @@ struct ActionRouteTests {
                 case .move: otherRow.addSubview(button)
                 case .disable: button.isEnabled = false
                 case .revoke: button.allowPress = false
+                case .denyState: button.allowEnabledCheck = false
                 }
             }
         }
@@ -34,20 +35,25 @@ struct ActionRouteTests {
         #expect((button.superview === otherRow) == (change == .move))
         #expect(button.isEnabled == (change != .disable))
         #expect(button.allowPress == (change != .revoke))
+        #expect(button.allowEnabledCheck == (change != .denyState))
         #expect(button.state == .off)
         #expect(root.calls == 0)
-        #expect(try (host.queryByRole(.checkBox) == nil) == (change == .hide))
+        if change == .denyState {
+            expectFailure(.unsupported) { _ = try host.queryByRole(.checkBox) }
+        } else {
+            #expect(try (host.queryByRole(.checkBox) == nil) == (change == .hide))
+        }
         try host.checkIsolation()
     }
 
     enum Change: Sendable {
-        case hide, move, disable, revoke
+        case hide, move, disable, revoke, denyState
 
         var reason: AppKitTestError.Reason {
             switch self {
             case .hide, .move: .stale
             case .disable: .disabled
-            case .revoke: .unsupported
+            case .revoke, .denyState: .unsupported
             }
         }
     }
@@ -316,9 +322,13 @@ private final class ActionReceiver: NSView {
 private final class ChangingCommand: NSButton {
     var duringRevalidation: (() -> Void)?
     var allowPress = true
+    var allowEnabledCheck = true
     private var checkedPress = false
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if selector == #selector(NSAccessibilityProtocol.isAccessibilityEnabled), !allowEnabledCheck {
+            return false
+        }
         if selector == #selector(NSAccessibilityProtocol.accessibilityPerformPress) {
             if !allowPress { return false }
             checkedPress = true

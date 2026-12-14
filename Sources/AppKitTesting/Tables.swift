@@ -13,7 +13,8 @@ public struct TableSnapshot: Equatable, Sendable {
     /// AppKit's data-source count and native selection, independent of AX.
     public let nativeRowCount: Int
     public let nativeSelectedRowIndexes: IndexSet
-    /// Only currently mounted row views intersecting the viewport.
+    /// Only currently mounted row views intersecting the viewport. A clipped
+    /// table can have no visible rows while a record is still selected.
     public let visibleRows: [Row]
 
     var summary: String {

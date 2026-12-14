@@ -240,6 +240,7 @@ private final class ResultsTable: NSTableView {
     var maskSelection = false
     var hideDuringSelection = false
     var invalidLookups: [Int] = []
+    var beforeLookup: (() -> Void)?
     var overrideRange: NSRange?
 
     override func rows(in rect: NSRect) -> NSRange {
@@ -247,6 +248,9 @@ private final class ResultsTable: NSTableView {
     }
 
     override func rowView(atRow row: Int, makeIfNecessary: Bool) -> NSTableRowView? {
+        let update = beforeLookup
+        beforeLookup = nil
+        update?()
         // Contain a regression in the test process. Native out-of-bounds
         // access raises an Objective-C exception that Swift cannot catch.
         guard row >= 0, row < numberOfRows else {
@@ -602,6 +606,91 @@ extension TableTests {
         #expect(before.axRowCount == 4)
         #expect(after.axRowCount == 1)
         #expect(after.nativeRowCount == 4)
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+}
+
+extension TableTests {
+    @Test func anOffscreenAppendDuringTheReadCannotLeaveAStaleRowCount() throws {
+        let list = ListFixture()
+        list.count = 100
+        list.observedRow = 0
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        list.table.selectRowIndexes([1], byExtendingSelection: false)
+        let people = try host.getByRole(.table, name: "People")
+        let prior = try people.tableSnapshot()
+        let viewport = list.table.visibleRect
+        let label = try #require(list.observedLabel)
+        label.beforeLabel = {
+            list.count += 1
+            list.table.noteNumberOfRowsChanged()
+        }
+        expectFailure(.stale) { _ = try people.tableSnapshot() }
+        #expect(list.table.visibleRect == viewport)
+        #expect(list.table.selectedRowIndexes == [1])
+        let fresh = try people.tableSnapshot()
+        #expect(prior.nativeRowCount == 100 && prior.axRowCount == 100)
+        #expect(fresh.nativeRowCount == 101 && fresh.axRowCount == 101)
+        #expect(fresh.axSelectedRowIndexes == [1] && fresh.nativeSelectedRowIndexes == [1])
+        #expect(fresh.visibleRows == prior.visibleRows)
+        #expect(!list.producedRows.contains(100))
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test func anEmptyViewportAndAnEmptyResultSetGiveDifferentCounts() throws {
+        let list = ListFixture()
+        list.count = 12
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        list.table.selectRowIndexes([8], byExtendingSelection: false)
+        let people = try host.getByRole(.table, name: "People")
+        let prior = try people.tableSnapshot()
+        try #require(!prior.visibleRows.isEmpty)
+        let scroll = try #require(list.table.enclosingScrollView)
+        let original = scroll.frame.origin
+        list.view.clipsToBounds = true
+        scroll.setFrameOrigin(NSPoint(x: list.view.bounds.maxX + 30, y: original.y))
+        let clipped = try people.tableSnapshot()
+        #expect(list.table.visibleRect.isEmpty)
+        #expect(clipped.visibleRows.isEmpty)
+        #expect(clipped.axRowCount == 12 && clipped.nativeRowCount == 12)
+        #expect(clipped.axSelectedRowIndexes == [8] && clipped.nativeSelectedRowIndexes == [8])
+        // Also cover a table that uses the NSNotFound empty-range sentinel.
+        list.table.overrideRange = NSRange(location: NSNotFound, length: 0)
+        #expect(try people.tableSnapshot() == clipped)
+        list.table.overrideRange = nil
+        scroll.setFrameOrigin(original)
+        #expect(try people.tableSnapshot().visibleRows == prior.visibleRows)
+        list.count = 0
+        list.table.reloadData()
+        let empty = try people.tableSnapshot()
+        #expect(empty.visibleRows.isEmpty)
+        #expect(empty.axRowCount == 0 && empty.nativeRowCount == 0)
+        #expect(empty.axSelectedRowIndexes.isEmpty && empty.nativeSelectedRowIndexes.isEmpty)
+        #expect(list.table.invalidLookups.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test func reloadingOnTheSecondRowLookupInvalidatesTheOldView() throws {
+        let list = ListFixture()
+        list.count = 12
+        list.observedRow = 0
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table, name: "People")
+        let before = try table.tableSnapshot()
+        let label = try #require(list.observedLabel)
+        label.beforeLabel = { [weak list] in
+            list?.table.beforeLookup = { list?.replaceNames(with: "Reloaded") }
+        }
+        expectFailure(.stale) { _ = try table.tableSnapshot() }
+        let fresh = try table.tableSnapshot()
+        #expect(before.visibleRows.first?.staticTexts == ["Person 0"])
+        #expect(fresh.visibleRows.first?.staticTexts == ["Reloaded 0"])
+        #expect(before.nativeRowCount == fresh.nativeRowCount)
         #expect(list.table.invalidLookups.isEmpty)
         try host.checkIsolation()
     }
