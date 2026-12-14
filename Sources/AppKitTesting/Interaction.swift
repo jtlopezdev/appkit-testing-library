@@ -50,7 +50,7 @@ extension Element {
         try deliverAccessibilityPress(in: host)
     }
 
-    private func pressTarget() throws -> (AppKitHost, Node) {
+    func pressTarget() throws -> (AppKitHost, Node) {
         let (host, node) = try activationTarget()
         try node.requirePress()
         return (host, node)
@@ -169,7 +169,7 @@ extension Node {
         return view
     }
 
-    fileprivate func requirePress() throws {
+    func requirePress() throws {
         try requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),
             Self.permits(#selector(NSAccessibilityProtocol.accessibilityPerformPress), on: item)

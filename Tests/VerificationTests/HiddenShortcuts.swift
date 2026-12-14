@@ -1,0 +1,69 @@
+import AppKitTesting
+
+extension HiddenDriver {
+    func exerciseShortcuts(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        let host = try AppKitHost(ShortcutPane(fault: fault), size: ShortcutPane.size)
+        defer { host.close() }
+        func status(_ id: String) throws -> String? {
+            try host.getByRole(.staticText, identifier: id).value
+        }
+        func observedKey(_ id: String, accepted: Bool) throws -> String? {
+            let event = try status(id + "Event")
+            guard (event != "None") == accepted else {
+                throw Discrepancy("The return value and observed \(id) key event disagree.")
+            }
+            try monitor.check()
+            return event
+        }
+        let title = host.byRole(.textField, name: "Draft title")
+        let review = host.byRole(.button, name: "Review")
+        let save = host.byRole(.button, name: "Save")
+        let copy = host.byRole(.button, name: "Save a copy")
+        let dismiss = host.byRole(.button, name: "Dismiss")
+        var run = Run(fault: fault)
+        run.record("shortcuts.title", try title.get().value)
+        run.record("review.count", String(try review.all().count))
+        run.record("save.count", String(try save.all().count))
+        run.record("copy.count", String(try copy.all().count))
+        run.record("dismiss.count", String(try dismiss.all().count))
+        try title.get().focus(requiringCenterHit: true)
+        try host.typeText("memo")
+        run.record("typed.title", try title.get().value)
+
+        run.record("review.before", try status("review"))
+        let reviewed = try review.get().performKeyEquivalent(.return)
+        run.record("review.event", try observedKey("review", accepted: reviewed))
+        run.record("review.effect", try status("review"))
+        run.record("review.title", try title.get().value)
+        run.record("save.before", try status("save"))
+        let saved = try save.get().performKeyEquivalent(command: "s")
+        run.record("save.event", try observedKey("save", accepted: saved))
+        run.record("save.effect", try status("save"))
+        run.record("save.title", try title.get().value)
+        run.record("copy.before", try status("copy"))
+        let copied = try copy.get().performKeyEquivalent(command: "S")
+        run.record("copy.event", try observedKey("copy", accepted: copied))
+        run.record("copy.effect", try status("copy"))
+        run.record("copy.original", try status("save"))
+        run.record("escape.before", try status("dismiss"))
+        let dismissed = try dismiss.get().performKeyEquivalent(.escape)
+        run.record("escape.event", try observedKey("dismiss", accepted: dismissed))
+        run.record("escape.effect", try status("dismiss"))
+        run.record("escape.title", try title.get().value)
+        run.record("click.before", try status("save"))
+        try save.get().press(requiringCenterHit: true)
+        run.record("click.effect", try status("save"))
+        run.record("click.title", try title.get().value)
+        run.mouseDowns = try status("pointer")
+        if fault == .shortcutsHealthy {
+            let link = try host.getByRole(.button, name: "Link")
+            guard try link.performKeyEquivalent(command: "k") else {
+                throw Discrepancy("Link declined its local Command-K binding.")
+            }
+            run.linkRoute = try status("linkRoute")
+        }
+        try host.checkIsolation()
+        try monitor.check()
+        return run
+    }
+}

@@ -42,10 +42,13 @@ func simulated(_ lane: Lane) -> [Run] {
         }
         if fault == .scheduleHealthy { run.nativeControls = expectedNativeControls(lane) }
         if fault == .orderHealthy { run.prefilledField = expectedPrefilledField(lane) }
+        if fault == .shortcutsHealthy {
+            run.linkRoute = lane == .hidden ? "1 link, 0 intercepted" : "0 link, 1 intercepted"
+        }
         if run.checks.contains(where: {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
-                "confirm.result",
+                "confirm.result", "click.effect",
             ].contains($0.key)
         }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
@@ -322,7 +325,18 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 65)
+        #expect(runs.count == 72)
+        let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
+        #expect(shortcuts.flatMap(\.checks).count == 175)
+        #expect(
+            shortcuts.first?.checks.map(\.key) == [
+                "shortcuts.title", "review.count", "save.count", "copy.count", "dismiss.count", "typed.title",
+                "review.before", "review.event", "review.effect", "review.title", "save.before", "save.event",
+                "save.effect", "save.title", "copy.before", "copy.event", "copy.effect", "copy.original",
+                "escape.before", "escape.event", "escape.effect", "escape.title", "click.before",
+                "click.effect",
+                "click.title",
+            ])
         let orders = runs.filter { $0.fault.workflow == .order }
         #expect(orders.flatMap(\.checks).count == 312)
         #expect(

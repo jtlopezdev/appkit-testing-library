@@ -9,6 +9,7 @@ func expected(_ fault: Fault) -> Run {
     case .transfer: return expectedTransfer(fault)
     case .schedule: return expectedSchedule(fault)
     case .order: return expectedOrder(fault)
+    case .shortcuts: return expectedShortcuts(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -91,6 +92,12 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        let linkRoute: String? =
+            actual.fault == .shortcutsHealthy
+            ? (lane == .hidden ? "1 link, 0 intercepted" : "0 link, 1 intercepted") : nil
+        guard actual.linkRoute == linkRoute else {
+            throw Discrepancy("\(context) unexpected Command-K route \(actual.linkRoute.debugDescription).")
+        }
         let prefilled = actual.fault == .orderHealthy ? expectedPrefilledField(lane) : nil
         guard actual.prefilledField == prefilled else {
             throw Discrepancy(
@@ -151,7 +158,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
         let pressed = reference.contains {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
-                "confirm.result",
+                "confirm.result", "click.effect",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence

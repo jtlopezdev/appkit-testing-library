@@ -71,6 +71,9 @@ enum Compare {
         print(
             "EXPECTED GAP  Typing after focus replaced seed with x. A center click appended x. Right Arrow before typing gave seedx on both paths."
         )
+        print(
+            "EXPECTED GAP  Link handled Command-K directly. The parent intercepted it in the application."
+        )
         print("Report saved to \(output.path)")
     }
 }

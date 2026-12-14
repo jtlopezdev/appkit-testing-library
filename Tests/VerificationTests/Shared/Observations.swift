@@ -23,6 +23,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case orderHealthy, acceptedZero, silentRejection, staleValidation, missedCommit
     case reviewedOldReference, wrongQuantity, doubleOrder
 
+    case shortcutsHealthy, missingReviewKey, missingSaveKey, missingCopyKey, staleShortcutTitle
+    case duplicateShortcutCopy, ignoredDismissal
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -47,12 +50,15 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .orderHealthy, .acceptedZero, .silentRejection, .staleValidation, .missedCommit,
             .reviewedOldReference, .wrongQuantity, .doubleOrder:
             .order
+        case .shortcutsHealthy, .missingReviewKey, .missingSaveKey, .missingCopyKey, .staleShortcutTitle,
+            .duplicateShortcutCopy, .ignoredDismissal:
+            .shortcuts
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive, draft, transfer, schedule, order
+    case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts
 
     var baseline: Fault {
         switch self {
@@ -64,6 +70,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .transfer: .transferHealthy
         case .schedule: .scheduleHealthy
         case .order: .orderHealthy
+        case .shortcuts: .shortcutsHealthy
         }
     }
 }
@@ -131,6 +138,8 @@ struct Run: Equatable, Codable, Sendable {
     var nativeControls: [Check]?
     /// Typing after first-responder focus vs. a center click on a nonempty field.
     var prefilledField: [Check]?
+    /// A parent handles Command-K before the visible button can receive it.
+    var linkRoute: String?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

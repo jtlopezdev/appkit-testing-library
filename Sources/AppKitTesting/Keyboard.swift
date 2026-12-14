@@ -25,7 +25,7 @@ extension AppKitHost {
     /// segmented controls cannot receive local keyboard input.
     public func typeText(_ text: String) throws {
         try checkIsolation()
-        let strokes = try text.map(Stroke.init(character:))
+        let strokes = try text.map { try Stroke(character: $0) }
         for stroke in strokes { try send(stroke) }
     }
 
@@ -150,6 +150,61 @@ extension AppKitHost.Mount {
     }
 }
 
+extension Element {
+    /// Offers one key-down event directly to this native button. AppKit matches
+    /// its key equivalent. Returns the button's answer even if it already acted.
+    /// No focus change, menu lookup, key-up or fallback click is performed.
+    /// Nested controls and descendant key-equivalent handlers are unsupported.
+    public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
+        guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
+            throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
+        }
+        return try offerShortcut { Stroke(key, modifiers: modifiers, arrowFlags: $0) }
+    }
+
+    /// Offers a printable US Command shortcut to this native button once.
+    /// Use "s" for Command-S or "S" for Command-Shift-S. Verify the action's
+    /// effect separately. Only a visible test can establish application routing.
+    public func performKeyEquivalent(command character: Character) throws -> Bool {
+        let stroke = try Stroke(character: character, command: true)
+        return try offerShortcut { _ in stroke }
+    }
+
+    private func offerShortcut(_ stroke: (ArrowKeyFlags) -> Stroke) throws -> Bool {
+        let (host, node) = try pressTarget()
+        guard let button = node.view as? NSButton, !(button is NSPopUpButton),
+            item === button || item === button.cell, !hasShortcutHandler(below: button)
+        else {
+            throw AppKitTestError(
+                .unsupported, "Use a native button without nested controls or shortcut handlers.")
+        }
+        let key = button.keyEquivalent
+        let modifiers = button.keyEquivalentModifierMask
+        let mount = try host.context()
+        let event = try stroke(host.arrowKeyFlags).event(.keyDown, in: mount.window)
+        try mount.requireLocalTarget(button) {
+            try node.requirePress()
+            try revalidateActivation()
+            guard !hasShortcutHandler(below: button), button.keyEquivalent == key,
+                button.keyEquivalentModifierMask == modifiers
+            else {
+                throw AppKitTestError(.stale, "The button or its shortcut changed during validation.")
+            }
+        }
+        return try host.deliver { button.performKeyEquivalent(with: event) }
+    }
+
+    // AppKit buttons can have passive drawing views. A nested control or
+    // custom handler could route the offer to an unchecked destination.
+    private func hasShortcutHandler(below view: NSView) -> Bool {
+        let selector = #selector(NSView.performKeyEquivalent(with:))
+        return view.subviews.contains { child in
+            child is NSControl || child.method(for: selector) != NSView.instanceMethod(for: selector)
+                || hasShortcutHandler(below: child)
+        }
+    }
+}
+
 private struct Stroke {
     let characters: String
     let code: UInt16
@@ -192,16 +247,16 @@ private struct Stroke {
         flags = modifiers.union(metadata)
     }
 
-    init(character: Character) throws {
+    init(character: Character, command: Bool = false) throws {
         guard character.isASCII, let entry = Self.ansi[character] else {
             throw AppKitTestError(
                 .unsupported,
-                "typeText supports printable US ASCII. Use insertText for committed Unicode or pressKey for editing keys."
+                "Typing and Command shortcuts support printable US ASCII. Use insertText for Unicode commits."
             )
         }
         characters = String(character)
         code = entry.0
-        flags = entry.1
+        flags = command ? entry.1.union(.command) : entry.1
     }
 
     // Hardware key codes for a US ANSI keyboard, grouped by physical row.

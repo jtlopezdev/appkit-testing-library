@@ -13,6 +13,7 @@ public final class TagEditor: NSViewController {
         content.addSubview(field)
 
         let add = NSButton(title: "Add tag", target: self, action: #selector(addTag))
+        add.keyEquivalent = "\r"
         add.frame = NSRect(x: 248, y: 92, width: 116, height: 32)
         content.addSubview(add)
         feedback.frame = NSRect(x: 24, y: 42, width: 340, height: 28)

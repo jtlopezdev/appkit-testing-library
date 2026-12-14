@@ -65,6 +65,8 @@ struct Proof: Codable, Equatable {
         let functionOnlyDraftKeys: String?
         let hiddenPrefilledField: [Check]?
         let visiblePrefilledField: [Check]?
+        let hiddenLinkRoute: String?
+        let visibleLinkRoute: String?
         let differences: [Check]
     }
 
@@ -132,6 +134,7 @@ struct Proof: Codable, Equatable {
                 hiddenDraftKeys: run.draftKeys, visibleDraftKeys: external.draftKeys,
                 functionOnlyDraftKeys: run.functionOnlyDraftKeys,
                 hiddenPrefilledField: run.prefilledField, visiblePrefilledField: external.prefilledField,
+                hiddenLinkRoute: run.linkRoute, visibleLinkRoute: external.linkRoute,
                 differences: differences
             )
         }
