@@ -101,6 +101,8 @@ func addingATagUpdatesTheConfirmation() throws {
 
 <!-- SPDX-SnippetEnd -->
 
+The [validation test](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) submits an empty tag and starts typing without moving focus. It checks both the button and Return. Keep a visible test for window-level input routing.
+
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
 **Commit before cleanup.** If leaving a field should save an edit, send Tab or move focus and verify the result. On [teardown](Tests/AppKitTestingTests/EditorTeardownTests.swift) an owned host suspends the actions of the active field and its cell while cancelling the pending edit and detaching the fixture. It restores them on the same cell unless the fixture installed another action. Earlier callbacks and continuous binding updates can persist. A custom field that refuses cancellation may still update a binding or notify its delegate during detachment. Borrowed windows keep their editing session.

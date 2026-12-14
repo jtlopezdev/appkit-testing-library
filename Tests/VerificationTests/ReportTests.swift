@@ -18,6 +18,10 @@ struct ReportTests {
         // Independently recompute the classifications from the reconstructed
         // traces, including stops before the result key.
         let runs = try proof.visibleRuns()
+        var earlierOnly: [Fault] = []
+        var laterOnly: [Fault] = []
+        var both: [Fault] = []
+        var singleDifferenceWithMatchingResult = 0
         let guide = try String(
             contentsOf: root.appendingPathComponent("Verification/README.md"), encoding: .utf8)
         for workflow in Workflow.allCases {
@@ -26,11 +30,23 @@ struct ReportTests {
             let exemplar = try #require(healthy.checks.first { $0.key == key })
             let faults = runs.filter { $0.fault.workflow == workflow && $0.fault != workflow.baseline }
             for run in faults {
-                let actual = run.checks.first { $0.key == key }
-                if let actual {
-                    #expect((actual == exemplar ? review.unchanged : review.changed).contains(run.fault))
-                } else {
+                guard let index = run.checks.firstIndex(where: { $0.key == key }) else {
                     #expect(review.unreached.contains(run.fault))
+                    continue
+                }
+                if run.checks[index] != exemplar {
+                    #expect(review.changed.contains(run.fault))
+                    continue
+                }
+                #expect(review.unchanged.contains(run.fault))
+                let mismatches = run.checks.indices.filter { run.checks[$0] != healthy.checks[$0] }
+                if mismatches.count == 1 { singleDifferenceWithMatchingResult += 1 }
+                if try #require(mismatches.last) < index {
+                    earlierOnly.append(run.fault)
+                } else if try #require(mismatches.first) > index {
+                    laterOnly.append(run.fault)
+                } else {
+                    both.append(run.fault)
                 }
             }
             let counts = [review.changed, review.unchanged, review.unreached].map { list in
@@ -40,6 +56,12 @@ struct ReportTests {
             let documented = guide.contains(row)
             #expect(documented, "Missing result summary for \(workflow) \(row)")
         }
+        #expect(earlierOnly.count == 40)
+        #expect(earlierOnly.contains(.silentRejection))
+        #expect(laterOnly == [.wrongFocus, .lostArchiveLabel, .staleStock])
+        #expect(both == [.stuckHighlight, .stalePartBadge, .staleShiftDisplay])
+        #expect(Set(earlierOnly + laterOnly + both) == Set(review.unchanged))
+        #expect(singleDifferenceWithMatchingResult == 18)
     }
 
     @Test func advertisedWorkflowCountsStayInSyncWithTheContract() throws {
