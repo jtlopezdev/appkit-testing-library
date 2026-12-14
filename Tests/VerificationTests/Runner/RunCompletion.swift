@@ -9,11 +9,17 @@ struct RunCompletion {
     }
 
     private struct Record: Decodable {
+        struct Message: Decodable {
+            let symbol: String?
+            let text: String
+        }
+
         struct Payload: Decodable {
             let kind: String
             let id: String?
             let testID: String?
             let isParameterized: Bool?
+            let messages: [Message]?
         }
         let kind: String
         let payload: Payload
@@ -24,7 +30,7 @@ struct RunCompletion {
     private var active = Set<String>()
     private var finished = Set<String>()
     private var functions = Set<String>()
-    private var awaitingCases = Set<String>()
+    private var caseTotals: [String: Int] = [:]
     private var cases: [String: Int] = [:]
 
     static func verify(
@@ -126,17 +132,33 @@ struct RunCompletion {
                 else {
                     throw Failure("Invalid or repeated test function \(id).")
                 }
-                if body.isParameterized == true { awaitingCases.insert(id) }
+                if body.isParameterized == true { caseTotals[id] = 0 }
             } else if body.kind != "suite" {
                 throw Failure("Unknown test kind \(body.kind).")
             }
             return
         }
         guard record.kind == "event" else { throw Failure("Unexpected record \(record.kind).") }
+        if body.kind == "runEnded" || body.kind == "testEnded" {
+            // A closed event and a successful result are different facts.
+            // Reject a missing or contradictory result even if no issue was exported.
+            guard let messages = body.messages, messages.count == 1,
+                let message = messages.first, message.symbol == "pass"
+            else { throw Failure("Missing a successful \(body.kind) result.") }
+            if let id = body.testID, let total = caseTotals[id] {
+                // The event format has no structured total for a parameterized
+                // function. Compare the independent summary in both tested
+                // toolchains with the completed pairs, including concurrent cases.
+                let suffix = " with \(total) test case\(total == 1 ? "" : "s")"
+                guard total > 0, let marker = message.text.range(of: " passed after ", options: .backwards),
+                    message.text[..<marker.lowerBound].hasSuffix(suffix)
+                else { throw Failure("Could not confirm \(total) parameter cases for \(id).") }
+            }
+        }
         switch body.kind {
         case "runStarted" where !running:
             running = true
-        case "runEnded" where running && declared == finished && awaitingCases.isEmpty:
+        case "runEnded" where running && declared == finished:
             running = false
         default:
             guard running, let id = body.testID, declared.contains(id) else {
@@ -150,11 +172,11 @@ struct RunCompletion {
         switch event {
         case "testStarted" where !finished.contains(id) && active.insert(id).inserted:
             return
-        case "testCaseStarted" where active.contains(id):
-            awaitingCases.remove(id)
+        case "testCaseStarted" where active.contains(id) && caseTotals[id] != nil:
             cases[id, default: 0] += 1
         case "testCaseEnded" where active.contains(id) && cases[id, default: 0] > 0:
             cases[id, default: 0] -= 1
+            caseTotals[id, default: 0] += 1
         case "testEnded" where cases[id, default: 0] == 0 && active.remove(id) != nil:
             finished.insert(id)
         case "valueAttached" where active.contains(id):

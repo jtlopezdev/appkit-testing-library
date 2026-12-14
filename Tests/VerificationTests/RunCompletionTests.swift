@@ -6,9 +6,24 @@ struct RunCompletionTests {
     private let second = "Two.B/second()"
     private var list: String { first + "\n" + second + "\n" }
 
-    private func event(_ kind: String, _ name: String? = nil) -> String {
+    private func event(
+        _ kind: String, _ name: String? = nil, symbol: String = "pass", text: String = "Passed."
+    ) -> String {
         let id = name.map { #","testID":"\#($0)/File.swift:4:2""# } ?? ""
-        return #"{"kind":"event","payload":{"kind":"\#(kind)"\#(id)}}"#
+        let status =
+            ["testEnded", "runEnded"].contains(kind)
+            ? #","messages":[{"symbol":"\#(symbol)","text":"\#(text)"}]"# : ""
+        return #"{"kind":"event","payload":{"kind":"\#(kind)"\#(id)\#(status)}}"#
+    }
+
+    private func parameterized(_ name: String, count: Int) -> [String] {
+        var rows = run(name)
+        rows[0] = rows[0].replacingOccurrences(
+            of: #""kind":"function""#, with: #""kind":"function","isParameterized":true"#)
+        rows[3] = event(
+            "testEnded", name,
+            text: "Test \(name) with \(count) test case\(count == 1 ? "" : "s") passed after 0.023 seconds.")
+        return rows
     }
 
     private func run(_ name: String) -> [String] {
@@ -70,7 +85,7 @@ struct RunCompletionTests {
             rows.insert(event(kind, second), at: 8)
             #expect(throws: (any Error).self) { try verify(rows) }
         }
-        var rows = run(first) + run(second)
+        var rows = run(first) + parameterized(second, count: 1)
         rows.insert(contentsOf: [event("testCaseStarted", second), event("testCaseEnded", second)], at: 8)
         #expect(try verify(rows) == 2)
     }
@@ -83,13 +98,48 @@ struct RunCompletionTests {
     }
 
     @Test func aParameterizedFunctionMustRunAtLeastOneCompleteCase() throws {
-        var rows = run(first)
-        rows[0] = rows[0].replacingOccurrences(
-            of: #""kind":"function""#, with: #""kind":"function","isParameterized":true"#)
+        var rows = parameterized(first, count: 2)
         #expect(throws: (any Error).self) { try verify(rows, discovery: first) }
         let pair = [event("testCaseStarted", first), event("testCaseEnded", first)]
         rows.insert(contentsOf: pair + pair, at: 3)
         #expect(try verify(rows, discovery: first) == 1)
+    }
+
+    @Test func aBalancedPairCanStillBeMissingOrDuplicated() throws {
+        let start = event("testCaseStarted", first)
+        let end = event("testCaseEnded", first)
+        for count in [1, 2, 3] {
+            var rows = parameterized(first, count: count)
+            rows.insert(contentsOf: [start, start, end, end], at: 3)
+            if count == 2 {
+                #expect(try verify(rows, discovery: first) == 1)
+            } else {
+                #expect(throws: (any Error).self) { try verify(rows, discovery: first) }
+            }
+        }
+        var one = parameterized(first, count: 1)
+        one.insert(contentsOf: [start, end], at: 3)
+        #expect(try verify(one, discovery: first) == 1)
+        one[5] = event("testEnded", first, text: "Test first passed after 0.012 seconds.")
+        #expect(throws: (any Error).self) { try verify(one, discovery: first) }
+
+        var unexpected = run(first)
+        unexpected.insert(contentsOf: [start, end], at: 3)
+        #expect(throws: (any Error).self) { try verify(unexpected, discovery: first) }
+    }
+
+    @Test func endEventsNeedAPassingResultEvenWithoutAnIssueEvent() throws {
+        for (index, kind, id) in [(3, "testEnded", first), (4, "runEnded", nil)] {
+            for symbol in ["fail", "skip", "unknown"] {
+                var rows = run(first)
+                rows[index] = event(kind, id, symbol: symbol, text: "Failed.")
+                #expect(throws: (any Error).self) { try verify(rows, discovery: first) }
+            }
+            var absent = run(first)
+            absent[index] = event(kind, id).replacingOccurrences(
+                of: #","messages":[{"symbol":"pass","text":"Passed."}]"#, with: "")
+            #expect(throws: (any Error).self) { try verify(absent, discovery: first) }
+        }
     }
 
     private let started = "Test Case '-[Example.Sample testWidget]' started."
