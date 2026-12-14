@@ -1,0 +1,60 @@
+import XCTest
+
+extension VisibleDriver {
+    @MainActor
+    func exerciseDraft(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
+        let editors = window.textViews.matching(NSPredicate(format: "label == %@", "Draft"))
+        let buttons = window.buttons.matching(NSPredicate(format: "label == %@", "Save draft"))
+        XCTAssertEqual(editors.count, 1, window.debugDescription)
+        XCTAssertEqual(buttons.count, 1, window.debugDescription)
+        let editor = editors.element
+        let save = buttons.element
+        func status(_ id: String) -> String? {
+            let fields = window.staticTexts.matching(NSPredicate(format: "identifier == %@", id))
+            XCTAssertEqual(fields.count, 1, window.debugDescription)
+            return fields.element.value as? String
+        }
+        var run = Run(fault: fault)
+        func observe(_ step: String) {
+            XCTAssertEqual(app.state, .runningForeground)
+            run.record(step + ".text", editor.value as? String)
+            // XCUIAutomation sees the UI's native selection readout.
+            run.record(step + ".selection", status("selection"))
+            run.record(step + ".edits", status("edits"))
+        }
+        run.record("draft.ready", status("saved"))
+        run.record("draft.count", String(editors.count))
+        run.record("save.count", String(buttons.count))
+        run.record("draft.initial", editor.value as? String)
+        XCTAssertTrue(editor.isHittable)
+        editor.click()
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeKey(.downArrow, modifierFlags: [])
+        observe("end")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        observe("left")
+        app.typeKey(.leftArrow, modifierFlags: .shift)
+        observe("mark")
+        app.typeKey(.leftArrow, modifierFlags: .shift)
+        observe("pair")
+        app.typeKey("b", modifierFlags: .shift)
+        observe("replace")
+        app.typeKey(.forwardDelete, modifierFlags: [])
+        observe("delete")
+        app.typeText(" cd")
+        observe("append")
+        app.typeKey(.leftArrow, modifierFlags: [.option, .shift])
+        observe("word")
+        app.typeText("tag")
+        observe("tag")
+        run.draftKeys = status("keys")
+        run.record("save.before", status("saved"))
+        XCTAssertTrue(save.isHittable)
+        save.click()
+        run.record("draft.saved", status("saved"))
+        run.record("draft.afterSave", editor.value as? String)
+        run.mouseDowns = status("pointer")
+        XCTAssertEqual(app.state, .runningForeground)
+        return run
+    }
+}

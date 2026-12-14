@@ -25,7 +25,8 @@ func simulated(_ lane: Lane) -> [Run] {
                     : UndoProbe(route: "0 undo, 1 intercepted", result: "Archived 2 Invoice")
             }
         }
-        if run.checks.contains(where: { $0.key == "feedback" || $0.key == "press.outcome" }) {
+        if fault.workflow == .draft { run.draftKeys = draftKeySequence }
+        if run.checks.contains(where: { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
         return run
@@ -33,6 +34,21 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func changedKeyCodesOrMissingModifiersFailEvenWhenTheFinalTextMatches() throws {
+        let local = simulated(.hidden)
+        let external = simulated(.visible)
+        let index = try #require(local.firstIndex { $0.fault == .draftHealthy })
+        for missing in [nil, "", String(draftKeySequence.dropFirst())] {
+            var hidden = local
+            var visible = external
+            hidden[index].draftKeys = missing
+            visible[index].draftKeys = missing
+            #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+            #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: visible) }
+        }
+    }
+
     @Test func aMissingOrDuplicatedMouseProbeCannotStandInForIndependentInput() throws {
         var local = simulated(.hidden)
         let external = simulated(.visible)
@@ -186,7 +202,20 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 32)
+        #expect(runs.count == 38)
+        let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
+        #expect(drafts.flatMap(\.checks).count == 204)
+        #expect(
+            drafts.first?.checks.map(\.key) == [
+                "draft.ready", "draft.count", "save.count", "draft.initial",
+                "end.text", "end.selection", "end.edits", "left.text", "left.selection", "left.edits",
+                "mark.text", "mark.selection", "mark.edits", "pair.text", "pair.selection", "pair.edits",
+                "replace.text", "replace.selection", "replace.edits", "delete.text", "delete.selection",
+                "delete.edits",
+                "append.text", "append.selection", "append.edits", "word.text", "word.selection",
+                "word.edits",
+                "tag.text", "tag.selection", "tag.edits", "save.before", "draft.saved", "draft.afterSave",
+            ])
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
         #expect(archive.flatMap(\.checks).count == 161)
         #expect(

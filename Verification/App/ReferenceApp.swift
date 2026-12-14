@@ -25,6 +25,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .picker: SpacePicker.size
             case .settings: NotificationSettings.size
             case .archive: ArchivePane.size
+            case .draft: DraftPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -40,6 +41,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .picker: window.contentViewController = SpacePicker(fault: fault)
         case .settings: window.contentViewController = NotificationSettings(fault: fault)
         case .archive: window.contentViewController = ArchivePane(fault: fault)
+        case .draft: window.contentViewController = DraftPane(fault: fault)
         }
         window.setContentSize(size)
         window.center()

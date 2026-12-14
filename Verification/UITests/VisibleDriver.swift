@@ -27,6 +27,7 @@ final class VisibleDriver: XCTestCase {
         XCTAssertTrue(window.exists || window.waitForExistence(timeout: 5), app.debugDescription)
         switch fault.workflow {
         case .archive: return try exerciseArchive(fault, in: window, app: app)
+        case .draft: return try exerciseDraft(fault, in: window, app: app)
         case .settings: return try exerciseSettings(fault, in: window, app: app)
         case .picker: return try exercisePicker(fault, in: window, app: app)
         case .form: break

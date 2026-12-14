@@ -12,6 +12,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case archiveHealthy, archivedOnDown, archivedOutside, ignoredRelease, duplicateArchive
     case wrongArchive, stuckHighlight
 
+    case draftHealthy, shortSelection, vetoedReplacement, ignoredForwardDelete, lostWordSelection
+    case savedOldDraft
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -25,12 +28,15 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .archiveHealthy, .archivedOnDown, .archivedOutside, .ignoredRelease, .duplicateArchive,
             .wrongArchive, .stuckHighlight:
             .archive
+        case .draftHealthy, .shortSelection, .vetoedReplacement, .ignoredForwardDelete, .lostWordSelection,
+            .savedOldDraft:
+            .draft
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive
+    case form, picker, settings, archive, draft
 
     var baseline: Fault {
         switch self {
@@ -38,6 +44,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .picker: .pickerHealthy
         case .settings: .settingsHealthy
         case .archive: .archiveHealthy
+        case .draft: .draftHealthy
         }
     }
 }
@@ -89,6 +96,7 @@ struct Run: Equatable, Codable, Sendable {
     var pickerHandlers: PickerHandlerProbe?
     var windowMouseDowns: String?
     var undo: UndoProbe?
+    var draftKeys: String?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

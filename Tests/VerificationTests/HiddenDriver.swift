@@ -12,6 +12,7 @@ struct HiddenDriver {
             try monitor.check()
             switch fault.workflow {
             case .archive: runs.append(try exerciseArchive(fault, monitor: monitor))
+            case .draft: runs.append(try exerciseDraft(fault, monitor: monitor))
             case .settings: runs.append(try await exerciseSettings(fault, monitor: monitor))
             case .form: runs.append(try exercise(fault, monitor: monitor))
             case .picker: runs.append(try exercisePicker(fault, monitor: monitor))

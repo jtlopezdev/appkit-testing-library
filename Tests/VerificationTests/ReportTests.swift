@@ -28,9 +28,9 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 32)
-        #expect(proof.observationsPerDriver == 808)
-        #expect(proof.baselines.map(\.workflow.rawValue) == ["form", "picker", "settings", "archive"])
+        #expect(proof.scenarios.count == 38)
+        #expect(proof.observationsPerDriver == 1012)
+        #expect(proof.baselines.map(\.workflow) == [.form, .picker, .settings, .archive, .draft])
         #expect(
             proof.baselines.map(\.checks) == Workflow.allCases.map { expected($0.baseline).checks })
         let late = try #require(proof.scenarios.first { $0.fault == .lateWarning })

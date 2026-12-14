@@ -1,0 +1,62 @@
+import AppKit
+import AppKitTesting
+
+extension HiddenDriver {
+    func exerciseDraft(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        let host = try AppKitHost(DraftPane(fault: fault), size: DraftPane.size)
+        defer { host.close() }
+        var run = Run(fault: fault)
+        let editor = host.byRole(.textArea, name: "Draft")
+        let save = host.byRole(.button, name: "Save draft")
+        func status(_ identifier: String) throws -> String? {
+            try host.getByRole(.staticText, identifier: identifier).value
+        }
+        func observe(_ step: String) throws {
+            let current = try editor.get()
+            guard current.isFocused else { throw Discrepancy("Lost focus at \(step).") }
+            let selection = try current.textSelection()
+            let range = selection.range
+            let description = "\(range.location)+\(range.length) [\(selection.text)]"
+            guard let display = try status("selection"), display.utf8.elementsEqual(description.utf8) else {
+                throw Discrepancy("AX and the editor's selection readout disagree at \(step).")
+            }
+            run.record(step + ".text", current.value)
+            run.record(step + ".selection", description)
+            run.record(step + ".edits", try status("edits"))
+            try monitor.check()
+        }
+
+        run.record("draft.ready", try status("saved"))
+        run.record("draft.count", String(try editor.all().count))
+        run.record("save.count", String(try save.all().count))
+        run.record("draft.initial", try editor.get().value)
+        try editor.get().focus(requiringCenterHit: true)
+        try host.pressKey(.downArrow)
+        try observe("end")
+        try host.pressKey(.leftArrow)
+        try observe("left")
+        try host.pressKey(.leftArrow, modifiers: .shift)
+        try observe("mark")
+        try host.pressKey(.leftArrow, modifiers: .shift)
+        try observe("pair")
+        try host.typeText("B")
+        try observe("replace")
+        try host.pressKey(.forwardDelete)
+        try observe("delete")
+        try host.typeText(" cd")
+        try observe("append")
+        try host.pressKey(.leftArrow, modifiers: [.shift, .option])
+        try observe("word")
+        try host.typeText("tag")
+        try observe("tag")
+        run.draftKeys = try status("keys")
+        run.record("save.before", try status("saved"))
+        try save.get().press(requiringCenterHit: true)
+        run.record("draft.saved", try status("saved"))
+        run.record("draft.afterSave", try editor.get().value)
+        run.mouseDowns = try status("pointer")
+        try host.checkIsolation()
+        try monitor.check()
+        return run
+    }
+}

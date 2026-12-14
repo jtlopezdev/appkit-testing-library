@@ -5,6 +5,7 @@ func expected(_ fault: Fault) -> Run {
     case .picker: return expectedPicker(fault)
     case .settings: return expectedSettings(fault)
     case .archive: return expectedArchive(fault)
+    case .draft: return expectedDraft(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -125,7 +126,13 @@ func validate(_ runs: [Run], lane: Lane) throws {
                 "\(context) expected \(previewRoute.debugDescription), observed \(actual.previewRoute.debugDescription)."
             )
         }
-        let pressed = reference.contains { $0.key == "feedback" || $0.key == "press.outcome" }
+        let pressed = reference.contains { ["feedback", "press.outcome", "draft.saved"].contains($0.key) }
+        let keySequence = actual.fault.workflow == .draft ? draftKeySequence : nil
+        guard actual.draftKeys == keySequence else {
+            throw Discrepancy(
+                "\(context) expected key events \(keySequence.debugDescription), got \(actual.draftKeys.debugDescription)."
+            )
+        }
         let boundary: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "none" : "0") : nil
         let total: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "0" : "1") : nil
         let afterProbe: String? = actual.fault == .pickerHealthy ? "Opened 2 Personal" : nil

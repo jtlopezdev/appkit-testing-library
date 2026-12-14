@@ -13,6 +13,7 @@ public struct TextSelection: Equatable, Sendable {
 
 extension Element {
     /// Reads AXSelectedText and AXSelectedTextRange again without changing focus.
+    /// The range and selected UTF-16 units must agree with the current AX value.
     /// Restricted and secure content is unavailable, including its selection length.
     public func textSelection() throws -> TextSelection {
         let (host, node) = try live()
@@ -26,14 +27,18 @@ extension Element {
         }
         let range = item.accessibilitySelectedTextRange()
         try host.checkIsolation()
+        let current = node.value
+        try host.checkIsolation()
         guard range.location != NSNotFound, range.location >= 0,
-            range.length >= 0, range.length <= Int.max - range.location
+            range.length >= 0, let current, range.length <= current.utf16.count - range.location
         else {
             throw AppKitTestError(.unsupported, "AppKit did not report a valid selection range.")
         }
         let text = item.accessibilitySelectedText()
         try host.checkIsolation()
-        guard let text, text.utf16.count == range.length else {
+        guard let text, text.utf16.count == range.length,
+            current.utf16.dropFirst(range.location).prefix(range.length).elementsEqual(text.utf16)
+        else {
             throw AppKitTestError(.unsupported, "AppKit did not report text matching the selection range.")
         }
         return TextSelection(range: range, text: text)

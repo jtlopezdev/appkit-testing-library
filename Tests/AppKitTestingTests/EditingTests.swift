@@ -225,6 +225,35 @@ struct EditingTests {
         #expect(editor.string.isEmpty)
     }
 
+    @Test func anOutOfRangeCaretOrWrongSelectedTextCannotPassAsARealSelection() throws {
+        let field = NSTextField(string: "")
+        let cell = SelectionCell(textCell: "A🌙e\u{301}")
+        field.cell = cell
+        field.isEditable = true
+        field.isBezeled = true
+        field.setAccessibilityLabel("Draft")
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let draft = try host.getByRole(.textField, name: "Draft")
+        try #require(draft.value == "A🌙e\u{301}")
+        cell.selection = ""
+        for location in [6, Int.max - 1] {
+            cell.range = NSRange(location: location, length: 0)
+            expectFailure(.unsupported) { _ = try draft.textSelection() }
+        }
+        cell.selection = "🌞"
+        cell.range = NSRange(location: 1, length: 2)
+        let diagnostic = expectFailure(.unsupported) { _ = try draft.textSelection() }
+        #expect(!diagnostic.contains("🌙"))
+        #expect(!diagnostic.contains("🌞"))
+        cell.selection = "🌙"
+        #expect(try draft.textSelection().text == "🌙")
+        cell.range = NSRange(location: 3, length: 2)
+        cell.selection = "e\u{301}"
+        #expect(try draft.textSelection().text.utf8.elementsEqual("e\u{301}".utf8))
+        try host.checkIsolation()
+    }
+
     @Test func committedInputRequiresAnEditableContentResponder() throws {
         let receiver = KeyRecorder()
         let host = try AppKitHost(receiver)
@@ -281,13 +310,14 @@ private final class SelectionCell: NSTextFieldCell {
     var denied: Selector?
     var reads = 0
     var range = NSRange(location: 0, length: 0)
+    var selection = "not the reported length"
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         selector != denied && super.isAccessibilitySelectorAllowed(selector)
     }
     override func accessibilitySelectedTextRange() -> NSRange { range }
     override func accessibilitySelectedText() -> String? {
         reads += 1
-        return "not the reported length"
+        return selection
     }
 }
 

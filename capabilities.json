@@ -62,7 +62,7 @@
     "element.customActionNames()"
   ],
   "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
-  "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection uses UTF-16. Neither API changes focus first.",
+  "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection must match the current accessible value in UTF-16 units. Neither API changes focus first.",
   "delivery": "Checks original scope and enabled state after activation preflight, and the focused field as well as its shared editor before keyboard delivery. Configured control actions require explicit local targets. Stepper and segment owners also exclude keyboard input.",
   "mouse": "Opt a custom button view into LocalMouseEventTarget in the test target only. sendMouseSequence() delivers a center down and up directly. Each drag point in host coordinates adds one mouseDragged event. Requires local, nonblocking handler overrides, no gesture recognizers in the view chain and no NSControl. No event posting, cursor motion, tracking loop or focus transfer.",
   "keys": ["tab", "shiftTab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
