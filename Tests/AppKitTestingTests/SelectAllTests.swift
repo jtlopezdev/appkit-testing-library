@@ -223,3 +223,53 @@ private final class SelectEditor: NSTextView {
         }
     }
 }
+extension SelectAllTests {
+    @Test func aNewDocumentLoadedWhileCheckingTheSearchTargetKeepsItsCaret() throws {
+        let root = SearchReceiver()
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let search = try root.begin(in: host)
+        let editor = try #require(root.field.currentEditor() as? NSTextView)
+        root.duringSearchCheck = {
+            editor.insertText("new", replacementRange: NSRange(location: 0, length: 3))
+        }
+        expectFailure(.stale) { try search.selectAllText() }
+        #expect(root.duringSearchCheck == nil)
+        #expect(editor.string == "new")
+        #expect(editor.selectedRange() == NSRange(location: 3, length: 0))
+        #expect(try search.hasFocus())
+        #expect(root.searches.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func aMismatchedAXDocumentReceivesNeitherSelectionCommand(selectAll: Bool) throws {
+        let text = MismatchedDocument()
+        text.isRichText = false
+        text.string = "a\u{212B}c"
+        let host = try AppKitHost(text, size: NSSize(width: 250, height: 28))
+        defer { host.close() }
+        let item = try host.getByRole(.textArea)
+        try item.focus()
+        text.setSelectedRange(NSRange(location: 1, length: 0))
+        let reported = try #require(item.value)
+        try #require(reported == text.string && !reported.utf16.elementsEqual(text.string.utf16))
+        let message = expectFailure(.stale) {
+            if selectAll { try item.selectAllText() } else { try item.placeCaretAtCenter() }
+        }
+        #expect(!message.contains(reported))
+        #expect(text.selectedRange() == NSRange(location: 1, length: 0))
+        #expect(text.commands == 0)
+        #expect(try item.hasFocus())
+        try host.checkIsolation()
+    }
+}
+
+private final class MismatchedDocument: NSTextView {
+    var commands = 0
+    override func accessibilityValue() -> String? { "aÅc" }
+    override func selectAll(_ sender: Any?) {
+        commands += 1
+        super.selectAll(sender)
+    }
+}

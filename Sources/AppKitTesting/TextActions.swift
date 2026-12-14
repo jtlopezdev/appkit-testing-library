@@ -5,6 +5,7 @@ import AppKit
 
 extension Element {
     /// Sends Select All once to this editable control's focused text editor.
+    /// Checks that native and accessible text agree in UTF-16 before delivery.
     /// Verifies the full native and accessible selection without changing
     /// focus. A partial or declined selection can throw after the command.
     /// Use a visible test to check Command-A, menu validation or dispatch.
@@ -14,7 +15,7 @@ extension Element {
         guard let original = try node.readValue() else {
             throw AppKitTestError(.unsupported, "The control does not expose its text.")
         }
-        let editor = try selectionEditor(for: node, in: host, checkingCenter: false)
+        let editor = try selectionEditor(for: node, in: host, checkingCenter: false, matching: original)
         try host.deliver { editor.selectAll(nil) }
         let selected = try textSelection()
         guard selected.range == NSRange(location: 0, length: original.utf16.count),
@@ -26,7 +27,8 @@ extension Element {
 
     /// Focuses a plain text field or plain text view if needed. Asks
     /// its live NSTextView for the insertion index at the hit-tested center,
-    /// then requests one collapsed selection. Does not send a mouse event.
+    /// then requests one collapsed selection if the accessible and native
+    /// contents still match in UTF-16. Does not send a mouse event.
     /// The focus change may already have committed an earlier edit on failure.
     /// Check textSelection() and the effect of subsequent input. Use visible
     /// tests for mouse handlers, tracking, rich text and input methods.
@@ -50,7 +52,10 @@ extension Element {
         func confirmEditor(beforeDelivery: Bool = false) throws {
             let (_, current) = try activationTarget()
             if beforeDelivery {
-                guard try selectionEditor(for: current, in: host, checkingCenter: true) === editor else {
+                guard
+                    try selectionEditor(for: current, in: host, checkingCenter: true, matching: original)
+                        === editor
+                else {
                     throw AppKitTestError(.noFocus, "The text control changed editors.")
                 }
             } else {
@@ -104,9 +109,9 @@ extension Element {
         }
     }
 
-    private func selectionEditor(for node: Node, in host: AppKitHost, checkingCenter: Bool) throws
-        -> NSTextView
-    {
+    private func selectionEditor(
+        for node: Node, in host: AppKitHost, checkingCenter: Bool, matching original: String? = nil
+    ) throws -> NSTextView {
         let view = try node.editableView()
         let mount = try host.context()
         guard node.focused, let editor = mount.window.firstResponder as? NSTextView,
@@ -126,11 +131,22 @@ extension Element {
         // before confirming the responder chain, just as for a press.
         guard node.focused else { throw AppKitTestError(.noFocus, "The editor lost focus.") }
         let responder = try mount.contentResponder(for: .commit) {
+            // The editor can load another record during action validation.
+            // A zero-length selection alone cannot expose different text.
+            let reported = original == nil ? nil : try node.readValue()
             if checkingCenter { try requireCenterHit(of: node, in: host) }
             let (_, current) = try activationTarget()
             try requireSelectionAccess(to: current, in: host)
             _ = try current.editableView()
             try requireSingleSelection()
+            if let original {
+                guard let reported else {
+                    throw AppKitTestError(.unsupported, "The control does not expose its text.")
+                }
+                guard reported.utf16.elementsEqual(original.utf16),
+                    editor.string.utf16.elementsEqual(original.utf16)
+                else { throw AppKitTestError(.stale, "The editor and accessible text no longer agree.") }
+            }
         }
         guard responder === editor, node.focused else {
             throw AppKitTestError(.noFocus, "The active editor changed during selection validation.")
