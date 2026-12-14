@@ -87,6 +87,50 @@ struct ReportTests {
         }
     }
 
+    @Test func anUnreadableWarningListCannotPassAsAValidSummary() throws {
+        let data = try summaryData(warnings: "unrecognized format")
+        #expect(throws: DecodingError.self) { _ = try JSONDecoder().decode(UISummary.self, from: data) }
+        let missingType = try summaryData(warnings: [["message": "unrecognized entry"]])
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(UISummary.self, from: missingType)
+        }
+    }
+
+    @Test func onlyAnExplicitlyEmptyListMeansNoRuntimeWarnings() throws {
+        let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
+        let warning = ["issueType": "Runtime Warning", "message": "sensitive diagnostic"]
+        let cases: [([[String: String]]?, Int?, String)] = [
+            (nil, nil, "count unavailable"), ([], 0, "0 runtime warnings."),
+            ([warning], 1, "1 runtime warning."), ([warning, warning], 2, "2 runtime warnings."),
+        ]
+        for (entries, count, notice) in cases {
+            let data = try summaryData(warnings: entries)
+            let summary = try JSONDecoder().decode(UISummary.self, from: data)
+            try summary.check()
+            let report = Report(
+                schema: 3, date: Date(timeIntervalSince1970: 0),
+                revision: String(repeating: "a", count: 40), cleanCheckout: true,
+                operatingSystem: "macOS", architecture: "arm64", xcode: "Xcode", swift: "Swift",
+                proof: proof, runtimeWarningCount: summary.runtimeWarnings?.count)
+            let saved = try JSONEncoder().encode(report)
+            #expect(!String(decoding: saved, as: UTF8.self).contains("sensitive diagnostic"))
+            let decoded = try JSONDecoder().decode(Report.self, from: saved)
+            try decoded.requireProvenance()
+            #expect(decoded.runtimeWarningCount == count)
+            #expect(decoded.warningNotice.contains(notice))
+            #expect(decoded.proof == proof)
+        }
+    }
+
+    private func summaryData(warnings: Any?) throws -> Data {
+        var summary: [String: Any] = [
+            "result": "Passed", "totalTestCount": 1, "passedTests": 1, "failedTests": 0,
+            "skippedTests": 0, "expectedFailures": 0,
+        ]
+        summary["runtimeWarnings"] = warnings
+        return try JSONSerialization.data(withJSONObject: summary)
+    }
+
     @Test func onlyOneCompletedUIRunCountsAsEvidence() throws {
         let success = UISummary(
             result: "Passed", totalTestCount: 1, passedTests: 1, failedTests: 0, skippedTests: 0,

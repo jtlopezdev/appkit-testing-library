@@ -30,7 +30,8 @@ enum Compare {
         let proof = try Proof(hidden: hidden, visible: visible)
         let report = Report(
             schema: 3, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
-            operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof
+            operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof,
+            runtimeWarningCount: summary.runtimeWarnings?.count
         )
         try report.requireProvenance()
         let encoder = JSONEncoder()
@@ -46,6 +47,7 @@ enum Compare {
         }
         print("Matched \(proof.observationsPerDriver) observations per driver. Mouse-down checks passed.")
         print(try proof.singleResultReview())
+        print(report.warningNotice)
         let gap = proof.pointerOnlyFault
         print(
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."

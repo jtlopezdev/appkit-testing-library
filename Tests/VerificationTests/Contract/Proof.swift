@@ -1,10 +1,16 @@
 struct UISummary: Decodable {
+    // Xcode messages can contain machine-specific paths. Decode only the type.
+    struct Warning: Decodable {
+        let issueType: String
+    }
+
     let result: String
     let totalTestCount: Int
     let passedTests: Int
     let failedTests: Int
     let skippedTests: Int
     let expectedFailures: Int
+    var runtimeWarnings: [Warning]?
 
     func check() throws {
         guard result == "Passed", totalTestCount == 1, passedTests == 1,

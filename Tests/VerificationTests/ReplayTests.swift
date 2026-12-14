@@ -114,6 +114,12 @@ struct ReplayTests {
         let revision = String(repeating: "a", count: 40)
         let valid = report(schema: 3, revision: revision, clean: true)
         try valid.requireProvenance()
+        let data = try JSONEncoder().encode(valid)
+        var body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        body["runtimeWarningCount"] = -1
+        let malformed = try JSONSerialization.data(withJSONObject: body)
+        let negative = try JSONDecoder().decode(Report.self, from: malformed)
+        #expect(throws: Discrepancy.self) { try negative.requireProvenance() }
         for invalid in [
             report(schema: 1, revision: revision, clean: true),
             report(schema: 3, revision: "unversioned", clean: true),

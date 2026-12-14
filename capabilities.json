@@ -170,6 +170,7 @@
     "scenarios": 94,
     "injectedFaults": 82,
     "observationsPerDriver": 3260,
+    "xcodeSummaryRuntimeWarnings": 1,
     "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
   "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "Number formatting and Cocoa bindings", "Search cancel target routing", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],

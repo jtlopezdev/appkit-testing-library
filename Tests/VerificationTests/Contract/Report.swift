@@ -11,8 +11,23 @@ struct Report: Codable {
     let xcode: String
     let swift: String
     let proof: Proof
+    /// Earlier schema 3 reports have no warning count. Only an empty list establishes zero.
+    var runtimeWarningCount: Int?
+
+    var warningNotice: String {
+        guard let count = runtimeWarningCount else {
+            return
+                "XCODE  Runtime warning count unavailable. See the verification guide or original Xcode summary."
+        }
+        guard count > 0 else { return "XCODE  0 runtime warnings." }
+        let noun = count == 1 ? "warning" : "warnings"
+        return "XCODE  \(count) runtime \(noun). Inspect the original result bundle."
+    }
 
     func requireProvenance() throws {
+        if let runtimeWarningCount, runtimeWarningCount < 0 {
+            throw Discrepancy("Invalid Xcode runtime warning count.")
+        }
         guard schema == 3, cleanCheckout, revision.utf8.count == 40,
             revision.allSatisfy({ $0.isASCII && $0.isHexDigit }),
             [operatingSystem, architecture, xcode, swift].allSatisfy({ !$0.isEmpty })
