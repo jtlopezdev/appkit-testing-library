@@ -1,19 +1,20 @@
 import AppKit
 
 extension Element {
-    /// Activates a native button through `performClick` or a virtual button
+    /// Activates a native button or switch through `performClick` or a virtual button
     /// through its accessibility action, exactly once. Always assert the outcome.
     /// With `requiringCenterHit`, first check the window's content view and the
     /// native button cell at its midpoint. No mouse event is dispatched. Use a
     /// visible test for pointer tracking, occlusion by other windows, and routing.
     public func press(requiringCenterHit: Bool = false) throws {
-        let (host, node) = try live()
-        try node.requirePress()
-        if let button = node.view as? NSButton, !(button is NSPopUpButton),
-            item === button || item === button.cell
+        let (host, node) = try pressTarget()
+        if let control = node.view as? NSControl,
+            (control is NSButton && !(control is NSPopUpButton)) || control is NSSwitch,
+            item === control || item === control.cell
         {
             if requiringCenterHit { try node.requireCenterHit(in: host) }
-            try pressNative(button)
+            try requireLocalTarget(control)
+            control.performClick(nil)
             try host.checkIsolation()
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
@@ -32,13 +33,26 @@ extension Element {
     /// A false result throws even if the action already changed the UI. There is
     /// no click fallback. Use press() for native NSButton controls.
     public func performAccessibilityPress() throws {
-        let (host, node) = try live()
-        try node.requirePress()
+        let (host, _) = try pressTarget()
         guard item is NSAccessibilityElement || (item is NSView && !(item is NSControl)) else {
             throw AppKitTestError(
                 .unsupported, "Accessibility presses require a custom NSView or virtual button.")
         }
         try deliverAccessibilityPress(in: host)
+    }
+
+    private func pressTarget() throws -> (AppKitHost, Node) {
+        // A native segment AX press can stop the main run loop and leave a
+        // Swift test run silently incomplete. Proxies also change between reads.
+        if isSegment { throw segmentGuidance }
+        let (host, node) = try live()
+        if node.hasSegmentOwner { throw segmentGuidance }
+        try node.requirePress()
+        return (host, node)
+    }
+
+    private var segmentGuidance: AppKitTestError {
+        AppKitTestError(.unsupported, "Segment activation can stop the test run loop. Use a visible test.")
     }
 
     private func deliverAccessibilityPress(in host: AppKitHost) throws {
@@ -49,18 +63,15 @@ extension Element {
         }
     }
 
-    private func pressNative(_ button: NSButton) throws {
+    func requireLocalTarget(_ control: NSControl) throws {
         // An implicit target starts at the application's key window. It can
         // dispatch to an unrelated responder outside this test's fixture.
-        if let action = button.action {
-            guard let target = button.target, target.responds(to: action) else {
+        if let action = control.action {
+            guard let target = control.target, target.responds(to: action) else {
                 throw AppKitTestError(
-                    .unsupported, "Button routing needs an explicit target that handles its action.")
+                    .unsupported, "Control routing needs an explicit target that handles its action.")
             }
         }
-        // The AppKit cell's AX press can return false even after delivering
-        // the action. Never retry it or manually invoke a target.
-        button.performClick(nil)
     }
 
     /// Asks this window to make a text field or text view its first responder.
@@ -120,13 +131,21 @@ extension Element {
 }
 
 extension Node {
+    var hasSegmentOwner: Bool {
+        guard item is NSAccessibilityElement,
+            Self.permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: item)
+        else { return false }
+        let parent = item.accessibilityParent()
+        return parent is NSSegmentedCell || parent is NSSegmentedControl
+    }
+
     fileprivate func requirePress() throws {
         try requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),
             Self.permits(#selector(NSAccessibilityProtocol.accessibilityPerformPress), on: item)
         else {
             throw AppKitTestError(
-                .unsupported, "Press requires an accessible button, checkbox or radio button.")
+                .unsupported, "Press requires an accessible button, checkbox, radio button or switch.")
         }
     }
 

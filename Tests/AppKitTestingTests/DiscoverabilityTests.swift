@@ -20,6 +20,8 @@ struct DiscoverabilityTests {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
         #expect(inventory.schema == 2)
+        #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
+        #expect(inventory.actions.contains("element.adjust(_:)"))
         #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
         #expect(
             Set(inventory.locatorMethods) == [
@@ -59,6 +61,8 @@ private struct Inventory: Decodable {
     let commands: [Command]
     let queries: [String]
     let checkStates: [String]
+    let actions: [String]
+    let adjustments: [String]
     let locatorMethods: [String]
     let examples: [String]
     let comparison: String

@@ -1,11 +1,10 @@
 import AppKit
 
-/// Semantic AXValue of a checkbox or radio button. Unavailable values stay nil.
+/// Semantic AXValue of a checkbox, switch or radio button. Unavailable values stay nil.
 public enum CheckState: String, Codable, CaseIterable, Sendable {
     case off, on, mixed
 
-    init?(role: NSAccessibility.Role, value: String?) {
-        guard role == .checkBox || role == .radioButton else { return nil }
+    init?(value: String?) {
         switch value {
         case "0": self = .off
         case "1": self = .on
@@ -106,10 +105,11 @@ struct Node {
             && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
     }
 
-    var checkState: CheckState? {
-        guard role == .checkBox || role == .radioButton else { return nil }
-        return CheckState(role: role, value: value)
+    var hasCheckState: Bool {
+        role == .checkBox || role == .radioButton || (role == .button && subrole == .switch)
     }
+
+    var checkState: CheckState? { hasCheckState ? CheckState(value: value) : nil }
 
     var snapshot: AccessibilitySnapshot {
         AccessibilitySnapshot(
@@ -236,9 +236,11 @@ struct Node {
                     throw AppKitTestError(.unsupported, "A control denied accessibility tree traversal.")
                 }
                 let exposed = item.accessibilityChildren() ?? []
-                // Search accessories, table rows and headers may be opaque proxies.
+                // Search and combo accessories, tab items and table rows can be opaque proxies.
                 // Never manufacture their accessibility metadata from subviews.
-                let hasProxies = item is NSSearchFieldCell || item is NSTableView || item is NSTableHeaderView
+                let hasProxies =
+                    item is NSSearchFieldCell || item is NSComboBoxCell || item is NSTabView
+                    || item is NSTableView || item is NSTableHeaderView
                 let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
                 let children = try visit(readable, depth: depth + 1)
                 if item.isAccessibilityElement() {

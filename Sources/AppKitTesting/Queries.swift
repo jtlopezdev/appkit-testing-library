@@ -16,7 +16,7 @@ public final class Element {
     public let isEditable: Bool?
     /// The native view or its field editor was the first responder at lookup.
     public let isFocused: Bool
-    /// The AX state for a checkbox or radio button, when exposed.
+    /// The AX state for a checkbox, switch or radio button, when exposed.
     public let checkState: CheckState?
     public let identifier: String?
     /// A string or number expressed as text. Secure input always returns nil.
@@ -24,6 +24,7 @@ public final class Element {
 
     weak var host: AppKitHost?
     let item: any NSAccessibilityProtocol
+    let isSegment: Bool
 
     private let query: Query
     private let requiresUnique: Bool
@@ -35,6 +36,7 @@ public final class Element {
         self.requiresUnique = requiresUnique
         self.host = host
         item = node.item
+        isSegment = node.hasSegmentOwner
         originalView = node.view
         role = node.role
         subrole = node.subrole
@@ -44,7 +46,7 @@ public final class Element {
         identifier = node.identifier
         isFocused = node.focused
         value = node.value
-        checkState = CheckState(role: role, value: value)
+        checkState = node.hasCheckState ? CheckState(value: value) : nil
     }
 
     func resolve(in host: AppKitHost, nodes: [Node]) throws -> Node {

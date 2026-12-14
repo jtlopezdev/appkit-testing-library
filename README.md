@@ -91,13 +91,14 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 - `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent.
 - [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editable, focused, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
 - `waitForCount(0)` can succeed immediately. `waitForRemoval()` first requires exactly one match. Use `host.waitUntil` for a read-only custom predicate. Predicate errors end the wait.
-- Search accessories and some table children are opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
+- Search and combo box accessories, tab items and some table children can be opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
 ## Choose the interaction that matches the claim
 
 | Operation | What it exercises | What to check |
 | --- | --- | --- |
-| `element.press()` | Native `performClick` for buttons, checkboxes and radio buttons, or a virtual AX action | Check changed state and feedback. Native actions need an explicit target. |
+| `element.press()` | Native `performClick` for buttons, checkboxes, switches and radio buttons, or a virtual AX action | Check changed state and feedback. A configured action needs an explicit target. |
+| `element.adjust(.increment)` or `.adjust(.decrement)` | One accessibility adjustment on a slider or stepper | Verify the new `value` and downstream effects. AppKit can return `false` after delivering an action. Never retry based on the flag. |
 | `element.performAccessibilityPress()` | One custom NSView or virtual button accessibility action | A refusal throws even if the handler fired. Never retry automatically. |
 | `element.geometry()` | Frame and clipped bounds in host points, plus local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` for a strict local check. |
 | `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. A custom text-area view can use `requestFirstResponder()`. |
@@ -105,6 +106,8 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 | `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection()` for the primary AX text and UTF-16 range. |
 | `host.insertText("café")` | One Unicode commit through the focused text input client | Verify the resulting edit. Input method composition requires a real session. |
 | `host.performKeyEquivalent(.leftArrow, modifiers: .command)` | The current responder's answer to one local probe | Check the effect and the returned Boolean. No application menu lookup or fallback dispatch. |
+
+For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. Read `checkState` again after pressing it. Sliders use `.slider` and steppers use `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a segment can end a Swift test run early, so the host refuses it.
 
 Keyboard input always goes to the current content responder. The host checks it again before key-up. Input never refocuses the intended field for you. See [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
 
