@@ -8,56 +8,44 @@ extension Element {
     /// visible test for pointer tracking, occlusion by other windows, and routing.
     public func press(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
-        try node.requireEnabled()
-        let selector = #selector(NSAccessibilityProtocol.accessibilityPerformPress)
-        guard [.button, .checkBox, .radioButton].contains(role),
-            item.isAccessibilitySelectorAllowed(selector),
-            node.view?.isAccessibilitySelectorAllowed(selector) != false
-        else {
-            throw AppKitTestError(
-                .unsupported, "Press requires an accessible button, checkbox or radio button.")
-        }
+        try node.requirePress()
         if let button = node.view as? NSButton, !(button is NSPopUpButton),
             item === button || item === button.cell
         {
-            if requiringCenterHit {
-                try checkCenter(of: button, in: host.context())
-            }
+            if requiringCenterHit { try node.requireCenterHit(in: host) }
             try pressNative(button)
+            try host.checkIsolation()
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
                 throw AppKitTestError(.unsupported, "A virtual button has no native center hit region.")
             }
-            guard item.accessibilityPerformPress() else {
-                throw AppKitTestError(.rejected, "The virtual element rejected its accessibility press.")
-            }
+            try deliverAccessibilityPress(in: host)
         } else {
             throw AppKitTestError(
                 .unsupported,
-                "Press currently supports native NSButton controls and virtual NSAccessibilityElement buttons."
+                "Use performAccessibilityPress() for a custom NSView that implements an accessibility action."
             )
         }
-        try host.checkIsolation()
     }
 
-    private func checkCenter(of button: NSButton, in mount: AppKitHost.Mount) throws {
-        let center = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
-        let location = button.convert(center, to: nil)
-        let point = button.convert(center, to: mount.root.superview)
-        guard button.visibleRect.contains(center),
-            mount.root.hitTest(point) === button,
-            let event = NSEvent.mouseEvent(
-                with: .leftMouseDown, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            ),
-            let cell = button.cell,
-            cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
-        else {
+    /// Calls a custom NSView or virtual button's accessibility action once.
+    /// A false result throws even if the action already changed the UI. There is
+    /// no click fallback. Use press() for native NSButton controls.
+    public func performAccessibilityPress() throws {
+        let (host, node) = try live()
+        try node.requirePress()
+        guard item is NSAccessibilityElement || (item is NSView && !(item is NSControl)) else {
             throw AppKitTestError(
-                .notHittable,
-                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit the button's tracking area."
-            )
+                .unsupported, "Accessibility presses require a custom NSView or virtual button.")
+        }
+        try deliverAccessibilityPress(in: host)
+    }
+
+    private func deliverAccessibilityPress(in host: AppKitHost) throws {
+        let accepted = item.accessibilityPerformPress()
+        try host.checkIsolation()
+        guard accepted else {
+            throw AppKitTestError(.rejected, "The element rejected its accessibility press.")
         }
     }
 
@@ -76,8 +64,9 @@ extension Element {
     }
 
     /// Asks this window to make a text field or text view its first responder.
+    /// Set requiringCenterHit to reject a covered or clipped center before focusing.
     /// This does not make the window key or synthesize a pointer click.
-    public func focus() throws {
+    public func focus(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
         guard let view = node.view, let editable = node.editable else {
             throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
@@ -88,22 +77,37 @@ extension Element {
         guard editable else {
             throw AppKitTestError(.disabled, "The text control is read-only.")
         }
-        let window = try host.context().window
-        guard view.acceptsFirstResponder, window.makeFirstResponder(view),
-            try hasFocus()
+        if requiringCenterHit { try node.requireCenterHit(in: host) }
+        try makeFirstResponder(view, in: host)
+    }
+
+    /// Requests keyboard focus for a custom NSView with the text-area role.
+    /// Plain NSView can report AXEnabled false even when it accepts keys. AppKit
+    /// decides responder eligibility here. Verify the effect of subsequent input.
+    /// For editable NSTextField and NSTextView controls use focus().
+    public func requestFirstResponder() throws {
+        let (host, _) = try live()
+        guard role == .textArea, let view = item as? NSView,
+            !(view is NSControl), !(view is NSTextView)
         else {
+            throw AppKitTestError(
+                .unsupported, "Request a custom text area or use focus() for a text control.")
+        }
+        try makeFirstResponder(view, in: host)
+    }
+
+    private func makeFirstResponder(_ view: NSView, in host: AppKitHost) throws {
+        let window = try host.context().window
+        let accepted = view.acceptsFirstResponder && window.makeFirstResponder(view)
+        try host.checkIsolation()
+        guard accepted, try hasFocus() else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }
-        try host.checkIsolation()
     }
 
     /// Checks actual responder identity, including a text field's shared editor.
     public func hasFocus() throws -> Bool {
-        let (host, node) = try live()
-        guard let view = node.view, let responder = try host.context().window.firstResponder else {
-            return false
-        }
-        return responder === view || (view as? NSControl)?.currentEditor() === responder
+        try live().1.focused
     }
 
     func live() throws -> (AppKitHost, Node) {
@@ -116,6 +120,27 @@ extension Element {
 }
 
 extension Node {
+    fileprivate func requirePress() throws {
+        try requireEnabled()
+        guard [.button, .checkBox, .radioButton].contains(role),
+            Self.permits(#selector(NSAccessibilityProtocol.accessibilityPerformPress), on: item)
+        else {
+            throw AppKitTestError(
+                .unsupported, "Press requires an accessible button, checkbox or radio button.")
+        }
+    }
+
+    fileprivate func requireCenterHit(in host: AppKitHost) throws {
+        let measurement = try geometry(in: host.context())
+        try host.checkIsolation()
+        guard measurement.isCenterHittable else {
+            throw AppKitTestError(
+                .notHittable,
+                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit its target."
+            )
+        }
+    }
+
     func requireEnabled() throws {
         guard enabled else {
             throw AppKitTestError(
