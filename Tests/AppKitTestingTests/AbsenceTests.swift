@@ -30,14 +30,18 @@ struct AbsenceTests {
         let retry = host.byRole(.button, name: "Retry")
         group.reads = 0
         group.childrenAtRead = { $0 == 3 ? [cell] : [] }
+        // The exposure lasts for one read. Leave enough time for three
+        // samples even when other suites occupy the main actor under TSan.
         let failure = await #expect(throws: AppKitTestError.self) {
-            try await retry.requireAbsence(for: .seconds(2))
+            try await retry.requireAbsence(for: .seconds(30))
         }
         #expect(failure?.reason == .unexpectedMatch)
         #expect(failure?.description.contains("Retry") == true)
         #expect(failure?.candidates.map(\.name) == ["Retry"])
         #expect(group.reads == 3)
         #expect(try retry.query() == nil)
+        #expect(group.reads == 4)
+        try host.checkIsolation()
     }
 
     @Test func aPositiveDurationAlwaysIncludesAFinalSample() async throws {
