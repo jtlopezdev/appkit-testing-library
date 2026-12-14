@@ -67,7 +67,7 @@
   "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
   "tableInput": "requestFirstResponder() supports native tables and outlines. Send keys to the current responder and verify the resulting selection and records. No row is selected by the library.",
   "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection must match the current accessible value in UTF-16 units. Neither API changes focus first.",
-  "delivery": "Checks original scope and enabled state after activation preflight, and the focused field as well as its shared editor before keyboard delivery. Configured control actions require explicit local targets. Stepper and segment owners also exclude keyboard input.",
+  "delivery": "Checks original scope and enabled state after activation preflight, and the focused field as well as its shared editor before keyboard delivery. Configured actions need explicit targets outside NSApplication and other windows. A changed action or target during final press or slider validation is stale. Stepper and segment owners also exclude keyboard input.",
   "mouse": "Opt a custom button view into LocalMouseEventTarget in the test target only. sendMouseSequence() delivers a center down and up directly. Each drag point in host coordinates adds one mouseDragged event. Requires local, nonblocking handler overrides, no gesture recognizers in the view chain and no NSControl. No event posting, cursor motion, tracking loop or focus transfer.",
   "keys": ["tab", "shiftTab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
   "diagnostics": [
@@ -98,6 +98,7 @@
     "Tests/AppKitTestingTests/TableTests.swift",
     "Tests/AppKitTestingTests/SettingsTests.swift",
     "Tests/AppKitTestingTests/DeliveryTests.swift",
+    "Tests/AppKitTestingTests/ActionRouteTests.swift",
     "Tests/AppKitTestingTests/KeyboardBoundaryTests.swift",
     "Tests/AppKitTestingTests/AbsenceTests.swift",
     "Tests/AppKitTestingTests/ResponsivenessTests.swift",

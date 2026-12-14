@@ -101,7 +101,7 @@ func addingATagUpdatesTheConfirmation() throws {
 
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
-**Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. The library rejects explicit AppKit action targets it can identify as belonging to another window. It cannot prevent arbitrary app code from opening a window, changing the clipboard or sending its own events.
+**Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. Configured control actions need an explicit target. The library rejects `NSApplication` and known targets in other windows. For native presses and slider adjustments it also [checks for changes to the action or target](Tests/AppKitTestingTests/ActionRouteTests.swift) during final validation. It cannot prevent arbitrary app code from opening a window, changing the clipboard or sending its own events.
 
 ## Find controls and wait for changes
 

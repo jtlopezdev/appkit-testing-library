@@ -6,6 +6,8 @@ import AppKit
 extension Element {
     /// Activates a native button or switch through `performClick` or a virtual button
     /// through its accessibility action, exactly once. Always assert the outcome.
+    /// Configured actions need an explicit target. A changed action or target
+    /// during final validation, an application target or another window is rejected.
     /// With `requiringCenterHit`, first check the window's content view and the
     /// native button cell at its midpoint. No mouse event is dispatched. Use a
     /// visible test for pointer tracking, occlusion by other windows, and routing.
@@ -16,8 +18,7 @@ extension Element {
             item === control || item === control.cell
         {
             if requiringCenterHit { try node.requireCenterHit(in: host) }
-            try host.context().requireLocalTarget(control)
-            try revalidateActivation()
+            try host.context().requireLocalTarget(control, rechecking: revalidateActivation)
             try host.deliver { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
@@ -186,22 +187,38 @@ extension AppKitHost.Mount {
         return responder as? NSTextField
     }
 
-    func requireLocalTarget(_ control: NSControl) throws {
+    func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
         guard control.window === window else {
             throw AppKitTestError(.stale, "The control left the hosted window.")
         }
-        // An implicit target can dispatch to the application's key window.
-        guard let action = control.action else { return }
-        guard let target = control.target, target.responds(to: action) else {
-            throw AppKitTestError(
-                .unsupported, "Control routing needs an explicit target that handles its action.")
+        let action = control.action
+        let target = control.target
+        if let action {
+            // An implicit target can dispatch to the application's key window.
+            guard let target, target.responds(to: action) else {
+                throw AppKitTestError(
+                    .unsupported, "Control routing needs an explicit target that handles its action.")
+            }
         }
-        try requireLocalDestination(target, in: window)
+        // Selector checks and the final scope lookup can both run fixture code.
+        // A target can also keep its identity while moving to another window.
+        try validate()
+        guard control.window === window, control.action == action,
+            action == nil || control.target === target
+        else {
+            throw AppKitTestError(.stale, "The control or its action changed during validation.")
+        }
+        if action != nil, let target {
+            try requireLocalDestination(target, in: window)
+        }
     }
 }
 
 @MainActor
 private func requireLocalDestination(_ target: AnyObject, in window: NSWindow?) throws {
+    guard !(target is NSApplication) else {
+        throw AppKitTestError(.isolation, "The application is outside the hosted control's scope.")
+    }
     // Reject targets tied to a different window without loading a controller
     // just to inspect its owner. Ordinary model targets have no window.
     let destination: NSWindow? =
