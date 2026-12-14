@@ -34,3 +34,39 @@ struct TextTests {
         #expect(try !item.hasFocus())
     }
 }
+
+extension TextTests {
+    @Test func separatesSearchAndSecureFieldsBySubrole() async throws {
+        let search = NSSearchField(string: "")
+        let secure = NSSecureTextField(string: "hidden")
+        let regular = NSTextField(string: "")
+        for field in [regular, secure, search] { field.setAccessibilityLabel("Input") }
+        let host = try AppKitHost(NSStackView(views: [regular, secure, search]))
+        defer { host.close() }
+        expectFailure(.ambiguous) { _ = try host.getByRole(.textField, name: "Input") }
+        let match = try host.getByRole(.textField, name: "Input", subrole: .searchField)
+        #expect(match.subrole == .searchField)
+        try match.focus()
+        try host.typeText("trail")
+        let loaded = try await host.findByRole(.textField, subrole: .searchField)
+        #expect(loaded.value == "trail")
+        #expect(try host.getByRole(.textField, subrole: .secureTextField).value == nil)
+        #expect(try host.queryAllByRole(.textField, subrole: .searchField).count == 1)
+        #expect(try host.getAllByRole(.textField).count == 3)
+        #expect(try host.debugTree().contains("AXSearchField"))
+        #expect(try !host.debugTree().contains("hidden"))
+    }
+
+    @Test func honorsAnOwnerThatRestrictsAccessToCellValues() throws {
+        let field = RedactedField(string: "must stay local")
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        #expect(try host.getByRole(.textField).value == nil)
+    }
+}
+
+private final class RedactedField: NSTextField {
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != #selector(NSAccessibilityProtocol.accessibilityValue) && super.isAccessibilitySelectorAllowed(selector)
+    }
+}

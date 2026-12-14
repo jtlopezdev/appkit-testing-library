@@ -3,6 +3,10 @@ import AppKit
 /// A serializable view of an accessibility node. It omits editable values.
 public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
     public let role: String
+    public let subrole: String?
+    public let isEditable: Bool?
+    /// Search field accessories unavailable through the public in-process protocol.
+    public let omittedChildren: Int
     public let name: String?
     public let identifier: String?
     public let isEnabled: Bool
@@ -10,9 +14,16 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
 
     func lines(depth: Int = 0) -> [String] {
         var line = String(repeating: "  ", count: depth) + role
+        if let subrole { line += " (" + subrole + ")" }
         line += " " + (name?.debugDescription ?? "<unnamed>")
         if let identifier { line += " id=" + identifier.debugDescription }
-        if !isEnabled { line += " [disabled]" }
+        if isEditable == true && !isEnabled {
+            line += " [editable, AXEnabled=false]"
+        } else if !isEnabled {
+            line += " [disabled]"
+        }
+        if isEditable == false { line += " [read-only]" }
+        if omittedChildren > 0 { line += " [\(omittedChildren) unsupported accessories]" }
         return [line] + children.flatMap { $0.lines(depth: depth + 1) }
     }
 }
@@ -21,6 +32,8 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
 struct Node {
     let item: any NSAccessibilityProtocol
     let role: NSAccessibility.Role
+    let subrole: NSAccessibility.Subrole?
+    let omittedChildren: Int
     let name: String?
     let enabled: Bool
     let identifier: String?
@@ -59,15 +72,19 @@ struct Node {
         !(view(for: item) is NSSecureTextField)
             && item.accessibilitySubrole() != .secureTextField
             && item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue))
+            && view(for: item)?.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue)) != false
     }
 
     var snapshot: AccessibilitySnapshot {
         AccessibilitySnapshot(
-            role: role.rawValue, name: name, identifier: identifier,
+            role: role.rawValue, subrole: subrole?.rawValue, isEditable: editable,
+            omittedChildren: omittedChildren, name: name, identifier: identifier,
             isEnabled: enabled, children: children.map(\.snapshot))
     }
 
-    private init(_ item: any NSAccessibilityProtocol, children: [Node]) {
+    private init(_ item: any NSAccessibilityProtocol, children: [Node], omitted: Int) {
+        omittedChildren = omitted
+        subrole = item.accessibilitySubrole()
         self.item = item
         self.children = children
         let view = Self.view(for: item)
@@ -106,17 +123,23 @@ struct Node {
             }
             var nodes: [Node] = []
             for object in objects {
-                guard let item = object as? any NSAccessibilityProtocol,
-                    seen.insert(ObjectIdentifier(item)).inserted
-                else { continue }
+                guard let item = object as? any NSAccessibilityProtocol else {
+                    throw AppKitTestError(.unsupported, "An accessibility child does not implement NSAccessibilityProtocol. Inspect this hierarchy in a visible test.")
+                }
+                guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
                 if let view = view(for: item) {
                     guard !view.isHiddenOrHasHiddenAncestor,
                         view === root || view.isDescendant(of: root)
                     else { continue }
                 }
-                let children = try visit(item.accessibilityChildren() ?? [], depth: depth + 1)
+                let exposed = item.accessibilityChildren() ?? []
+                // NSSearchField can return private proxies for its accessories. The
+                // text field itself remains testable with public AppKit APIs.
+                let readable = item is NSSearchFieldCell
+                    ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
+                let children = try visit(readable, depth: depth + 1)
                 if item.isAccessibilityElement() {
-                    nodes.append(Node(item, children: children))
+                    nodes.append(Node(item, children: children, omitted: exposed.count - readable.count))
                 } else {
                     nodes.append(contentsOf: children)
                 }

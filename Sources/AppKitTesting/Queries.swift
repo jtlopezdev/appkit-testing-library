@@ -5,6 +5,8 @@ import AppKit
 public final class Element {
     /// The role exposed by AppKit, including for virtual accessibility children.
     public let role: NSAccessibility.Role
+    /// A more specific kind, such as a search field or secure text field.
+    public let subrole: NSAccessibility.Subrole?
     /// Accessible label, title, associated label, or static text content.
     public let name: String?
     /// The accessibility enabled flag, constrained by NSControl.isEnabled.
@@ -28,6 +30,7 @@ public final class Element {
         self.host = host
         item = node.item
         role = node.role
+        subrole = node.subrole
         name = node.name
         isEnabled = node.enabled
         isEditable = node.editable
@@ -39,7 +42,7 @@ public final class Element {
         let roots = try query.scope?.resolve(in: host, nodes: nodes).children ?? nodes
         let candidates = roots.flattened.filter(query.accepts)
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
-            node.role == role, node.name == name, node.identifier == identifier
+            node.role == role, node.subrole == subrole, node.name == name, node.identifier == identifier
         else {
             throw AppKitTestError(
                 .stale, "\(query.description) changed, moved, or belongs to another host. Query again.")
@@ -57,35 +60,39 @@ public final class Element {
 extension AppKitHost {
     /// Returns exactly one match. All filters are exact and cumulative.
     public func getByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil,
         within scope: Element? = nil
     ) throws -> Element {
-        let query = Query(role, name, identifier, scope)
+        let query = Query(role, name, subrole, identifier, scope)
         return try matches(query, count: .one)[0]
     }
 
     /// Returns nil for no match. Multiple matches always throw.
     public func queryByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil,
         within scope: Element? = nil
     ) throws -> Element? {
-        try matches(Query(role, name, identifier, scope), count: .optional).first
+        try matches(Query(role, name, subrole, identifier, scope), count: .optional).first
     }
 
     /// Returns one or more matches in accessibility tree order. Throws if absent.
     public func getAllByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil,
         within scope: Element? = nil
     ) throws -> [Element] {
-        try matches(Query(role, name, identifier, scope), count: .some)
+        try matches(Query(role, name, subrole, identifier, scope), count: .some)
     }
 
     /// Returns all matches in accessibility tree order, including an empty array.
     public func queryAllByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil,
         within scope: Element? = nil
     ) throws -> [Element] {
-        try matches(Query(role, name, identifier, scope), count: .any)
+        try matches(Query(role, name, subrole, identifier, scope), count: .any)
     }
 
     /// Serializes the accessible hierarchy under the host's content view.
@@ -98,7 +105,11 @@ extension AppKitHost {
 
     private func matches(_ query: Query, count: Count) throws -> [Element] {
         let tree = try nodes()
-        let roots = try query.scope?.resolve(in: self, nodes: tree).children ?? tree
+        let parent = try query.scope?.resolve(in: self, nodes: tree)
+        if let parent, parent.omittedChildren > 0 {
+            throw AppKitTestError(.unsupported, "Some search field accessories need an external accessibility query.")
+        }
+        let roots = parent?.children ?? tree
         let found = roots.flattened.filter(query.accepts)
         if found.isEmpty && (count == .one || count == .some) {
             throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.descriptionTree)")
@@ -122,11 +133,13 @@ extension AppKitHost {
 @MainActor
 private struct Query {
     let role: NSAccessibility.Role
+    let subrole: NSAccessibility.Subrole?
     let name: String?
     let identifier: String?
     let scope: Element?
 
-    init(_ role: NSAccessibility.Role, _ name: String?, _ identifier: String?, _ scope: Element?) {
+    init(_ role: NSAccessibility.Role, _ name: String?, _ subrole: NSAccessibility.Subrole?, _ identifier: String?, _ scope: Element?) {
+        self.subrole = subrole
         self.role = role
         self.name = name
         self.identifier = identifier
@@ -135,6 +148,7 @@ private struct Query {
 
     var description: String {
         var text = role.rawValue
+        if let subrole { text += " (" + subrole.rawValue + ")" }
         if let name { text += " named " + name.debugDescription }
         if let identifier { text += " id=" + identifier.debugDescription }
         if let scope {
@@ -147,6 +161,7 @@ private struct Query {
 
     func accepts(_ node: Node) -> Bool {
         node.role == role && (name == nil || name == node.name)
+            && (subrole == nil || subrole == node.subrole)
             && (identifier == nil || identifier == node.identifier)
     }
 }
@@ -154,10 +169,11 @@ private struct Query {
 extension AppKitHost {
     /// Waits cooperatively for one match. Ambiguity and stale scopes fail immediately.
     public func findByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil,
         within scope: Element? = nil, timeout: Duration = .seconds(1)
     ) async throws -> Element {
-        let query = Query(role, name, identifier, scope)
+        let query = Query(role, name, subrole, identifier, scope)
         return try await poll(for: query.description, timeout: timeout) {
             try matches(query, count: .optional).first
         }

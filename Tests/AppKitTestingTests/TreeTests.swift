@@ -173,3 +173,28 @@ private final class ProtectedValue: NSAccessibilityElement {
         return "classified"
     }
 }
+
+extension TreeTests {
+    @Test func aCustomGroupWithOpaqueChildrenFailsExplicitly() throws {
+        let host = try AppKitHost(UnsupportedGroup())
+        defer { host.close() }
+        expectFailure(.unsupported) { _ = try host.queryByRole(.button) }
+    }
+
+    @Test func aCycleDoesNotDuplicateAnAccessibleObjectOrLoop() throws {
+        let group = CyclicGroup()
+        group.setAccessibilityElement(true)
+        group.setAccessibilityRole(.group)
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        #expect(try host.getAllByRole(.group).count == 1)
+    }
+}
+
+private final class UnsupportedGroup: NSView {
+    override func accessibilityChildren() -> [Any]? { [NSObject()] }
+}
+
+private final class CyclicGroup: NSView {
+    override func accessibilityChildren() -> [Any]? { [self] }
+}
