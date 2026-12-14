@@ -17,7 +17,7 @@ help:
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
 	@echo "make measure       Measure Release text editing and table snapshots with correctness checks"
-	@echo "make stress        Verify 288,000 editing steps and 6,000 table moves with both arrow modes"
+	@echo "make stress        Verify 288,000 editor steps, 6,000 table moves and 49,146 altered comparisons"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
@@ -54,7 +54,7 @@ measure:
 	$(SWIFT_TEST) -c release --filter 'EditingSequenceTests|measureSnapshotsAcrossTableSizes'
 
 stress:
-	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|TableSequenceTests'
+	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|TableSequenceTests|ComparisonStressTests'
 
 replay:
 	./Verification/replay.sh
