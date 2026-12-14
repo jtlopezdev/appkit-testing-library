@@ -122,3 +122,50 @@ private final class TestController: NSViewController {
         view.addSubview(NSButton(title: "Continue", target: nil, action: nil))
     }
 }
+
+extension HostTests {
+    @Test func aNewWindowBuildsTheKeyLoopBeforeKeyboardNavigation() throws {
+        let root = NSView()
+        let first = NSTextField(string: "")
+        let second = NSTextField(string: "")
+        let third = NSTextField(string: "")
+        for (index, field) in [first, second, third].enumerated() {
+            field.setAccessibilityLabel("Field \(index)")
+            field.frame = NSRect(x: 10, y: 190 - index * 50, width: 180, height: 24)
+            root.addSubview(field)
+        }
+        // An incomplete loop before the window is loaded. A first presentation
+        // without an initialFirstResponder establishes a geometric loop.
+        first.nextKeyView = second
+        second.nextKeyView = first
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        try host.getByRole(.textField, name: "Field 0").focus()
+        try host.pressKey(.shiftTab)
+        try host.typeText("x")
+        #expect(try host.getByRole(.textField, name: "Field 2").value == "x")
+        #expect(try host.getByRole(.textField, name: "Field 1").value == "")
+    }
+
+    @Test func aBorrowedWindowKeepsItsOwnersKeyLoop() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let first = NSTextField(string: "")
+        let second = NSTextField(string: "")
+        let third = NSTextField(string: "")
+        for (index, field) in [first, second, third].enumerated() {
+            field.setAccessibilityLabel("Field \(index)")
+            field.frame = NSRect(x: 10, y: 190 - index * 50, width: 180, height: 24)
+            window.contentView?.addSubview(field)
+        }
+        first.nextKeyView = second
+        second.nextKeyView = first
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        try host.getByRole(.textField, name: "Field 0").focus()
+        try host.pressKey(.shiftTab)
+        try host.typeText("x")
+        #expect(try host.getByRole(.textField, name: "Field 1").value == "x")
+        #expect(try host.getByRole(.textField, name: "Field 2").value == "")
+    }
+}

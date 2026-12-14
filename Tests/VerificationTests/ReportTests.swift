@@ -35,7 +35,7 @@ struct ReportTests {
         #expect(
             proof.scenarios.last?.differences.map(\.key) == [
                 "task.afterFocus", "notes.afterFocus", "task.backTab", "notes.backTab", "task.tab",
-                "notes.tab",
+                "notes.tab", "details.initial", "details.return", "details.complete",
             ])
         #expect(throws: Discrepancy.self) { _ = try Proof(hidden: all, visible: []) }
     }

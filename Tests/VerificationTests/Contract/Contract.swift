@@ -42,13 +42,16 @@ func expected(_ fault: Fault) -> Run {
     run.record("task.afterFocus", fault == .wrongFocus ? "zz" : "book")
     run.record("notes.afterFocus", fault == .wrongFocus ? "" : "zz")
     run.record("task.backTab", fault == .wrongFocus ? "zz" : "x")
-    run.record("notes.backTab", fault == .wrongFocus ? "x" : "zz")
-    run.record("task.tab", fault == .wrongFocus ? "y" : "x")
-    run.record("notes.tab", fault == .wrongFocus ? "x" : "y")
+    run.record("notes.backTab", fault == .wrongFocus ? "" : "zz")
+    run.record("task.tab", fault == .wrongFocus ? "zz" : "x")
+    run.record("notes.tab", fault == .wrongFocus ? "" : "y")
+    // Shift-Tab from Task wraps to Details. Its multiline field accepts a
+    // literal tab, so the unintended text must survive the next interaction.
+    let prefix = fault == .wrongFocus ? "x\ty" : ""
     run.record("details.count", "1")
-    run.record("details.initial", "")
-    run.record("details.return", "one\n")
-    run.record("details.complete", "one\ntwo")
+    run.record("details.initial", prefix)
+    run.record("details.return", prefix + "one\n")
+    run.record("details.complete", prefix + "one\ntwo")
     return run
 }
 

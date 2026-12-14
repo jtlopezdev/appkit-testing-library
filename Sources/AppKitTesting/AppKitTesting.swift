@@ -42,6 +42,10 @@ public final class AppKitHost {
             window.contentView = view
         }
         view.layoutSubtreeIfNeeded()
+        // Loading a window with no initial responder can replace partial key
+        // links with AppKit's geometric order. An unpresented window otherwise
+        // skips that step. Preserve a caller's explicit initial responder.
+        if window.initialFirstResponder == nil { window.recalculateKeyViewLoop() }
         try checkIsolation()
     }
 
