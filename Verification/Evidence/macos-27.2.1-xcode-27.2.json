@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T13:56:13Z",
+  "date" : "2026-12-14T14:14:24Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -2202,6 +2202,167 @@
           }
         ],
         "workflow" : "estimate"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "inventory.count",
+            "value" : "1"
+          },
+          {
+            "key" : "ship.count",
+            "value" : "1"
+          },
+          {
+            "key" : "ship.before",
+            "value" : "No shipment"
+          },
+          {
+            "key" : "start.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "start.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "start.visibleSelection",
+            "value" : "P100 Spare 5"
+          },
+          {
+            "key" : "start.badge",
+            "value" : "P100"
+          },
+          {
+            "key" : "start.viewport",
+            "value" : "P100 P101 P102 P103 P104"
+          },
+          {
+            "key" : "end.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "end.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "end.visibleSelection",
+            "value" : "none"
+          },
+          {
+            "key" : "end.badge",
+            "value" : "P100"
+          },
+          {
+            "key" : "end.viewport",
+            "value" : "P116 P117 P118 P119 P120"
+          },
+          {
+            "key" : "home.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "home.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "home.visibleSelection",
+            "value" : "P100 Spare 5"
+          },
+          {
+            "key" : "home.badge",
+            "value" : "P100"
+          },
+          {
+            "key" : "home.viewport",
+            "value" : "P100 P101 P102 P103 P104"
+          },
+          {
+            "key" : "typed.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "typed.selection",
+            "value" : "10"
+          },
+          {
+            "key" : "typed.visibleSelection",
+            "value" : "P110 Zephyr 5"
+          },
+          {
+            "key" : "typed.badge",
+            "value" : "P110"
+          },
+          {
+            "key" : "range.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "range.selection",
+            "value" : "10,11"
+          },
+          {
+            "key" : "range.visibleSelection",
+            "value" : "P110 Zephyr 5 | P111 Spare 5"
+          },
+          {
+            "key" : "range.badge",
+            "value" : "P110 P111"
+          },
+          {
+            "key" : "extended.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "extended.selection",
+            "value" : "10,11,12"
+          },
+          {
+            "key" : "extended.visibleSelection",
+            "value" : "P110 Zephyr 5 | P111 Spare 5 | P112 Spare 5"
+          },
+          {
+            "key" : "extended.badge",
+            "value" : "P110 P111 P112"
+          },
+          {
+            "key" : "contracted.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "contracted.selection",
+            "value" : "10,11"
+          },
+          {
+            "key" : "contracted.visibleSelection",
+            "value" : "P110 Zephyr 5 | P111 Spare 5"
+          },
+          {
+            "key" : "contracted.badge",
+            "value" : "P110 P111"
+          },
+          {
+            "key" : "ship.receipt",
+            "value" : "Shipped 1 P110 P111"
+          },
+          {
+            "key" : "after.rows",
+            "value" : "21"
+          },
+          {
+            "key" : "after.selection",
+            "value" : "10,11"
+          },
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P110 Zephyr 4 | P111 Spare 4"
+          },
+          {
+            "key" : "after.badge",
+            "value" : "P110 P111"
+          }
+        ],
+        "workflow" : "inventory"
       }
     ],
     "menuRoutingFault" : {
@@ -2315,7 +2476,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 4072,
+    "observationsPerDriver" : 4423,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -5327,6 +5488,244 @@
         "hiddenMouseDowns" : "0",
         "visibleMouseDowns" : "1",
         "workflow" : "estimate"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+
+        ],
+        "fault" : "inventoryHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "end.visibleSelection",
+            "value" : "P100 Spare 5"
+          },
+          {
+            "key" : "end.viewport",
+            "value" : "P100 P101 P102 P103 P104"
+          }
+        ],
+        "fault" : "lostInventoryEnd",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "home.visibleSelection",
+            "value" : "none"
+          },
+          {
+            "key" : "home.viewport",
+            "value" : "P116 P117 P118 P119 P120"
+          }
+        ],
+        "fault" : "lostInventoryHome",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "typed.selection",
+            "value" : "14"
+          },
+          {
+            "key" : "typed.visibleSelection",
+            "value" : "P114 Spare 5"
+          },
+          {
+            "key" : "typed.badge",
+            "value" : "P114"
+          },
+          {
+            "key" : "range.selection",
+            "value" : "14,15"
+          },
+          {
+            "key" : "range.visibleSelection",
+            "value" : "P114 Spare 5 | P115 Spare 5"
+          },
+          {
+            "key" : "range.badge",
+            "value" : "P114 P115"
+          },
+          {
+            "key" : "extended.selection",
+            "value" : "14,15,16"
+          },
+          {
+            "key" : "extended.visibleSelection",
+            "value" : "P114 Spare 5 | P115 Spare 5 | P116 Spare 5"
+          },
+          {
+            "key" : "extended.badge",
+            "value" : "P114 P115 P116"
+          },
+          {
+            "key" : "contracted.selection",
+            "value" : "14,15"
+          },
+          {
+            "key" : "contracted.visibleSelection",
+            "value" : "P114 Spare 5 | P115 Spare 5"
+          },
+          {
+            "key" : "contracted.badge",
+            "value" : "P114 P115"
+          },
+          {
+            "key" : "ship.receipt",
+            "value" : "Shipped 1 P114 P115"
+          },
+          {
+            "key" : "after.selection",
+            "value" : "14,15"
+          },
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P114 Spare 4 | P115 Spare 4"
+          },
+          {
+            "key" : "after.badge",
+            "value" : "P114 P115"
+          }
+        ],
+        "fault" : "wrongTypeMatch",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "extended.selection",
+            "value" : "10,11"
+          },
+          {
+            "key" : "extended.visibleSelection",
+            "value" : "P110 Zephyr 5 | P111 Spare 5"
+          },
+          {
+            "key" : "extended.badge",
+            "value" : "P110 P111"
+          },
+          {
+            "key" : "contracted.selection",
+            "value" : "10"
+          },
+          {
+            "key" : "contracted.visibleSelection",
+            "value" : "P110 Zephyr 5"
+          },
+          {
+            "key" : "contracted.badge",
+            "value" : "P110"
+          },
+          {
+            "key" : "ship.receipt",
+            "value" : "Shipped 1 P110"
+          },
+          {
+            "key" : "after.selection",
+            "value" : "10"
+          },
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P110 Zephyr 4"
+          },
+          {
+            "key" : "after.badge",
+            "value" : "P110"
+          }
+        ],
+        "fault" : "lostInventoryRange",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "range.badge",
+            "value" : "P110"
+          },
+          {
+            "key" : "extended.badge",
+            "value" : "P110"
+          },
+          {
+            "key" : "contracted.badge",
+            "value" : "P110"
+          },
+          {
+            "key" : "after.badge",
+            "value" : "P110"
+          }
+        ],
+        "fault" : "stalePartBadge",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "ship.receipt",
+            "value" : "Shipped 1 P110"
+          },
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P110 Zephyr 4 | P111 Spare 5"
+          }
+        ],
+        "fault" : "firstPartOnly",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P110 Zephyr 5 | P111 Spare 5"
+          }
+        ],
+        "fault" : "staleStock",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
+      },
+      {
+        "compared" : 39,
+        "differences" : [
+          {
+            "key" : "ship.receipt",
+            "value" : "Shipped 2 P110 P111"
+          },
+          {
+            "key" : "after.visibleSelection",
+            "value" : "P110 Zephyr 3 | P111 Spare 3"
+          }
+        ],
+        "fault" : "duplicateShipment",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "inventory"
       }
     ],
     "windowRoutingFault" : {
@@ -5340,7 +5739,7 @@
       }
     }
   },
-  "revision" : "70e74851c897fc0ba4562353dee9f3dfe6ba9d44",
+  "revision" : "831e7205651596fb9059d8f9ce48e7d4fbb9271b",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
