@@ -31,7 +31,7 @@
   "diagnostics": ["host.debugTree()", "host.snapshot()", "host.checkIsolation()", "AppKitTestError.reason"],
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
-    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable"
+    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled"
   ],
   "requiresVisibleSession": [
     "Application startup and activation", "Global key equivalents and window event interception",

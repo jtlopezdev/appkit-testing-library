@@ -115,10 +115,37 @@ extension AppKitHost {
         return observation
     }
 
-    /// Fails when the public traversal omitted any opaque children. Use before
+    /// Fails on an ancestor cycle or known opaque children. Use before
     /// asserting completeness for a tree that may include search or table proxies.
     public func requireCompleteTree() throws {
-        if let partial = try nodes().flattened.first(where: { $0.omittedChildren > 0 }) {
+        let tree = try nodes(rejectingCycles: true)
+        try requireComplete(tree)
+    }
+
+    /// Requires at least one match and a nonblank accessible name for every
+    /// control of this role, including disabled controls. Always check the
+    /// expected wording of important labels with an exact role query too.
+    public func requireAccessibleNames(for role: NSAccessibility.Role, within scope: Element? = nil) throws {
+        let tree = try nodes(rejectingCycles: true)
+        let parent = try scope?.resolve(in: self, nodes: tree)
+        try requireComplete(parent.map { [$0] } ?? tree)
+        let roots = parent?.children ?? tree
+        let found = roots.flattened.filter { $0.role == role }
+        let query = Query(role, nil, nil, nil, scope)
+        let unnamed = found.filter {
+            $0.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
+        }
+        guard found.isEmpty || !unnamed.isEmpty else { return }
+        let failure =
+            found.isEmpty
+            ? query.failure([], within: roots, tree: tree)
+            : query.unnamed(unnamed, tree: tree)
+        try checkIsolation()
+        throw failure
+    }
+
+    private func requireComplete(_ tree: [Node]) throws {
+        if let partial = tree.flattened.first(where: { $0.omittedChildren > 0 }) {
             throw AppKitTestError(
                 .unsupported,
                 "The \(partial.role.rawValue) contains \(partial.omittedChildren) opaque children. Use an external accessibility test."

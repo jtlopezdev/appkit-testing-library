@@ -98,10 +98,10 @@ public final class AppKitHost {
         return mount
     }
 
-    func nodes() throws -> [Node] {
+    func nodes(rejectingCycles: Bool = false) throws -> [Node] {
         let root = try context().root
         root.layoutSubtreeIfNeeded()
-        let tree = try Node.tree(root)
+        let tree = try Node.tree(root, rejectingCycles: rejectingCycles)
         try checkIsolation()
         return tree
     }
@@ -128,7 +128,7 @@ private final class FixtureWindow: NSWindow {
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
     public enum Reason: String, CaseIterable, Sendable {
         case invalidHost, closed, isolation, missing, ambiguous, unsupported, stale
-        case disabled, rejected, noFocus, timedOut, notHittable
+        case disabled, rejected, noFocus, timedOut, notHittable, unlabeled
     }
 
     public let reason: Reason

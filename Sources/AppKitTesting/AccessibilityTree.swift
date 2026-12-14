@@ -203,9 +203,12 @@ struct Node {
         }
     }
 
-    static func tree(_ root: NSView) throws -> [Node] {
+    static func tree(_ root: NSView, rejectingCycles: Bool = false) throws -> [Node] {
         guard !root.isHiddenOrHasHiddenAncestor else { return [] }
-        var seen = Set<ObjectIdentifier>()
+        // Keep transient and ignored accessibility objects alive for this
+        // traversal so their addresses cannot be reused by a different node.
+        var seen: [ObjectIdentifier: any NSAccessibilityProtocol] = [:]
+        var active = Set<ObjectIdentifier>()
         func visit(_ objects: [Any], depth: Int) throws -> [Node] {
             guard depth < 128 else {
                 throw AppKitTestError(.unsupported, "Accessibility tree exceeds 128 levels.")
@@ -218,7 +221,14 @@ struct Node {
                         "An accessibility child does not implement NSAccessibilityProtocol. Inspect this hierarchy in a visible test."
                     )
                 }
-                guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
+                let identity = ObjectIdentifier(item)
+                if rejectingCycles, active.contains(identity) {
+                    throw AppKitTestError(.unsupported, "An accessibility child leads back to an ancestor.")
+                }
+                guard seen[identity] == nil else { continue }
+                seen[identity] = item
+                if rejectingCycles { active.insert(identity) }
+                defer { if rejectingCycles { active.remove(identity) } }
                 guard try belongs(item, to: root) else { continue }
                 guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
                     permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
