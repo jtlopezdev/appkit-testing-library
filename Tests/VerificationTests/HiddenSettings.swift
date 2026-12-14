@@ -3,7 +3,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseSettings(_ fault: Fault, monitor: DesktopMonitor) async throws -> Run {
-        let host = try AppKitHost(NotificationSettings(fault: fault), size: NotificationSettings.size)
+        let host = try monitor.mount(NotificationSettings(fault: fault), size: NotificationSettings.size)
         defer { host.close() }
         try monitor.check()
         var run = Run(fault: fault)

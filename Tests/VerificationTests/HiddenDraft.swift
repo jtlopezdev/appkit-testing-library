@@ -16,7 +16,7 @@ extension HiddenDriver {
     }
 
     private func draft(_ fault: Fault, monitor: DesktopMonitor, functionOnly: Bool) throws -> Run {
-        let host = try AppKitHost(DraftPane(fault: fault), size: DraftPane.size)
+        let host = try monitor.mount(DraftPane(fault: fault), size: DraftPane.size)
         defer { host.close() }
         if functionOnly { host.arrowKeyFlags = .functionOnly }
         var run = Run(fault: fault)

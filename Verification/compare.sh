@@ -11,7 +11,7 @@ printf 'Collecting evidence under %s\n' "$out"
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Compare.swift -o "$out/compare"
-APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter VerificationTests
+APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter VerificationTests
 test -s "$out/hidden.json"
 
 ./Verification/comparison-revision.sh "$revision"

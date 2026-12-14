@@ -13,7 +13,7 @@ extension HiddenDriver {
         defer { window.close() }
         window.contentViewController = ArchivePane(fault: fault)
         window.setContentSize(ArchivePane.size)
-        let host = try AppKitHost(window: window)
+        let host = try monitor.mount(window: window)
         defer { host.close() }
         var run = Run(fault: fault)
         let archive = host.byRole(.button, name: "Archive invoice")

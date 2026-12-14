@@ -13,7 +13,7 @@ extension HiddenDriver {
         defer { window.close() }
         window.contentViewController = GalleryPane(fault: fault)
         window.setContentSize(GalleryPane.size)
-        let host = try AppKitHost(window: window)
+        let host = try monitor.mount(window: window)
         defer { host.close() }
         var run = Run(fault: fault)
         let a = host.byRole(.button, name: "Frame A")

@@ -3,7 +3,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseRevision(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
-        let host = try AppKitHost(RevisionPane(fault: fault), size: RevisionPane.size)
+        let host = try monitor.mount(RevisionPane(fault: fault), size: RevisionPane.size)
         defer { host.close() }
         host.arrowKeyFlags = .functionOnly
         let heading = host.byRole(.textField, name: "Heading")

@@ -3,7 +3,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseTransfer(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
-        let host = try AppKitHost(TransferPane(fault: fault), size: TransferPane.size)
+        let host = try monitor.mount(TransferPane(fault: fault), size: TransferPane.size)
         defer { host.close() }
         var run = Run(fault: fault)
         let documents = host.byRole(.table, name: "Documents")

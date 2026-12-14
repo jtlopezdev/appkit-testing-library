@@ -3,7 +3,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseDirectory(_ fault: Fault, monitor: DesktopMonitor) async throws -> Run {
-        let host = try AppKitHost(DirectoryPane(fault: fault), size: DirectoryPane.size)
+        let host = try monitor.mount(DirectoryPane(fault: fault), size: DirectoryPane.size)
         defer { host.close() }
         var run = Run(fault: fault)
         let search = host.byRole(.textField, name: "Find contact", subrole: .searchField)

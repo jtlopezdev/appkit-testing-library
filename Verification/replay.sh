@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --appearances ) ]]; then
+    echo "Usage: replay.sh [--appearances]" >&2
+    exit 2
+fi
 mkdir -p .build/replays
 out="$(mktemp -d "$PWD/.build/replays/run.XXXXXXXX")"
 
@@ -36,7 +40,27 @@ check_inputs
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Replay.swift -o "$out/replay"
-APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter HiddenDriver
-test -s "$out/hidden.json"
-check_inputs
-"$out/replay" "$out/hidden.json" Verification/Evidence/*.json
+
+replay() {
+    local appearance="$1" result="$2"
+    shift 2
+    APPKIT_TESTING_APPEARANCE="$appearance" APPKIT_TESTING_EXPORT="$out/$result.json" \
+        ./Verification/test.sh --filter HiddenDriver "$@" | tee "$out/$result.log"
+    test -s "$out/$result.json"
+    if [[ -n "$appearance" ]]; then
+        grep -F "MEASURE  $appearance verified and released " "$out/$result.log" >/dev/null || {
+            echo "Missing appearance and teardown checks for $appearance" >&2
+            exit 1
+        }
+    fi
+    check_inputs
+    "$out/replay" "$out/$result.json" Verification/Evidence/*.json
+}
+
+if [[ $# -eq 0 ]]; then
+    replay "" hidden
+else
+    for appearance in aqua darkAqua vibrantLight vibrantDark; do
+        replay "$appearance" "$appearance" -c release
+    done
+fi

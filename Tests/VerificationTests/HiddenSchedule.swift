@@ -3,7 +3,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseSchedule(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
-        let host = try AppKitHost(SchedulePane(fault: fault), size: SchedulePane.size)
+        let host = try monitor.mount(SchedulePane(fault: fault), size: SchedulePane.size)
         defer { host.close() }
         try monitor.check()
         let daily = host.byRole(.radioButton, name: "Daily")

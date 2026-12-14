@@ -2,7 +2,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseShortcuts(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
-        let host = try AppKitHost(ShortcutPane(fault: fault), size: ShortcutPane.size)
+        let host = try monitor.mount(ShortcutPane(fault: fault), size: ShortcutPane.size)
         defer { host.close() }
         func status(_ id: String) throws -> String? {
             try host.getByRole(.staticText, identifier: id).value

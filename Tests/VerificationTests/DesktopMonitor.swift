@@ -4,12 +4,14 @@ import AppKit
 /// changing the clipboard or gaining focus must not make a hidden test flaky.
 @MainActor
 final class DesktopMonitor: NSObject {
+    let audit: AppearanceAudit?
     private var events: [String] = []
 
     private let center: NotificationCenter
 
-    init(center: NotificationCenter = .default) {
+    init(center: NotificationCenter = .default, audit: AppearanceAudit? = nil) {
         self.center = center
+        self.audit = audit
         super.init()
         for name in [
             NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
@@ -37,6 +39,7 @@ final class DesktopMonitor: NSObject {
             throw Discrepancy("The test process became active or presented a window.")
         }
         guard events.isEmpty else { throw Discrepancy("Desktop side effects detected \(events)") }
+        try audit?.check()
     }
 
     func stop() { center.removeObserver(self) }

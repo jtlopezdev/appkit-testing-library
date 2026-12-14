@@ -2,7 +2,7 @@ import AppKitTesting
 
 extension HiddenDriver {
     func exerciseOrder(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
-        let host = try AppKitHost(OrderPane(fault: fault), size: OrderPane.size)
+        let host = try monitor.mount(OrderPane(fault: fault), size: OrderPane.size)
         defer { host.close() }
         let quantity = host.byRole(.textField, name: "Quantity")
         let reference = host.byRole(.textField, name: "Reference")

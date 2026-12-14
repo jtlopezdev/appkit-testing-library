@@ -19,7 +19,7 @@ extension HiddenDriver {
     }
 
     private func picker(_ fault: Fault, monitor: DesktopMonitor, mouse: Bool) throws -> Run {
-        let host = try AppKitHost(SpacePicker(fault: fault), size: SpacePicker.size)
+        let host = try monitor.mount(SpacePicker(fault: fault), size: SpacePicker.size)
         defer { host.close() }
         try monitor.check()
         var run = Run(fault: fault)

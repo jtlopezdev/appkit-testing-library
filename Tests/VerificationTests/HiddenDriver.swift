@@ -5,11 +5,18 @@ import Testing
 @MainActor
 struct HiddenDriver {
     @Test func checksEveryScenarioWithoutPresentingAWindow() async throws {
-        let monitor = DesktopMonitor()
+        let environment = ProcessInfo.processInfo.environment
+        let name = environment["APPKIT_TESTING_APPEARANCE"] ?? ""
+        let audit = try name.isEmpty ? nil : AppearanceAudit(name)
+        let monitor = DesktopMonitor(audit: audit)
         defer { monitor.stop() }
+        let original = NSApplication.shared.appearance
+        if let audit { NSApp.appearance = audit.appearance }
+        defer { if audit != nil { NSApp.appearance = original } }
         var runs: [Run] = []
         for fault in Fault.allCases {
             try monitor.check()
+            let before = audit?.count
             switch fault.workflow {
             case .archive: runs.append(try exerciseArchive(fault, monitor: monitor))
             case .draft: runs.append(try exerciseDraft(fault, monitor: monitor))
@@ -25,16 +32,29 @@ struct HiddenDriver {
             case .picker: runs.append(try exercisePicker(fault, monitor: monitor))
             }
             try monitor.check()
+            if let audit, let before {
+                // Draft also tries alternate arrow flags. The healthy picker
+                // repeats the workflow on an independent mouse fixture.
+                let expected = fault.workflow == .draft || fault == .pickerHealthy ? 2 : 1
+                guard audit.count - before == expected else {
+                    throw Discrepancy("Missed a hosted fixture for \(fault).")
+                }
+            }
         }
         try validate(runs, lane: .hidden)
-        if let path = ProcessInfo.processInfo.environment["APPKIT_TESTING_EXPORT"] {
+        if let audit {
+            try await audit.requireReleased()
+            try monitor.check()
+            print("MEASURE  \(audit.name) verified and released \(audit.count) hosted fixtures")
+        }
+        if let path = environment["APPKIT_TESTING_EXPORT"] {
             try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)
         }
     }
 
     private func exercise(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
         let controller = TaskForm(fault: fault)
-        let host = try AppKitHost(controller, size: TaskForm.size)
+        let host = try monitor.mount(controller, size: TaskForm.size)
         defer { host.close() }
         try monitor.check()
         var run = Run(fault: fault)
