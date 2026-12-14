@@ -76,11 +76,14 @@ struct WaitingTests {
 
 extension WaitingTests {
     @Test func inspectsTheFinalIntervalAndHonorsCancellationDuringAPredicate() async throws {
-        let label = NSTextField(labelWithString: "Pending")
-        let host = try AppKitHost(label)
+        let host = try AppKitHost(NSView())
         defer { host.close() }
-        Task { @MainActor in label.stringValue = "Ready" }
-        _ = try await host.findByRole(.staticText, name: "Ready", timeout: .milliseconds(8))
+        var reads = 0
+        try await host.waitUntil("one final observation", timeout: .milliseconds(8)) {
+            reads += 1
+            return reads == 2
+        }
+        #expect(reads == 2)
         let task = Task { @MainActor in
             try await host.waitUntil("canceled before delivery") {
                 withUnsafeCurrentTask { $0?.cancel() }

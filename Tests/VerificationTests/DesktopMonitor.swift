@@ -6,13 +6,16 @@ import AppKit
 final class DesktopMonitor: NSObject {
     private var events: [String] = []
 
-    override init() {
+    private let center: NotificationCenter
+
+    init(center: NotificationCenter = .default) {
+        self.center = center
         super.init()
         for name in [
             NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
             NSWindow.didBecomeMainNotification, NSWindow.didChangeOcclusionStateNotification,
         ] {
-            NotificationCenter.default.addObserver(
+            center.addObserver(
                 self, selector: #selector(received), name: name, object: nil)
         }
     }
@@ -36,5 +39,5 @@ final class DesktopMonitor: NSObject {
         guard events.isEmpty else { throw Discrepancy("Desktop side effects detected \(events)") }
     }
 
-    func stop() { NotificationCenter.default.removeObserver(self) }
+    func stop() { center.removeObserver(self) }
 }

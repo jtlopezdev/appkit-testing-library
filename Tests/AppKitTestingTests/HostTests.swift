@@ -72,18 +72,27 @@ struct HostTests {
     }
 
     @Test func recordsAndRejectsAttemptsToPresentAnOwnedWindow() throws {
-        let view = NSView()
-        let host = try AppKitHost(view)
-        defer { host.close() }
-        let window = try #require(view.window)
-        window.makeKeyAndOrderFront(nil)
-        window.orderFront(nil)
-        window.orderFrontRegardless()
-        #expect(!window.isVisible)
-        #expect(!window.isKeyWindow)
-        #expect(!window.isMainWindow)
-        expectFailure(.isolation) { try host.checkIsolation() }
-        expectFailure(.isolation) { _ = try host.debugTree() }
+        let attempts: [(NSWindow) -> Void] = [
+            { $0.makeKeyAndOrderFront(nil) },
+            { $0.orderFront(nil) },
+            { $0.orderFrontRegardless() },
+            { $0.order(.above, relativeTo: 0) },
+            { $0.order(.below, relativeTo: 0) },
+            { $0.makeMain() },
+            { $0.makeKey() },
+        ]
+        for attempt in attempts {
+            let view = NSView()
+            let host = try AppKitHost(view)
+            defer { host.close() }
+            let window = try #require(view.window)
+            attempt(window)
+            #expect(!window.isVisible)
+            #expect(!window.isKeyWindow)
+            #expect(!window.isMainWindow)
+            expectFailure(.isolation) { try host.checkIsolation() }
+            expectFailure(.isolation) { _ = try host.debugTree() }
+        }
     }
 
     @Test func separateHostsNeverCrossScopes() throws {

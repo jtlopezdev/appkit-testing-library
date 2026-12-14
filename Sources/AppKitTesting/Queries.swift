@@ -107,7 +107,8 @@ extension AppKitHost {
         let tree = try nodes()
         let parent = try query.scope?.resolve(in: self, nodes: tree)
         if let parent, parent.omittedChildren > 0 {
-            throw AppKitTestError(.unsupported, "Some search field accessories need an external accessibility query.")
+            throw AppKitTestError(
+                .unsupported, "Some search field accessories need an external accessibility query.")
         }
         let roots = parent?.children ?? tree
         let found = roots.flattened.filter(query.accepts)
@@ -138,7 +139,10 @@ private struct Query {
     let identifier: String?
     let scope: Element?
 
-    init(_ role: NSAccessibility.Role, _ name: String?, _ subrole: NSAccessibility.Subrole?, _ identifier: String?, _ scope: Element?) {
+    init(
+        _ role: NSAccessibility.Role, _ name: String?, _ subrole: NSAccessibility.Subrole?,
+        _ identifier: String?, _ scope: Element?
+    ) {
         self.subrole = subrole
         self.role = role
         self.name = name

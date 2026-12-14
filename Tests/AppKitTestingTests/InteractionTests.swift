@@ -101,6 +101,8 @@ struct InteractionTests {
         let text = NSTextField(string: "")
         text.setAccessibilityLabel("Task")
         text.delegate = receiver
+        receiver.editor.isFieldEditor = true
+        window.delegate = receiver
         window.contentView = text
         let host = try AppKitHost(window: window)
         defer { host.close() }
@@ -110,10 +112,12 @@ struct InteractionTests {
         #expect(try field.hasFocus())
         try host.typeText("aaB!")
         try host.pressKey(.delete)
-        #expect(window.codes == [0, 0, 0, 0, 11, 11, 18, 18, 51, 51])
+        #expect(window.types.isEmpty)
+        #expect(receiver.editor.codes == [0, 0, 0, 0, 11, 11, 18, 18, 51, 51])
         #expect(
-            window.types == Array(repeating: [NSEvent.EventType.keyDown, .keyUp], count: 5).flatMap { $0 })
-        #expect(window.shift == [false, false, false, false, true, true, true, true, false, false])
+            receiver.editor.types
+                == Array(repeating: [NSEvent.EventType.keyDown, .keyUp], count: 5).flatMap { $0 })
+        #expect(receiver.editor.shift == [false, false, false, false, true, true, true, true, false, false])
         #expect(receiver.changes == ["a", "aa", "aaB", "aaB!", "aaB"])
         #expect(try host.getByRole(.textField, name: "Task").value == "aaB")
         #expect(text.currentEditor() === window.firstResponder)
@@ -153,7 +157,12 @@ struct InteractionTests {
 }
 
 @MainActor
-private final class Receiver: NSObject, NSTextFieldDelegate {
+private final class Receiver: NSObject, NSTextFieldDelegate, NSWindowDelegate {
+    lazy var editor = RecordingEditor()
+
+    func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
+        editor
+    }
     var senders: [NSButton] = []
     var changes: [String] = []
 
@@ -186,15 +195,33 @@ private final class VirtualButton: NSAccessibilityElement {
     }
 }
 
-private final class RecordingWindow: NSWindow {
+private final class RecordingEditor: NSTextView {
     var codes: [UInt16] = []
     var types: [NSEvent.EventType] = []
     var shift: [Bool] = []
+
+    override func keyDown(with event: NSEvent) {
+        record(event)
+        super.keyDown(with: event)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        record(event)
+        super.keyUp(with: event)
+    }
+
+    private func record(_ event: NSEvent) {
+        codes.append(event.keyCode)
+        types.append(event.type)
+        shift.append(event.modifierFlags.contains(.shift))
+    }
+}
+
+private final class RecordingWindow: NSWindow {
+    var types: [NSEvent.EventType] = []
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown || event.type == .keyUp {
             types.append(event.type)
-            codes.append(event.keyCode)
-            shift.append(event.modifierFlags.contains(.shift))
         }
         super.sendEvent(event)
     }
@@ -314,5 +341,66 @@ extension InteractionTests {
         button.setFrameOrigin(NSPoint(x: 20, y: 20))
         try send.press(requiringCenterHit: true)
         #expect(target.senders.count == 1)
+    }
+}
+
+extension InteractionTests {
+    @Test func respectsTheViewWhenItsCellWouldAllowAPress() throws {
+        let receiver = Receiver()
+        let button = DenyingButton(title: "Send", target: receiver, action: #selector(Receiver.receive))
+        let host = try AppKitHost(button)
+        defer { host.close() }
+        let match = try host.getByRole(.button)
+        expectFailure(.unsupported) { try match.press() }
+        #expect(receiver.senders.isEmpty)
+    }
+
+    @Test func keyDownCannotRedirectKeyUpOutsideTheContentView() throws {
+        _ = NSApplication.shared
+        let window = RecordingWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
+            styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let accessory = NSTitlebarAccessoryViewController()
+        let field = NSTextField(string: "")
+        field.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
+        accessory.view = field
+        window.addTitlebarAccessoryViewController(accessory)
+        let redirect = RedirectingView()
+        redirect.destination = field
+        window.contentView = redirect
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        try #require(window.makeFirstResponder(redirect))
+        expectFailure(.noFocus) { try host.typeText("a") }
+        #expect(field.currentEditor() === window.firstResponder)
+        #expect(window.types.isEmpty)
+    }
+}
+
+private final class DenyingButton: NSButton {
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != #selector(NSAccessibilityProtocol.accessibilityPerformPress)
+            && super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
+private final class RedirectingView: NSView {
+    weak var destination: NSTextField?
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) { window?.makeFirstResponder(destination) }
+}
+
+extension InteractionTests {
+    @Test func radioButtonUpdatesItsValueThroughItsActualControl() throws {
+        let receiver = Receiver()
+        let choice = NSButton(
+            radioButtonWithTitle: "Daily", target: receiver, action: #selector(Receiver.receive))
+        let host = try AppKitHost(choice)
+        defer { host.close() }
+        try host.getByRole(.radioButton, name: "Daily").press()
+        #expect(try host.getByRole(.radioButton).value == "1")
+        #expect(receiver.senders.count == 1)
     }
 }

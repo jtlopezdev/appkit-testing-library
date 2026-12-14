@@ -72,7 +72,8 @@ struct Node {
         !(view(for: item) is NSSecureTextField)
             && item.accessibilitySubrole() != .secureTextField
             && item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue))
-            && view(for: item)?.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue)) != false
+            && view(for: item)?.isAccessibilitySelectorAllowed(
+                #selector(NSAccessibilityProtocol.accessibilityValue)) != false
     }
 
     var snapshot: AccessibilitySnapshot {
@@ -124,7 +125,10 @@ struct Node {
             var nodes: [Node] = []
             for object in objects {
                 guard let item = object as? any NSAccessibilityProtocol else {
-                    throw AppKitTestError(.unsupported, "An accessibility child does not implement NSAccessibilityProtocol. Inspect this hierarchy in a visible test.")
+                    throw AppKitTestError(
+                        .unsupported,
+                        "An accessibility child does not implement NSAccessibilityProtocol. Inspect this hierarchy in a visible test."
+                    )
                 }
                 guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
                 if let view = view(for: item) {
@@ -135,7 +139,8 @@ struct Node {
                 let exposed = item.accessibilityChildren() ?? []
                 // NSSearchField can return private proxies for its accessories. The
                 // text field itself remains testable with public AppKit APIs.
-                let readable = item is NSSearchFieldCell
+                let readable =
+                    item is NSSearchFieldCell
                     ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
                 let children = try visit(readable, depth: depth + 1)
                 if item.isAccessibilityElement() {

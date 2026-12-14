@@ -9,8 +9,10 @@ extension Element {
     public func press(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
         try node.requireEnabled()
+        let selector = #selector(NSAccessibilityProtocol.accessibilityPerformPress)
         guard [.button, .checkBox, .radioButton].contains(role),
-            item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityPerformPress))
+            item.isAccessibilitySelectorAllowed(selector),
+            node.view?.isAccessibilitySelectorAllowed(selector) != false
         else {
             throw AppKitTestError(
                 .unsupported, "Press requires an accessible button, checkbox or radio button.")

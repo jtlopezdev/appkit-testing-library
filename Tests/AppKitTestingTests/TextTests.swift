@@ -67,6 +67,44 @@ extension TextTests {
 
 private final class RedactedField: NSTextField {
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
-        selector != #selector(NSAccessibilityProtocol.accessibilityValue) && super.isAccessibilitySelectorAllowed(selector)
+        selector != #selector(NSAccessibilityProtocol.accessibilityValue)
+            && super.isAccessibilitySelectorAllowed(selector)
     }
+}
+
+extension TextTests {
+    @Test func searchFieldRespondsToEscapeAndReportsOpaqueAccessories() throws {
+        let search = NSSearchField(string: "")
+        let host = try AppKitHost(search)
+        defer { host.close() }
+        let field = try host.getByRole(.textField, subrole: .searchField)
+        try field.focus()
+        try host.typeText("needle")
+        #expect(try host.getByRole(.textField).value == "needle")
+        if try host.snapshot().first?.omittedChildren ?? 0 > 0 {
+            expectFailure(.unsupported) { _ = try host.queryByRole(.button, within: field) }
+        }
+        try host.pressKey(.escape)
+        #expect(try host.getByRole(.textField).value == "")
+    }
+
+    @Test func returnCommitsThroughTheExplicitFieldActionExactlyOnce() throws {
+        let target = FieldTarget()
+        let text = NSTextField(string: "")
+        text.target = target
+        text.action = #selector(FieldTarget.submit)
+        let host = try AppKitHost(text)
+        defer { host.close() }
+        try host.getByRole(.textField).focus()
+        try host.typeText("green")
+        #expect(target.received.isEmpty)
+        try host.pressKey(.return)
+        #expect(target.received == ["green"])
+    }
+}
+
+@MainActor
+private final class FieldTarget: NSObject {
+    var received: [String] = []
+    @objc func submit(_ field: NSTextField) { received.append(field.stringValue) }
 }

@@ -7,7 +7,8 @@ public enum Key: Sendable, CaseIterable {
 
 extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
-    /// Does not select a field, replace its contents, or post system input.
+    /// Each event goes to the content's current first responder. App-level
+    /// shortcuts and custom window event routing require a visible test.
     public func typeText(_ text: String) throws {
         try checkIsolation()
         let strokes = try text.map(Stroke.init(character:))
@@ -22,14 +23,18 @@ extension AppKitHost {
     private func send(_ stroke: Stroke) throws {
         let mount = try context()
         let window = mount.window
-        guard let responder = window.firstResponder as? NSView, responder.window === window,
-            !responder.isHiddenOrHasHiddenAncestor,
-            responder === mount.root || responder.isDescendant(of: mount.root)
-        else {
-            throw AppKitTestError(
-                .noFocus, "No view has focus. Call focus() or verify the action that should focus it.")
-        }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
+            // Editing may end, transfer focus to another field, or leave the
+            // content entirely during keyDown. Recheck before every delivery.
+            if type == .keyUp && window.firstResponder === window { return }
+            guard let responder = window.firstResponder as? NSView, responder.window === window,
+                !responder.isHiddenOrHasHiddenAncestor,
+                responder === mount.root || responder.isDescendant(of: mount.root)
+            else {
+                throw AppKitTestError(
+                    .noFocus,
+                    "No content view has focus. Call focus() or verify the action that should focus it.")
+            }
             guard
                 let event = NSEvent.keyEvent(
                     with: type, location: .zero, modifierFlags: stroke.flags,
@@ -41,7 +46,11 @@ extension AppKitHost {
             else {
                 throw AppKitTestError(.rejected, "AppKit declined to construct a keyboard event.")
             }
-            window.sendEvent(event)
+            if type == .keyDown {
+                responder.keyDown(with: event)
+            } else {
+                responder.keyUp(with: event)
+            }
             try checkIsolation()
         }
     }
