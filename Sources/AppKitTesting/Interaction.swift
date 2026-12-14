@@ -208,12 +208,63 @@ extension AppKitHost.Mount {
         return responder as? NSTextField
     }
 
+    // Inherited keyDown and keyUp can forward to the next responder. Inspect
+    // the chain to the hosted window without walking on into NSApp. A later
+    // target's responds(to:) can change an earlier link or action.
+    func requireLocalKeyRoute(
+        from first: NSView, client: NSControl?, rechecking validate: () throws -> Void
+    ) throws {
+        var links: [(NSResponder, NSResponder?)] = []
+        var actions: [ControlAction] = []
+        var seen = Set<ObjectIdentifier>()
+        if let client { actions.append(try ControlAction(client, in: window)) }
+        var responder: NSResponder = first
+        while responder !== window {
+            guard seen.insert(ObjectIdentifier(responder)).inserted else {
+                throw AppKitTestError(.unsupported, "Keyboard input requires an acyclic responder chain.")
+            }
+            try requireLocalDestination(responder, in: window)
+            if let view = responder as? NSView, Node.hasReadOnlyOwner(view) {
+                throw AppKitTestError(.unsupported, "Keyboard input could reach a segment or stepper.")
+            }
+            if let control = responder as? NSControl, control !== client {
+                actions.append(try ControlAction(control, in: window))
+            }
+            let next = responder.nextResponder
+            links.append((responder, next))
+            guard let next else { break }
+            responder = next
+        }
+        try validate()
+        for (receiver, next) in links {
+            guard receiver.nextResponder === next else {
+                throw AppKitTestError(.stale, "The keyboard responder chain changed during validation.")
+            }
+            try requireLocalDestination(receiver, in: window)
+        }
+        for action in actions { try action.confirm(in: window) }
+    }
+
     func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
+        let action = try ControlAction(control, in: window)
+        try validate()
+        try action.confirm(in: window)
+    }
+}
+
+@MainActor
+private struct ControlAction {
+    let control: NSControl
+    let action: Selector?
+    let target: AnyObject?
+
+    init(_ control: NSControl, in window: NSWindow) throws {
         guard control.window === window else {
             throw AppKitTestError(.stale, "The control left the hosted window.")
         }
-        let action = control.action
-        let target = control.target
+        self.control = control
+        action = control.action
+        target = control.target
         if let action {
             // An implicit target can dispatch to the application's key window.
             guard let target, target.responds(to: action) else {
@@ -221,24 +272,24 @@ extension AppKitHost.Mount {
                     .unsupported, "Control routing needs an explicit target that handles its action.")
             }
         }
-        // Selector checks and the final scope lookup can both run fixture code.
-        // A target can also keep its identity while moving to another window.
-        try validate()
+    }
+
+    // Selector checks and the final scope lookup can both run fixture code.
+    // A target can also keep its identity while moving to another window.
+    func confirm(in window: NSWindow) throws {
         guard control.window === window, control.action == action,
             action == nil || control.target === target
         else {
             throw AppKitTestError(.stale, "The control or its action changed during validation.")
         }
-        if action != nil, let target {
-            try requireLocalDestination(target, in: window)
-        }
+        if action != nil, let target { try requireLocalDestination(target, in: window) }
     }
 }
 
 @MainActor
-private func requireLocalDestination(_ target: AnyObject, in window: NSWindow?) throws {
+private func requireLocalDestination(_ target: AnyObject, in window: NSWindow) throws {
     guard !(target is NSApplication) else {
-        throw AppKitTestError(.isolation, "The application is outside the hosted control's scope.")
+        throw AppKitTestError(.isolation, "The application is outside the hosted window's scope.")
     }
     // Reject targets tied to a different window without loading a controller
     // just to inspect its owner. Ordinary model targets have no window.
@@ -252,6 +303,6 @@ private func requireLocalDestination(_ target: AnyObject, in window: NSWindow?) 
         default: nil
         }
     if let destination, destination !== window {
-        throw AppKitTestError(.isolation, "The control's action targets a different window.")
+        throw AppKitTestError(.isolation, "The input route reaches a different window.")
     }
 }

@@ -15,16 +15,22 @@ extension Element {
     /// Reads AXSelectedText and AXSelectedTextRange again without changing focus.
     /// The range and selected UTF-16 units must agree with the current AX value.
     /// Restricted and secure content is unavailable, including its selection length.
+    /// An observed change of element, focus, range or value can throw `.stale`.
     public func textSelection() throws -> TextSelection {
         let (host, node) = try live()
-        guard role == .textField || role == .textArea, subrole != .secureTextField,
-            !(node.view is NSSecureTextField), (node.view as? NSTextView)?.isFieldEditor != true,
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item),
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange), on: item),
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedText), on: item)
-        else {
-            throw AppKitTestError(.unsupported, "This element does not expose a readable text selection.")
+        func requireAccess() throws {
+            guard role == .textField || role == .textArea, subrole != .secureTextField,
+                !(node.view is NSSecureTextField), (node.view as? NSTextView)?.isFieldEditor != true,
+                Node.permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item),
+                Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange), on: item),
+                Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedText), on: item)
+            else {
+                throw AppKitTestError(.unsupported, "This element does not expose a readable text selection.")
+            }
+            try host.checkIsolation()
         }
+        let focused = node.focused
+        try requireAccess()
         let range = item.accessibilitySelectedTextRange()
         try host.checkIsolation()
         let current = node.value
@@ -34,12 +40,27 @@ extension Element {
         else {
             throw AppKitTestError(.unsupported, "AppKit did not report a valid selection range.")
         }
+        // A cell or its owner can revoke access while reporting the range.
+        try requireAccess()
         let text = item.accessibilitySelectedText()
         try host.checkIsolation()
         guard let text, text.utf16.count == range.length,
             current.utf16.dropFirst(range.location).prefix(range.length).elementsEqual(text.utf16)
         else {
             throw AppKitTestError(.unsupported, "AppKit did not report text matching the selection range.")
+        }
+        // Equal substrings can occur at different UTF-16 offsets. Check the
+        // original scope and the complete value even when the text matches.
+        let (_, confirmed) = try live()
+        try requireAccess()
+        let finalRange = item.accessibilitySelectedTextRange()
+        try host.checkIsolation()
+        let value = confirmed.value
+        try requireAccess()
+        guard range == finalRange, confirmed.focused == focused,
+            value?.utf16.elementsEqual(current.utf16) == true
+        else {
+            throw AppKitTestError(.stale, "The editor or its selection changed during the read.")
         }
         return TextSelection(range: range, text: text)
     }

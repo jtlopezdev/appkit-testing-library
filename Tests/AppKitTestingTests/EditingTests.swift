@@ -5,6 +5,84 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct EditingTests {
+    @Test func selectionPermissionRevokedByReadingTheRangePreventsASelectedTextRead() throws {
+        let field = NSTextField(string: "")
+        let cell = SelectionCell(textCell: "private")
+        field.cell = cell
+        field.isEditable = true
+        field.isBezeled = true
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let draft = try host.getByRole(.textField)
+        cell.range = NSRange(location: 0, length: 7)
+        cell.selection = "private"
+        cell.afterRange = { [weak cell] in
+            cell?.denied = #selector(NSAccessibilityProtocol.accessibilitySelectedText)
+        }
+        let failure = expectFailure(.unsupported) { _ = try draft.textSelection() }
+        #expect(cell.reads == 0)
+        #expect(!failure.contains("private"))
+        try host.checkIsolation()
+    }
+
+    @Test func aSelectionThatMovesToTheSameTextAtAnotherOffsetIsStale() throws {
+        let editor = MovingSelection()
+        editor.string = "abc abc"
+        let host = try AppKitHost(editor)
+        defer { host.close() }
+        let draft = try host.getByRole(.textArea)
+        try draft.focus()
+        editor.setSelectedRange(NSRange(location: 0, length: 3))
+        try #require(try draft.textSelection().text == "abc")
+        editor.afterRead = { [weak editor] in editor?.setSelectedRange(NSRange(location: 4, length: 3)) }
+        expectFailure(.stale) { _ = try draft.textSelection() }
+        #expect(editor.selectedRange() == NSRange(location: 4, length: 3))
+        #expect(try draft.textSelection().range == NSRange(location: 4, length: 3))
+        try host.checkIsolation()
+    }
+
+    @Test func aSelectionReadCannotMoveFocusAndReportTheOldCaret() throws {
+        let root = NSView()
+        let text = MovingSelection(frame: NSRect(x: 20, y: 70, width: 260, height: 90))
+        let destination = NSTextField(frame: NSRect(x: 20, y: 20, width: 180, height: 26))
+        root.addSubview(text)
+        root.addSubview(destination)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let editor = try host.getByRole(.textArea)
+        try editor.focus()
+        text.afterRead = { _ = destination.window?.makeFirstResponder(destination) }
+        expectFailure(.stale) { _ = try editor.textSelection() }
+        #expect(try !editor.hasFocus())
+        #expect(try host.getByRole(.textField).hasFocus())
+        try host.checkIsolation()
+    }
+
+    @Test func selectionCannotOutliveTheOriginalValueOrView() throws {
+        for replace in [false, true] {
+            let root = NSView()
+            let editor = MovingSelection(frame: NSRect(x: 0, y: 0, width: 300, height: 90))
+            editor.string = "abc first"
+            root.addSubview(editor)
+            let host = try AppKitHost(root)
+            defer { host.close() }
+            let draft = try host.getByRole(.textArea)
+            try draft.focus()
+            editor.setSelectedRange(NSRange(location: 0, length: 3))
+            editor.afterRead = { [weak editor] in
+                if replace {
+                    editor?.removeFromSuperview()
+                } else {
+                    editor?.string = "abc other"
+                    editor?.setSelectedRange(NSRange(location: 0, length: 3))
+                }
+            }
+            let message = expectFailure(.stale) { _ = try draft.textSelection() }
+            #expect(!message.contains("abc"))
+            try host.checkIsolation()
+        }
+    }
+
     @Test func typingEveryPrintableUSCharacterPreservesCaseAndSymbolsInBothFields() throws {
         let recorder = KeyRecorder()
         let host = try AppKitHost(recorder)
@@ -355,6 +433,7 @@ private final class RestrictedField: NSTextField {
 }
 
 private final class SelectionCell: NSTextFieldCell {
+    var afterRange: (() -> Void)?
     var denied: Selector?
     var reads = 0
     var range = NSRange(location: 0, length: 0)
@@ -362,10 +441,25 @@ private final class SelectionCell: NSTextFieldCell {
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         selector != denied && super.isAccessibilitySelectorAllowed(selector)
     }
-    override func accessibilitySelectedTextRange() -> NSRange { range }
+    override func accessibilitySelectedTextRange() -> NSRange {
+        let result = range
+        afterRange?()
+        return result
+    }
     override func accessibilitySelectedText() -> String? {
         reads += 1
         return selection
+    }
+}
+
+private final class MovingSelection: NSTextView {
+    var afterRead: (() -> Void)?
+    override func accessibilitySelectedText() -> String? {
+        let result = super.accessibilitySelectedText()
+        let change = afterRead
+        afterRead = nil
+        change?()
+        return result
     }
 }
 

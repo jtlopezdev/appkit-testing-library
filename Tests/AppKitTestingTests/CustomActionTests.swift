@@ -4,6 +4,43 @@ import Testing
 
 @MainActor
 struct CustomActionTests {
+    @Test func aReplacedOrNewlyAmbiguousViewCannotSupplyAnotherButtonsActions() throws {
+        for duringRead in [false, true] {
+            let root = NSView()
+            let original = ActionView()
+            root.addSubview(original)
+            let host = try AppKitHost(root)
+            defer { host.close() }
+            let note = try host.getByRole(.button, name: "Note")
+            let replacement = ActionView()
+            if duringRead {
+                original.onRead = { root.addSubview(replacement) }
+                expectFailure(.ambiguous) { _ = try note.customActionNames() }
+                #expect(original.reads == 1)
+            } else {
+                original.onPermission = { [weak original] in
+                    original?.removeFromSuperview()
+                    root.addSubview(replacement)
+                }
+                expectFailure(.stale) { _ = try note.customActionNames() }
+                #expect(original.reads == 0)
+            }
+            #expect(replacement.reads == 0)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test func revokingActionAccessDuringTheGetterCannotProduceAnEmptyList() throws {
+        let view = ActionView()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let note = try host.getByRole(.button, name: "Note")
+        view.onRead = { [weak view] in view?.deniesRead = true }
+        expectFailure(.unsupported) { _ = try note.customActionNames() }
+        #expect(view.reads == 1)
+        try host.checkIsolation()
+    }
+
     @Test func disabledButtonsStillAdvertiseActionsWithoutRunningThem() throws {
         let button = NSButton(title: "Note", target: nil, action: nil)
         button.isEnabled = false
@@ -133,6 +170,8 @@ private final class ProtectedActionButton: NSButton {
 }
 
 private final class ActionView: NSView {
+    var onPermission: (() -> Void)?
+    var onRead: (() -> Void)?
     var deniesRead = false
     var presentsOnPermissionCheck = false
     var presentsOnRead = false
@@ -144,6 +183,9 @@ private final class ActionView: NSView {
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         if selector == #selector(NSAccessibilityProtocol.accessibilityCustomActions) {
             if presentsOnPermissionCheck { window?.orderFront(nil) }
+            let change = onPermission
+            onPermission = nil
+            change?()
             return !deniesRead
         }
         return super.isAccessibilitySelectorAllowed(selector)
@@ -151,6 +193,9 @@ private final class ActionView: NSView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         reads += 1
+        let change = onRead
+        onRead = nil
+        change?()
         if presentsOnRead { window?.orderFront(nil) }
         return nil
     }

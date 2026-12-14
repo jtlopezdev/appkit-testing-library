@@ -233,3 +233,34 @@ extension ButtonShortcutTests {
         try host.checkIsolation()
     }
 }
+
+extension ButtonShortcutTests {
+    @Test func aFocusedContainerCannotOfferReturnToAnUncheckedNestedButton() throws {
+        let root = ShortcutContainerView()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.textArea)
+        let destination = SaveForm()
+        let other = try AppKitHost(destination)
+        defer { other.close() }
+        let nested = ShortcutButton(title: "Save", target: destination, action: #selector(SaveForm.record))
+        nested.keyEquivalent = "\r"
+        nested.keyEquivalentModifierMask = []
+        nested.frame = NSRect(x: 14, y: 20, width: 96, height: 40)
+        root.addSubview(nested)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let receiver = try host.getByRole(.textArea)
+        try receiver.requestFirstResponder()
+        expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.return) }
+        #expect(nested.equivalents.isEmpty)
+        #expect(nested.clicks == 0)
+        #expect(destination.saved.isEmpty)
+        #expect(try receiver.hasFocus())
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+}
+
+private final class ShortcutContainerView: NSView {
+    override var acceptsFirstResponder: Bool { true }
+}

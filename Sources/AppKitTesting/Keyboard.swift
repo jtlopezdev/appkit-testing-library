@@ -21,8 +21,9 @@ extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
     /// Each event goes to the content's current first responder. App-level
     /// shortcuts and custom window event routing require a visible test.
-    /// Configured control actions need explicit targets. Steppers and
-    /// segmented controls cannot receive local keyboard input.
+    /// Checks the responder chain and explicit control targets before each
+    /// event. A route into another window, a stepper or a segment is refused.
+    /// An error after key-down can leave a partial edit. Never retry the input.
     public func typeText(_ text: String) throws {
         try checkIsolation()
         let strokes = try text.map { try Stroke(character: $0) }
@@ -41,13 +42,14 @@ extension AppKitHost {
     /// Asks the focused content responder once whether it handles this key
     /// equivalent. Returns that responder's answer. No key is replayed on
     /// refusal, and the host never searches windows or the application menu.
+    /// Rejects nested controls or key handlers that could receive the offer.
     /// A custom responder may still run its own handlers.
     public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
         let mount = try context()
-        let responder = try mount.contentResponder()
+        let responder = try mount.contentResponder(forShortcut: true)
         let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
         let event = try stroke.event(.keyDown, in: mount.window)
         return try deliver { responder.performKeyEquivalent(with: event) }
@@ -97,44 +99,46 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    fileprivate func contentResponder() throws -> NSView {
+    fileprivate func contentResponder(forShortcut: Bool = false) throws -> NSView {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
                 "No content view has focus. Call focus() or verify the action that should focus it.")
         }
         let field = focusedField
-        func requireLocalOwner() throws {
+        let client = field ?? responder as? NSControl
+        func requireEligibleResponder() throws {
             guard !Node.hasReadOnlyOwner(responder), field.map(Node.hasReadOnlyOwner) != true else {
                 throw AppKitTestError(
                     .unsupported, "Use a visible test for segment or stepper keyboard input.")
             }
-        }
-        try requireLocalOwner()
-        // A field can retain its shared editor after becoming disabled.
-        // A standalone text view can be editable with AXEnabled false.
-        if let control = field ?? responder as? NSControl {
-            func requireEnabled() throws {
-                let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
-                guard control.isAccessibilitySelectorAllowed(enabled),
-                    control.cell?.isAccessibilitySelectorAllowed(enabled) != false
-                else {
-                    throw AppKitTestError(.unsupported, "The focused control denied an enabled-state check.")
-                }
-                guard control.isEnabled, control.isAccessibilityEnabled(),
-                    control.cell?.isAccessibilityEnabled() != false
-                else {
-                    throw AppKitTestError(.disabled, "The focused control is disabled.")
-                }
-                if field?.isEditable == false {
-                    throw AppKitTestError(.disabled, "The focused field is read-only.")
-                }
+            // A field may keep its shared editor after becoming disabled.
+            // A standalone text view can be editable with AXEnabled false.
+            guard let client else { return }
+            let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
+            guard client.isAccessibilitySelectorAllowed(enabled),
+                client.cell?.isAccessibilitySelectorAllowed(enabled) != false
+            else {
+                throw AppKitTestError(.unsupported, "The focused control denied an enabled-state check.")
             }
-            // Search fields can dispatch edits before Return or a focus change.
-            // Check both sides of target resolution, which can run fixture code.
-            try requireEnabled()
-            try requireLocalTarget(control, rechecking: requireEnabled)
-            try requireLocalOwner()
+            guard client.isEnabled, client.isAccessibilityEnabled(),
+                client.cell?.isAccessibilityEnabled() != false
+            else {
+                throw AppKitTestError(.disabled, "The focused control is disabled.")
+            }
+            if field?.isEditable == false {
+                throw AppKitTestError(.disabled, "The focused field is read-only.")
+            }
+        }
+        // Search fields can dispatch edits before Return or a focus change.
+        // Check both sides of target resolution, which can run fixture code.
+        try requireEligibleResponder()
+        try requireLocalKeyRoute(from: responder, client: client) {
+            if forShortcut && hasShortcutHandler(below: responder) {
+                throw AppKitTestError(
+                    .unsupported, "The focused view contains another control or shortcut handler.")
+            }
+            try requireEligibleResponder()
         }
         // The same field editor can change clients while a selector or
         // target is being inspected. Object identity alone misses this.
@@ -193,16 +197,20 @@ extension Element {
         }
         return try host.deliver { button.performKeyEquivalent(with: event) }
     }
+}
 
-    // AppKit buttons can have passive drawing views. A nested control or
-    // custom handler could route the offer to an unchecked destination.
-    private func hasShortcutHandler(below view: NSView) -> Bool {
-        let selector = #selector(NSView.performKeyEquivalent(with:))
-        return view.subviews.contains { child in
-            child is NSControl || child.method(for: selector) != NSView.instanceMethod(for: selector)
-                || hasShortcutHandler(below: child)
-        }
+// NSView can offer a shortcut to its subviews. Passive drawing views are
+// fine, but a nested control or handler can reach an unchecked destination.
+@MainActor
+private func hasShortcutHandler(below view: NSView) -> Bool {
+    let selector = #selector(NSView.performKeyEquivalent(with:))
+    let inherited = NSView.instanceMethod(for: selector)
+    var pending = view.subviews
+    while let child = pending.popLast() {
+        if child is NSControl || child.method(for: selector) != inherited { return true }
+        pending.append(contentsOf: child.subviews)
     }
+    return false
 }
 
 private struct Stroke {

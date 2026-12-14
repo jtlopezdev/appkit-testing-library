@@ -116,6 +116,17 @@ private final class InertSegments: NSSegmentedControl {
 
 private final class KeyboardTarget: NSView {
     var calls = 0
+    var onCheck: (() -> Void)?
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if selector == #selector(take) {
+            MainActor.assumeIsolated {
+                let change = onCheck
+                onCheck = nil
+                change?()
+            }
+        }
+        return super.responds(to: selector)
+    }
     @objc func take(_ sender: NSControl) { calls += 1 }
 }
 
@@ -129,5 +140,216 @@ private final class KeyControl: NSButton {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         tag += 1
         return sendAction(action, to: target)
+    }
+}
+
+extension KeyboardBoundaryTests {
+    @Test func inheritedKeyboardForwardingCannotReachAnotherWindow() throws {
+        let root = NSView()
+        let source = ForwardingView()
+        let local = InertChild()
+        let remote = InertChild()
+        root.addSubview(source)
+        root.addSubview(local)
+        let host = try AppKitHost(root)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.nextResponder = local
+        try host.typeText("a")
+        #expect(local.calls == 2)
+        source.nextResponder = remote
+        expectFailure(.isolation) { try host.typeText("b") }
+        expectFailure(.isolation) { try host.pressKey(.return) }
+        #expect(local.calls == 2)
+        #expect(remote.calls == 0)
+        #expect(source.window?.firstResponder === source)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+}
+
+private final class ForwardingView: NSView {
+    override var acceptsFirstResponder: Bool { true }
+}
+
+extension KeyboardBoundaryTests {
+    @Test func aChangedRouteStopsKeyUpAndTheRestOfTheString() throws {
+        let source = ReleaseRedirect()
+        let foreign = InertChild()
+        let host = try AppKitHost(source)
+        let other = try AppKitHost(foreign)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.redirect = foreign
+        expectFailure(.isolation) { try host.typeText("xy") }
+        #expect(source.received == ["x"])
+        #expect(foreign.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test func responderChainsAreCheckedThroughControllersAndReadOnlyOwners() throws {
+        let root = NSView()
+        let source = InertChild()
+        let stepper = InertStepper()
+        let child = InertChild()
+        root.addSubview(source)
+        root.addSubview(stepper)
+        stepper.addSubview(child)
+        let host = try AppKitHost(root)
+        let owner = NSViewController()
+        owner.view = NSView()
+        let other = try AppKitHost(owner)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        let proxy = NSResponder()
+        defer { source.nextResponder = original }
+        source.nextResponder = proxy
+        proxy.nextResponder = owner
+        expectFailure(.isolation) { try host.pressKey(.leftArrow) }
+        proxy.nextResponder = NSApplication.shared
+        expectFailure(.isolation) { try host.typeText("x") }
+        proxy.nextResponder = child
+        expectFailure(.unsupported) { try host.pressKey(.downArrow) }
+        #expect(source.calls == 0)
+        #expect(child.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+}
+
+private final class ReleaseRedirect: NSView {
+    weak var redirect: NSResponder?
+    var received: [String] = []
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) {
+        received.append(event.characters ?? "")
+        nextResponder = redirect
+    }
+}
+
+extension KeyboardBoundaryTests {
+    @Test func anIntermediateControlCannotForwardAnActionToAnotherWindow() throws {
+        let root = NSView()
+        let source = ForwardingView()
+        let relay = KeyControl()
+        let destination = KeyboardTarget()
+        root.addSubview(source)
+        root.addSubview(relay)
+        let host = try AppKitHost(root)
+        let other = try AppKitHost(destination)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.nextResponder = relay
+        relay.tag = 0
+        relay.target = destination
+        relay.action = #selector(KeyboardTarget.take)
+        expectFailure(.isolation) { try host.pressKey(.return) }
+        #expect(relay.tag == 0)
+        #expect(destination.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test func reroutingAnEarlierResponderDuringValidationStopsTheFirstKey() throws {
+        let root = NSView()
+        let source = ForwardingView()
+        let relay = KeyControl()
+        let destination = KeyboardTarget()
+        let remote = InertChild()
+        for view in [source, relay, destination] as [NSView] { root.addSubview(view) }
+        let host = try AppKitHost(root)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.nextResponder = relay
+        relay.tag = 0
+        relay.target = destination
+        relay.action = #selector(KeyboardTarget.take)
+        destination.onCheck = { source.nextResponder = remote }
+        expectFailure(.stale) { try host.typeText("x") }
+        #expect(source.nextResponder === remote)
+        #expect(remote.calls == 0)
+        #expect(relay.tag == 0)
+        #expect(destination.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
+    @Test func aCycleInTheKeyboardRouteCannotReachTheFocusedHandler() throws {
+        // This handler consumes the event and cannot enter the forwarding loop.
+        let source = InertChild()
+        let host = try AppKitHost(source)
+        defer { host.close() }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        let intermediate = NSResponder()
+        defer {
+            intermediate.nextResponder = nil
+            source.nextResponder = original
+        }
+        source.nextResponder = intermediate
+        intermediate.nextResponder = source
+        expectFailure(.unsupported) { try host.typeText("x") }
+        #expect(source.calls == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func inspectingAnAncestorCannotRedirectTheFocusedControlsTarget() throws {
+        let root = NSView()
+        let source = KeyControl()
+        let relay = KeyControl()
+        let local = KeyboardTarget()
+        let ancestor = KeyboardTarget()
+        let remote = KeyboardTarget()
+        for view in [source, relay, local, ancestor] as [NSView] { root.addSubview(view) }
+        let host = try AppKitHost(root)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.nextResponder = relay
+        source.tag = 0
+        source.target = local
+        source.action = #selector(KeyboardTarget.take)
+        relay.target = ancestor
+        relay.action = #selector(KeyboardTarget.take)
+        ancestor.onCheck = { source.target = remote }
+        expectFailure(.stale) { try host.pressKey(.return) }
+        #expect(source.target === remote)
+        #expect(source.tag == 0)
+        #expect(remote.calls == 0)
+        #expect(local.calls == 0)
+        try host.checkIsolation()
+        try other.checkIsolation()
     }
 }
