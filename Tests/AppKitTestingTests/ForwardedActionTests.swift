@@ -8,6 +8,27 @@ struct ForwardedActionTests {
     enum Link: CaseIterable { case click, cell, press, twoButtons }
     enum Change: CaseIterable { case swap, disable, detach, cell }
 
+    @Test func aForwardedCellMustStillBelongToItsOriginalControl() throws {
+        let form = Form()
+        let relay = CountingReceiver(
+            checkboxWithTitle: "Relay", target: form, action: #selector(Form.receive))
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+        let replacement = NSButton()
+        form.install([start, relay, replacement])
+        form.setAccessibilityChildren([try #require(start.cell)])
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let cell = try #require(relay.cell)
+        defer { cell.controlView = relay }
+        let trigger = try host.getByRole(.checkBox, name: "Start")
+        relay.onCheck = { cell.controlView = replacement }
+        expectFailure(.stale) { try trigger.press() }
+        #expect(relay.cell === cell && cell.controlView === replacement)
+        #expect(relay.clicks == 0 && start.state == .off)
+        try host.checkIsolation()
+    }
+
     @Test func nativePresentationActionsStopBeforeTheFirstClick() throws {
         let panel = Form()
         let relay = CountingReceiver()

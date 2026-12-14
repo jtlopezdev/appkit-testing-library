@@ -199,7 +199,7 @@ The [working example](Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift) che
 
 For Shift, Command or Option, use `try button.sendMouseSequence(modifiers: .shift)`. The flags travel on each event in that sequence. `try button.sendDoubleClick(modifiers: [.option, .shift])` delivers two down/up pairs with click counts `1, 1, 2, 2`. If the first release moves, covers, disables or replaces the button, the second pair can fail. [The gallery](Tests/VerificationTests/HiddenGallery.swift) checks event details, selection and which item opens. Two separate `sendMouseSequence()` calls each use click count 1.
 
-The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
+The host [rechecks the original scope](Tests/AppKitTestingTests/MouseValidationTests.swift) around gesture inspection for each event. This can be expensive for a long path. The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
 
 ## Test a table
 

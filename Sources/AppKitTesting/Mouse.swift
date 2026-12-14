@@ -15,6 +15,8 @@ extension Element {
     /// Starts at the hit-tested center. Each point in host content coordinates
     /// adds one drag. Releases at the last point, or the center for a click.
     /// The original view retains the sequence, even outside its bounds.
+    /// Each event rechecks the original scope and enabled state around
+    /// gesture inspection. Validation cost grows with the tree and path.
     ///
     /// This never posts events, changes focus, calls an accessibility action,
     /// or drives a gesture recognizer. Use a visible test for event routing,
@@ -66,17 +68,24 @@ extension Element {
         let start = center()
         let path = points.map { mount.root.convert($0, to: nil) }
 
+        func requireReceiver() throws {
+            // Do not inspect a view that a previous event moved elsewhere.
+            // A recognizer getter can itself change eligibility or ownership.
+            try revalidateActivation()
+            try requireNoGestures(on: view, in: mount)
+            try node.requireEnabled()
+        }
+
         func send(
             _ type: NSEvent.EventType, at position: NSPoint, count: Int, to handler: (NSEvent) -> Void
         ) throws {
+            // Inspecting gestures can cover the next click. Conversely a hit
+            // or another getter can install a recognizer on the current path.
+            try requireReceiver()
             if type == .leftMouseDown {
-                // A first release can remove the original target, install a
-                // cover or move the view while leaving its old center inside.
-                if count == 2 { try revalidateActivation() }
                 try requireCenterHit(of: node, in: host)
             }
-            try revalidateActivation()
-            try requireNoGestures(on: view, in: mount)
+            try requireReceiver()
             if type == .leftMouseDown, center() != start {
                 throw AppKitTestError(.notHittable, "The control's center moved before mouse down.")
             }
@@ -113,11 +122,14 @@ extension Element {
     private func requireNoGestures(on view: NSView, in mount: AppKitHost.Mount) throws {
         var current: NSView? = view
         while let ancestor = current {
+            guard ancestor.window === mount.window else { break }
+            let parent = ancestor.superview
             guard ancestor.gestureRecognizers.isEmpty else {
                 throw AppKitTestError(.unsupported, "Use a visible test for gesture recognition.")
             }
+            guard ancestor.superview === parent, ancestor.window === mount.window else { break }
             if ancestor === mount.root { return }
-            current = ancestor.superview
+            current = parent
         }
         throw AppKitTestError(.stale, "The mouse receiver left the hosted content.")
     }

@@ -56,7 +56,7 @@ struct CenterValidationTests {
         box.sizeToFit()
         let field = NSTextField()
         field.setAccessibilityLabel("Title")
-        let custom = MouseButton()
+        let custom = CenterHitButton()
         custom.setAccessibilityElement(true)
         custom.setAccessibilityRole(.button)
         custom.setAccessibilityLabel("Open")
@@ -223,7 +223,7 @@ private final class Status: NSView {
     }
 }
 
-private final class MouseButton: NSView, LocalMouseEventTarget {
+private final class CenterHitButton: NSView, LocalMouseEventTarget {
     var counts: [Int] = []
     var onRelease: (() -> Void)?
     override func mouseDown(with event: NSEvent) { counts.append(event.clickCount) }

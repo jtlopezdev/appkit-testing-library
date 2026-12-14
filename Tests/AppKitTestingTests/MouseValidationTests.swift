@@ -1,0 +1,220 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct MouseValidationTests {
+    enum ChangeDuringGestureCheck: CaseIterable { case detach, reparent, disable, hide, addGesture }
+
+    enum Reuse: CaseIterable { case buttonName, rowName, duplicate }
+
+    @Test(arguments: Reuse.allCases, [false, true])
+    func aGestureGetterCannotConcealOrIntroduceReuseOfThePressedButton(
+        _ change: Reuse, duringInspection: Bool
+    ) throws {
+        let root = NSView()
+        let row = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 130))
+        row.setAccessibilityElement(true)
+        row.setAccessibilityRole(.group)
+        row.setAccessibilityLabel("Draft")
+        root.addSubview(row)
+        let button = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        let duplicate = MouseButton(frame: NSRect(x: 175, y: 20, width: 120, height: 40))
+        row.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let draft = try host.getByRole(.group, name: "Draft")
+        let clear = try host.getByRole(.button, name: "Clear", within: draft)
+        func reuse(_ changed: Bool) {
+            switch change {
+            case .buttonName: button.setAccessibilityLabel(changed ? "Publish" : "Clear")
+            case .rowName: row.setAccessibilityLabel(changed ? "Published" : "Draft")
+            case .duplicate:
+                if changed { row.addSubview(duplicate) } else { duplicate.removeFromSuperview() }
+            }
+        }
+        var inspected = false
+        button.didReceive = { phase in
+            guard phase == .leftMouseDown else { return }
+            if !duringInspection { reuse(true) }
+            button.onGestureRead = {
+                inspected = true
+                reuse(duringInspection)
+            }
+        }
+        defer {
+            button.didReceive = nil
+            button.onGestureRead = nil
+        }
+        expectFailure(change == .duplicate ? .ambiguous : .stale) {
+            try clear.sendMouseSequence(draggingThrough: [NSPoint(x: 84, y: 40)])
+        }
+        #expect(inspected == duringInspection)
+        #expect(button.events.map(\.type) == [.leftMouseDown])
+        #expect(duplicate.events.isEmpty && button.actions == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func gestureInspectionMustNotContinueIntoAForeignAncestor() throws {
+        let root = NSView()
+        let other = MouseButton()
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        root.addSubview(view)
+        let host = try AppKitHost(root)
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let item = try host.getByRole(.button)
+        var inspected = false
+        view.onGestureRead = { [weak other, weak view] in
+            guard let other, let view else { return }
+            other.addSubview(view)
+            other.onGestureRead = { inspected = true }
+        }
+        expectFailure(.stale) { try item.sendMouseSequence() }
+        #expect(view.window === other.window && !inspected)
+        #expect(view.events.isEmpty && other.events.isEmpty)
+        other.onGestureRead = nil
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    @Test func aHitCanScheduleDisablementOnTheFinalGestureCheck() throws {
+        let root = NSView()
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        root.addSubview(view)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let button = try host.getByRole(.button)
+        view.onHit = { [weak view] in
+            view?.onGestureRead = { [weak view] in view?.setAccessibilityEnabled(false) }
+        }
+        expectFailure(.disabled) { try button.sendMouseSequence() }
+        #expect(!view.isAccessibilityEnabled())
+        #expect(view.events.isEmpty)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func doNotInspectGesturesAfterAnEventMovesTheButtonElsewhere(foreign: Bool) throws {
+        let root = NSView()
+        let other = NSView()
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        root.addSubview(view)
+        let host = try AppKitHost(root)
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let button = try host.getByRole(.button)
+        var extraInspection = false
+        view.didReceive = { [weak view, weak other] phase in
+            guard let view, phase == .leftMouseDown else { return }
+            if foreign { other?.addSubview(view) } else { view.setAccessibilityEnabled(false) }
+            view.onGestureRead = { extraInspection = true }
+        }
+        expectFailure(foreign ? .stale : .disabled) { try button.sendMouseSequence() }
+        #expect(!extraInspection)
+        #expect(view.events.map(\.type) == [.leftMouseDown])
+        #expect(view.actions == 0)
+        view.onGestureRead = nil
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    enum NextEvent: CaseIterable {
+        case down, up, secondDown, secondUp, drag
+
+        var prior: [NSEvent.EventType] {
+            switch self {
+            case .down: []
+            case .up, .drag: [.leftMouseDown]
+            case .secondDown: [.leftMouseDown, .leftMouseUp]
+            case .secondUp: [.leftMouseDown, .leftMouseUp, .leftMouseDown]
+            }
+        }
+    }
+
+    @Test(arguments: ChangeDuringGestureCheck.allCases, NextEvent.allCases)
+    func gestureInspectionCannotRetargetAnEvent(
+        _ change: ChangeDuringGestureCheck, next: NextEvent
+    ) throws {
+        let delivered = next.prior.count
+        let root = NSView()
+        let row = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 120))
+        row.setAccessibilityElement(true)
+        row.setAccessibilityRole(.group)
+        row.setAccessibilityLabel("Draft")
+        root.addSubview(row)
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        row.addSubview(view)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let draft = try host.getByRole(.group, name: "Draft")
+        let button = try host.getByRole(.button, within: draft)
+        var inspected = false
+        func arrangeChange() {
+            view.onGestureRead = { [weak root, weak view] in
+                guard let view else { return }
+                inspected = true
+                switch change {
+                case .detach: view.removeFromSuperview()
+                case .reparent: root?.addSubview(view)
+                case .disable: view.setAccessibilityEnabled(false)
+                case .hide: view.isHidden = true
+                case .addGesture: view.addGestureRecognizer(NSClickGestureRecognizer())
+                }
+            }
+        }
+        if delivered == 0 { arrangeChange() }
+        view.didReceive = { [weak view] _ in
+            if view?.events.count == delivered { arrangeChange() }
+        }
+        defer { view.didReceive = nil }
+        let reason: AppKitTestError.Reason =
+            switch change {
+            case .disable: .disabled
+            case .addGesture: .unsupported
+            default: .stale
+            }
+        expectFailure(reason) {
+            if next == .drag {
+                try button.sendMouseSequence(draggingThrough: [NSPoint(x: 110, y: 42)])
+            } else {
+                try button.sendDoubleClick()
+            }
+        }
+        #expect(inspected)
+        #expect(view.events.map(\.type) == next.prior)
+        #expect(view.actions == delivered / 2)
+        #expect(view.doubleActions == 0)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func aGestureGetterCanCoverTheFirstOrSecondClick(second: Bool) throws {
+        let root = NSView()
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        root.addSubview(view)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let button = try host.getByRole(.button)
+        let cover = NSView(frame: view.frame)
+        let install = { [weak root] in root?.addSubview(cover) }
+        if second {
+            view.didReceive = { [weak view] phase in
+                if phase == .leftMouseUp { view?.onGestureRead = { install() } }
+            }
+        } else {
+            view.onGestureRead = { install() }
+        }
+        expectFailure(.notHittable) { try button.sendDoubleClick() }
+        #expect(cover.superview === root)
+        #expect(view.events.map(\.clickCount) == (second ? [1, 1] : []))
+        #expect(view.actions == (second ? 1 : 0))
+        try host.checkIsolation()
+    }
+}

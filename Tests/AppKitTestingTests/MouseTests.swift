@@ -103,7 +103,7 @@ private final class FlippedGroup: NSView {
     override var isFlipped: Bool { true }
 }
 
-private final class MouseButton: NSView, LocalMouseEventTarget {
+final class MouseButton: NSView, LocalMouseEventTarget {
     var events: [NSEvent] = []
     var ignoreRelease = false
     var presses = 0
@@ -114,6 +114,18 @@ private final class MouseButton: NSView, LocalMouseEventTarget {
     var doubleActions = 0
     var moveOnHit = false
     var onHit: (() -> Void)?
+    var onGestureRead: (() -> Void)?
+
+    override var gestureRecognizers: [NSGestureRecognizer] {
+        get {
+            let value = super.gestureRecognizers
+            let callback = onGestureRead
+            onGestureRead = nil
+            callback?()
+            return value
+        }
+        set { super.gestureRecognizers = newValue }
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
