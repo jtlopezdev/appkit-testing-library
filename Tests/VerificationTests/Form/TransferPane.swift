@@ -57,7 +57,7 @@ final class TransferPane: NSViewController, NSTableViewDataSource, NSTableViewDe
             field.setAccessibilityIdentifier(identifier)
             root.addSubview(field)
         }
-        let button = TransferButton(title: "Queue transfer", target: self, action: #selector(queue))
+        let button = CountedButton(title: "Queue transfer", target: self, action: #selector(queue))
         button.setAccessibilityLabel("Queue transfer")
         button.counter = pointer
         button.frame = NSRect(x: 24, y: 62, width: 190, height: 34)
@@ -150,13 +150,5 @@ private final class TransferFolders: NSObject, NSOutlineViewDataSource, NSOutlin
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
         path.stringValue = selected as String? ?? "No destination"
-    }
-}
-
-private final class TransferButton: NSButton {
-    weak var counter: NSTextField?
-    override func mouseDown(with event: NSEvent) {
-        counter?.integerValue += 1
-        super.mouseDown(with: event)
     }
 }

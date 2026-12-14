@@ -48,7 +48,7 @@ func simulated(_ lane: Lane) -> [Run] {
         if run.checks.contains(where: {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
-                "confirm.result", "click.effect",
+                "confirm.result", "click.effect", "contact.open",
             ].contains($0.key)
         }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
@@ -325,7 +325,7 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 72)
+        #expect(runs.count == 79)
         let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
         #expect(shortcuts.flatMap(\.checks).count == 196)
         #expect(

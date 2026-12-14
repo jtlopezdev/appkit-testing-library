@@ -46,7 +46,7 @@ final class SchedulePane: NSViewController {
         notifications.sizeToFit()
         notifications.setFrameOrigin(NSPoint(x: 24, y: 276))
         root.addSubview(notifications)
-        let apply = ApplyButton(title: "Apply", target: self, action: #selector(applySchedule))
+        let apply = CountedButton(title: "Apply", target: self, action: #selector(applySchedule))
         apply.frame = NSRect(x: 24, y: 186, width: 130, height: 36)
         apply.setAccessibilityLabel("Apply")
         apply.counter = pointer
@@ -159,15 +159,6 @@ private final class AudienceControl: NSSegmentedControl {
     override func mouseDown(with event: NSEvent) {
         downs += 1
         pressed?()
-        super.mouseDown(with: event)
-    }
-}
-
-private final class ApplyButton: NSButton {
-    weak var counter: NSTextField?
-
-    override func mouseDown(with event: NSEvent) {
-        counter?.integerValue += 1
         super.mouseDown(with: event)
     }
 }

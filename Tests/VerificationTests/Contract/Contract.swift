@@ -10,6 +10,7 @@ func expected(_ fault: Fault) -> Run {
     case .schedule: return expectedSchedule(fault)
     case .order: return expectedOrder(fault)
     case .shortcuts: return expectedShortcuts(fault)
+    case .directory: return expectedDirectory(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -158,7 +159,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
         let pressed = reference.contains {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
-                "confirm.result", "click.effect",
+                "confirm.result", "click.effect", "contact.open",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence

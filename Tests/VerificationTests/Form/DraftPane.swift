@@ -53,7 +53,7 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
         }
         field.delegate = self
         root.addSubview(field)
-        let save = SaveDraftButton(title: "Save draft", target: self, action: #selector(saveDraft))
+        let save = CountedButton(title: "Save draft", target: self, action: #selector(saveDraft))
         save.counter = pointer
         save.setAccessibilityLabel("Save draft")
         save.frame = NSRect(x: 24, y: 272, width: 180, height: 36)
@@ -105,14 +105,6 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
         saves += 1
         let value = fault == .savedOldDraft ? initial : field.string
         lastSaved.stringValue = "Saved \(saves) \(value)"
-    }
-}
-
-private final class SaveDraftButton: NSButton {
-    weak var counter: NSTextField?
-    override func mouseDown(with event: NSEvent) {
-        counter?.integerValue += 1
-        super.mouseDown(with: event)
     }
 }
 

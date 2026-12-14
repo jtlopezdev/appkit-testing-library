@@ -58,7 +58,7 @@ final class OrderPane: NSViewController, NSTextFieldDelegate {
         reference.action = #selector(stage)
         reference.cell?.sendsActionOnEndEditing = false
         note.counter = notePointer
-        let button = ConfirmButton(title: "Confirm", target: self, action: #selector(confirm))
+        let button = CountedButton(title: "Confirm", target: self, action: #selector(confirm))
         button.setAccessibilityLabel("Confirm")
         button.frame = NSRect(x: 20, y: 253, width: 140, height: 36)
         button.counter = pointer
@@ -121,14 +121,6 @@ final class OrderPane: NSViewController, NSTextFieldDelegate {
         orders += 1
         let count = fault == .wrongQuantity ? 1 : record.quantity
         result.stringValue = "Confirmed \(orders) | \(count) | \(record.reference)"
-    }
-}
-
-private final class ConfirmButton: NSButton {
-    weak var counter: NSTextField?
-    override func mouseDown(with event: NSEvent) {
-        counter?.integerValue += 1
-        super.mouseDown(with: event)
     }
 }
 

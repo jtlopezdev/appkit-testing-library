@@ -30,6 +30,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .schedule: SchedulePane.size
             case .order: OrderPane.size
             case .shortcuts: ShortcutPane.size
+            case .directory: DirectoryPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -53,6 +54,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .schedule: window.contentViewController = SchedulePane(fault: fault)
         case .order: window.contentViewController = OrderPane(fault: fault)
         case .shortcuts: window.contentViewController = ShortcutPane(fault: fault)
+        case .directory: window.contentViewController = DirectoryPane(fault: fault)
         }
         window.setContentSize(size)
         window.center()
