@@ -3,8 +3,10 @@ import AppKit
 extension Element {
     /// Activates a native button through `performClick` or a virtual button
     /// through its accessibility action, exactly once. Always assert the outcome.
-    /// This does not test pointer hit testing, occlusion, or application routing.
-    public func press() throws {
+    /// With `requiringCenterHit`, first check the window's content view and the
+    /// native button cell at its midpoint. No mouse event is dispatched. Use a
+    /// visible test for pointer tracking, occlusion by other windows, and routing.
+    public func press(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
         try node.requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),
@@ -14,8 +16,14 @@ extension Element {
         }
         if let button = node.view as? NSButton, !(button is NSPopUpButton),
            item === button || item === button.cell {
+            if requiringCenterHit {
+                try checkCenter(of: button, in: host.context())
+            }
             try pressNative(button)
         } else if item is NSAccessibilityElement {
+            guard !requiringCenterHit else {
+                throw AppKitTestError(.unsupported, "A virtual button has no native center hit region.")
+            }
             guard item.accessibilityPerformPress() else {
                 throw AppKitTestError(.rejected, "The virtual element rejected its accessibility press.")
             }
@@ -23,6 +31,24 @@ extension Element {
             throw AppKitTestError(.unsupported, "Press currently supports native NSButton controls and virtual NSAccessibilityElement buttons.")
         }
         try host.checkIsolation()
+    }
+
+    private func checkCenter(of button: NSButton, in mount: AppKitHost.Mount) throws {
+        let center = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
+        let location = button.convert(center, to: nil)
+        let point = button.convert(center, to: mount.root.superview)
+        guard button.visibleRect.contains(center),
+              mount.root.hitTest(point) === button,
+              let event = NSEvent.mouseEvent(
+                with: .leftMouseDown, location: location, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+              ),
+              let cell = button.cell,
+              cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
+        else {
+            throw AppKitTestError(.notHittable, "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit the button's tracking area.")
+        }
     }
 
     private func pressNative(_ button: NSButton) throws {

@@ -276,3 +276,41 @@ extension InteractionTests {
         expectFailure(.closed) { try host.typeText("") }
     }
 }
+
+extension InteractionTests {
+    @Test func rejectsACheckboxWhoseCenterIsOutsideTheCellHitRegion() throws {
+        let check = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+        let root = NSView()
+        root.addSubview(check)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        check.frame = NSRect(x: 24, y: 98, width: 100, height: 26)
+        let pin = try host.getByRole(.checkBox, name: "Pin")
+        expectFailure(.notHittable) { try pin.press(requiringCenterHit: true) }
+        #expect(check.state == .off)
+        check.sizeToFit()
+        try pin.press(requiringCenterHit: true)
+        #expect(check.state == .on)
+    }
+
+    @Test func refusesCoveredOrClippedCentersWithoutInvokingTheTarget() throws {
+        let target = Receiver()
+        let button = NSButton(title: "Send", target: target, action: #selector(Receiver.receive))
+        let root = NSView()
+        button.frame = NSRect(x: 20, y: 20, width: 120, height: 32)
+        root.addSubview(button)
+        let blocker = NSView(frame: button.frame)
+        root.addSubview(blocker)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let send = try host.getByRole(.button, name: "Send")
+        expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
+        blocker.removeFromSuperview()
+        button.setFrameOrigin(NSPoint(x: -100, y: 20))
+        expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
+        #expect(target.senders.isEmpty)
+        button.setFrameOrigin(NSPoint(x: 20, y: 20))
+        try send.press(requiringCenterHit: true)
+        #expect(target.senders.count == 1)
+    }
+}
