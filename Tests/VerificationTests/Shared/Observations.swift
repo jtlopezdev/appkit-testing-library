@@ -13,7 +13,7 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case wrongArchive, stuckHighlight
 
     case draftHealthy, shortSelection, vetoedReplacement, ignoredForwardDelete, lostWordSelection
-    case savedOldDraft
+    case savedOldDraft, ignoredReview, reviewedOldDraft, doubleReview
 
     case transferHealthy, unlockedRow, singleSelection, staleBatchCount, wrongDocumentLabel
     case blockedExpansion, wrongFolder, queuedFirstOnly, doubleQueue
@@ -34,7 +34,7 @@ enum Fault: String, CaseIterable, Codable, Sendable {
             .wrongArchive, .stuckHighlight:
             .archive
         case .draftHealthy, .shortSelection, .vetoedReplacement, .ignoredForwardDelete, .lostWordSelection,
-            .savedOldDraft:
+            .savedOldDraft, .ignoredReview, .reviewedOldDraft, .doubleReview:
             .draft
         case .transferHealthy, .unlockedRow, .singleSelection, .staleBatchCount, .wrongDocumentLabel,
             .blockedExpansion, .wrongFolder, .queuedFirstOnly, .doubleQueue:
@@ -95,6 +95,13 @@ struct UndoProbe: Equatable, Codable, Sendable {
     let result: String?
 }
 
+/// A shortcut handled by the view but incorrectly declined. Only the quiet
+/// driver gets the responder's actual return value. Both can read the effect.
+struct MenuProbe: Equatable, Codable, Sendable {
+    let answer: Bool?
+    let effect: String?
+}
+
 struct Run: Equatable, Codable, Sendable {
     let fault: Fault
     var checks: [Check] = []
@@ -110,6 +117,7 @@ struct Run: Equatable, Codable, Sendable {
     var undo: UndoProbe?
     var draftKeys: String?
     var functionOnlyDraftKeys: String?
+    var menu: MenuProbe?
     /// Quiet refusal vs. visible activation. Kept outside the paired checks.
     var nativeControls: [Check]?
 

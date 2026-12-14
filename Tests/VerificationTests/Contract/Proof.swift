@@ -44,6 +44,11 @@ struct Proof: Codable, Equatable {
         let visible: [Check]
     }
 
+    struct MenuRoutingFault: Codable, Equatable {
+        let localEquivalent: MenuProbe
+        let visibleShortcut: MenuProbe
+    }
+
     struct Scenario: Codable, Equatable {
         let workflow: Workflow
         let fault: Fault
@@ -64,6 +69,7 @@ struct Proof: Codable, Equatable {
     let baselines: [Baseline]
     let pointerOnlyFault: PointerOnlyFault
     let windowRoutingFault: WindowRoutingFault
+    let menuRoutingFault: MenuRoutingFault
     let nativeControls: NativeControls
     let scenarios: [Scenario]
 
@@ -85,6 +91,10 @@ struct Proof: Codable, Equatable {
             let visibleUndo = visible.first(where: { $0.fault == .archiveHealthy })?.undo
         else { throw Discrepancy("Missing the window routing control.") }
         windowRoutingFault = WindowRoutingFault(localHandlers: hiddenUndo, visibleClick: visibleUndo)
+        guard let hiddenMenu = hidden.first(where: { $0.fault == .draftHealthy })?.menu,
+            let visibleMenu = visible.first(where: { $0.fault == .draftHealthy })?.menu
+        else { throw Discrepancy("Missing the shortcut routing control.") }
+        menuRoutingFault = MenuRoutingFault(localEquivalent: hiddenMenu, visibleShortcut: visibleMenu)
         guard let localControls = hidden.first(where: { $0.fault == .scheduleHealthy })?.nativeControls,
             let externalControls = visible.first(where: { $0.fault == .scheduleHealthy })?.nativeControls
         else { throw Discrepancy("Missing the stepper or segment probe.") }

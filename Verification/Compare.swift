@@ -51,7 +51,11 @@ enum Compare {
         )
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
         print(
-            "EXPECTED GAP  Arrow key-downs omitted numericPad in XCUITest. The function-only run matched all draft events."
+            "EXPECTED GAP  Arrow flags omitted numericPad in XCUITest. The function-only run matched all draft events."
+        )
+        let menu = proof.menuRoutingFault
+        print(
+            "EXPECTED GAP  Declining a shortcut produced \(menu.localEquivalent.effect ?? "no result") locally and \(menu.visibleShortcut.effect ?? "no result") through the application."
         )
         let routing = proof.windowRoutingFault
         print(

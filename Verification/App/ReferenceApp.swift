@@ -43,7 +43,10 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .picker: window.contentViewController = SpacePicker(fault: fault)
         case .settings: window.contentViewController = NotificationSettings(fault: fault)
         case .archive: window.contentViewController = ArchivePane(fault: fault)
-        case .draft: window.contentViewController = DraftPane(fault: fault)
+        case .draft:
+            let draft = DraftPane(fault: fault)
+            window.contentViewController = draft
+            installMenu(for: draft)
         case .transfer: window.contentViewController = TransferPane(fault: fault)
         case .schedule: window.contentViewController = SchedulePane(fault: fault)
         }
@@ -51,6 +54,22 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    private func installMenu(for draft: DraftPane) {
+        let main = NSMenu()
+        let application = NSMenuItem()
+        main.addItem(application)
+        application.submenu = NSMenu(title: "Reference")
+        let item = NSMenuItem()
+        main.addItem(item)
+        let menu = NSMenu(title: "Draft")
+        item.submenu = menu
+        let review = menu.addItem(
+            withTitle: "Review again", action: #selector(DraftPane.menuReview), keyEquivalent: "\r")
+        review.keyEquivalentModifierMask = [.command, .shift]
+        review.target = draft
+        NSApp.mainMenu = main
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

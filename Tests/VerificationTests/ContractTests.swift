@@ -28,6 +28,12 @@ func simulated(_ lane: Lane) -> [Run] {
         if fault.workflow == .draft {
             run.draftKeys = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
             if lane == .hidden { run.functionOnlyDraftKeys = functionOnlyDraftKeySequence }
+            if fault == .draftHealthy {
+                run.menu =
+                    lane == .hidden
+                    ? MenuProbe(answer: false, effect: "1 responder, 0 menu")
+                    : MenuProbe(answer: nil, effect: "1 responder, 1 menu")
+            }
         }
         if fault == .scheduleHealthy { run.nativeControls = expectedNativeControls(lane) }
         if run.checks.contains(where: {
@@ -40,6 +46,36 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func aDeclinedShortcutMustRetainBothItsSideEffectAndTheMenuResult() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .draftHealthy })
+        for bad: MenuProbe? in [
+            nil, MenuProbe(answer: true, effect: "1 responder, 0 menu"),
+            MenuProbe(answer: false, effect: "0 responder, 0 menu"),
+            MenuProbe(answer: nil, effect: "1 responder, 0 menu"),
+        ] {
+            var local = hidden
+            local[index].menu = bad
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
+            var external = visible
+            external[index].menu = bad
+            #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
+        }
+    }
+
+    @Test func draftEventsIncludeOneReleaseImmediatelyFollowingEveryPress() throws {
+        for sequence in [draftKeySequence, functionOnlyDraftKeySequence] {
+            let events = sequence.split(separator: " ")
+            try #require(events.count == 26)
+            for pair in stride(from: 0, to: events.count, by: 2) {
+                #expect(events[pair].first == "D")
+                #expect(events[pair + 1].first == "U")
+                #expect(events[pair].dropFirst() == events[pair + 1].dropFirst())
+            }
+        }
+    }
+
     @Test func visibleActivationAndQuietRefusalNeedSeparateEffects() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
@@ -250,7 +286,7 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 53)
+        #expect(runs.count == 56)
         let schedules = runs.filter { $0.fault.workflow.rawValue == "schedule" }
         #expect(schedules.flatMap(\.checks).count == 150)
         #expect(
@@ -281,7 +317,7 @@ extension ContractTests {
             ]
         #expect(transfers.first?.checks.map(\.key) == transferKeys)
         let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
-        #expect(drafts.flatMap(\.checks).count == 204)
+        #expect(drafts.flatMap(\.checks).count == 342)
         #expect(
             drafts.first?.checks.map(\.key) == [
                 "draft.ready", "draft.count", "save.count", "draft.initial",
@@ -291,7 +327,8 @@ extension ContractTests {
                 "delete.edits",
                 "append.text", "append.selection", "append.edits", "word.text", "word.selection",
                 "word.edits",
-                "tag.text", "tag.selection", "tag.edits", "save.before", "draft.saved", "draft.afterSave",
+                "tag.text", "tag.selection", "tag.edits", "review.before", "review.shortcut",
+                "review.result", "review.text", "save.before", "draft.saved", "draft.afterSave",
             ])
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
         #expect(archive.flatMap(\.checks).count == 161)

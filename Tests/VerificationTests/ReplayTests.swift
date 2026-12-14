@@ -27,6 +27,8 @@ struct ReplayTests {
             ("pointerOnlyFault", "localHandlers", "selection", "none"),
             ("windowRoutingFault", "localHandlers", "route", "0 undo, 1 intercepted"),
             ("windowRoutingFault", "visibleClick", "result", "Restored Invoice"),
+            ("menuRoutingFault", "localEquivalent", "effect", "0 responder, 0 menu"),
+            ("menuRoutingFault", "visibleShortcut", "effect", "1 responder, 0 menu"),
         ] {
             var body = document
             var gap = try #require(body[group] as? [String: Any])

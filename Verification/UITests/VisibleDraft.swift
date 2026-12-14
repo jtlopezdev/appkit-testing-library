@@ -48,6 +48,16 @@ extension VisibleDriver {
         app.typeText("tag")
         observe("tag")
         run.draftKeys = status("keys")
+        run.record("review.before", status("review"))
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeKey(.return, modifierFlags: .command)
+        run.record("review.shortcut", status("shortcut"))
+        run.record("review.result", status("review"))
+        run.record("review.text", editor.value as? String)
+        if fault == .draftHealthy {
+            app.typeKey(.return, modifierFlags: [.shift, .command])
+            run.menu = MenuProbe(answer: nil, effect: status("menuRoute"))
+        }
         run.record("save.before", status("saved"))
         XCTAssertTrue(save.isHittable)
         save.click()

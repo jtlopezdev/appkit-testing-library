@@ -148,6 +148,16 @@ func validate(_ runs: [Run], lane: Lane) throws {
         guard actual.functionOnlyDraftKeys == alternate else {
             throw Discrepancy("\(context) has an unexpected or missing function-only arrow measurement.")
         }
+        var menu: MenuProbe?
+        if actual.fault == .draftHealthy {
+            menu =
+                lane == .hidden
+                ? MenuProbe(answer: false, effect: "1 responder, 0 menu")
+                : MenuProbe(answer: nil, effect: "1 responder, 1 menu")
+        }
+        guard actual.menu == menu else {
+            throw Discrepancy("\(context) unexpected shortcut route \(actual.menu.debugDescription).")
+        }
         let boundary: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "none" : "0") : nil
         let total: String? = actual.fault == .pickerHealthy ? (lane == .hidden ? "0" : "1") : nil
         let afterProbe: String? = actual.fault == .pickerHealthy ? "Opened 2 Personal" : nil

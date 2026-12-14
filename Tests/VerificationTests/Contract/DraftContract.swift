@@ -54,6 +54,17 @@ func expectedDraft(_ fault: Fault) -> Run {
         final = missedWord ? "AB cdtag" : "AB tag"
         checkpoint("tag", final, missedWord ? "8+0 []" : "6+0 []", "8")
     }
+    run.record("review.before", "No review")
+    run.record("review.shortcut", "36/16/13/13")
+    let review =
+        switch fault {
+        case .ignoredReview: "No review"
+        case .reviewedOldDraft: "Reviewed 1 " + original
+        case .doubleReview: "Reviewed 2 " + final
+        default: "Reviewed 1 " + final
+        }
+    run.record("review.result", review)
+    run.record("review.text", final)
     run.record("save.before", "Unsaved")
     run.record("draft.saved", "Saved 1 " + (fault == .savedOldDraft ? original : final))
     run.record("draft.afterSave", final)
@@ -65,7 +76,7 @@ let draftKeySequence = [
     "125/160/63233/63233", "123/160/63234/63234", "123/162/63234/63234", "123/162/63234/63234",
     "11/2/66/66", "117/128/63272/63272", "49/0/32/32", "8/0/99/99", "2/0/100/100",
     "123/170/63234/63234", "17/0/116/116", "0/0/97/97", "5/0/103/103",
-].joined(separator: " ")
+].flatMap { ["D" + $0, "U" + $0] }.joined(separator: " ")
 
 // XCUITest 27.2 omitted numericPad on all five arrows. Preserve the exact
 // default signature above and verify this second trace without masking flags.
@@ -73,4 +84,4 @@ let functionOnlyDraftKeySequence = [
     "125/128/63233/63233", "123/128/63234/63234", "123/130/63234/63234", "123/130/63234/63234",
     "11/2/66/66", "117/128/63272/63272", "49/0/32/32", "8/0/99/99", "2/0/100/100",
     "123/138/63234/63234", "17/0/116/116", "0/0/97/97", "5/0/103/103",
-].joined(separator: " ")
+].flatMap { ["D" + $0, "U" + $0] }.joined(separator: " ")

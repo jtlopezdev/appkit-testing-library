@@ -6,7 +6,9 @@ extension HiddenDriver {
         var run = try draft(fault, monitor: monitor, functionOnly: false)
         // Independent fixture. Do not replay an action in a live editor.
         let alternate = try draft(fault, monitor: monitor, functionOnly: true)
-        guard run.checks == alternate.checks, run.mouseDowns == alternate.mouseDowns else {
+        guard run.checks == alternate.checks, run.mouseDowns == alternate.mouseDowns,
+            run.menu == alternate.menu
+        else {
             throw Discrepancy("Arrow metadata changed an editor observation in \(fault).")
         }
         run.functionOnlyDraftKeys = alternate.draftKeys
@@ -62,6 +64,17 @@ extension HiddenDriver {
         try host.typeText("tag")
         try observe("tag")
         run.draftKeys = try status("keys")
+        run.record("review.before", try status("review"))
+        guard try host.performKeyEquivalent(.return, modifiers: .command) else {
+            throw Discrepancy("The draft declined Command-Return.")
+        }
+        run.record("review.shortcut", try status("shortcut"))
+        run.record("review.result", try status("review"))
+        run.record("review.text", try editor.get().value)
+        if fault == .draftHealthy {
+            let answer = try host.performKeyEquivalent(.return, modifiers: [.shift, .command])
+            run.menu = MenuProbe(answer: answer, effect: try status("menuRoute"))
+        }
         run.record("save.before", try status("saved"))
         try save.get().press(requiringCenterHit: true)
         run.record("draft.saved", try status("saved"))
