@@ -43,6 +43,7 @@ func simulated(_ lane: Lane) -> [Run] {
         if fault == .scheduleHealthy { run.nativeControls = expectedNativeControls(lane) }
         if fault.workflow == .gallery { run.windowMouseDowns = lane == .hidden ? "0" : "8" }
         if fault.workflow == .label { run.windowMouseDowns = lane == .hidden ? "0" : "6" }
+        if fault.workflow == .roster { run.windowMouseDowns = lane == .hidden ? "0" : "4" }
         run.alternateHistories = expectedAlternates(fault, lane)
         run.historyRoute = expectedHistoryRoute(fault, lane)
         run.labelRoute = expectedLabelRoute(fault, lane)
@@ -55,7 +56,7 @@ func simulated(_ lane: Lane) -> [Run] {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
                 "confirm.result", "click.effect", "contact.open", "revision.receipt",
-                "label.receipt", "estimate.receipt", "ship.receipt", "history.receipt",
+                "label.receipt", "estimate.receipt", "ship.receipt", "history.receipt", "roster.receipt",
             ].contains($0.key)
         }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
@@ -348,7 +349,7 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 128)
+        #expect(runs.count == 136)
         let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
         #expect(shortcuts.flatMap(\.checks).count == 196)
         #expect(

@@ -8,13 +8,13 @@ struct ReportTests {
     @Test func oneResultPerWorkflowWouldMissRealDifferences() throws {
         let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
         let review = try proof.singleResultReview()
-        #expect(review.changed.count == 63)
-        #expect(review.unchanged.count == 44)
+        #expect(review.changed.count == 68)
+        #expect(review.unchanged.count == 46)
         #expect(review.unreached == [.renamed, .wrongRole, .hidden, .duplicate, .disabled])
         #expect(review.unchanged.contains(.missedLineStart))
         #expect(review.unchanged.contains(.lateWarning))
         #expect(review.changed.contains(.staleContactID))
-        #expect(Set(review.changed + review.unchanged + review.unreached).count == 112)
+        #expect(Set(review.changed + review.unchanged + review.unreached).count == 119)
         // Independently recompute the classifications from the reconstructed
         // traces, including stops before the result key.
         let runs = try proof.visibleRuns()
@@ -171,8 +171,8 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 128)
-        #expect(proof.observationsPerDriver == 4675)
+        #expect(proof.scenarios.count == 136)
+        #expect(proof.observationsPerDriver == 4907)
         let label = try #require(proof.scenarios.first { $0.fault.rawValue == "lostArchiveLabel" })
         #expect(
             label.differences == [
@@ -182,6 +182,7 @@ struct ReportTests {
             proof.baselines.map(\.workflow.rawValue) == [
                 "form", "picker", "settings", "archive", "draft", "transfer", "schedule", "order",
                 "shortcuts", "directory", "gallery", "revision", "label", "estimate", "inventory", "history",
+                "roster",
             ])
         #expect(
             proof.baselines.map(\.checks) == Workflow.allCases.map { expected($0.baseline).checks })

@@ -30,6 +30,7 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Cost estimate](../Tests/VerificationTests) | 54 | 7 | 432 |
 | [Parts inventory](../Tests/VerificationTests) | 39 | 8 | 351 |
 | [Caption history](../Tests/VerificationTests) | 36 | 6 | 252 |
+| [Shift roster](../Tests/VerificationTests) | 29 | 7 | 232 |
 
 ## What one result would miss
 
@@ -51,4 +52,5 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | Cost estimate | `estimate.receipt` | 3 | 4 | 0 |
 | Parts inventory | `ship.receipt` | 4 | 4 | 0 |
 | Caption history | `history.receipt` | 4 | 2 | 0 |
-| **All** | | **63** | **44** | **5** |
+| Shift roster | `roster.receipt` | 5 | 2 | 0 |
+| **All** | | **68** | **46** | **5** |

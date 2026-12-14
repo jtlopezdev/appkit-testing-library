@@ -47,6 +47,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case historyHealthy, skippedUndo, skippedRedo, forgottenHistory
     case lostSecondUndo, savedOlderCaption, duplicateCaption
 
+    case rosterHealthy, missedShiftPreview, replacedShift, acceptedLockedShift
+    case wrongShiftMember, staleShiftDisplay, savedOldRoster, duplicateRoster
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -95,13 +98,16 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .historyHealthy, .skippedUndo, .skippedRedo, .forgottenHistory,
             .lostSecondUndo, .savedOlderCaption, .duplicateCaption:
             .history
+        case .rosterHealthy, .missedShiftPreview, .replacedShift, .acceptedLockedShift,
+            .wrongShiftMember, .staleShiftDisplay, .savedOldRoster, .duplicateRoster:
+            .roster
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
     case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
-    case revision, label, estimate, inventory, history
+    case revision, label, estimate, inventory, history, roster
 
     var baseline: Fault {
         switch self {
@@ -121,6 +127,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .estimate: .estimateHealthy
         case .inventory: .inventoryHealthy
         case .history: .historyHealthy
+        case .roster: .rosterHealthy
         }
     }
 }

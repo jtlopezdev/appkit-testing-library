@@ -37,11 +37,12 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .estimate: EstimatePane.size
             case .inventory: InventoryPane.size
             case .history: HistoryPane.size
+            case .roster: RosterPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
         let window =
-            [.archive, .gallery, .label, .history].contains(fault.workflow)
+            [.archive, .gallery, .label, .history, .roster].contains(fault.workflow)
             ? PointerWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         self.window = window
@@ -87,6 +88,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
                 redo.target = history
             }
         case .inventory: window.contentViewController = InventoryPane(fault: fault)
+        case .roster: window.contentViewController = RosterPane(fault: fault)
         case .estimate:
             window.contentViewController = EstimatePane(fault: fault)
             installEditMenu()

@@ -104,6 +104,8 @@ struct ReplayTests {
             (Fault.settingsHealthy, "PreviewRoute"), (.orderHealthy, "PrefilledField"),
             (.shortcutsHealthy, "LinkRoute"), (.galleryHealthy, "WindowMouseDowns"),
             (.revisionHealthy, "RevisionRoute"), (.labelHealthy, "LabelRoute"),
+            (.rosterHealthy, "WindowMouseDowns"), (.historyHealthy, "HistoryRoute"),
+            (.historyHealthy, "Alternates"),
         ] {
             let index = try #require(original.firstIndex { $0["fault"] as? String == fault.rawValue })
             for key in ["hidden" + name, "visible" + name] {

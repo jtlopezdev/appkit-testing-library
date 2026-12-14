@@ -17,6 +17,7 @@ func expected(_ fault: Fault) -> Run {
     case .estimate: return expectedEstimate(fault)
     case .inventory: return expectedInventory(fault)
     case .history: return expectedHistory(fault)
+    case .roster: return expectedRoster(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -142,6 +143,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             case .archive: lane == .hidden ? "0" : "3"
             case .gallery: lane == .hidden ? "0" : "8"
             case .label: lane == .hidden ? "0" : "6"
+            case .roster: lane == .hidden ? "0" : "4"
             default: nil
             }
         guard actual.windowMouseDowns == windowDowns else {
@@ -183,7 +185,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
                 "confirm.result", "click.effect", "contact.open", "revision.receipt",
-                "label.receipt", "estimate.receipt", "ship.receipt", "history.receipt",
+                "label.receipt", "estimate.receipt", "ship.receipt", "history.receipt", "roster.receipt",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
