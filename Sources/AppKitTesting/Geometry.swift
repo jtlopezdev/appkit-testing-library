@@ -46,6 +46,14 @@ extension Node {
         let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
         let inside = clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
         let hit = inside ? centerHit(view, center: center, in: mount) : .missed
+        // A custom hit test can synchronously move the view or its ancestors.
+        // Never use the old hit result to authorize input at a new position.
+        guard view.window === mount.window, view.convert(view.bounds, to: mount.root) == frame,
+            view.visibleRect.intersection(view.bounds) == clip
+        else {
+            throw AppKitTestError(
+                .notHittable, "The control moved or its clipping changed during hit testing.")
+        }
         return ElementGeometry(
             frame: frame, visibleRect: visible.isEmpty ? .zero : visible, centerHit: hit)
     }

@@ -146,6 +146,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 | `element.press()` | Native `performClick` for buttons, checkboxes, switches and radio buttons, or a virtual AX action | Check changed state and feedback. A configured action needs an explicit target. |
 | `element.adjust(.increment)` or `.adjust(.decrement)` | One accessibility adjustment on a native slider | Verify the new `value` and downstream effects. AppKit can return `false` after delivering an action. Never retry based on the flag. |
 | `element.performAccessibilityPress()` | The standard accessibility Press action on a custom NSView or virtual button | A refusal throws even if the handler fired. Never retry automatically. |
+| `element.sendMouseSequence()` | Direct down and up calls on an opted-in custom button view | Check the effect of a release inside and outside the button. |
 | `element.geometry()` | Frame and clipped bounds in host points, plus local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` for a strict local check. |
 | `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. A custom text-area view can use `requestFirstResponder()`. |
 | `host.typeText("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
@@ -156,6 +157,14 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. Read `checkState` again after pressing it. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
 
 Keyboard input goes to the current content responder. The host checks it again before key-up. A field editor can change clients without changing identity. If focus moves during input validation, the host stops. It never refocuses the intended field. A control with a configured action needs an explicit local target, including a field that can dispatch an edit. Steppers, segments and their subviews cannot receive keyboard input through the host. See [delivery checks](Tests/AppKitTestingTests/DeliveryTests.swift), [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
+
+## Test a custom mouse handler
+
+An accessibility action and a mouse handler can disagree. For a custom button view that handles events synchronously, add `extension MyButton: LocalMouseEventTarget {}` in the test target. Review its handlers first. They must return without entering a tracking loop, forwarding events, presenting a window, moving the cursor or using the general pasteboard. Keep native controls and gesture recognizers in visible tests for pointer behavior.
+
+The [working example](Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift) checks that releasing outside cancels removal. `try button.sendMouseSequence()` calls the view's own `mouseDown` and `mouseUp` at its hit-tested center. Pass `draggingThrough: [point]` to send a drag and release there. Each point is in host content coordinates. All events go to the original receiver, even over another view. A missing override, ambiguous hit or invalid path prevents the first event. A failure during delivery can leave a partial sequence. Discard that fixture.
+
+The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
 
 ## Test a table
 

@@ -150,7 +150,7 @@ extension Node {
         }
     }
 
-    fileprivate func requireCenterHit(in host: AppKitHost) throws {
+    func requireCenterHit(in host: AppKitHost) throws {
         let measurement = try geometry(in: host.context())
         try host.checkIsolation()
         guard measurement.isCenterHittable else {
