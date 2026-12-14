@@ -36,7 +36,7 @@ check_inputs
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Replay.swift -o "$out/replay"
-APPKIT_TESTING_EXPORT="$out/hidden.json" swift test -Xswiftc -warnings-as-errors --filter HiddenDriver
+APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter HiddenDriver
 test -s "$out/hidden.json"
 check_inputs
 "$out/replay" "$out/hidden.json" Verification/Evidence/*.json

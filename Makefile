@@ -1,11 +1,11 @@
-SWIFT_TEST = swift test -Xswiftc -warnings-as-errors
+SWIFT_TEST = ./Verification/test.sh
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
 .PHONY: help capabilities test release examples lint check replay compare
 
 help:
-	@echo "make test          Run the quiet SwiftPM suite"
+	@echo "make test          Run quiet tests and verify every test finished"
 	@echo "make release       Run the quiet suite with optimization"
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
 	@echo "make lint          Check Swift formatting and lint"

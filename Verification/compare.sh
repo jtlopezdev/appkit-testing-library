@@ -13,8 +13,7 @@ if [[ "$revision" = unversioned || -n "$(git status --porcelain)" ]]; then state
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Compare.swift -o "$out/compare"
-APPKIT_TESTING_EXPORT="$out/hidden.json" swift test -Xswiftc -warnings-as-errors \
-    --filter VerificationTests
+APPKIT_TESTING_EXPORT="$out/hidden.json" ./Verification/test.sh --filter VerificationTests
 test -s "$out/hidden.json"
 
 printf 'Starting the visible reference app. XCUITest will use the keyboard and pointer.\n'
