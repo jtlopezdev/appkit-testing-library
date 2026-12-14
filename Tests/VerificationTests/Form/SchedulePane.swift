@@ -13,10 +13,11 @@ final class SchedulePane: NSViewController {
     private let changes = NSTextField(labelWithString: "Unchanged")
     private let receipt = NSTextField(labelWithString: "Unsaved")
     private let pointer = NSTextField(labelWithString: "0")
-    private let copies = NSStepper()
-    private let audience = NSSegmentedControl(
+    private let copies = CopiesStepper()
+    private let audience = AudienceControl(
         labels: ["Mine", "Team"], trackingMode: .selectOne, target: nil, action: nil)
     private let effects = NSTextField(labelWithString: "Unchanged")
+    private let mouse = NSTextField(labelWithString: "0 up, 0 down, 0 segment")
     private var edits = 0
     private var events = 0
     private var applications = 0
@@ -61,6 +62,7 @@ final class SchedulePane: NSViewController {
         copies.setAccessibilityLabel("Copies")
         copies.target = self
         copies.action = #selector(copiesChanged)
+        copies.pressed = { [weak self] in self?.showMouseDowns() }
         copies.sizeToFit()
         copies.setFrameOrigin(NSPoint(x: 100, y: 80))
         root.addSubview(copies)
@@ -68,12 +70,13 @@ final class SchedulePane: NSViewController {
         audience.selectedSegment = 0
         audience.target = self
         audience.action = #selector(audienceChanged)
+        audience.pressed = { [weak self] in self?.showMouseDowns() }
         audience.sizeToFit()
         audience.setFrameOrigin(NSPoint(x: 160, y: 80))
         root.addSubview(audience)
         for (label, id, y) in [
             (changes, "changes", 238), (receipt, "receipt", 152), (pointer, "pointer", 124),
-            (effects, "effects", 32),
+            (effects, "effects", 32), (mouse, "nativeMouse", 6),
         ] {
             label.setAccessibilityIdentifier(id)
             label.frame = NSRect(x: 24, y: y, width: 392, height: 22)
@@ -83,6 +86,10 @@ final class SchedulePane: NSViewController {
     }
 
     private var cadence: String { weekly.state == .on ? weekly.title : daily.title }
+
+    private func showMouseDowns() {
+        mouse.stringValue = "\(copies.up) up, \(copies.down) down, \(audience.downs) segment"
+    }
 
     private var notificationState: String {
         switch notifications.state {
@@ -126,6 +133,33 @@ final class SchedulePane: NSViewController {
         events += 1
         let title = audience.label(forSegment: audience.selectedSegment) ?? "Unknown"
         effects.stringValue = "\(title), event \(events)"
+    }
+}
+
+/// Only visible pointer input enters these overrides. AppKit handles the
+/// tracking, hit region, value changes and target dispatch.
+private final class CopiesStepper: NSStepper {
+    private(set) var up = 0
+    private(set) var down = 0
+    var pressed: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let upper = isFlipped ? point.y < bounds.midY : point.y >= bounds.midY
+        if upper { up += 1 } else { down += 1 }
+        pressed?()
+        super.mouseDown(with: event)
+    }
+}
+
+private final class AudienceControl: NSSegmentedControl {
+    private(set) var downs = 0
+    var pressed: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        downs += 1
+        pressed?()
+        super.mouseDown(with: event)
     }
 }
 

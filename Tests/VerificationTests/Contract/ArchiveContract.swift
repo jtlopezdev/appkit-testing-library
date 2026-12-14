@@ -4,6 +4,7 @@ func expectedArchive(_ fault: Fault) -> Run {
     run.record("archive.ready", "Invoice")
     run.record("archive.count", "1")
     run.record("undo.count", "1")
+    run.record("names.initial", "")
     run.record("initial.status", "Inbox")
     run.record("initial.phase", "No action")
     run.record("initial.state", "Idle")
@@ -35,5 +36,8 @@ func expectedArchive(_ fault: Fault) -> Run {
     run.record("inside.state", state)
     run.record("inside.route", "3 down, 3 up, 2 drags, 0 AX")
     run.record("inside.undo", "0 undo, 0 intercepted")
+    run.record("archive.finalCount", fault == .lostArchiveLabel ? "0" : "1")
+    run.record("archive.identifierCount", "1")
+    run.record("names.after", fault == .lostArchiveLabel ? "archiveAction" : "")
     return run
 }

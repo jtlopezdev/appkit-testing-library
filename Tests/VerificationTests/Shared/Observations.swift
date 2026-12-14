@@ -10,7 +10,7 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case settingsHealthy, revertedSwitch, staleLevel, duplicatePreview, lateWarning
 
     case archiveHealthy, archivedOnDown, archivedOutside, ignoredRelease, duplicateArchive
-    case wrongArchive, stuckHighlight
+    case wrongArchive, stuckHighlight, lostArchiveLabel
 
     case draftHealthy, shortSelection, vetoedReplacement, ignoredForwardDelete, lostWordSelection
     case savedOldDraft, ignoredReview, reviewedOldDraft, doubleReview
@@ -31,7 +31,7 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .settingsHealthy, .revertedSwitch, .staleLevel, .duplicatePreview, .lateWarning:
             .settings
         case .archiveHealthy, .archivedOnDown, .archivedOutside, .ignoredRelease, .duplicateArchive,
-            .wrongArchive, .stuckHighlight:
+            .wrongArchive, .stuckHighlight, .lostArchiveLabel:
             .archive
         case .draftHealthy, .shortSelection, .vetoedReplacement, .ignoredForwardDelete, .lostWordSelection,
             .savedOldDraft, .ignoredReview, .reviewedOldDraft, .doubleReview:

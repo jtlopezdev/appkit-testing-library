@@ -26,6 +26,12 @@ extension HiddenDriver {
         run.record("apply.count", String(try apply.all().count))
         run.record("copies.count", String(try copies.all().count))
         run.record("audience.count", String(try audience.all().count))
+        let stepper = try copies.get()
+        let up = try host.getByRole(.button, subrole: .incrementArrow, within: stepper)
+        let down = try host.getByRole(.button, subrole: .decrementArrow, within: stepper)
+        run.record("copies.enabled", String(stepper.isEnabled))
+        run.record("up.enabled", String(up.isEnabled))
+        run.record("down.enabled", String(down.isEnabled))
         run.record("copies.value", try copies.get().value)
         run.record("mine.value", try mine.get().value)
         run.record("team.value", try team.get().value)
@@ -67,6 +73,7 @@ extension HiddenDriver {
                 Check("chooseTeam", refusal { try team.get().press() }),
                 Check("mine", mine.get().value), Check("team", team.get().value),
                 Check("effect.afterTeam", status("effects")),
+                Check("pointer.afterTeam", status("nativeMouse")),
             ]
         }
         try host.checkIsolation()

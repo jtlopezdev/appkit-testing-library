@@ -2,6 +2,21 @@ import AppKit
 import XCTest
 
 extension VisibleDriver {
+    /// Capture only the identifiers implicated by Apple's description audit.
+    /// Unexpected issues fail XCTest or the independent ordered contract.
+    @MainActor
+    private func missingDescriptions(in app: XCUIApplication) throws -> String {
+        var identifiers: [String] = []
+        try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+            guard issue.auditType == .sufficientElementDescription,
+                let id = issue.element?.identifier, !id.isEmpty
+            else { return false }
+            identifiers.append(id)
+            return true
+        }
+        return identifiers.sorted().joined(separator: ",")
+    }
+
     /// Inspect only a 5×5 patch inside the reference button. Avoid its border,
     /// caption and center pointer position. Never attach a screenshot.
     @MainActor
@@ -30,6 +45,7 @@ extension VisibleDriver {
     @MainActor
     func exerciseArchive(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
         let archives = window.buttons.matching(NSPredicate(format: "label == %@", "Archive invoice"))
+        let identified = window.buttons.matching(NSPredicate(format: "identifier == %@", "archiveAction"))
         let undos = window.buttons.matching(NSPredicate(format: "label == %@", "Undo archive"))
         XCTAssertEqual(archives.count, 1, window.debugDescription)
         XCTAssertEqual(undos.count, 1, window.debugDescription)
@@ -49,12 +65,16 @@ extension VisibleDriver {
             run.record(step + ".state", text("highlight"))
             run.record(step + ".route", text("delivery"))
             run.record(step + ".undo", text("undoRoute"))
-            colors.append(try fill(of: archive))
+            // Observe the same identified button even if it loses its name
+            // on release. All pointer actions still require the named button.
+            XCTAssertEqual(identified.count, 1, window.debugDescription)
+            colors.append(try fill(of: identified.element))
         }
 
         run.record("archive.ready", text("record"))
         run.record("archive.count", String(archives.count))
         run.record("undo.count", String(undos.count))
+        run.record("names.initial", try missingDescriptions(in: app))
         try observe("initial")
         XCTAssertTrue(archive.isHittable)
         XCTAssertTrue(undo.isHittable)
@@ -68,6 +88,9 @@ extension VisibleDriver {
         let end = archive.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
         start.click(forDuration: 0.25, thenDragTo: end)
         try observe("inside")
+        run.record("archive.finalCount", String(archives.count))
+        run.record("archive.identifierCount", String(identified.count))
+        run.record("names.after", try missingDescriptions(in: app))
         run.visibleFill = colors
         run.windowMouseDowns = text("windowDowns")
         if fault == .archiveHealthy {

@@ -9,6 +9,9 @@ func expectedSchedule(_ fault: Fault) -> Run {
     run.record("apply.count", "1")
     run.record("copies.count", "1")
     run.record("audience.count", "1")
+    run.record("copies.enabled", "true")
+    run.record("up.enabled", "false")
+    run.record("down.enabled", "false")
     run.record("copies.value", "5")
     run.record("mine.value", "1")
     run.record("team.value", "0")
@@ -53,12 +56,17 @@ func expectedNativeControls(_ lane: Lane) -> [Check] {
             Check("effect.afterDown", "Unchanged"),
             Check("chooseTeam", "unsupported"), Check("mine", "1"), Check("team", "0"),
             Check("effect.afterTeam", "Unchanged"),
+            Check("pointer.afterTeam", "0 up, 0 down, 0 segment"),
         ]
     case .visible:
         [
+            Check("stepper.hittable", "false"), Check("up.hittable", "true"), Check("down.hittable", "true"),
             Check("copies.afterUp", "6"), Check("effect.afterUp", "Copies 6, event 1"),
+            Check("pointer.afterUp", "1 up, 0 down, 0 segment"),
             Check("copies.afterDown", "5"), Check("effect.afterDown", "Copies 5, event 2"),
+            Check("pointer.afterDown", "1 up, 1 down, 0 segment"),
             Check("mine", "0"), Check("team", "1"), Check("effect.afterTeam", "Team, event 3"),
+            Check("pointer.afterTeam", "1 up, 1 down, 1 segment"),
         ]
     }
 }

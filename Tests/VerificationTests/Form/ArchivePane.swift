@@ -59,6 +59,7 @@ final class ArchivePane: NSViewController {
             root.addSubview(field)
         }
         archive.fault = fault
+        archive.setAccessibilityIdentifier("archiveAction")
         archive.invoke = { [weak self] phase in
             guard let self else { return }
             self.phase.stringValue = phase
@@ -172,6 +173,9 @@ final class ArchiveButton: NSView {
             if fault == .duplicateArchive { invoke?("On up") }
         }
         armed = fault == .stuckHighlight
+        // A redraw after an accepted drag can leave the caption intact but
+        // lose the label exposed to accessibility clients.
+        if fault == .lostArchiveLabel && inside && dragged { setAccessibilityLabel(nil) }
         needsDisplay = true
         changed?()
     }

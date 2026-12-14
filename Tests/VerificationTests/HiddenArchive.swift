@@ -21,6 +21,18 @@ extension HiddenDriver {
         func text(_ id: String) throws -> String? {
             try host.getByRole(.staticText, identifier: id).value
         }
+        func unnamedButtons() throws -> String {
+            do {
+                try host.requireAccessibleNames(for: .button)
+                return ""
+            } catch let error as AppKitTestError where error.reason == .unlabeled {
+                guard !error.candidates.isEmpty else { throw error }
+                return try error.candidates.map { candidate in
+                    guard let id = candidate.identifier, !id.isEmpty else { throw error }
+                    return id
+                }.sorted().joined(separator: ",")
+            }
+        }
         func observe(_ step: String) throws {
             run.record(step + ".status", try text("status"))
             run.record(step + ".phase", try text("phase"))
@@ -33,6 +45,7 @@ extension HiddenDriver {
         run.record("archive.ready", try text("record"))
         run.record("archive.count", String(try archive.all().count))
         run.record("undo.count", String(try undo.all().count))
+        run.record("names.initial", try unnamedButtons())
         try observe("initial")
         let other = try undo.get().geometry().frame
         try archive.get().sendMouseSequence(draggingThrough: [NSPoint(x: other.midX, y: other.midY)])
@@ -44,6 +57,10 @@ extension HiddenDriver {
             NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)
         ])
         try observe("inside")
+        run.record("archive.finalCount", String(try archive.all().count))
+        let identified = host.byRole(.button, identifier: "archiveAction")
+        run.record("archive.identifierCount", String(try identified.all().count))
+        run.record("names.after", try unnamedButtons())
         run.windowMouseDowns = try text("windowDowns")
         // Keep this deliberately divergent window probe outside the paired trace.
         if fault == .archiveHealthy {

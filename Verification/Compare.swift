@@ -52,6 +52,9 @@ enum Compare {
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
         print("VISIBLE ONLY  Archive button pixels confirmed the resting and stuck highlights.")
         print(
+            "NAMES  The local button check and XCUITest description audit both identified the missing Archive label."
+        )
+        print(
             "EXPECTED GAP  Arrow flags omitted numericPad in XCUITest. The function-only run matched all draft events."
         )
         let menu = proof.menuRoutingFault

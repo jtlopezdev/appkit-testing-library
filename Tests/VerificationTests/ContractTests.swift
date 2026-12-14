@@ -51,6 +51,16 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func parentAndArrowHitChecksAreIndependentOfEachOtherAndTheValue() {
+        let visible = expectedNativeControls(.visible)
+        #expect(visible.contains(Check("stepper.hittable", "false")))
+        #expect(visible.contains(Check("up.hittable", "true")))
+        #expect(visible.contains(Check("down.hittable", "true")))
+        #expect(visible.contains(Check("pointer.afterTeam", "1 up, 1 down, 1 segment")))
+        #expect(
+            expectedNativeControls(.hidden).contains(Check("pointer.afterTeam", "0 up, 0 down, 0 segment")))
+    }
+
     @Test func aStatusLabelCannotStandInForTheVisibleButtonColor() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
@@ -308,13 +318,14 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 56)
+        #expect(runs.count == 57)
         let schedules = runs.filter { $0.fault.workflow.rawValue == "schedule" }
-        #expect(schedules.flatMap(\.checks).count == 150)
+        #expect(schedules.flatMap(\.checks).count == 168)
         #expect(
             schedules.first?.checks.map(\.key) == [
                 "schedule.ready", "daily.count", "weekly.count", "notify.count", "apply.count",
-                "copies.count", "audience.count", "copies.value", "mine.value", "team.value",
+                "copies.count", "audience.count", "copies.enabled", "up.enabled", "down.enabled",
+                "copies.value", "mine.value", "team.value",
                 "initial.daily", "initial.weekly", "initial.notify", "initial.changes",
                 "weekly.daily", "weekly.weekly", "weekly.change", "first.notify", "first.change",
                 "second.notify", "second.change", "third.notify", "third.change", "before.apply",
@@ -353,14 +364,15 @@ extension ContractTests {
                 "review.result", "review.text", "save.before", "draft.saved", "draft.afterSave",
             ])
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
-        #expect(archive.flatMap(\.checks).count == 161)
+        #expect(archive.flatMap(\.checks).count == 216)
         #expect(
             archive.first?.checks.map(\.key) == [
-                "archive.ready", "archive.count", "undo.count",
+                "archive.ready", "archive.count", "undo.count", "names.initial",
                 "initial.status", "initial.phase", "initial.state", "initial.route", "initial.undo",
                 "outside.status", "outside.phase", "outside.state", "outside.route", "outside.undo",
                 "click.status", "click.phase", "click.state", "click.route", "click.undo",
                 "inside.status", "inside.phase", "inside.state", "inside.route", "inside.undo",
+                "archive.finalCount", "archive.identifierCount", "names.after",
             ])
         #expect(runs.filter { $0.fault.workflow == .settings }.flatMap(\.checks).count == 110)
         #expect(

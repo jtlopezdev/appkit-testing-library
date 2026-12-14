@@ -41,8 +41,13 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 56)
-        #expect(proof.observationsPerDriver == 1759)
+        #expect(proof.scenarios.count == 57)
+        #expect(proof.observationsPerDriver == 1832)
+        let label = try #require(proof.scenarios.first { $0.fault.rawValue == "lostArchiveLabel" })
+        #expect(
+            label.differences == [
+                Check("archive.finalCount", "0"), Check("names.after", "archiveAction"),
+            ])
         #expect(
             proof.baselines.map(\.workflow.rawValue) == [
                 "form", "picker", "settings", "archive", "draft", "transfer", "schedule",

@@ -34,6 +34,14 @@ extension VisibleDriver {
         run.record("apply.count", String(apply.count))
         run.record("copies.count", String(copies.count))
         run.record("audience.count", String(audience.count))
+        let stepper = copies.element
+        XCTAssertEqual(stepper.incrementArrows.count, 1, window.debugDescription)
+        XCTAssertEqual(stepper.decrementArrows.count, 1, window.debugDescription)
+        let up = stepper.incrementArrows.element
+        let down = stepper.decrementArrows.element
+        run.record("copies.enabled", String(stepper.isEnabled))
+        run.record("up.enabled", String(up.isEnabled))
+        run.record("down.enabled", String(down.isEnabled))
         run.record("copies.value", number(copies.element))
         run.record("mine.value", number(mine.element))
         run.record("team.value", number(team.element))
@@ -60,20 +68,34 @@ extension VisibleDriver {
         run.mouseDowns = text("pointer")
 
         if fault == .scheduleHealthy {
-            var controls: [Check] = []
-            let stepper = copies.element
-            XCTAssertTrue(stepper.isHittable)
-            stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).click()
+            // XCUITest reported a non-hittable parent with two hittable arrow
+            // regions. Preserve all three observations and check each point.
+            var controls = [
+                Check("stepper.hittable", String(stepper.isHittable)),
+                Check("up.hittable", String(up.isHittable)), Check("down.hittable", String(down.isHittable)),
+            ]
+            func click(_ arrow: XCUIElement, y: CGFloat) {
+                XCTAssertEqual(app.state, .runningForeground)
+                XCTAssertTrue(stepper.isEnabled)
+                XCTAssertTrue(arrow.isHittable)
+                let point = stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+                XCTAssertTrue(arrow.frame.contains(point.screenPoint))
+                point.click()
+            }
+            click(up, y: 0.25)
             controls.append(Check("copies.afterUp", number(stepper)))
             controls.append(Check("effect.afterUp", text("effects")))
-            stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).click()
+            controls.append(Check("pointer.afterUp", text("nativeMouse")))
+            click(down, y: 0.75)
             controls.append(Check("copies.afterDown", number(stepper)))
             controls.append(Check("effect.afterDown", text("effects")))
+            controls.append(Check("pointer.afterDown", text("nativeMouse")))
             XCTAssertTrue(team.element.isHittable)
             team.element.click()
             controls.append(Check("mine", number(mine.element)))
             controls.append(Check("team", number(team.element)))
             controls.append(Check("effect.afterTeam", text("effects")))
+            controls.append(Check("pointer.afterTeam", text("nativeMouse")))
             run.nativeControls = controls
         }
         XCTAssertEqual(app.state, .runningForeground)
