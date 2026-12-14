@@ -8,13 +8,21 @@ import AppKit
 public struct QueryCandidate: Equatable, Codable, Sendable {
     /// Nearest named or identified ancestors in outer-to-inner order.
     public let path: [String]
+    /// The raw accessibility role, such as `AXButton`.
     public let role: String
+    /// The role refinement, if exposed, such as `AXSearchField`.
     public let subrole: String?
+    /// The accessible name used for matching. Editable text is excluded.
     public let name: String?
+    /// An optional accessibility identifier. Multiple elements can share it.
     public let identifier: String?
+    /// The enabled state at lookup. An editable text view can report false.
     public let isEnabled: Bool
+    /// Whether the native field or text view accepts edits. Nil for other elements.
     public let isEditable: Bool?
+    /// Whether the view or its active field editor held keyboard focus at lookup.
     public let isFocused: Bool
+    /// The reported state of a checkbox, switch or radio button, if available.
     public let checkState: CheckState?
     /// A verified unique refinement for a duplicate. No code is proposed for a
     /// missing control, an indistinguishable duplicate, or an unverified scope.

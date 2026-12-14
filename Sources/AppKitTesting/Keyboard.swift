@@ -13,12 +13,37 @@ public enum ArrowKeyFlags: String, CaseIterable, Sendable {
 
 /// Navigation and editing keys sent directly to the window's current responder.
 public enum Key: String, CaseIterable, Sendable {
-    case tab, shiftTab, delete, escape, `return`
-    case leftArrow, rightArrow, upArrow, downArrow, home, end, forwardDelete
+    /// Tab. A field can commit an edit and move focus. A text view can insert a tab.
+    case tab
+    /// Shift-Tab, also available as Tab with the Shift modifier.
+    case shiftTab
+    /// The backward Delete key, distinct from Forward Delete.
+    case delete
+    /// Escape. A search field can send a separate cancel action.
+    case escape
+    /// Return. The current responder decides whether to commit or insert a newline.
+    case `return`
+    /// Left Arrow. The layout engine determines visual movement.
+    case leftArrow
+    /// Right Arrow. The layout engine determines visual movement.
+    case rightArrow
+    /// Up Arrow. Command-Up requires an editable text responder.
+    case upArrow
+    /// Down Arrow. Opening a search menu or combo list requires a visible test.
+    case downArrow
+    /// Home. The recipient may scroll without changing its selection.
+    case home
+    /// End. The recipient may scroll without changing its selection.
+    case end
+    /// Forward Delete, distinct from the backward Delete key.
+    case forwardDelete
 }
 
 extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
+    /// Each character uses the corresponding ANSI key with Shift when needed.
+    /// This does not send separate `flagsChanged` events. XCUITest can use
+    /// different keys for the same text when typing a string in bulk.
     /// Each event goes to the content's current first responder. App-level
     /// shortcuts and custom window event routing require a visible test.
     /// Calls can share an undo group. For event-based undo, wait for the

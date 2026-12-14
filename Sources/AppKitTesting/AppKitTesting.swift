@@ -213,15 +213,47 @@ private final class FixtureWindow: NSWindow {
 
 /// A query or interaction failed. The reason is stable for programmatic checks.
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
+    /// A category for assertions. After an interaction fails, check for partial effects first.
     public enum Reason: String, CaseIterable, Sendable {
-        case invalidHost, closed, isolation, missing, ambiguous, unsupported, stale
-        case disabled, rejected, noFocus, timedOut, notHittable, unlabeled, unexpectedMatch, unresponsive
+        /// The content, window or requested size is unsuitable for hosting.
+        case invalidHost
+        /// The host was closed or released. Retain it through the last assertion.
+        case closed
+        /// A window was presented or a target was outside the hosted content.
+        case isolation
+        /// A required element was absent from the query scope.
+        case missing
+        /// Several elements matched a singular query. Examine the candidates.
+        case ambiguous
+        /// This operation cannot be verified locally with the available controls or permissions.
+        case unsupported
+        /// The original identity, scope, binding or sampled state changed during validation.
+        case stale
+        /// The control was disabled or the editor was read-only.
+        case disabled
+        /// AppKit or a handler declined the request. It may already have had an effect.
+        case rejected
+        /// Input lacks the required focused view or the editor changed clients.
+        case noFocus
+        /// The requested state was not observed within the wait interval.
+        case timedOut
+        /// A required local hit or insertion position could not be confirmed.
+        case notHittable
+        /// A name audit found a control without an accessible name.
+        case unlabeled
+        /// A sampled absence check found at least one match.
+        case unexpectedMatch
+        /// A main-actor or accessibility sampling interval exceeded its specified limit.
+        case unresponsive
     }
 
+    /// The failure category to use in assertions.
     public let reason: Reason
+    /// A diagnostic for the developer. Its wording can change.
     public let description: String
     /// Up to five matching or nearby controls from a failed query.
     public let candidates: [QueryCandidate]
+    /// The same diagnostic when this error is presented as a localized error.
     public var errorDescription: String? { description }
 
     init(_ reason: Reason, _ description: String, candidates: [QueryCandidate] = []) {

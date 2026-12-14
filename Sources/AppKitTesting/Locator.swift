@@ -52,8 +52,19 @@ public struct Locator {
     /// native checks as `Element.isEnabled`. `editable` requires an editable,
     /// enabled text field or an editable text view. Actual focus can still fail.
     public enum State: Sendable {
-        case present, enabled, disabled, focused, editable
+        /// Exactly one match is present, regardless of enabled state.
+        case present
+        /// The match reports that it is enabled.
+        case enabled
+        /// The match reports that it is disabled. Check editability separately for text views.
+        case disabled
+        /// The matched view or its active field editor holds keyboard focus.
+        case focused
+        /// The match is an editable text view or an enabled, editable text field.
+        case editable
+        /// The checkbox, switch or radio button reports the requested state.
         case checkState(CheckState)
+        /// The exposed value equals the supplied string. Secure input omits its value.
         case value(String)
 
         @MainActor

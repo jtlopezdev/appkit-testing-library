@@ -13,7 +13,15 @@ public struct ElementGeometry: Equatable, Sendable {
     public let visibleRect: NSRect
     /// A descendant can be AppKit's implementation view or an intercepting
     /// overlay. Treat it as inconclusive until a visible pointer test.
-    public enum CenterHit: String, Sendable { case target, descendant, missed }
+    public enum CenterHit: String, Sendable {
+        /// The view or its active editor received the hit. Button cells must allow tracking.
+        case target
+        /// A subview received the hit. A strict action cannot assume it forwards the event.
+        case descendant
+        /// The midpoint failed local clipping, window, view or button tracking checks.
+        case missed
+    }
+    /// The local hit-test result at the center of the full view bounds.
     public let centerHit: CenterHit
 
     /// Whether the window accepts mouse input and the center hits this view

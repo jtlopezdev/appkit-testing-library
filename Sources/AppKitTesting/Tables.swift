@@ -9,9 +9,11 @@ public struct TableSnapshot: Equatable, Sendable {
     /// Count and indexes in AXRows order. An index match alone does not
     /// establish that AX and the native table refer to the same record.
     public let axRowCount: Int
+    /// Selection reported by accessibility in AXRows order, independent of the native table.
     public let axSelectedRowIndexes: IndexSet
     /// AppKit's data-source count and native selection, independent of AX.
     public let nativeRowCount: Int
+    /// Native selected indexes, including selected rows outside the viewport.
     public let nativeSelectedRowIndexes: IndexSet
     /// Only currently mounted row views intersecting the viewport. A clipped
     /// table can have no visible rows while a record is still selected.
@@ -26,9 +28,11 @@ public struct TableSnapshot: Equatable, Sendable {
             + "native \(nativeRowCount) rows, selected \(selection(nativeSelectedRowIndexes))"
     }
 
+    /// A mounted native row captured with its visible contents during one table read.
     public struct Row: Equatable, Sendable {
         /// Zero-based index reported by the native table.
         public let index: Int
+        /// Whether the visible table rectangle contained the entire native row rectangle.
         public let isFullyVisible: Bool
         /// Accessible descendants of the mounted row view. This does not
         /// assert that an external AX client sees the same hierarchy.

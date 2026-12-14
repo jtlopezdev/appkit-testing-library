@@ -5,7 +5,12 @@ import AppKit
 
 /// Semantic AXValue of a checkbox, switch or radio button. Unavailable values stay nil.
 public enum CheckState: String, Codable, CaseIterable, Sendable {
-    case off, on, mixed
+    /// The control reports an unchecked state.
+    case off
+    /// The control reports a checked state.
+    case on
+    /// The control reports a mixed state, such as a partially checked group.
+    case mixed
 
     init?(value: String?) {
         switch value {
@@ -19,16 +24,25 @@ public enum CheckState: String, Codable, CaseIterable, Sendable {
 
 /// A serializable view of an accessibility node. It omits editable values.
 public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
+    /// The raw accessibility role, such as `AXButton`.
     public let role: String
+    /// The role refinement, if exposed, such as `AXSearchField`.
     public let subrole: String?
+    /// Whether the native field or text view accepts edits. Nil for other elements.
     public let isEditable: Bool?
+    /// Whether the view or its active field editor held keyboard focus at lookup.
     public let isFocused: Bool
+    /// The reported state of a checkbox, switch or radio button, if available.
     public let checkState: CheckState?
     /// Opaque AppKit children unavailable through the public in-process protocol.
     public let omittedChildren: Int
+    /// The accessible name used for matching. Editable text is excluded.
     public let name: String?
+    /// An optional accessibility identifier. Multiple elements can share it.
     public let identifier: String?
+    /// The enabled state at lookup. An editable text view can report false.
     public let isEnabled: Bool
+    /// Included children in traversal order. Check `omittedChildren` before inferring absence.
     public let children: [Self]
 
     func lines(depth: Int = 0) -> [String] {

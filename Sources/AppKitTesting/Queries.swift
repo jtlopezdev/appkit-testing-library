@@ -27,6 +27,7 @@ public final class Element {
     public let isFocused: Bool
     /// The AX state for a checkbox, switch or radio button, when exposed.
     public let checkState: CheckState?
+    /// The accessibility identifier at lookup, if supplied. It need not be unique.
     public let identifier: String?
     /// A string or number expressed as text. Secure input always returns nil.
     public let value: String?

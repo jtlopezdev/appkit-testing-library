@@ -5,7 +5,10 @@ import AppKit
 
 /// One semantic adjustment. The control decides how large a step should be.
 public enum Adjustment: String, CaseIterable, Sendable {
-    case increment, decrement
+    /// Request one native increase. A slider can already be at its upper bound.
+    case increment
+    /// Request one native decrease. A slider can already be at its lower bound.
+    case decrement
 }
 
 extension Element {
