@@ -8,15 +8,19 @@ import Testing
 struct EditingSequenceTests {
     @Test func compareLiveEditorsWithIndependentUnicodeEdits() async throws {
         let start = ContinuousClock.now
+        let extended = ProcessInfo.processInfo.environment["APPKIT_TESTING_STRESS"] == "1"
+        var seeds: [UInt64] = [27, 42, 24680, 0xbeef, 0xfacade, 0x123456]
+        if extended { seeds.append(contentsOf: 1000..<1250) }
+        try #require(Set(seeds).count == seeds.count)
         var count = 0
         for kind in EditorKind.allCases {
-            for seed: UInt64 in [27, 42, 24680, 0xbeef, 0xfacade, 0x123456] {
+            for seed in seeds {
                 try await exercise(kind, seed: seed, steps: 150)
                 count += 150
             }
         }
         let elapsed = start.duration(to: .now)
-        #expect(count == 2700)
+        #expect(count == (extended ? 115_200 : 2700))
         print("MEASURE  \(count) verified edits and selections across three editor types in \(elapsed)")
     }
 
