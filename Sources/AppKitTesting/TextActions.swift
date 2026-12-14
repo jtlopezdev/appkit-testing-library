@@ -5,9 +5,9 @@ import AppKit
 
 extension Element {
     /// Sends Select All once to this editable control's focused text editor.
-    /// Checks that native and accessible text agree in UTF-16 before delivery.
-    /// Verifies the full native and accessible selection without changing
-    /// focus. A partial or declined selection can throw after the command.
+    /// Checks the full selection and unchanged native and accessible text
+    /// in UTF-16. A partial selection or a new marked range can throw after
+    /// the command. This method does not request focus.
     /// Use a visible test to check Command-A, menu validation or dispatch.
     public func selectAllText() throws {
         let (host, node) = try activationTarget()
@@ -17,19 +17,16 @@ extension Element {
         }
         let editor = try selectionEditor(for: node, in: host, checkingCenter: false, matching: original)
         try host.deliver { editor.selectAll(nil) }
-        let selected = try textSelection()
-        guard selected.range == NSRange(location: 0, length: original.utf16.count),
-            selected.text.utf16.elementsEqual(original.utf16),
-            editor.selectedRange() == selected.range, editor.string.utf16.elementsEqual(original.utf16),
-            node.focused, try host.context().window.firstResponder === editor
-        else { throw AppKitTestError(.rejected, "The editor did not select all of its text.") }
+        try verifySelection(NSRange(location: 0, length: original.utf16.count), in: editor, text: original)
     }
 
     /// Focuses a plain text field or plain text view if needed. Asks
     /// its live NSTextView for the insertion index at the hit-tested center,
     /// then requests one collapsed selection if the accessible and native
     /// contents still match in UTF-16. Does not send a mouse event.
-    /// The focus change may already have committed an earlier edit on failure.
+    /// Verifies a single caret without marked text in the same document.
+    /// On failure the editor may already have committed an earlier edit
+    /// or received the selection request.
     /// Check textSelection() and the effect of subsequent input. Use visible
     /// tests for mouse handlers, tracking, rich text and input methods.
     public func placeCaretAtCenter() throws {
@@ -96,10 +93,21 @@ extension Element {
         try host.deliver(requiringMouseInput: true) {
             editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false)
         }
-        guard try textSelection().range == range, editor.selectedRange() == range,
-            editor.string.utf16.elementsEqual(original.utf16), node.focused,
-            try host.context().window.firstResponder === editor
-        else { throw AppKitTestError(.rejected, "The editor did not retain the requested caret.") }
+        try verifySelection(range, in: editor, text: original)
+    }
+
+    private func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {
+        let reported = try readTextSelection()
+        // Marked text can replace several characters on the next commit,
+        // even if the editor and accessibility agree on a collapsed caret.
+        guard reported.selection.range == range, reported.value.utf16.elementsEqual(text.utf16),
+            !editor.hasMarkedText(), editor.selectedRanges.count == 1, editor.selectedRange() == range,
+            editor.string.utf16.elementsEqual(text.utf16)
+        else { throw AppKitTestError(.rejected, "The editor did not retain the requested text selection.") }
+        let (host, current) = try live()
+        guard current.focused, try host.context().window.firstResponder === editor else {
+            throw AppKitTestError(.rejected, "The editor lost focus during selection.")
+        }
     }
 
     private func requirePlainText(_ view: NSView, editor: NSTextView? = nil) throws {

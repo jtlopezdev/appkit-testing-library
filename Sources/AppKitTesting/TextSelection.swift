@@ -29,6 +29,12 @@ extension Element {
     /// Restricted and secure content is unavailable, including its selection length.
     /// An observed change of element, focus, range or value can throw `.stale`.
     public func textSelection() throws -> TextSelection {
+        try readTextSelection().selection
+    }
+
+    // A caret is an empty substring of every document. Retain the checked
+    // value so selection actions can confirm which text it belongs to.
+    func readTextSelection() throws -> (selection: TextSelection, value: String) {
         let (host, node) = try live()
         func requireAccess() throws { try requireSelectionAccess(to: node, in: host) }
         let focused = node.focused
@@ -64,6 +70,6 @@ extension Element {
         else {
             throw AppKitTestError(.stale, "The editor or its selection changed during the read.")
         }
-        return TextSelection(range: range, text: text)
+        return (TextSelection(range: range, text: text), current)
     }
 }
