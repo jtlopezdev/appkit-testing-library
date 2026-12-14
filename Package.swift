@@ -10,5 +10,6 @@ let package = Package(
     targets: [
         .target(name: "AppKitTesting"),
         .testTarget(name: "AppKitTestingTests", dependencies: ["AppKitTesting"]),
+        .testTarget(name: "VerificationTests", dependencies: ["AppKitTesting"]),
     ]
 )

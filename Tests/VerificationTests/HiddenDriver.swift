@@ -1,0 +1,71 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct HiddenDriver {
+    @Test func checksEveryScenarioWithoutPresentingAWindow() throws {
+        let monitor = DesktopMonitor()
+        defer { monitor.stop() }
+        var runs: [Run] = []
+        for fault in Fault.allCases {
+            try monitor.check()
+            runs.append(try exercise(fault, monitor: monitor))
+            try monitor.check()
+        }
+        try validate(runs, lane: "Hidden AppKit")
+        if let path = ProcessInfo.processInfo.environment["APPKIT_TESTING_EXPORT"] {
+            try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+    }
+
+    private func exercise(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+        let controller = TaskForm(fault: fault)
+        let host = try AppKitHost(controller, size: TaskForm.size)
+        defer { host.close() }
+        try monitor.check()
+        var run = Run(fault: fault)
+        func feedback() throws -> String? {
+            try host.getByRole(.staticText, identifier: "feedback").value
+        }
+        func value(_ field: String) throws -> String? {
+            try host.getByRole(.textField, name: field).value
+        }
+        run.record("ready", try feedback())
+        run.record("task.count", String(try host.queryAllByRole(.textField, name: "Task").count))
+        run.record("notes.count", String(try host.queryAllByRole(.textField, name: "Notes").count))
+        run.record("pin.count", String(try host.queryAllByRole(.checkBox, name: "Pin").count))
+        run.record("task.initial", try value("Task"))
+        run.record("notes.initial", try value("Notes"))
+        run.record("submit.label", try host.queryByRole(.button, identifier: "submit")?.name)
+        run.record("submit.checkboxCount", String(try host.queryAllByRole(.checkBox, identifier: "submit").count))
+        let buttons = try host.queryAllByRole(.button, name: "Add task")
+        run.record("submit.count", String(buttons.count))
+        guard buttons.count == 1 else { return run }
+        let submit = try host.getByRole(.button, name: "Add task")
+        run.record("submit.enabled", String(submit.isEnabled))
+        guard submit.isEnabled else { return run }
+
+        let pin = try host.getByRole(.checkBox, name: "Pin")
+        run.record("pin.before", pin.value)
+        try pin.press()
+        run.record("pin.after", try host.getByRole(.checkBox, name: "Pin").value)
+        try monitor.check()
+        try host.getByRole(.textField, name: "Task").focus()
+        try host.typeText("bookk")
+        run.record("task.typed", try value("Task"))
+        try host.pressKey(.delete)
+        run.record("task.edited", try value("Task"))
+        run.record("notes.untouched", try value("Notes"))
+        run.record("edits", try feedback())
+        try monitor.check()
+        try submit.press()
+        run.record("feedback", try feedback())
+        try host.typeText("zz")
+        run.record("task.afterFocus", try value("Task"))
+        run.record("notes.afterFocus", try value("Notes"))
+        try host.checkIsolation()
+        try monitor.check()
+        return run
+    }
+}
