@@ -75,7 +75,14 @@ if [[ -n "$sanitizer" ]]; then
 fi
 xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     "$root/Tests/VerificationTests/Runner/RunCompletion.swift" "$root/Verification/CheckTests.swift" -o "$out/check"
-"$out/check" "$out/discovery.txt" "$out/events.jsonl" "$out/console.log" "$filter"
+check=("$out/check" "$out/discovery.txt" "$out/events.jsonl" "$out/console.log" "$filter")
+if grep -q '[^)]$' "$out/discovery.txt"; then
+    # SwiftPM's native engine emits one XCTest bundle per package. The
+    # Swift Build engine emits one per target without this description.
+    bin="$(swift build "${args[@]}" --show-bin-path)"
+    if [[ -f "$bin/description.json" ]]; then check+=("$bin/description.json"); fi
+fi
+"${check[@]}"
 
 if [[ $coverage -eq 1 ]]; then
     # On macOS SwiftPM can export just one test bundle's files in its JSON.

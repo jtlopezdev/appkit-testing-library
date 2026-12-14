@@ -27,7 +27,9 @@ struct RunCompletion {
     private var awaitingCases = Set<String>()
     private var cases: [String: Int] = [:]
 
-    static func verify(discovery: String, events: String, console: String, filter: String) throws -> Int {
+    static func verify(
+        discovery: String, events: String, console: String, filter: String, buildDescription: Data? = nil
+    ) throws -> Int {
         // A runtime diagnostic can accompany passing tests if the sanitizer
         // has been configured to exit successfully after reporting a problem.
         for tool in ["AddressSanitizer", "ThreadSanitizer"] {
@@ -59,26 +61,53 @@ struct RunCompletion {
             let mismatch = check.functions.symmetricDifference(expected).sorted().prefix(4)
             throw Failure("Discovery and completion differ for \(mismatch.joined(separator: ", ")).")
         }
-        try requireXCTest(Set(names).subtracting(expected), in: console)
+        try requireXCTest(Set(names).subtracting(expected), in: console, buildDescription: buildDescription)
         return names.count
     }
 
-    private static func requireXCTest(_ names: Set<String>, in console: String) throws {
+    // SwiftPM's native build system groups test modules in a package product.
+    // Use its build plan, independently of the suite names printed by XCTest.
+    private struct BuildDescription: Decodable {
+        struct Product: Decodable { let productName: String }
+        let builtTestProducts: [Product]
+        let targetDependencyMap: [String: [String]]
+
+        func product(for module: String) throws -> String {
+            let matches = builtTestProducts.filter {
+                $0.productName == module || targetDependencyMap[$0.productName]?.contains(module) == true
+            }
+            guard matches.count == 1, let product = matches.first, !product.productName.isEmpty else {
+                throw Failure("Expected one SwiftPM test product containing \(module).")
+            }
+            return product.productName
+        }
+    }
+
+    private static func requireXCTest(
+        _ names: Set<String>, in console: String, buildDescription: Data?
+    ) throws {
         let lines = console.split(whereSeparator: \.isNewline)
         let cases = lines.indices.filter { lines[$0].hasPrefix("Test Case '-[") }
         guard cases.count == names.count * 2 else {
             throw Failure("Missing, repeated or unexpected XCTest results.")
         }
+        guard !names.isEmpty else { return }
+        let build = try buildDescription.map { try JSONDecoder().decode(BuildDescription.self, from: $0) }
         for name in names {
             let method = name.replacingOccurrences(of: "/", with: " ")
             let prefix = "Test Case '-[\(method)]' "
-            let product = name.prefix { $0 != "." }
+            let module = String(name.prefix { $0 != "." })
+            let product = try build?.product(for: module) ?? module
+            let suite = "Test Suite '\(product).xctest' "
+            let boundaries = lines.indices.filter { lines[$0].hasPrefix(suite) }
             let matched = cases.filter { lines[$0].hasPrefix(prefix) }
-            guard matched.count == 2, lines[matched[0]] == prefix + "started.",
+            guard boundaries.count == 2, matched.count == 2,
+                boundaries[0] < matched[0], matched[1] < boundaries[1],
+                lines[boundaries[0]].hasPrefix(suite + "started at "),
+                lines[boundaries[1]].hasPrefix(suite + "passed at "),
+                lines[matched[0]] == prefix + "started.",
                 lines[matched[1]].hasPrefix(prefix + "passed ("), lines[matched[1]].hasSuffix(")."),
-                lines.suffix(from: matched[1] + 1).contains(where: {
-                    $0.hasPrefix("Test Suite '\(product).xctest' passed at ")
-                })
+                lines[boundaries[0]].hasSuffix("."), lines[boundaries[1]].hasSuffix(".")
             else {
                 throw Failure("Expected a start, complete pass and passing XCTest suite for \(name).")
             }

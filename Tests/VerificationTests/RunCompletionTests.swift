@@ -19,11 +19,12 @@ struct RunCompletionTests {
     }
 
     private func verify(
-        _ records: [String], discovery: String? = nil, console: String = "", filter: String = ""
+        _ records: [String], discovery: String? = nil, console: String = "", filter: String = "",
+        buildDescription: Data? = nil
     ) throws -> Int {
         try RunCompletion.verify(
             discovery: discovery ?? list, events: records.joined(separator: "\n"), console: console,
-            filter: filter)
+            filter: filter, buildDescription: buildDescription)
     }
 
     @Test func aSuccessfulFirstTargetDoesNotCoverAPartialOrMissingSecondTarget() throws {
@@ -93,18 +94,19 @@ struct RunCompletionTests {
 
     private let started = "Test Case '-[Example.Sample testWidget]' started."
     private let passed = "Test Case '-[Example.Sample testWidget]' passed (0.01 seconds)."
+    private let opened = "Test Suite 'Example.xctest' started at 2026-01-01 10:15:29.000."
     private let suite = "Test Suite 'Example.xctest' passed at 2026-01-01 10:15:30.000."
     private var discovered: String { first + "\nExample.Sample/testWidget\n" }
 
     @Test func aMissingXCTestCannotHideBehindSwiftTesting() throws {
-        let valid = [started, passed, suite]
+        let valid = [opened, started, passed, suite]
         #expect(try verify(run(first), discovery: discovered, console: valid.joined(separator: "\n")) == 2)
         for lines in [
-            [], [passed, suite], [started, passed], [started, passed, passed, suite],
-            [suite, started, passed],
-            [started, String(passed.dropLast()), suite],
-            [started, passed, passed.replacingOccurrences(of: "passed", with: "skipped"), suite],
-            [started, passed, suite.replacingOccurrences(of: "Example", with: "Unrelated")],
+            [], [opened, passed, suite], [opened, started, passed], [opened, started, passed, passed, suite],
+            [opened, suite, started, passed],
+            [opened, started, String(passed.dropLast()), suite],
+            [opened, started, passed, passed.replacingOccurrences(of: "passed", with: "skipped"), suite],
+            [opened, started, passed, suite.replacingOccurrences(of: "Example", with: "Unrelated")],
         ] {
             #expect(throws: (any Error).self) {
                 try verify(run(first), discovery: discovered, console: lines.joined(separator: "\n"))
@@ -112,9 +114,54 @@ struct RunCompletionTests {
         }
     }
 
+    @Test func anXCTestCaseMustFinishInsideOneSuccessfulBundleRun() throws {
+        let failed = suite.replacingOccurrences(of: "passed", with: "failed")
+        for lines in [
+            [started, passed, suite], [started, opened, passed, suite],
+            [opened, opened, started, passed, suite], [opened, started, passed, suite, suite],
+            [opened, started, passed, failed, suite], [opened, started, passed, suite, failed],
+            [opened, started, passed, failed, opened, suite],
+        ] {
+            #expect(throws: (any Error).self) {
+                try verify(run(first), discovery: discovered, console: lines.joined(separator: "\n"))
+            }
+        }
+    }
+
+    @Test func combinedXCTestBundlesNeedAnIndependentProductMapping() throws {
+        func plan(_ products: [String], _ dependencies: [String: [String]]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "builtTestProducts": products.map { ["productName": $0] },
+                "targetDependencyMap": dependencies,
+            ])
+        }
+        let name = "TagsPackageTests"
+        let other = "OtherPackageTests"
+        let modules = [name: ["Example", "ExampleKit"], other: ["Other"]]
+        let metadata = try plan([name, other], modules)
+        let original = [opened, started, passed, suite].joined(separator: "\n")
+        let combined = original.replacingOccurrences(of: "Example.xctest", with: name + ".xctest")
+        #expect(
+            try verify(run(first), discovery: discovered, console: combined, buildDescription: metadata) == 2)
+        #expect(throws: (any Error).self) {
+            try verify(run(first), discovery: discovered, console: combined)
+        }
+        #expect(throws: (any Error).self) {
+            try verify(run(first), discovery: discovered, console: original, buildDescription: metadata)
+        }
+        for invalid in [
+            Data("{}".utf8), try plan([other], modules), try plan([name], [name: ["ExampleKit"]]),
+            try plan([name, other], [name: ["Example"], other: ["Example"]]),
+        ] {
+            #expect(throws: (any Error).self) {
+                try verify(run(first), discovery: discovered, console: combined, buildDescription: invalid)
+            }
+        }
+    }
+
     @Test func aFilterCanSelectOnlyXCTest() throws {
         let rows = [event("runStarted"), event("runEnded")]
-        let log = [started, passed, suite].joined(separator: "\n")
+        let log = [opened, started, passed, suite].joined(separator: "\n")
         #expect(try verify(rows, discovery: discovered, console: log, filter: "testWidget") == 1)
         #expect(throws: (any Error).self) { try verify(rows, discovery: discovered, console: log) }
         #expect(throws: (any Error).self) { try verify(rows, discovery: discovered, filter: "testWidget") }
