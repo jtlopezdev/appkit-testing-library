@@ -18,6 +18,8 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case transferHealthy, unlockedRow, singleSelection, staleBatchCount, wrongDocumentLabel
     case blockedExpansion, wrongFolder, queuedFirstOnly, doubleQueue
 
+    case scheduleHealthy, weeklyReverted, lostMixed, staleCadence, wrongCadence, doubleApply
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -37,12 +39,14 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .transferHealthy, .unlockedRow, .singleSelection, .staleBatchCount, .wrongDocumentLabel,
             .blockedExpansion, .wrongFolder, .queuedFirstOnly, .doubleQueue:
             .transfer
+        case .scheduleHealthy, .weeklyReverted, .lostMixed, .staleCadence, .wrongCadence, .doubleApply:
+            .schedule
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive, draft, transfer
+    case form, picker, settings, archive, draft, transfer, schedule
 
     var baseline: Fault {
         switch self {
@@ -52,6 +56,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .archive: .archiveHealthy
         case .draft: .draftHealthy
         case .transfer: .transferHealthy
+        case .schedule: .scheduleHealthy
         }
     }
 }
@@ -105,6 +110,8 @@ struct Run: Equatable, Codable, Sendable {
     var undo: UndoProbe?
     var draftKeys: String?
     var functionOnlyDraftKeys: String?
+    /// Quiet refusal vs. visible activation. Kept outside the paired checks.
+    var nativeControls: [Check]?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

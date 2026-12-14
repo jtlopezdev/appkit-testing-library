@@ -7,6 +7,7 @@ func expected(_ fault: Fault) -> Run {
     case .archive: return expectedArchive(fault)
     case .draft: return expectedDraft(fault)
     case .transfer: return expectedTransfer(fault)
+    case .schedule: return expectedSchedule(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -89,6 +90,11 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        let nativeControls = actual.fault == .scheduleHealthy ? expectedNativeControls(lane) : nil
+        guard actual.nativeControls == nativeControls else {
+            throw Discrepancy(
+                "\(context) unexpected stepper or segment effects \(actual.nativeControls.debugDescription).")
+        }
         if actual.fault == .pickerHealthy && lane == .hidden {
             guard let probe = actual.pickerHandlers, probe.checks == reference,
                 probe.openMouseDowns == "1", probe.clearMouseDowns == "1",
@@ -128,7 +134,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             )
         }
         let pressed = reference.contains {
-            ["feedback", "press.outcome", "draft.saved", "queue.outcome"].contains($0.key)
+            ["feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt"].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
         let keySequence = actual.fault.workflow == .draft ? arrows : nil

@@ -39,6 +39,11 @@ struct Proof: Codable, Equatable {
         let visibleClick: UndoProbe
     }
 
+    struct NativeControls: Codable, Equatable {
+        let hidden: [Check]
+        let visible: [Check]
+    }
+
     struct Scenario: Codable, Equatable {
         let workflow: Workflow
         let fault: Fault
@@ -59,6 +64,7 @@ struct Proof: Codable, Equatable {
     let baselines: [Baseline]
     let pointerOnlyFault: PointerOnlyFault
     let windowRoutingFault: WindowRoutingFault
+    let nativeControls: NativeControls
     let scenarios: [Scenario]
 
     init(hidden: [Run], visible: [Run]) throws {
@@ -79,6 +85,10 @@ struct Proof: Codable, Equatable {
             let visibleUndo = visible.first(where: { $0.fault == .archiveHealthy })?.undo
         else { throw Discrepancy("Missing the window routing control.") }
         windowRoutingFault = WindowRoutingFault(localHandlers: hiddenUndo, visibleClick: visibleUndo)
+        guard let localControls = hidden.first(where: { $0.fault == .scheduleHealthy })?.nativeControls,
+            let externalControls = visible.first(where: { $0.fault == .scheduleHealthy })?.nativeControls
+        else { throw Discrepancy("Missing the stepper or segment probe.") }
+        nativeControls = NativeControls(hidden: localControls, visible: externalControls)
         observationsPerDriver = hidden.reduce(0) { $0 + $1.checks.count }
         baselines = hidden.compactMap { run in
             guard run.fault == run.fault.workflow.baseline else { return nil }

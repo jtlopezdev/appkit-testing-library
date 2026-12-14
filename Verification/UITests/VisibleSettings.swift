@@ -2,19 +2,21 @@ import XCTest
 
 extension VisibleDriver {
     @MainActor
+    func number(_ item: XCUIElement) -> String? {
+        guard let value = item.value else { return nil }
+        if let numeric = value as? NSNumber, Double(numeric.intValue) == numeric.doubleValue {
+            return String(numeric.intValue)
+        }
+        return String(describing: value)
+    }
+
+    @MainActor
     func exerciseSettings(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
         func labeled(_ text: String) -> NSPredicate { NSPredicate(format: "label == %@", text) }
         func status(_ identifier: String) -> XCUIElement {
             let matches = window.staticTexts.matching(NSPredicate(format: "identifier == %@", identifier))
             XCTAssertEqual(matches.count, 1, window.debugDescription)
             return matches.element
-        }
-        func number(_ item: XCUIElement) -> String? {
-            guard let value = item.value else { return nil }
-            if let numeric = value as? NSNumber, Double(numeric.intValue) == numeric.doubleValue {
-                return String(numeric.intValue)
-            }
-            return String(describing: value)
         }
         let switches = window.switches.matching(labeled("Alerts"))
         let levels = window.sliders.matching(labeled("Volume"))

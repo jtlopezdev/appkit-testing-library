@@ -29,8 +29,9 @@ func simulated(_ lane: Lane) -> [Run] {
             run.draftKeys = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
             if lane == .hidden { run.functionOnlyDraftKeys = functionOnlyDraftKeySequence }
         }
+        if fault == .scheduleHealthy { run.nativeControls = expectedNativeControls(lane) }
         if run.checks.contains(where: {
-            ["feedback", "press.outcome", "draft.saved", "queue.outcome"].contains($0.key)
+            ["feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt"].contains($0.key)
         }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
@@ -39,6 +40,30 @@ func simulated(_ lane: Lane) -> [Run] {
 }
 
 struct ContractTests {
+    @Test func visibleActivationAndQuietRefusalNeedSeparateEffects() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let index = try #require(hidden.firstIndex { $0.fault == .scheduleHealthy })
+        for lane in [Lane.hidden, .visible] {
+            let original = expectedNativeControls(lane)
+            let other = expectedNativeControls(lane == .hidden ? .visible : .hidden)
+            var changed = original
+            changed[1] = Check(changed[1].key, "0")
+            for bad: [Check]? in [
+                nil, [], other, changed, Array(original.dropFirst()), original + [original[0]],
+            ] {
+                var local = hidden
+                var external = visible
+                if lane == .hidden {
+                    local[index].nativeControls = bad
+                } else {
+                    external[index].nativeControls = bad
+                }
+                #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+            }
+        }
+    }
+
     @Test func theAlternateArrowRunIsRequiredAndCannotReplaceEitherOriginal() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
@@ -225,7 +250,18 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 47)
+        #expect(runs.count == 53)
+        let schedules = runs.filter { $0.fault.workflow.rawValue == "schedule" }
+        #expect(schedules.flatMap(\.checks).count == 150)
+        #expect(
+            schedules.first?.checks.map(\.key) == [
+                "schedule.ready", "daily.count", "weekly.count", "notify.count", "apply.count",
+                "copies.count", "audience.count", "copies.value", "mine.value", "team.value",
+                "initial.daily", "initial.weekly", "initial.notify", "initial.changes",
+                "weekly.daily", "weekly.weekly", "weekly.change", "first.notify", "first.change",
+                "second.notify", "second.change", "third.notify", "third.change", "before.apply",
+                "schedule.receipt",
+            ])
         let transfers = runs.filter { $0.fault.workflow.rawValue == "transfer" }
         #expect(transfers.flatMap(\.checks).count == 459)
         let selections = [

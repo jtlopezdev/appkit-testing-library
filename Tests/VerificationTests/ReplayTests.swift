@@ -2,6 +2,22 @@ import Foundation
 import Testing
 
 struct ReplayTests {
+    @Test func replayRejectsMissingStepperOrSegmentEffectsOnEitherSide() throws {
+        let hidden = simulated(.hidden)
+        let proof = try Proof(hidden: hidden, visible: simulated(.visible))
+        let bytes = try JSONEncoder().encode(proof)
+        let document = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        for lane in ["hidden", "visible"] {
+            var body = document
+            var controls = try #require(body["nativeControls"] as? [String: Any])
+            controls[lane] = []
+            body["nativeControls"] = controls
+            let altered = try JSONSerialization.data(withJSONObject: body)
+            let saved = try JSONDecoder().decode(Proof.self, from: altered)
+            #expect(throws: Discrepancy.self) { try saved.replay(hidden: hidden) }
+        }
+    }
+
     @Test func replayRejectsAnAlteredHandlerOrWindowProbe() throws {
         let hidden = simulated(.hidden)
         let proof = try Proof(hidden: hidden, visible: simulated(.visible))

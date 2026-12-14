@@ -1,0 +1,64 @@
+/// The radio pair, mixed checkbox and Apply share a specification. Stepper
+/// and segment values are paired only before trying the distinct action paths.
+func expectedSchedule(_ fault: Fault) -> Run {
+    var run = Run(fault: fault)
+    run.record("schedule.ready", "Unsaved")
+    run.record("daily.count", "1")
+    run.record("weekly.count", "1")
+    run.record("notify.count", "1")
+    run.record("apply.count", "1")
+    run.record("copies.count", "1")
+    run.record("audience.count", "1")
+    run.record("copies.value", "5")
+    run.record("mine.value", "1")
+    run.record("team.value", "0")
+    run.record("initial.daily", "1")
+    run.record("initial.weekly", "0")
+    run.record("initial.notify", fault == .lostMixed ? "0" : "2")
+    run.record("initial.changes", "Unchanged")
+    run.record("weekly.daily", fault == .weeklyReverted ? "1" : "0")
+    run.record("weekly.weekly", fault == .weeklyReverted ? "0" : "1")
+    let feedback =
+        switch fault {
+        case .weeklyReverted: "Daily, change 1"
+        case .staleCadence: "Unchanged"
+        default: "Weekly, change 1"
+        }
+    run.record("weekly.change", feedback)
+    run.record("first.notify", "1")
+    run.record("first.change", "On, change 2")
+    run.record("second.notify", "0")
+    run.record("second.change", "Off, change 3")
+    run.record("third.notify", fault == .lostMixed ? "1" : "2")
+    run.record("third.change", fault == .lostMixed ? "On, change 4" : "Mixed, change 4")
+    run.record("before.apply", "Unsaved")
+    let receipt =
+        switch fault {
+        case .weeklyReverted, .wrongCadence: "Applied 1 Daily Mixed"
+        case .lostMixed: "Applied 1 Weekly On"
+        case .doubleApply: "Applied 2 Weekly Mixed"
+        default: "Applied 1 Weekly Mixed"
+        }
+    run.record("schedule.receipt", receipt)
+    return run
+}
+
+func expectedNativeControls(_ lane: Lane) -> [Check] {
+    switch lane {
+    case .hidden:
+        [
+            Check("increment", "unsupported"), Check("copies.afterUp", "5"),
+            Check("effect.afterUp", "Unchanged"),
+            Check("decrement", "unsupported"), Check("copies.afterDown", "5"),
+            Check("effect.afterDown", "Unchanged"),
+            Check("chooseTeam", "unsupported"), Check("mine", "1"), Check("team", "0"),
+            Check("effect.afterTeam", "Unchanged"),
+        ]
+    case .visible:
+        [
+            Check("copies.afterUp", "6"), Check("effect.afterUp", "Copies 6, event 1"),
+            Check("copies.afterDown", "5"), Check("effect.afterDown", "Copies 5, event 2"),
+            Check("mine", "0"), Check("team", "1"), Check("effect.afterTeam", "Team, event 3"),
+        ]
+    }
+}

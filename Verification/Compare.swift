@@ -57,6 +57,9 @@ enum Compare {
         print(
             "EXPECTED GAP  Undo had \(routing.localHandlers.route ?? "no route") locally and \(routing.visibleClick.route ?? "no route") through the window."
         )
+        print(
+            "VISIBLE ONLY  Stepper up and down and Team selection fired three changes. Quiet attempts were refused with zero changes."
+        )
         print("Report saved to \(output.path)")
     }
 }

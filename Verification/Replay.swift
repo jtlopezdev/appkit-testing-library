@@ -25,7 +25,7 @@ enum Replay {
                     "Recorded on \(report.operatingSystem) \(report.architecture), \(version), revision \(report.revision)."
                 )
                 print(
-                    "Verified the broken Clear handler and window-intercepted Undo. Replay did not launch a visible app."
+                    "Verified Clear, Undo, arrow flags and stepper and segment boundaries. Replay did not launch a visible app."
                 )
             }
         } catch {

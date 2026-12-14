@@ -41,6 +41,7 @@ extension Proof {
             run.previewRoute = scenario.visiblePreviewRoute
             run.windowMouseDowns = scenario.visibleWindowMouseDowns
             run.draftKeys = scenario.visibleDraftKeys
+            if scenario.fault == .scheduleHealthy { run.nativeControls = nativeControls.visible }
             if scenario.fault == .archiveHealthy { run.undo = windowRoutingFault.visibleClick }
             if scenario.fault == .pickerHealthy {
                 run.boundarySelection = pointerOnlyFault.afterMouseClick

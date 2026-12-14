@@ -27,6 +27,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .archive: ArchivePane.size
             case .draft: DraftPane.size
             case .transfer: TransferPane.size
+            case .schedule: SchedulePane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -44,6 +45,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .archive: window.contentViewController = ArchivePane(fault: fault)
         case .draft: window.contentViewController = DraftPane(fault: fault)
         case .transfer: window.contentViewController = TransferPane(fault: fault)
+        case .schedule: window.contentViewController = SchedulePane(fault: fault)
         }
         window.setContentSize(size)
         window.center()
