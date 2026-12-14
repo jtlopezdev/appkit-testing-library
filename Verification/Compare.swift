@@ -45,6 +45,7 @@ enum Compare {
             print("PASS  \(scenario.fault.rawValue)  \(scenario.compared) observations  \(changes)")
         }
         print("Matched \(proof.observationsPerDriver) observations per driver. Mouse-down checks passed.")
+        print(try proof.singleResultReview())
         let gap = proof.pointerOnlyFault
         print(
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."

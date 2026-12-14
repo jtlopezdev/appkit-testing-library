@@ -2,6 +2,46 @@ import Foundation
 import Testing
 
 struct ReportTests {
+    private let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    @Test func oneResultPerWorkflowWouldMissRealDifferences() throws {
+        let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
+        let review = try proof.singleResultReview()
+        #expect(review.changed.count == 45)
+        #expect(review.unchanged.count == 32)
+        #expect(review.unreached == [.renamed, .wrongRole, .hidden, .duplicate, .disabled])
+        #expect(review.unchanged.contains(.missedLineStart))
+        #expect(review.unchanged.contains(.lateWarning))
+        #expect(review.changed.contains(.staleContactID))
+        #expect(Set(review.changed + review.unchanged + review.unreached).count == 82)
+        // Independently recompute the classifications from the reconstructed
+        // traces, including stops before the result key.
+        let runs = try proof.visibleRuns()
+        let guide = try String(
+            contentsOf: root.appendingPathComponent("Verification/README.md"), encoding: .utf8)
+        for workflow in Workflow.allCases {
+            let key = workflow.sampledResult
+            let healthy = try #require(runs.first { $0.fault == workflow.baseline })
+            let exemplar = try #require(healthy.checks.first { $0.key == key })
+            let faults = runs.filter { $0.fault.workflow == workflow && $0.fault != workflow.baseline }
+            for run in faults {
+                let actual = run.checks.first { $0.key == key }
+                if let actual {
+                    #expect((actual == exemplar ? review.unchanged : review.changed).contains(run.fault))
+                } else {
+                    #expect(review.unreached.contains(run.fault))
+                }
+            }
+            let counts = [review.changed, review.unchanged, review.unreached].map { list in
+                String(list.filter { $0.workflow == workflow }.count)
+            }
+            let row = "| `\(key)` | " + counts.joined(separator: " | ") + " |"
+            let documented = guide.contains(row)
+            #expect(documented, "Missing result summary for \(workflow) \(row)")
+        }
+    }
+
     @Test func advertisedWorkflowCountsStayInSyncWithTheContract() throws {
         struct Inventory: Decodable {
             struct Comparison: Decodable {
@@ -13,8 +53,6 @@ struct ReportTests {
             let visibleExamples: [String]
             let pairedEvidence: Comparison
         }
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("capabilities.json"))
         let inventory = try JSONDecoder().decode(Inventory.self, from: data)
         let workflows = Workflow.allCases

@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T06:10:40Z",
+  "date" : "2026-12-14T06:41:58Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -1659,6 +1659,171 @@
           }
         ],
         "workflow" : "gallery"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "heading.count",
+            "value" : "1"
+          },
+          {
+            "key" : "find.count",
+            "value" : "1"
+          },
+          {
+            "key" : "doc.count",
+            "value" : "1"
+          },
+          {
+            "key" : "publish.count",
+            "value" : "1"
+          },
+          {
+            "key" : "heading.initial",
+            "value" : "🧑‍💻冬B"
+          },
+          {
+            "key" : "find.initial",
+            "value" : "🧑‍💻冬B"
+          },
+          {
+            "key" : "doc.initial",
+            "value" : "one two\n🌙 abc\nthree"
+          },
+          {
+            "key" : "heading.left",
+            "value" : "0+0"
+          },
+          {
+            "key" : "heading.first",
+            "value" : "0+5"
+          },
+          {
+            "key" : "heading.collapse",
+            "value" : "0+0"
+          },
+          {
+            "key" : "heading.end",
+            "value" : "7+0"
+          },
+          {
+            "key" : "heading.full",
+            "value" : "0+7"
+          },
+          {
+            "key" : "heading.down",
+            "value" : "7+0"
+          },
+          {
+            "key" : "heading.step",
+            "value" : "6+0"
+          },
+          {
+            "key" : "heading.tail",
+            "value" : "6+1"
+          },
+          {
+            "key" : "heading.back",
+            "value" : "0+7"
+          },
+          {
+            "key" : "heading.after",
+            "value" : "Log"
+          },
+          {
+            "key" : "find.tab",
+            "value" : "0+7"
+          },
+          {
+            "key" : "find.down",
+            "value" : "0+7"
+          },
+          {
+            "key" : "find.query",
+            "value" : "e"
+          },
+          {
+            "key" : "find.preview",
+            "value" : "3 found"
+          },
+          {
+            "key" : "heading.unchanged",
+            "value" : "Log"
+          },
+          {
+            "key" : "doc.end",
+            "value" : "20+0"
+          },
+          {
+            "key" : "doc.line",
+            "value" : "15+0"
+          },
+          {
+            "key" : "doc.last",
+            "value" : "15+5"
+          },
+          {
+            "key" : "doc.start",
+            "value" : "0+0"
+          },
+          {
+            "key" : "doc.all",
+            "value" : "0+20"
+          },
+          {
+            "key" : "doc.right",
+            "value" : "20+0"
+          },
+          {
+            "key" : "doc.word",
+            "value" : "15+5"
+          },
+          {
+            "key" : "doc.reverse",
+            "value" : "0+20"
+          },
+          {
+            "key" : "doc.text",
+            "value" : "Hi"
+          },
+          {
+            "key" : "doc.caret",
+            "value" : "2+0"
+          },
+          {
+            "key" : "doc.trace",
+            "value" : "D125/144/63233/63233 D123/144/63234/63234 D124/146/63235/63235 D126/144/63232/63232 D125/146/63233/63233 D124/144/63235/63235 D123/146/63234/63234 D126/146/63232/63232 D4/2/72/72 U4/2/72/72 D34/0/105/105 U34/0/105/105"
+          },
+          {
+            "key" : "doc.edits",
+            "value" : "2"
+          },
+          {
+            "key" : "heading.final",
+            "value" : "Log"
+          },
+          {
+            "key" : "find.after",
+            "value" : "0 found"
+          },
+          {
+            "key" : "publish.before",
+            "value" : "Unpublished"
+          },
+          {
+            "key" : "revision.receipt",
+            "value" : "Published 1 Log | Hi"
+          },
+          {
+            "key" : "publish.after",
+            "value" : "Hi"
+          },
+          {
+            "key" : "popups.before",
+            "value" : "Menus 0, lists 0"
+          }
+        ],
+        "workflow" : "revision"
       }
     ],
     "menuRoutingFault" : {
@@ -1772,7 +1937,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 2980,
+    "observationsPerDriver" : 3260,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -3932,6 +4097,318 @@
         "hiddenWindowMouseDowns" : "0",
         "visibleWindowMouseDowns" : "8",
         "workflow" : "gallery"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+
+        ],
+        "fault" : "revisionHealthy",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "heading.start",
+            "value" : "3+0"
+          },
+          {
+            "key" : "heading.moved",
+            "value" : "0+0"
+          },
+          {
+            "key" : "heading.intercepts",
+            "value" : "0"
+          },
+          {
+            "key" : "heading.edit",
+            "value" : "!Log"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.start",
+            "value" : "3+0"
+          },
+          {
+            "key" : "heading.moved",
+            "value" : "3+0"
+          },
+          {
+            "key" : "heading.intercepts",
+            "value" : "1"
+          },
+          {
+            "key" : "heading.edit",
+            "value" : "Log!"
+          },
+          {
+            "key" : "search.item",
+            "value" : "true"
+          },
+          {
+            "key" : "search.tracking",
+            "value" : "Menus 1, lists 0"
+          },
+          {
+            "key" : "combo.tracking",
+            "value" : "Menus 1, lists 1"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "doc.line",
+            "value" : "20+0"
+          },
+          {
+            "key" : "doc.last",
+            "value" : "20+0"
+          }
+        ],
+        "fault" : "missedLineStart",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "doc.reverse",
+            "value" : "15+5"
+          },
+          {
+            "key" : "doc.text",
+            "value" : "one two\n🌙 abc\nHi"
+          },
+          {
+            "key" : "doc.caret",
+            "value" : "17+0"
+          },
+          {
+            "key" : "find.after",
+            "value" : "1 found"
+          },
+          {
+            "key" : "revision.receipt",
+            "value" : "Published 1 Log | one two\n🌙 abc\nHi"
+          },
+          {
+            "key" : "publish.after",
+            "value" : "one two\n🌙 abc\nHi"
+          }
+        ],
+        "fault" : "partialRevision",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "doc.text",
+            "value" : "i"
+          },
+          {
+            "key" : "doc.caret",
+            "value" : "1+0"
+          },
+          {
+            "key" : "doc.edits",
+            "value" : "1"
+          },
+          {
+            "key" : "revision.receipt",
+            "value" : "Published 1 Log | i"
+          },
+          {
+            "key" : "publish.after",
+            "value" : "i"
+          }
+        ],
+        "fault" : "vetoedInitial",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "find.after",
+            "value" : "3 found"
+          }
+        ],
+        "fault" : "staleMatchCount",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "revision.receipt",
+            "value" : "Published 1 🧑‍💻冬B | Hi"
+          }
+        ],
+        "fault" : "publishedOldHeading",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
+      },
+      {
+        "compared" : 40,
+        "differences" : [
+          {
+            "key" : "revision.receipt",
+            "value" : "Published 1 Log | one two\n🌙 abc\nthree"
+          }
+        ],
+        "fault" : "publishedOldBody",
+        "hiddenMouseDowns" : "0",
+        "hiddenRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "None"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "None"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleRevisionRoute" : [
+          {
+            "key" : "other.offers",
+            "value" : "123/144 126/146 124/144 123/146 125/144 125/146 126/146 125/144"
+          },
+          {
+            "key" : "focused.offers",
+            "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          }
+        ],
+        "workflow" : "revision"
       }
     ],
     "windowRoutingFault" : {
@@ -3945,7 +4422,7 @@
       }
     }
   },
-  "revision" : "2f88ca96d3a45d0e3236e25092f552bbdbf2129c",
+  "revision" : "781614f552fb1e91fea2d9e442b04ee54d149bd9",
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"

@@ -26,3 +26,21 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
 | [Frame gallery](../Tests/VerificationTests) | 46 | 7 | 368 |
 | [Revision editor](../Tests/VerificationTests) | 40 | 6 | 280 |
+
+## What one result would miss
+
+| Workflow | Sampled key | Changed | Unchanged | Unreached |
+| --- | --- | ---: | ---: | ---: |
+| Task form | `feedback` | 4 | 2 | 5 |
+| Space picker | `press.outcome` | 3 | 4 | 0 |
+| Notification settings | `preview.final` | 2 | 2 | 0 |
+| Invoice archive | `inside.status` | 5 | 2 | 0 |
+| Draft editor | `draft.saved` | 5 | 3 | 0 |
+| Document transfer | `queue.outcome` | 6 | 2 | 0 |
+| Schedule | `schedule.receipt` | 4 | 1 | 0 |
+| Order form | `confirm.result` | 5 | 2 | 0 |
+| Button shortcuts | `click.effect` | 2 | 4 | 0 |
+| Contact search | `contact.open` | 4 | 2 | 0 |
+| Frame gallery | `compare.comparison` | 1 | 6 | 0 |
+| Revision editor | `revision.receipt` | 4 | 2 | 0 |
+| **All** | | **45** | **32** | **5** |

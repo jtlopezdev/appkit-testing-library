@@ -17,6 +17,7 @@ enum Replay {
                 let report = try decoder.decode(Report.self, from: data)
                 try report.requireProvenance()
                 try report.proof.replay(hidden: hidden)
+                print(try report.proof.singleResultReview())
                 let version = report.xcode.replacingOccurrences(of: "\n", with: " ")
                 print(
                     "REPLAY  \(report.proof.observationsPerDriver) fresh hidden observations matched the recorded visible run."
