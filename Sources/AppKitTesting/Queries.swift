@@ -119,3 +119,46 @@ private struct Query {
             && (identifier == nil || identifier == node.identifier)
     }
 }
+
+extension AppKitHost {
+    /// Waits cooperatively for one match. Ambiguity and stale scopes fail immediately.
+    public func findByRole(
+        _ role: NSAccessibility.Role, name: String? = nil, identifier: String? = nil,
+        within scope: Element? = nil, timeout: Duration = .seconds(1)
+    ) async throws -> Element {
+        let query = Query(role, name, identifier, scope)
+        return try await poll(for: query.description, timeout: timeout) {
+            try matches(query, count: .optional).first
+        }
+    }
+
+    /// Waits for an observable condition. The check should be free of side effects.
+    /// An error thrown by the check ends the wait immediately.
+    public func waitUntil(
+        _ description: String, timeout: Duration = .seconds(1),
+        _ check: @MainActor () throws -> Bool
+    ) async throws {
+        let _: Void = try await poll(for: description, timeout: timeout) {
+            try check() ? () : nil
+        }
+    }
+
+    private func poll<T>(
+        for description: String, timeout: Duration, read: @MainActor () throws -> T?
+    ) async throws -> T {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        repeat {
+            try Task.checkCancellation()
+            try checkIsolation()
+            if let result = try read() {
+                try checkIsolation()
+                return result
+            }
+            guard clock.now < deadline else { break }
+            try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(10))))
+        } while clock.now < deadline
+        try Task.checkCancellation()
+        throw AppKitTestError(.timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try debugTree())")
+    }
+}
