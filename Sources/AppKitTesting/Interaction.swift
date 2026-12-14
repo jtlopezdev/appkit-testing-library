@@ -45,17 +45,20 @@ extension Element {
     }
 
     private func pressTarget() throws -> (AppKitHost, Node) {
-        // A native segment AX press can stop the main run loop and leave a
-        // Swift test run silently incomplete. Proxies also change between reads.
-        if isSegment { throw segmentGuidance }
-        let (host, node) = try live()
-        if node.hasSegmentOwner { throw segmentGuidance }
+        let (host, node) = try activationTarget()
         try node.requirePress()
         return (host, node)
     }
 
-    private var segmentGuidance: AppKitTestError {
-        AppKitTestError(.unsupported, "Segment activation can stop the test run loop. Use a visible test.")
+    /// Check both snapshots. A virtual child can acquire or lose a segment
+    /// or stepper owner between discovery and activation.
+    func activationTarget() throws -> (AppKitHost, Node) {
+        let failure = AppKitTestError(
+            .unsupported, "Segment or stepper activation can stop the test run loop. Use a visible test.")
+        if requiresVisibleActivation { throw failure }
+        let current = try live()
+        if current.1.requiresVisibleActivation { throw failure }
+        return current
     }
 
     private func deliverAccessibilityPress(in host: AppKitHost) throws {
@@ -69,11 +72,23 @@ extension Element {
     func requireLocalTarget(_ control: NSControl) throws {
         // An implicit target starts at the application's key window. It can
         // dispatch to an unrelated responder outside this test's fixture.
-        if let action = control.action {
-            guard let target = control.target, target.responds(to: action) else {
-                throw AppKitTestError(
-                    .unsupported, "Control routing needs an explicit target that handles its action.")
+        guard let action = control.action else { return }
+        guard let target = control.target, target.responds(to: action) else {
+            throw AppKitTestError(
+                .unsupported, "Control routing needs an explicit target that handles its action.")
+        }
+        // Reject targets tied to a different window without loading a controller
+        // just to inspect its owner. Ordinary model targets have no window.
+        let destination: NSWindow? =
+            switch target {
+            case let view as NSView: view.window
+            case let controller as NSViewController: controller.viewIfLoaded?.window
+            case let controller as NSWindowController where controller.isWindowLoaded: controller.window
+            case let window as NSWindow: window
+            default: nil
             }
+        if let destination, destination !== control.window {
+            throw AppKitTestError(.isolation, "The control's action targets a different window.")
         }
     }
 
@@ -134,14 +149,6 @@ extension Element {
 }
 
 extension Node {
-    var hasSegmentOwner: Bool {
-        guard item is NSAccessibilityElement,
-            Self.permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: item)
-        else { return false }
-        let parent = item.accessibilityParent()
-        return parent is NSSegmentedCell || parent is NSSegmentedControl
-    }
-
     fileprivate func requirePress() throws {
         try requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),

@@ -27,7 +27,7 @@ public final class Element {
 
     weak var host: AppKitHost?
     let item: any NSAccessibilityProtocol
-    let isSegment: Bool
+    let requiresVisibleActivation: Bool
 
     private let query: Query
     private let requiresUnique: Bool
@@ -39,7 +39,7 @@ public final class Element {
         self.requiresUnique = requiresUnique
         self.host = host
         item = node.item
-        isSegment = node.hasSegmentOwner
+        requiresVisibleActivation = node.requiresVisibleActivation
         originalView = node.view
         role = node.role
         subrole = node.subrole

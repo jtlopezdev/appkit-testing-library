@@ -52,6 +52,7 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
 @MainActor
 struct Node {
     let item: any NSAccessibilityProtocol
+    let requiresVisibleActivation: Bool
     let role: NSAccessibility.Role
     let subrole: NSAccessibility.Subrole?
     let omittedChildren: Int
@@ -122,9 +123,11 @@ struct Node {
             isEnabled: enabled, children: children.map(\.snapshot))
     }
 
-    private init(_ item: any NSAccessibilityProtocol, children: [Node], omitted: Int) {
+    private init(_ item: any NSAccessibilityProtocol, children: [Node], omitted: Int, owner: Owner) {
         omittedChildren = omitted
         subrole = item.accessibilitySubrole()
+        requiresVisibleActivation =
+            owner == .readOnly || subrole == .incrementArrow || subrole == .decrementArrow
         self.item = item
         self.children = children
         let view = Self.view(for: item)
@@ -178,11 +181,22 @@ struct Node {
         return first(cell.accessibilityValue() as? String)
     }
 
-    private static func belongs(_ item: any NSAccessibilityProtocol, to root: NSView) throws -> Bool {
-        if let view = view(for: item) {
-            return !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
+    private enum Owner {
+        case local, readOnly
+
+        init(_ view: NSView) {
+            self = view is NSSegmentedControl || view is NSStepper ? .readOnly : .local
         }
-        guard let virtual = item as? NSAccessibilityElement else { return true }
+    }
+
+    // Resolve the owner once. Controls may sit behind virtual groups, so
+    // inspecting just the immediate parent can allow an unsafe activation.
+    private static func owner(of item: any NSAccessibilityProtocol, in root: NSView) throws -> Owner? {
+        func contains(_ view: NSView) -> Bool {
+            !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
+        }
+        if let view = view(for: item) { return contains(view) ? Owner(view) : nil }
+        guard let virtual = item as? NSAccessibilityElement else { return .local }
         var child = virtual
         var ancestors = Set<ObjectIdentifier>()
         while true {
@@ -193,8 +207,8 @@ struct Node {
                     .unsupported, "Cannot verify a virtual accessibility element's parent chain.")
             }
             // An explicit children list can be the only link for a virtual node.
-            guard let parent = child.accessibilityParent() else { return true }
-            if let window = parent as? NSWindow { return window === root.window }
+            guard let parent = child.accessibilityParent() else { return .local }
+            if let window = parent as? NSWindow { return window === root.window ? .local : nil }
             if let next = parent as? NSAccessibilityElement {
                 child = next
                 continue
@@ -202,7 +216,8 @@ struct Node {
             guard let owner = parent as? any NSAccessibilityProtocol, let view = view(for: owner) else {
                 throw AppKitTestError(.unsupported, "Cannot verify a virtual accessibility element's owner.")
             }
-            return !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
+            guard contains(view) else { return nil }
+            return Owner(view)
         }
     }
 
@@ -232,7 +247,7 @@ struct Node {
                 seen[identity] = item
                 if rejectingCycles { active.insert(identity) }
                 defer { if rejectingCycles { active.remove(identity) } }
-                guard try belongs(item, to: root) else { continue }
+                guard let owner = try owner(of: item, in: root) else { continue }
                 guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
                     permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
                 else {
@@ -254,7 +269,8 @@ struct Node {
                         throw AppKitTestError(
                             .unsupported, "A control denied accessibility role or state inspection.")
                     }
-                    nodes.append(Node(item, children: children, omitted: exposed.count - readable.count))
+                    nodes.append(
+                        Node(item, children: children, omitted: exposed.count - readable.count, owner: owner))
                 } else {
                     // Flattening an ignored node would lose its omissions and
                     // make an incomplete traversal look complete.

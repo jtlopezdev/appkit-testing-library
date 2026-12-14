@@ -48,7 +48,7 @@
     "host.performKeyEquivalent(_:modifiers:)",
     "host.waitUntil(_:timeout:_:)"
   ],
-  "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider or stepper, adjust once and verify the value. The AX return flag can be false after delivery. Read segment state only.",
+  "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Read segment and stepper state only.",
   "observations": [
     "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
     "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()"
@@ -66,7 +66,7 @@
   ],
   "requiresVisibleSession": [
     "Application startup and activation", "Global key equivalents and window event interception",
-    "Pointer tracking and occlusion", "Segmented control activation", "System menus and sheets", "Input methods and keyboard layouts",
+    "Pointer tracking and occlusion", "Segmented control and stepper activation", "System menus and sheets", "Input methods and keyboard layouts",
     "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
   ],
   "examples": [

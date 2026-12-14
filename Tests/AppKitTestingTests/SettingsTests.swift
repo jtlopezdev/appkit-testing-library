@@ -25,7 +25,7 @@ struct SettingsTests {
         #expect(sink.count == 1)
     }
 
-    @Test func anAXAdjustmentDeliversOneNativeChangeAndExposesTheActualValue() throws {
+    @Test func steppersAreReadableButCannotInterruptTheTestRunner() async throws {
         let sink = SettingsTarget()
         let stepper = NSStepper()
         stepper.setAccessibilityLabel("Copies")
@@ -35,36 +35,57 @@ struct SettingsTests {
         stepper.integerValue = 5
         stepper.target = sink
         stepper.action = #selector(SettingsTarget.changed)
+        let host = try AppKitHost(stepper)
+        defer { host.close() }
+        let copies = host.byRole(.incrementor, name: "Copies")
+        #expect(try copies.get().value == "5")
+        for direction in Adjustment.allCases {
+            let failure = expectFailure(.unsupported) { try copies.get().adjust(direction) }
+            #expect(failure.contains("visible"))
+            #expect(sink.count == 0)
+            #expect(stepper.integerValue == 5)
+            try await Task.sleep(for: .milliseconds(10))
+            #expect(try copies.get().value == "5")
+        }
+    }
+
+    @Test func stepperArrowsCannotBypassTheReadOnlyBoundary() throws {
+        let stepper = NSStepper()
+        stepper.integerValue = 5
+        let host = try AppKitHost(stepper)
+        defer { host.close() }
+        let arrows = try host.getAllByRole(.button)
+        for arrow in arrows {
+            expectFailure(.unsupported) { try arrow.press() }
+            expectFailure(.unsupported) { try arrow.performAccessibilityPress() }
+            #expect(stepper.integerValue == 5)
+        }
+    }
+
+    @Test func anAXAdjustmentDeliversOneNativeChangeAndExposesTheActualValue() throws {
+        let sink = SettingsTarget()
         let slider = NSSlider(
             value: 5, minValue: 0, maxValue: 10, target: sink, action: #selector(SettingsTarget.changed))
         slider.setAccessibilityLabel("Volume")
-        let host = try AppKitHost(NSStackView(views: [stepper, slider]))
+        let host = try AppKitHost(slider)
         defer { host.close() }
-        let copies = host.byRole(.incrementor, name: "Copies")
-        try copies.get().adjust(.increment)
-        #expect(sink.count == 1)
-        #expect(try copies.get().value == "6")
-        #expect(stepper.integerValue == 6)
-        try copies.get().adjust(.decrement)
-        #expect(sink.count == 2)
-        #expect(try copies.get().value == "5")
         let volume = host.byRole(.slider, name: "Volume")
         let before = try volume.get()
         let initial = try #require(before.value.flatMap(Double.init))
         #expect(initial == slider.doubleValue)
         try before.adjust(.increment)
-        #expect(sink.count == 3)
+        #expect(sink.count == 1)
         #expect(slider.doubleValue > 5)
         let changed = try #require(volume.get().value.flatMap(Double.init))
         #expect(changed == slider.doubleValue)
         #expect(changed > initial)
         try before.adjust(.decrement)
-        #expect(sink.count == 4)
+        #expect(sink.count == 2)
         #expect(slider.doubleValue == 5)
         #expect(try volume.get().value.flatMap(Double.init) == initial)
         slider.isEnabled = false
         expectFailure(.disabled) { try before.adjust(.increment) }
-        #expect(sink.count == 4)
+        #expect(sink.count == 2)
     }
 
     @Test func aDeniedOrImplicitAdjustmentCannotDispatch() throws {
@@ -129,6 +150,35 @@ struct SettingsTests {
                 expectFailure(.unsupported) { try part.performAccessibilityPress() }
                 #expect(element.attempts == 0)
             }
+        }
+    }
+
+    @Test func nestedProxiesCannotBypassTheGuardByChangingParents() throws {
+        let root = NSView()
+        let control = NSSegmentedControl(labels: ["A"], trackingMode: .momentary, target: nil, action: nil)
+        root.addSubview(control)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let stepper = NSStepper()
+        root.addSubview(stepper)
+        let group = NSAccessibilityElement()
+        group.setAccessibilityRole(.group)
+        group.setAccessibilityParent(root)
+        let proxy = CountingSegment()
+        proxy.setAccessibilityParent(group)
+        proxy.setAccessibilityRole(.button)
+        proxy.setAccessibilityEnabled(true)
+        root.setAccessibilityChildren([proxy])
+        let before = try host.getByRole(.button)
+        let cell = try #require(control.cell)
+        let stepperCell = try #require(stepper.cell)
+        for owner: AnyObject in [control, cell, stepper, stepperCell] {
+            group.setAccessibilityParent(owner)
+            expectFailure(.unsupported) { try before.press() }
+            let during = try host.getByRole(.button)
+            group.setAccessibilityParent(root)
+            expectFailure(.unsupported) { try during.performAccessibilityPress() }
+            #expect(proxy.attempts == 0)
         }
     }
 
