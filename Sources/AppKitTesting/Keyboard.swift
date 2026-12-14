@@ -207,6 +207,7 @@ extension Element {
 
 private struct Stroke {
     let characters: String
+    let charactersIgnoringModifiers: String
     let code: UInt16
     let flags: NSEvent.ModifierFlags
 
@@ -216,7 +217,8 @@ private struct Stroke {
             let event = NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: flags,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                context: nil, characters: characters,
+                charactersIgnoringModifiers: charactersIgnoringModifiers,
                 isARepeat: false, keyCode: code
             )
         else {
@@ -244,6 +246,7 @@ private struct Stroke {
         case .end: (characters, code, metadata) = (string(.end), 119, .function)
         case .forwardDelete: (characters, code, metadata) = (string(.deleteForward), 117, .function)
         }
+        charactersIgnoringModifiers = characters
         flags = modifiers.union(metadata)
     }
 
@@ -254,23 +257,30 @@ private struct Stroke {
                 "Typing and Command shortcuts support printable US ASCII. Use insertText for Unicode commits."
             )
         }
-        characters = String(character)
-        code = entry.0
-        flags = command ? entry.1.union(.command) : entry.1
+        // With Command held, XCUITest sends the base US key in characters.
+        // Shift still applies to charactersIgnoringModifiers, including symbols.
+        // Ordinary typing has the shifted character in both fields.
+        characters = String(command ? entry.base : character)
+        charactersIgnoringModifiers = String(character)
+        code = entry.code
+        flags = command ? entry.flags.union(.command) : entry.flags
     }
 
     // Hardware key codes for a US ANSI keyboard, grouped by physical row.
-    private static let ansi: [Character: (UInt16, NSEvent.ModifierFlags)] = {
+    private typealias ANSIKey = (code: UInt16, flags: NSEvent.ModifierFlags, base: Character)
+    private static let ansi: [Character: ANSIKey] = {
         let rows: [(String, String, [UInt16])] = [
             ("`1234567890-=", "~!@#$%^&*()_+", [50, 18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24]),
             ("qwertyuiop[]\\", "QWERTYUIOP{}|", [12, 13, 14, 15, 17, 16, 32, 34, 31, 35, 33, 30, 42]),
             ("asdfghjkl;'", "ASDFGHJKL:\"", [0, 1, 2, 3, 5, 4, 38, 40, 37, 41, 39]),
             ("zxcvbnm,./", "ZXCVBNM<>?", [6, 7, 8, 9, 11, 45, 46, 43, 47, 44]),
         ]
-        var keys: [Character: (UInt16, NSEvent.ModifierFlags)] = [" ": (49, [])]
+        var keys: [Character: ANSIKey] = [" ": (49, [], " ")]
         for (plain, shifted, codes) in rows {
-            for (key, code) in zip(plain, codes) { keys[key] = (code, []) }
-            for (key, code) in zip(shifted, codes) { keys[key] = (code, .shift) }
+            for ((base, upper), code) in zip(zip(plain, shifted), codes) {
+                keys[base] = (code, [], base)
+                keys[upper] = (code, .shift, base)
+            }
         }
         return keys
     }()

@@ -50,6 +50,12 @@ extension VisibleDriver {
         run.record("escape.event", status("dismissEvent"))
         run.record("escape.effect", status("dismiss"))
         run.record("escape.title", title.value as? String)
+        run.record("flag.before", status("flag"))
+        XCTAssertEqual(buttons("Flag").count, 1, window.debugDescription)
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeKey("1", modifierFlags: [.command, .shift])
+        run.record("flag.event", status("flagEvent"))
+        run.record("flag.effect", status("flag"))
 
         run.record("click.before", status("save"))
         XCTAssertEqual(save.count, 1, window.debugDescription)

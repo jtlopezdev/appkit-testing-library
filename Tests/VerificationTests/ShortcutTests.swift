@@ -21,9 +21,11 @@ struct ShortcutTests {
         let event = try #require(hidden[index].checks.firstIndex { $0.key == "copy.event" })
         var local = hidden
         var external = visible
-        local[index].checks[event] = Check("copy.event", "1/16/83/83")
-        external[index].checks[event] = local[index].checks[event]
-        #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        for wrong in ["1/16/115/83", "1/18/83/83", "1/18/115/115"] {
+            local[index].checks[event] = Check("copy.event", wrong)
+            external[index].checks[event] = local[index].checks[event]
+            #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+        }
 
         for route in [nil, "1 link, 0 intercepted", "1 link, 1 intercepted"] {
             external = visible

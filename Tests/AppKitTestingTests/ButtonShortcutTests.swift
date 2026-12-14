@@ -120,7 +120,8 @@ extension ButtonShortcutTests {
         expectFailure(.unsupported) { _ = try save.performKeyEquivalent(.return, modifiers: .capsLock) }
         let events = form.save.equivalents
         #expect(events.map(\.keyCode) == [2, 1, 1, 53])
-        #expect(events.map(\.characters) == ["d", "s", "S", "\u{1B}"])
+        #expect(events.map(\.characters) == ["d", "s", "s", "\u{1B}"])
+        #expect(events.map(\.charactersIgnoringModifiers) == ["d", "s", "S", "\u{1B}"])
         #expect(events.map(\.modifierFlags) == [.command, .command, [.shift, .command], []])
         #expect(events.allSatisfy { $0.window === form.window && $0.type == .keyDown })
         #expect(form.save.clicks == 3)
@@ -181,7 +182,7 @@ extension ButtonShortcutTests {
         expectFailure(.closed) { _ = try save.performKeyEquivalent(.return) }
     }
 
-    @Test func customAndVirtualButtonsCannotBorrowAKeyboardRoute() throws {
+    @Test func virtualButtonsCannotBorrowAKeyboardRoute() throws {
         let root = NSView()
         let virtual = NSAccessibilityElement()
         virtual.setAccessibilityRole(.button)
@@ -191,6 +192,44 @@ extension ButtonShortcutTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         expectFailure(.unsupported) { _ = try host.getByRole(.button).performKeyEquivalent(.return) }
+        try host.checkIsolation()
+    }
+}
+
+extension ButtonShortcutTests {
+    @Test func commandShiftOneMatchesAnExclamationBindingOnlyWithShift() throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let button = try host.getByRole(.button, name: "Save")
+        form.save.keyEquivalent = "!"
+        form.save.keyEquivalentModifierMask = [.command, .shift]
+        #expect(try !button.performKeyEquivalent(command: "1"))
+        #expect(form.saved.isEmpty)
+        #expect(try button.performKeyEquivalent(command: "!"))
+        #expect(form.saved == [""])
+        #expect(form.save.clicks == 1)
+        #expect(form.save.equivalents.count == 2)
+        try host.checkIsolation()
+    }
+
+    @Test func commandShiftPreservesThePhysicalAndShiftedUSCharacters() throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let button = try host.getByRole(.button, name: "Save")
+        // Observed from the application receiving XCUITest Command-Shift keys.
+        // This Return button declines all of them, but sees each offer once.
+        for character in "SE!(+_:<{" {
+            #expect(try !button.performKeyEquivalent(command: character))
+        }
+        let keys = form.save.equivalents
+        #expect(keys.map(\.characters) == ["s", "e", "1", "9", "=", "-", ";", ",", "["])
+        #expect(keys.map(\.charactersIgnoringModifiers) == ["S", "E", "!", "(", "+", "_", ":", "<", "{"])
+        #expect(keys.map(\.keyCode) == [1, 14, 18, 25, 24, 27, 41, 43, 33])
+        #expect(keys.allSatisfy { $0.modifierFlags == [.command, .shift] })
+        #expect(form.saved.isEmpty)
+        #expect(form.save.clicks == 0)
         try host.checkIsolation()
     }
 }

@@ -1,6 +1,6 @@
 import AppKit
 
-/// A real text field stays in front of five native button bindings. Capturing
+/// A real text field stays in front of six native button bindings. Capturing
 /// what AppKit accepted separately from the action exposes a swallowed shortcut.
 @MainActor
 final class ShortcutPane: NSViewController {
@@ -12,12 +12,14 @@ final class ShortcutPane: NSViewController {
     private let saved = NSTextField(labelWithString: "Not saved")
     private let copied = NSTextField(labelWithString: "No copy")
     private let dismissal = NSTextField(labelWithString: "Open")
+    private let flagged = NSTextField(labelWithString: "Not flagged")
     private let pointer = NSTextField(labelWithString: "0")
     private let route = NSTextField(labelWithString: "0 link, 0 intercepted")
     private var reviews = 0
     private var saves = 0
     private var copies = 0
     private var dismissals = 0
+    private var flags = 0
     private var links = 0
     private var interceptions = 0
 
@@ -70,8 +72,9 @@ final class ShortcutPane: NSViewController {
             [.command, .shift], copied, "copy", 196)
         _ = button("Dismiss", #selector(dismissPreview), "\u{1B}", [], dismissal, "dismiss", 144)
         _ = button("Link", #selector(link), "k", .command, route, "linkRoute", 92)
+        _ = button("Flag", #selector(flag), "!", [.command, .shift], flagged, "flag", 40)
         pointer.setAccessibilityIdentifier("pointer")
-        pointer.frame = NSRect(x: 24, y: 32, width: 180, height: 24)
+        pointer.frame = NSRect(x: 24, y: 6, width: 180, height: 24)
         root.addSubview(pointer)
         view = root
     }
@@ -106,6 +109,11 @@ final class ShortcutPane: NSViewController {
     @objc private func link() {
         links += 1
         updateRoute()
+    }
+
+    @objc private func flag() {
+        flags += 1
+        flagged.stringValue = "Flagged \(flags) \(field.stringValue)"
     }
 
     private func updateRoute() {

@@ -5,6 +5,22 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct EditingTests {
+    @Test func typingEveryPrintableUSCharacterPreservesCaseAndSymbolsInBothFields() throws {
+        let recorder = KeyRecorder()
+        let host = try AppKitHost(recorder)
+        defer { host.close() }
+        try #require(recorder.window?.makeFirstResponder(recorder) == true)
+        let input = String(decoding: Array(UInt8(32)...126), as: UTF8.self)
+        try host.typeText(input)
+        let characters = input.flatMap { [String($0), String($0)] }
+        #expect(recorder.keys.map(\.characters) == characters)
+        #expect(recorder.keys.map(\.charactersIgnoringModifiers) == characters)
+        #expect(recorder.keys.map(\.type) == input.flatMap { _ in [NSEvent.EventType.keyDown, .keyUp] })
+        #expect(recorder.keys.allSatisfy { !$0.isARepeat && $0.modifierFlags.isSubset(of: .shift) })
+        #expect(recorder.equivalents.isEmpty)
+        try host.checkIsolation()
+    }
+
     @Test func arrowFlagsAreExplicitAndConfinedToOneHost() throws {
         let first = KeyRecorder()
         let second = KeyRecorder()

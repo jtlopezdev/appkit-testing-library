@@ -42,7 +42,7 @@ struct ReportTests {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
         #expect(proof.scenarios.count == 72)
-        #expect(proof.observationsPerDriver == 2319)
+        #expect(proof.observationsPerDriver == 2340)
         let label = try #require(proof.scenarios.first { $0.fault.rawValue == "lostArchiveLabel" })
         #expect(
             label.differences == [

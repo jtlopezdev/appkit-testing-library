@@ -327,15 +327,14 @@ extension ContractTests {
         let runs = Fault.allCases.map(expected)
         #expect(runs.count == 72)
         let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
-        #expect(shortcuts.flatMap(\.checks).count == 175)
+        #expect(shortcuts.flatMap(\.checks).count == 196)
         #expect(
             shortcuts.first?.checks.map(\.key) == [
                 "shortcuts.title", "review.count", "save.count", "copy.count", "dismiss.count", "typed.title",
                 "review.before", "review.event", "review.effect", "review.title", "save.before", "save.event",
                 "save.effect", "save.title", "copy.before", "copy.event", "copy.effect", "copy.original",
-                "escape.before", "escape.event", "escape.effect", "escape.title", "click.before",
-                "click.effect",
-                "click.title",
+                "escape.before", "escape.event", "escape.effect", "escape.title", "flag.before",
+                "flag.event", "flag.effect", "click.before", "click.effect", "click.title",
             ])
         let orders = runs.filter { $0.fault.workflow == .order }
         #expect(orders.flatMap(\.checks).count == 312)
