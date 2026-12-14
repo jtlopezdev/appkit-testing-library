@@ -52,6 +52,7 @@ struct DiscoverabilityTests {
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make appearances" && !$0.usesDesktop })
+        #expect(inventory.commands.contains { $0.command == "make drawing" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make stress" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make sampling" && !$0.usesDesktop })
         #expect(inventory.absence.contains("requireAbsence(for:maximumSampleGap:)"))

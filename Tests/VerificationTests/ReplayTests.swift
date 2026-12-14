@@ -2,6 +2,44 @@ import Foundation
 import Testing
 
 struct ReplayTests {
+    @Test func drawingEvidenceRequiresEveryStageInOrderForTheActualAppearance() throws {
+        let visible = simulated(.visible)
+        let proof = try Proof(hidden: simulated(.hidden), visible: visible)
+        var original: [ArchiveSample] = []
+        for run in visible where run.fault.workflow == .archive {
+            let colors = try #require(run.visibleFill)
+            for (step, color) in zip(["initial", "outside", "click", "inside"], colors) {
+                original.append(ArchiveSample(fault: run.fault, step: step, fill: color))
+            }
+        }
+        func check(_ samples: [ArchiveSample], requested: String = "aqua") throws {
+            let result = ArchiveDrawingResult(appearance: "aqua", samples: samples)
+            try result.verify(against: proof, requested: requested)
+        }
+        try #require(original.count == 32)
+        try check(original)
+        #expect(throws: Discrepancy.self) { try check(original, requested: "darkAqua") }
+        #expect(throws: Discrepancy.self) { try check([]) }
+        for i in original.indices {
+            let sample = original[i]
+            var missing = original
+            missing.remove(at: i)
+            var duplicate = original
+            duplicate.insert(sample, at: i)
+            var swapped = original
+            swapped.swapAt(i, (i + 1) % original.count)
+            var changed = original
+            changed[i] = ArchiveSample(
+                fault: sample.fault, step: sample.step, fill: sample.fill == "blue" ? "light" : "blue")
+            var wrongCase = original
+            wrongCase[i] = ArchiveSample(fault: .healthy, step: sample.step, fill: sample.fill)
+            for altered in [missing, duplicate, swapped, changed, wrongCase] {
+                #expect(throws: Discrepancy.self) { try check(altered) }
+            }
+        }
+        try check(original)
+    }
+
     @Test func replayRejectsMissingStepperOrSegmentEffectsOnEitherSide() throws {
         let hidden = simulated(.hidden)
         let proof = try Proof(hidden: hidden, visible: simulated(.visible))

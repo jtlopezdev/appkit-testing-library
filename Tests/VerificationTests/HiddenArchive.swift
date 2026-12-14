@@ -4,7 +4,9 @@ import AppKitTesting
 extension ArchiveButton: LocalMouseEventTarget {}
 
 extension HiddenDriver {
-    func exerciseArchive(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+    func exerciseArchive(
+        _ fault: Fault, monitor: DesktopMonitor, drawing: ArchiveDrawing? = nil
+    ) throws -> Run {
         _ = NSApplication.shared
         let window = PointerWindow(
             contentRect: NSRect(origin: .zero, size: ArchivePane.size), styleMask: [.titled, .closable],
@@ -39,6 +41,7 @@ extension HiddenDriver {
             run.record(step + ".state", try text("highlight"))
             run.record(step + ".route", try text("delivery"))
             run.record(step + ".undo", try text("undoRoute"))
+            try drawing?.observe(step, fault: fault, in: host, window: window)
             try monitor.check()
         }
 

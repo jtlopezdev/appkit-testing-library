@@ -4,12 +4,20 @@ import Foundation
 enum Replay {
     static func main() {
         do {
-            let paths = CommandLine.arguments.dropFirst()
+            var paths = CommandLine.arguments.dropFirst()
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            var drawing: (requested: String, result: ArchiveDrawingResult)?
+            if paths.first == "--drawing" {
+                guard paths.count >= 5 else { throw Discrepancy("Use make drawing with a saved report.") }
+                paths.removeFirst()
+                let name = paths.removeFirst()
+                let data = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
+                drawing = (name, try decoder.decode(ArchiveDrawingResult.self, from: data))
+            }
             guard paths.count >= 2, let first = paths.first else {
                 throw Discrepancy("Use make replay with at least one saved comparison.")
             }
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
             let fresh = try Data(contentsOf: URL(fileURLWithPath: first))
             let hidden = try decoder.decode([Run].self, from: fresh)
             for path in paths.dropFirst() {
@@ -17,6 +25,12 @@ enum Replay {
                 let report = try decoder.decode(Report.self, from: data)
                 try report.requireProvenance()
                 try report.proof.replay(hidden: hidden)
+                if let drawing {
+                    try drawing.result.verify(against: report.proof, requested: drawing.requested)
+                    print(
+                        "DRAWING  \(drawing.requested) matched \(drawing.result.samples.count) saved fill classifications."
+                    )
+                }
                 print(try report.proof.singleResultReview())
                 print(report.warningNotice)
                 let version = report.xcode.replacingOccurrences(of: "\n", with: " ")

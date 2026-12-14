@@ -8,6 +8,11 @@ struct HiddenDriver {
         let environment = ProcessInfo.processInfo.environment
         let name = environment["APPKIT_TESTING_APPEARANCE"] ?? ""
         let audit = try name.isEmpty ? nil : AppearanceAudit(name)
+        let drawingPath = environment["APPKIT_TESTING_DRAWING"] ?? ""
+        let drawing = drawingPath.isEmpty ? nil : ArchiveDrawing()
+        guard drawing == nil || audit != nil else {
+            throw Discrepancy("Drawing comparison requires an audited appearance.")
+        }
         let monitor = DesktopMonitor(audit: audit)
         defer { monitor.stop() }
         let original = NSApplication.shared.appearance
@@ -18,7 +23,7 @@ struct HiddenDriver {
             try monitor.check()
             let before = audit?.count
             switch fault.workflow {
-            case .archive: runs.append(try exerciseArchive(fault, monitor: monitor))
+            case .archive: runs.append(try exerciseArchive(fault, monitor: monitor, drawing: drawing))
             case .draft: runs.append(try exerciseDraft(fault, monitor: monitor))
             case .transfer: runs.append(try exerciseTransfer(fault, monitor: monitor))
             case .schedule: runs.append(try exerciseSchedule(fault, monitor: monitor))
@@ -46,6 +51,11 @@ struct HiddenDriver {
             try await audit.requireReleased()
             try monitor.check()
             print("MEASURE  \(audit.name) verified and released \(audit.count) hosted fixtures")
+            if let drawing {
+                let result = ArchiveDrawingResult(appearance: audit.name, samples: drawing.samples)
+                try JSONEncoder().encode(result).write(
+                    to: URL(fileURLWithPath: drawingPath), options: .atomic)
+            }
         }
         if let path = environment["APPKIT_TESTING_EXPORT"] {
             try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)

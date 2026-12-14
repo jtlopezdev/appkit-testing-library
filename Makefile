@@ -5,7 +5,7 @@ SWIFT_TEST = ./Verification/test.sh
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize measure sampling stress replay appearances compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize measure sampling stress replay appearances drawing compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -22,6 +22,7 @@ help:
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
+	@echo "make drawing       Compare offscreen archive fills with saved XCUITest readings in four appearances"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"
 
 capabilities:
@@ -65,6 +66,9 @@ replay:
 
 appearances:
 	./Verification/replay.sh --appearances
+
+drawing:
+	./Verification/replay.sh --drawing
 
 compare:
 	./Verification/compare.sh

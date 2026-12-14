@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --appearances ) ]]; then
-    echo "Usage: replay.sh [--appearances]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --appearances && "$1" != --drawing ) ]]; then
+    echo "Usage: replay.sh [--appearances | --drawing]" >&2
     exit 2
 fi
+mode="${1:-}"
 mkdir -p .build/replays
 out="$(mktemp -d "$PWD/.build/replays/run.XXXXXXXX")"
 
@@ -44,7 +45,9 @@ xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
 replay() {
     local appearance="$1" result="$2"
     shift 2
-    APPKIT_TESTING_APPEARANCE="$appearance" APPKIT_TESTING_EXPORT="$out/$result.json" \
+    local drawing=""
+    if [[ "$mode" == --drawing ]]; then drawing="$out/$result-drawing.json"; fi
+    APPKIT_TESTING_DRAWING="$drawing" APPKIT_TESTING_APPEARANCE="$appearance" APPKIT_TESTING_EXPORT="$out/$result.json" \
         ./Verification/test.sh --filter HiddenDriver "$@" | tee "$out/$result.log"
     test -s "$out/$result.json"
     if [[ -n "$appearance" ]]; then
@@ -54,7 +57,12 @@ replay() {
         }
     fi
     check_inputs
-    "$out/replay" "$out/$result.json" Verification/Evidence/*.json
+    if [[ "$mode" == --drawing ]]; then
+        test -s "$drawing"
+        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" Verification/Evidence/*.json
+    else
+        "$out/replay" "$out/$result.json" Verification/Evidence/*.json
+    fi
 }
 
 if [[ $# -eq 0 ]]; then
