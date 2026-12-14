@@ -22,9 +22,7 @@ public final class AppKitHost {
     }
 
     private init(view: NSView, controller: NSViewController?, size: NSSize) throws {
-        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
-            throw AppKitTestError(.invalidHost, "Provide a finite, positive canvas size.")
-        }
+        try Self.validate(size, style: .titled)
         guard view.window == nil, view.superview == nil else {
             throw AppKitTestError(
                 .invalidHost, "The view is attached. Pass a detached root or use AppKitHost(window:).")
@@ -47,6 +45,35 @@ public final class AppKitHost {
         // skips that step. Preserve a caller's explicit initial responder.
         if window.initialFirstResponder == nil { window.recalculateKeyViewLoop() }
         try checkIsolation()
+    }
+
+    private static func validate(_ size: NSSize, style: NSWindow.StyleMask) throws {
+        // AppKit documents a 10,000-point window-server limit. Check the
+        // entire window frame before allocating backing or invoking callbacks.
+        guard size.width > 0, size.height > 0, size.width <= 10_000, size.height <= 10_000 else {
+            throw AppKitTestError(
+                .invalidHost, "Provide a positive canvas size within AppKit's window limit.")
+        }
+        let frame = NSWindow.frameRect(forContentRect: NSRect(origin: .zero, size: size), styleMask: style)
+        guard frame.width <= 10_000, frame.height <= 10_000 else {
+            throw AppKitTestError(.invalidHost, "The canvas and window chrome exceed 10,000 points.")
+        }
+    }
+
+    /// Resizes the existing window's content and runs layout. Preserves the
+    /// component and its state. This also changes a borrowed window's size.
+    /// Throws if AppKit or the fixture constrains the requested dimensions.
+    public func resize(to size: NSSize) throws {
+        let mount = try context()
+        try Self.validate(size, style: mount.window.styleMask)
+        mount.window.setContentSize(size)
+        try checkIsolation()
+        mount.root.layoutSubtreeIfNeeded()
+        try checkIsolation()
+        let actual = mount.root.frame.size
+        guard actual == size else {
+            throw AppKitTestError(.rejected, "Requested content size \(size), observed \(actual).")
+        }
     }
 
     /// Borrows the content of a caller-owned hidden window. The caller retains
