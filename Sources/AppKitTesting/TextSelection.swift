@@ -12,23 +12,25 @@ public struct TextSelection: Equatable, Sendable {
 }
 
 extension Element {
+    func requireSelectionAccess(to node: Node, in host: AppKitHost) throws {
+        guard role == .textField || role == .textArea, subrole != .secureTextField,
+            !(node.view is NSSecureTextField), (node.view as? NSTextView)?.isFieldEditor != true,
+            Node.permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item),
+            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange), on: item),
+            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedText), on: item)
+        else {
+            throw AppKitTestError(.unsupported, "This element does not expose a readable text selection.")
+        }
+        try host.checkIsolation()
+    }
+
     /// Reads AXSelectedText and AXSelectedTextRange again without changing focus.
     /// The range and selected UTF-16 units must agree with the current AX value.
     /// Restricted and secure content is unavailable, including its selection length.
     /// An observed change of element, focus, range or value can throw `.stale`.
     public func textSelection() throws -> TextSelection {
         let (host, node) = try live()
-        func requireAccess() throws {
-            guard role == .textField || role == .textArea, subrole != .secureTextField,
-                !(node.view is NSSecureTextField), (node.view as? NSTextView)?.isFieldEditor != true,
-                Node.permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item),
-                Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange), on: item),
-                Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedText), on: item)
-            else {
-                throw AppKitTestError(.unsupported, "This element does not expose a readable text selection.")
-            }
-            try host.checkIsolation()
-        }
+        func requireAccess() throws { try requireSelectionAccess(to: node, in: host) }
         let focused = node.focused
         try requireAccess()
         let range = item.accessibilitySelectedTextRange()

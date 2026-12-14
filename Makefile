@@ -18,7 +18,7 @@ help:
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
 	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"
-	@echo "make measure       Measure Release presses, drags, text editing and table snapshots with correctness checks"
+	@echo "make measure       Measure Release presses, drags, text selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
 	@echo "make stress        Check editor sequences, 16 active windows, table navigation and 49,146 altered comparisons"
 	@echo "make capabilities  Print machine-readable commands and limits"
@@ -59,7 +59,7 @@ sdk-check:
 	$(SWIFT_TEST) -c release --sdk "$(SDK)" --package-path $(EXAMPLE)
 
 measure:
-	APPKIT_TESTING_MEASURE=1 $(SWIFT_TEST) -c release --filter 'measurePressesAcrossFormSizes|measureDragsAcrossFormSizes|EditingSequenceTests|measureSnapshotsAcrossTableSizes'
+	APPKIT_TESTING_MEASURE=1 $(SWIFT_TEST) -c release --filter 'measurePressesAcrossFormSizes|measureDragsAcrossFormSizes|measureSelectionsAcrossFormSizes|EditingSequenceTests|measureSnapshotsAcrossTableSizes'
 
 sampling:
 	APPKIT_TESTING_SAMPLING=1 $(SWIFT_TEST) -c release --filter AbsenceSamplingTests

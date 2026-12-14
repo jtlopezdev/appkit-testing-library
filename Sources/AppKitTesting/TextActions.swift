@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import AppKit
+
+extension Element {
+    /// Sends Select All once to this editable control's focused text editor.
+    /// Verifies the full native and accessible selection without changing
+    /// focus. A partial or declined selection can throw after the command.
+    /// Use a visible test to check Command-A, menu validation or dispatch.
+    public func selectAllText() throws {
+        let (host, node) = try activationTarget()
+        try requireSelectionAccess(to: node, in: host)
+        guard let original = try node.readValue() else {
+            throw AppKitTestError(.unsupported, "The control does not expose its text.")
+        }
+        let editor = try selectionEditor(for: node, in: host, checkingCenter: false)
+        try host.deliver { editor.selectAll(nil) }
+        let selected = try textSelection()
+        guard selected.range == NSRange(location: 0, length: original.utf16.count),
+            selected.text.utf16.elementsEqual(original.utf16),
+            editor.selectedRange() == selected.range, editor.string.utf16.elementsEqual(original.utf16),
+            node.focused, try host.context().window.firstResponder === editor
+        else { throw AppKitTestError(.rejected, "The editor did not select all of its text.") }
+    }
+
+    /// Focuses an editable text field or plain text view if needed. Asks
+    /// its live NSTextView for the insertion index at the hit-tested center,
+    /// then requests one collapsed selection. Does not send a mouse event.
+    /// The focus change may already have committed an earlier edit on failure.
+    /// Check textSelection() and the effect of subsequent input. Use visible
+    /// tests for mouse handlers, tracking, rich text and input methods.
+    public func placeCaretAtCenter() throws {
+        let (host, node) = try activationTarget()
+        try requireSelectionAccess(to: node, in: host)
+        let view = try node.editableView()
+        guard !(view is NSSearchField), !(view is NSComboBox), (view as? NSTextView)?.isRichText != true
+        else {
+            throw AppKitTestError(.unsupported, "Use a plain text field or plain text view.")
+        }
+        func center() -> NSPoint {
+            view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        }
+        let start = center()
+        if !node.focused { try focus(requiringCenterHit: true) }
+        let editor = try selectionEditor(for: node, in: host, checkingCenter: true)
+        let point = editor.convert(start, from: nil)
+        guard center() == start, editor.visibleRect.contains(point) else {
+            throw AppKitTestError(.notHittable, "The center moved or missed the active text editor.")
+        }
+        let original = editor.string
+        let selection = editor.selectedRange()
+        func confirmEditor(beforeDelivery: Bool = false) throws {
+            let (_, current) = try activationTarget()
+            if beforeDelivery {
+                guard try selectionEditor(for: current, in: host, checkingCenter: true) === editor else {
+                    throw AppKitTestError(.noFocus, "The text control changed editors.")
+                }
+            } else {
+                try requireSelectionAccess(to: current, in: host)
+                _ = try current.editableView()
+            }
+            guard current.focused, try host.context().window.firstResponder === editor else {
+                throw AppKitTestError(.noFocus, "The editor lost focus during insertion point lookup.")
+            }
+            guard editor.string.utf16.elementsEqual(original.utf16), editor.selectedRange() == selection
+            else {
+                throw AppKitTestError(.stale, "The editor changed during insertion point lookup.")
+            }
+            guard center() == start, editor.convert(start, from: nil) == point,
+                editor.visibleRect.contains(point)
+            else { throw AppKitTestError(.notHittable, "The insertion point moved during lookup.") }
+        }
+        let index = editor.characterIndexForInsertion(at: point)
+        // Never ask a new field client to interpret its predecessor's range.
+        try confirmEditor()
+        guard index >= 0, index <= original.utf16.count,
+            original.utf16.index(original.utf16.startIndex, offsetBy: index).samePosition(in: original) != nil
+        else {
+            throw AppKitTestError(.rejected, "The editor did not report a valid character boundary.")
+        }
+        let range = NSRange(location: index, length: 0)
+        let proposed = editor.selectionRange(forProposedRange: range, granularity: .selectByCharacter)
+        guard proposed == range else {
+            throw AppKitTestError(.rejected, "The editor changed the proposed insertion range.")
+        }
+        // Changing alignment can move the insertion index without moving
+        // the view or changing a single character.
+        try confirmEditor()
+        guard editor.characterIndexForInsertion(at: point) == index else {
+            throw AppKitTestError(.notHittable, "Text layout changed under the center point.")
+        }
+        try confirmEditor(beforeDelivery: true)
+        try host.deliver { editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false) }
+        guard try textSelection().range == range, editor.selectedRange() == range,
+            editor.string.utf16.elementsEqual(original.utf16), node.focused,
+            try host.context().window.firstResponder === editor
+        else { throw AppKitTestError(.rejected, "The editor did not retain the requested caret.") }
+    }
+
+    private func selectionEditor(for node: Node, in host: AppKitHost, checkingCenter: Bool) throws
+        -> NSTextView
+    {
+        let view = try node.editableView()
+        let mount = try host.context()
+        guard node.focused, let editor = mount.window.firstResponder as? NSTextView,
+            editor === view || (view as? NSTextField)?.currentEditor() === editor
+        else { throw AppKitTestError(.noFocus, "The original text control must own the active editor.") }
+        func requireSingleSelection() throws {
+            guard node.focused, mount.window.firstResponder === editor else {
+                throw AppKitTestError(.noFocus, "The editor lost focus.")
+            }
+            guard editor.isSelectable, !editor.hasMarkedText(), editor.selectedRanges.count == 1 else {
+                throw AppKitTestError(.unsupported, "Selection requires a single range without marked text.")
+            }
+        }
+        try requireSingleSelection()
+        // Resolve the original scope after inspecting control targets and
+        // before confirming the responder chain, just as for a press.
+        guard node.focused else { throw AppKitTestError(.noFocus, "The editor lost focus.") }
+        let responder = try mount.contentResponder(for: .commit) {
+            if checkingCenter { try requireCenterHit(of: node, in: host) }
+            let (_, current) = try activationTarget()
+            try requireSelectionAccess(to: current, in: host)
+            _ = try current.editableView()
+            try requireSingleSelection()
+        }
+        guard responder === editor, node.focused else {
+            throw AppKitTestError(.noFocus, "The active editor changed during selection validation.")
+        }
+        return editor
+    }
+}

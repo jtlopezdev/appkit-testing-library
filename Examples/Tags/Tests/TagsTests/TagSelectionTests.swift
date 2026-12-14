@@ -45,3 +45,26 @@ func replacingAnEmojiPreservesTheAccentedTag() throws {
     #expect(try host.getByRole(.staticText, name: "Added café☕").value == "Added café☕")
     #expect(try tag.get().value == "")
 }
+@Test @MainActor
+func appendingAndReplacingATagUseDifferentSelections() throws {
+    let host = try AppKitHost(TagEditor())
+    defer { host.close() }
+    let tag = host.byRole(.textField, name: "Tag")
+    try tag.get().focus()
+    try host.typeText("mac")
+    #expect(try tag.get().value == "mac")
+
+    try tag.get().placeCaretAtCenter()
+    let caret = try tag.get().textSelection()
+    #expect(caret.range.location == 3 && caret.range.length == 0)
+    try host.typeText("OS")
+    #expect(try tag.get().value == "macOS")
+
+    try tag.get().selectAllText()
+    #expect(try tag.get().textSelection().text == "macOS")
+    try host.typeText("AppKit")
+    #expect(try tag.get().value == "AppKit")
+    try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
+    #expect(try host.getByRole(.staticText, name: "Added AppKit").value == "Added AppKit")
+    #expect(try tag.get().value == "")
+}

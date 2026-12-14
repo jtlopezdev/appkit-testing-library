@@ -37,6 +37,8 @@ struct DiscoverabilityTests {
         #expect(Set(inventory.arrowKeyFlags) == Set(ArrowKeyFlags.allCases.map(\.rawValue)))
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.adjust(_:)"))
+        #expect(inventory.actions.contains("element.placeCaretAtCenter()"))
+        #expect(inventory.actions.contains("element.selectAllText()"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:)"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:modifiers:)"))
         #expect(inventory.actions.contains("element.sendDoubleClick(modifiers:)"))

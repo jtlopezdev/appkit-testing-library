@@ -186,7 +186,7 @@ extension Element {
 }
 
 extension Node {
-    fileprivate func editableView() throws -> NSView {
+    func editableView() throws -> NSView {
         guard let view, let editable else {
             throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
         }

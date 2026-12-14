@@ -167,7 +167,7 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    fileprivate func contentResponder(for route: KeyRoute) throws -> NSView {
+    func contentResponder(for route: KeyRoute, rechecking validate: () throws -> Void = {}) throws -> NSView {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
@@ -205,6 +205,7 @@ extension AppKitHost.Mount {
                 throw AppKitTestError(
                     .unsupported, "The focused view contains another control or shortcut handler.")
             }
+            try validate()
             try requireEligibleResponder()
         }
         // The same field editor can change clients while a selector or
