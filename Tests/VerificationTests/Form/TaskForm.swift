@@ -4,7 +4,7 @@ import AppKit
 /// All defects are injected here. Neither driver chooses an outcome by fault.
 @MainActor
 final class TaskForm: NSViewController, NSTextFieldDelegate {
-    static let size = NSSize(width: 480, height: 270)
+    static let size = NSSize(width: 480, height: 380)
 
     private let fault: Fault
     private let task = NSTextField(string: "")
@@ -23,7 +23,16 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
     required init?(coder: NSCoder) { nil }
 
     override func loadView() {
-        let root = NSView(frame: NSRect(origin: .zero, size: Self.size))
+        let content = NSView(frame: NSRect(origin: .zero, size: Self.size))
+        let root = NSView(frame: NSRect(x: 0, y: 110, width: 480, height: 270))
+        content.addSubview(root)
+        let scroll = NSTextView.scrollableTextView()
+        scroll.frame = NSRect(x: 24, y: 14, width: 432, height: 90)
+        let editor = scroll.documentView as? NSTextView
+        editor?.setAccessibilityLabel("Details")
+        editor?.isRichText = false
+        editor?.isAutomaticSpellingCorrectionEnabled = false
+        content.addSubview(scroll)
         let title = NSTextField(labelWithString: "Add a task")
         title.font = .boldSystemFont(ofSize: 19)
         title.frame = NSRect(x: 24, y: 218, width: 400, height: 28)
@@ -36,6 +45,8 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
             root.addSubview(field)
         }
         task.delegate = self
+        task.nextKeyView = notes
+        notes.nextKeyView = task
         pin.sizeToFit()
         pin.setFrameOrigin(NSPoint(x: 24, y: 101))
         if fault == .missedCenter {
@@ -64,7 +75,7 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         feedback.setAccessibilityIdentifier("feedback")
         feedback.frame = NSRect(x: 24, y: 14, width: 432, height: 24)
         root.addSubview(feedback)
-        view = root
+        view = content
     }
 
     private func submitButton(x: CGFloat) -> NSButton {

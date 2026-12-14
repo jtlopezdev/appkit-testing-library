@@ -41,6 +41,14 @@ func expected(_ fault: Fault) -> Run {
     run.record("feedback", result)
     run.record("task.afterFocus", fault == .wrongFocus ? "zz" : "book")
     run.record("notes.afterFocus", fault == .wrongFocus ? "" : "zz")
+    run.record("task.backTab", fault == .wrongFocus ? "zz" : "x")
+    run.record("notes.backTab", fault == .wrongFocus ? "x" : "zz")
+    run.record("task.tab", fault == .wrongFocus ? "y" : "x")
+    run.record("notes.tab", fault == .wrongFocus ? "x" : "y")
+    run.record("details.count", "1")
+    run.record("details.initial", "")
+    run.record("details.return", "one\n")
+    run.record("details.complete", "one\ntwo")
     return run
 }
 

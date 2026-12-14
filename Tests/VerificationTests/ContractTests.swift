@@ -83,6 +83,8 @@ extension ContractTests {
                 "submit.label", "submit.checkboxCount", "submit.count", "submit.enabled", "pin.before",
                 "pin.after", "pin.action", "task.typed", "edits.typed", "task.edited", "notes.untouched",
                 "edits", "feedback", "task.afterFocus", "notes.afterFocus",
+                "task.backTab", "notes.backTab", "task.tab", "notes.tab",
+                "details.count", "details.initial", "details.return", "details.complete",
             ])
         for run in runs {
             #expect(runs.filter { $0.checks == run.checks }.count == 1)

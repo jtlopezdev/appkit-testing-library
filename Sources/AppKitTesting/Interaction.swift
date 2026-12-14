@@ -77,12 +77,15 @@ extension Element {
     /// This does not make the window key or synthesize a pointer click.
     public func focus() throws {
         let (host, node) = try live()
-        guard let view = node.view, view is NSTextField || view is NSTextView,
-            role == .textField || role == .textArea
-        else {
+        guard let view = node.view, let editable = node.editable else {
             throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
         }
-        try node.requireEnabled()
+        // A stock NSTextView can be editable while reporting AXEnabled false.
+        // Its editing policy belongs to NSTextView, which is not an NSControl.
+        if view is NSControl { try node.requireEnabled() }
+        guard editable else {
+            throw AppKitTestError(.disabled, "The text control is read-only.")
+        }
         let window = try host.context().window
         guard view.acceptsFirstResponder, window.makeFirstResponder(view),
             try hasFocus()

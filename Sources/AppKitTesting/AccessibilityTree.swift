@@ -34,6 +34,16 @@ struct Node {
         (item as? NSCell)?.controlView ?? (item as? NSView)
     }
 
+    var editable: Bool? {
+        if let field = view as? NSTextField, role == .textField,
+            item === field || item === field.cell
+        {
+            return field.isEditable
+        }
+        if let editor = view as? NSTextView, role == .textArea { return editor.isEditable }
+        return nil
+    }
+
     var value: String? {
         guard Self.canReadValue(item) else {
             return nil

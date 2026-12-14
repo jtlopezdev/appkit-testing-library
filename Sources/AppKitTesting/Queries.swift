@@ -7,7 +7,11 @@ public final class Element {
     public let role: NSAccessibility.Role
     /// Accessible label, title, associated label, or static text content.
     public let name: String?
+    /// The accessibility enabled flag, constrained by NSControl.isEnabled.
+    /// Standard text views can be editable even when this is false.
     public let isEnabled: Bool
+    /// Native editability for text fields and text views. Other elements return nil.
+    public let isEditable: Bool?
     public let identifier: String?
     /// A string or number expressed as text. Secure input always returns nil.
     public let value: String?
@@ -26,6 +30,7 @@ public final class Element {
         role = node.role
         name = node.name
         isEnabled = node.enabled
+        isEditable = node.editable
         identifier = node.identifier
         value = node.value
     }

@@ -85,6 +85,27 @@ final class VisibleDriver: XCTestCase {
         app.typeText("zz")
         run.record("task.afterFocus", task.value as? String)
         run.record("notes.afterFocus", note.value as? String)
+        app.typeKey(.tab, modifierFlags: [.shift])
+        app.typeText("x")
+        run.record("task.backTab", task.value as? String)
+        run.record("notes.backTab", note.value as? String)
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeText("y")
+        run.record("task.tab", task.value as? String)
+        run.record("notes.tab", note.value as? String)
+        let editors = window.textViews.matching(NSPredicate(format: "label == %@", "Details"))
+        run.record("details.count", String(editors.count))
+        XCTAssertEqual(editors.count, 1, window.debugDescription)
+        let details = editors.element
+        run.record("details.initial", details.value as? String)
+        XCTAssertTrue(details.isHittable)
+        details.click()
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeText("one")
+        app.typeKey(.return, modifierFlags: [])
+        run.record("details.return", details.value as? String)
+        app.typeText("two")
+        run.record("details.complete", details.value as? String)
         return run
     }
 }

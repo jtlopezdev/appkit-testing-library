@@ -32,7 +32,11 @@ struct ReportTests {
         #expect(proof.observationsPerDriver == all.flatMap(\.checks).count)
         #expect(proof.scenarios.first?.differences.isEmpty == true)
         #expect(proof.scenarios.dropFirst().allSatisfy { !$0.differences.isEmpty })
-        #expect(proof.scenarios.last?.differences.map(\.key) == ["task.afterFocus", "notes.afterFocus"])
+        #expect(
+            proof.scenarios.last?.differences.map(\.key) == [
+                "task.afterFocus", "notes.afterFocus", "task.backTab", "notes.backTab", "task.tab",
+                "notes.tab",
+            ])
         #expect(throws: Discrepancy.self) { _ = try Proof(hidden: all, visible: []) }
     }
 }
