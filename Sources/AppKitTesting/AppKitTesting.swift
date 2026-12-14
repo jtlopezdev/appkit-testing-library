@@ -158,7 +158,7 @@ private final class FixtureWindow: NSWindow {
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
     public enum Reason: String, CaseIterable, Sendable {
         case invalidHost, closed, isolation, missing, ambiguous, unsupported, stale
-        case disabled, rejected, noFocus, timedOut, notHittable, unlabeled
+        case disabled, rejected, noFocus, timedOut, notHittable, unlabeled, unexpectedMatch
     }
 
     public let reason: Reason

@@ -130,6 +130,17 @@ public struct Locator {
         }
     }
 
+    /// Requires zero matches at every sample. Reads immediately, then about
+    /// every 10 ms and once at or after the deadline. A zero interval reads once.
+    /// Changes between reads can be missed, especially if the main actor stalls.
+    /// An empty tree or an incomplete scope cannot establish absence.
+    /// A single match or duplicates throw an unexpectedMatch error immediately.
+    public func requireAbsence(for duration: Duration) async throws {
+        if let failure = try await host.sample(for: duration, until: { try host.unexpectedMatch(lookup) }) {
+            throw failure
+        }
+    }
+
     /// Requires exactly one match now and waits for zero matches. A replacement
     /// with the same attributes still counts as present.
     public func waitForRemoval(timeout: Duration = .seconds(1)) async throws {

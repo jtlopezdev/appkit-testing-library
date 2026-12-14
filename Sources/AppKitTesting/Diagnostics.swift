@@ -35,6 +35,13 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
 }
 
 extension Query {
+    func unexpected(_ nodes: [Node], tree: [Node]) -> AppKitTestError {
+        let candidates = candidates(for: nodes, tree: tree, suggesting: false)
+        let heading = "Expected no matches for \(description), found \(nodes.count)."
+        let lines = [heading] + candidates.map(\.line)
+        return AppKitTestError(.unexpectedMatch, lines.joined(separator: "\n"), candidates: candidates)
+    }
+
     func unnamed(_ nodes: [Node], tree: [Node]) -> AppKitTestError {
         let candidates = candidates(for: nodes, tree: tree, suggesting: false)
         let heading = "Missing accessible names on \(nodes.count) matches for \(description)."

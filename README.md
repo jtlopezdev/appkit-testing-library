@@ -136,6 +136,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 - `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent.
 - [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editable, focused, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
 - `waitForCount(0)` can succeed immediately. `waitForRemoval()` first requires exactly one match. Use `host.waitUntil` for a read-only custom predicate. Predicate errors end the wait.
+- `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. Narrow incomplete trees with `within:`.
 - Search and combo box accessories, tab items and some table children can be opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
 ## Choose the interaction that matches the claim
@@ -191,6 +192,8 @@ _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
 For remote results, wait for the expected contents. After delivering any outstanding older response, read the table again. A wait can succeed before a stale response overwrites it. The [equal-sized result tests](Tests/AppKitTestingTests/TableTests.swift) exercise both delivery outcomes.
 
 ## Diagnose an accessibility failure
+
+- `try element.customActionNames()` lists the current custom actions on the matched accessibility object, in order and including duplicates. An action may be listed on a disabled control. This read never runs a handler. It excludes standard actions such as Press. A native control may expose a cell with different actions. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
 
 - `try host.requireAccessibleNames(for: .button)` requires at least one button and a nonblank name on every button, including disabled ones. Add `within:` for a narrower scope. Check important wording with exact name queries.
 - `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data.

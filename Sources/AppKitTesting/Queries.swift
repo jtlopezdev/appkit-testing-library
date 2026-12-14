@@ -135,10 +135,7 @@ extension AppKitHost {
     /// control of this role, including disabled controls. Always check the
     /// expected wording of important labels with an exact role query too.
     public func requireAccessibleNames(for role: NSAccessibility.Role, within scope: Element? = nil) throws {
-        let tree = try nodes(rejectingCycles: true)
-        let parent = try scope?.resolve(in: self, nodes: tree)
-        try requireComplete(parent.map { [$0] } ?? tree)
-        let roots = parent?.children ?? tree
+        let (tree, roots) = try completeScope(within: scope)
         let found = roots.flattened.filter { $0.role == role }
         let query = Query(role, nil, nil, nil, scope)
         let unnamed = found.filter {
@@ -151,6 +148,24 @@ extension AppKitHost {
             : query.unnamed(unnamed, tree: tree)
         try checkIsolation()
         throw failure
+    }
+
+    func unexpectedMatch(_ query: Query) throws -> AppKitTestError? {
+        let (tree, roots) = try completeScope(within: query.scope)
+        guard !tree.isEmpty else {
+            throw AppKitTestError(
+                .unsupported,
+                "Cannot establish absence of \(query.description) in an empty accessibility tree.")
+        }
+        let found = roots.flattened.filter(query.accepts)
+        return found.isEmpty ? nil : query.unexpected(found, tree: tree)
+    }
+
+    private func completeScope(within scope: Element?) throws -> (tree: [Node], roots: [Node]) {
+        let tree = try nodes(rejectingCycles: true)
+        let parent = try scope?.resolve(in: self, nodes: tree)
+        try requireComplete(parent.map { [$0] } ?? tree)
+        return (tree, parent?.children ?? tree)
     }
 
     private func requireComplete(_ tree: [Node]) throws {
@@ -293,23 +308,36 @@ extension AppKitHost {
     func poll<T>(
         for description: @autoclosure () -> String, timeout: Duration, read: @MainActor () throws -> T?
     ) async throws -> T {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: timeout)
-        while true {
-            try Task.checkCancellation()
-            try checkIsolation()
-            if let result = try read() {
-                try Task.checkCancellation()
-                try checkIsolation()
-                return result
-            }
-            guard clock.now < deadline else { break }
-            try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(10))))
-        }
-        try Task.checkCancellation()
+        if let result = try await sample(for: timeout, until: read) { return result }
         throw AppKitTestError(
             .timedOut,
             "Timed out after \(timeout) waiting for \(description()).\n\(try observe { $0.diagnosticTree })"
         )
+    }
+
+    /// Stops at the first non-nil result. Otherwise a positive interval gets a
+    /// separate final read, even when the first read consumed the interval.
+    func sample<T>(
+        for duration: Duration, until read: @MainActor () throws -> T?
+    ) async throws -> T? {
+        guard duration >= .zero else {
+            throw AppKitTestError(.unsupported, "An observation interval cannot be negative.")
+        }
+        let clock = ContinuousClock()
+        let start = clock.now
+        var final = duration == .zero
+        while true {
+            try Task.checkCancellation()
+            try checkIsolation()
+            let result = try read()
+            try Task.checkCancellation()
+            try checkIsolation()
+            if result != nil || final { return result }
+            let remaining = duration - (clock.now - start)
+            if remaining > .zero {
+                try await clock.sleep(for: min(.milliseconds(10), remaining))
+            }
+            final = clock.now - start >= duration
+        }
     }
 }

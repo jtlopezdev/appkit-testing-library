@@ -28,7 +28,8 @@
   "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
   "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole"],
   "filters": ["name", "subrole", "identifier", "within"],
-  "locatorMethods": ["withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount", "waitForRemoval", "waitForTable"],
+  "locatorMethods": ["withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount", "waitForRemoval", "waitForTable", "requireAbsence"],
+  "absence": "requireAbsence(for:) checks now, roughly every 10 ms and at the deadline. A match fails even when duplicated. Empty or incomplete scopes are inconclusive. Changes between reads can be missed.",
   "states": ["present", "enabled", "disabled", "editable", "focused", "checkState(CheckState)", "value(String)"],
   "checkStates": ["off", "on", "mixed"],
   "adjustments": ["increment", "decrement"],
@@ -51,7 +52,8 @@
   "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Read segment and stepper state only.",
   "observations": [
     "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
-    "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()"
+    "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()",
+    "element.customActionNames()"
   ],
   "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
   "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection uses UTF-16. Neither API changes focus first.",
@@ -62,7 +64,7 @@
   ],
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
-    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled"
+    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled", "unexpectedMatch"
   ],
   "requiresVisibleSession": [
     "Application startup and activation", "Global key equivalents and window event interception",
@@ -76,6 +78,8 @@
     "Tests/AppKitTestingTests/LocatorWaitingTests.swift",
     "Tests/AppKitTestingTests/TableTests.swift",
     "Tests/AppKitTestingTests/SettingsTests.swift",
+    "Tests/AppKitTestingTests/AbsenceTests.swift",
+    "Tests/AppKitTestingTests/CustomActionTests.swift",
     "Tests/VerificationTests/RecipeTests.swift",
     "Tests/VerificationTests/HiddenPicker.swift"
   ],

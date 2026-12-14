@@ -75,6 +75,17 @@ struct WaitingTests {
 }
 
 extension WaitingTests {
+    @Test func samplesAgainWhenTheInitialReadSpansTheEntireInterval() async throws {
+        let host = try AppKitHost(NSView())
+        defer { host.close() }
+        var reads = 0
+        try await host.waitUntil("a separate final observation", timeout: .nanoseconds(1)) {
+            reads += 1
+            return reads == 2
+        }
+        #expect(reads == 2)
+    }
+
     @Test func inspectsTheFinalIntervalAndHonorsCancellationDuringAPredicate() async throws {
         let host = try AppKitHost(NSView())
         defer { host.close() }

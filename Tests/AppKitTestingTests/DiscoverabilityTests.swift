@@ -36,11 +36,12 @@ struct DiscoverabilityTests {
         #expect(inventory.schema == 2)
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.adjust(_:)"))
+        #expect(inventory.observations.contains("element.customActionNames()"))
         #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
         #expect(
             Set(inventory.locatorMethods) == [
                 "withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount",
-                "waitForTable", "waitForRemoval",
+                "waitForTable", "requireAbsence", "waitForRemoval",
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
         for path in inventory.examples + [inventory.comparison, inventory.readme] {
@@ -84,6 +85,7 @@ private struct Inventory: Decodable {
     let queries: [String]
     let checkStates: [String]
     let actions: [String]
+    let observations: [String]
     let adjustments: [String]
     let locatorMethods: [String]
     let examples: [String]
