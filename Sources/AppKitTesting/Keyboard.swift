@@ -34,6 +34,8 @@ extension AppKitHost {
     /// Command-arrows, with optional Shift, require an editable NSTextView
     /// or active field editor. They deliver only keyDown, as observed in
     /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.
+    /// Escape checks a search field's separate cancel button action.
+    /// One key event can trigger multiple native action callbacks.
     /// Use a visible test for Down in a combo box and Command-Down in a
     /// search field with a menu. Both keys can present a popup.
     public func pressKey(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws {
@@ -109,6 +111,13 @@ extension AppKitHost.Mount {
         case text
         case shortcut(Key, NSEvent.ModifierFlags)
         case editing(Key, NSEvent.ModifierFlags)
+
+        var canCancelSearch: Bool {
+            switch self {
+            case .editing(.escape, _), .shortcut(.escape, _): true
+            default: false
+            }
+        }
 
         // Check the field editor's client and possible forwarding destinations
         // as well as the first responder. An inherited keyDown can pass the

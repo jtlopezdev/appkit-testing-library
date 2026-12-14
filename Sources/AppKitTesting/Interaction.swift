@@ -219,7 +219,7 @@ extension AppKitHost.Mount {
         var links: [(NSResponder, NSResponder?)] = []
         var actions: [ControlAction] = []
         var seen = Set<ObjectIdentifier>()
-        if let client { actions.append(try ControlAction(client, in: window)) }
+        if let client { actions.append(try ControlAction(client, in: window, route: route)) }
         var responder: NSResponder = first
         while responder !== window {
             guard seen.insert(ObjectIdentifier(responder)).inserted else {
@@ -230,7 +230,7 @@ extension AppKitHost.Mount {
                 try route.requireSafeReceiver(view)
             }
             if let control = responder as? NSControl, control !== client {
-                actions.append(try ControlAction(control, in: window))
+                actions.append(try ControlAction(control, in: window, route: route))
             }
             let next = responder.nextResponder
             links.append((responder, next))
@@ -259,35 +259,64 @@ extension AppKitHost.Mount {
 
 @MainActor
 private struct ControlAction {
-    let control: NSControl
-    let action: Selector?
-    let target: AnyObject?
+    @MainActor
+    private struct Binding {
+        let action: Selector?
+        let target: AnyObject?
 
-    init(_ control: NSControl, in window: NSWindow) throws {
-        guard control.window === window else {
-            throw AppKitTestError(.stale, "The control left the hosted window.")
-        }
-        self.control = control
-        action = control.action
-        target = control.target
-        if let action {
+        func requireHandler() throws {
+            guard let action else { return }
             // An implicit target can dispatch to the application's key window.
             guard let target, target.responds(to: action) else {
                 throw AppKitTestError(
                     .unsupported, "Control routing needs an explicit target that handles its action.")
             }
         }
+
+        func confirm(action current: Selector?, target receiver: AnyObject?, in window: NSWindow) throws {
+            guard current == action, action == nil || receiver === target else {
+                throw AppKitTestError(.stale, "The control's action changed during validation.")
+            }
+            if action != nil, let target { try requireLocalDestination(target, in: window) }
+        }
+    }
+
+    private let control: NSControl
+    private let primary: Binding
+    private let cancellation: (button: NSButtonCell?, binding: Binding)?
+
+    init(_ control: NSControl, in window: NSWindow, route: AppKitHost.Mount.KeyRoute? = nil) throws {
+        guard control.window === window else {
+            throw AppKitTestError(.stale, "The control left the hosted window.")
+        }
+        self.control = control
+        primary = Binding(action: control.action, target: control.target)
+        // Escape in a search field can fire the cancel cell's own action.
+        // Snapshot both bindings before either target can run responds(to:).
+        if route?.canCancelSearch == true, let search = control as? NSSearchField {
+            let button = (search.cell as? NSSearchFieldCell)?.cancelButtonCell
+            cancellation = (button, Binding(action: button?.action, target: button?.target))
+        } else {
+            cancellation = nil
+        }
+        try primary.requireHandler()
+        try cancellation?.binding.requireHandler()
     }
 
     // Selector checks and the final scope lookup can both run fixture code.
     // A target can also keep its identity while moving to another window.
     func confirm(in window: NSWindow) throws {
-        guard control.window === window, control.action == action,
-            action == nil || control.target === target
-        else {
-            throw AppKitTestError(.stale, "The control or its action changed during validation.")
+        if let (button, binding) = cancellation {
+            guard (control.cell as? NSSearchFieldCell)?.cancelButtonCell === button else {
+                throw AppKitTestError(.stale, "The search cancel button changed during validation.")
+            }
+            if let button { try requireLocalDestination(button, in: window) }
+            try binding.confirm(action: button?.action, target: button?.target, in: window)
         }
-        if action != nil, let target { try requireLocalDestination(target, in: window) }
+        guard control.window === window else {
+            throw AppKitTestError(.stale, "The control left the hosted window during validation.")
+        }
+        try primary.confirm(action: control.action, target: control.target, in: window)
     }
 }
 

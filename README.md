@@ -173,6 +173,8 @@ For line or document boundaries, `pressKey` accepts Command with an arrow and op
 
 Down in a combo box or Command-Down in a search field with a menu can present a popup. [The host refuses both](Tests/AppKitTestingTests/CommandNavigationTests.swift), including when offered as key equivalents or forwarded along the responder chain. Use a visible test to open a list, menu or `NSPopUpButton`.
 
+Escape can use a search field's [separate cancel button target](Tests/AppKitTestingTests/SearchCancelTests.swift). The host checks that route before sending the key. Count the resulting application actions separately. On the tested system a single Escape key-down produced two empty-string actions on a field with `sendsWholeSearchString` enabled.
+
 Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeyFlags = .functionOnly` too. This affects `pressKey` and `performKeyEquivalent`. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
 
 ## Test a custom mouse handler
