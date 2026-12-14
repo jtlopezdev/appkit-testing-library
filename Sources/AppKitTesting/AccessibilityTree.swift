@@ -5,7 +5,7 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
     public let role: String
     public let subrole: String?
     public let isEditable: Bool?
-    /// Search field accessories unavailable through the public in-process protocol.
+    /// Opaque AppKit children unavailable through the public in-process protocol.
     public let omittedChildren: Int
     public let name: String?
     public let identifier: String?
@@ -23,7 +23,7 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
             line += " [disabled]"
         }
         if isEditable == false { line += " [read-only]" }
-        if omittedChildren > 0 { line += " [\(omittedChildren) unsupported accessories]" }
+        if omittedChildren > 0 { line += " [\(omittedChildren) opaque children]" }
         return [line] + children.flatMap { $0.lines(depth: depth + 1) }
     }
 }
@@ -68,7 +68,12 @@ struct Node {
         }
     }
 
-    private static func permits(_ selector: Selector, on item: any NSAccessibilityProtocol) -> Bool {
+    var focused: Bool {
+        guard let view, let responder = view.window?.firstResponder else { return false }
+        return responder === view || (view as? NSControl)?.currentEditor() === responder
+    }
+
+    static func permits(_ selector: Selector, on item: any NSAccessibilityProtocol) -> Bool {
         guard item.isAccessibilitySelectorAllowed(selector) else { return false }
         guard let owner = (item as? NSCell)?.controlView else { return true }
         return owner.isAccessibilitySelectorAllowed(selector)
@@ -76,6 +81,7 @@ struct Node {
 
     private static func canReadValue(_ item: any NSAccessibilityProtocol) -> Bool {
         !(view(for: item) is NSSecureTextField)
+            && permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item)
             && item.accessibilitySubrole() != .secureTextField
             && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
     }
@@ -131,12 +137,44 @@ struct Node {
         guard let title = link as? any NSAccessibilityProtocol else { return nil }
         if let name = labelOrTitle(of: title) { return name }
         let cell = (title as? NSControl)?.cell
-        guard title.accessibilityRole() == .staticText || cell?.accessibilityRole() == .staticText else {
+        let selector = #selector(NSAccessibilityProtocol.accessibilityRole)
+        guard
+            (permits(selector, on: title) && title.accessibilityRole() == .staticText)
+                || cell.map({ permits(selector, on: $0) && $0.accessibilityRole() == .staticText }) == true
+        else {
             return nil
         }
         if canReadValue(title), let value = first(title.accessibilityValue() as? String) { return value }
         guard let cell, canReadValue(cell) else { return nil }
         return first(cell.accessibilityValue() as? String)
+    }
+
+    private static func belongs(_ item: any NSAccessibilityProtocol, to root: NSView) throws -> Bool {
+        if let view = view(for: item) {
+            return !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
+        }
+        guard let virtual = item as? NSAccessibilityElement else { return true }
+        var child = virtual
+        var ancestors = Set<ObjectIdentifier>()
+        while true {
+            guard ancestors.count < 128, ancestors.insert(ObjectIdentifier(child)).inserted,
+                permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: child)
+            else {
+                throw AppKitTestError(
+                    .unsupported, "Cannot verify a virtual accessibility element's parent chain.")
+            }
+            // An explicit children list can be the only link for a virtual node.
+            guard let parent = child.accessibilityParent() else { return true }
+            if let window = parent as? NSWindow { return window === root.window }
+            if let next = parent as? NSAccessibilityElement {
+                child = next
+                continue
+            }
+            guard let owner = parent as? any NSAccessibilityProtocol, let view = view(for: owner) else {
+                throw AppKitTestError(.unsupported, "Cannot verify a virtual accessibility element's owner.")
+            }
+            return !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
+        }
     }
 
     static func tree(_ root: NSView) throws -> [Node] {
@@ -155,19 +193,26 @@ struct Node {
                     )
                 }
                 guard seen.insert(ObjectIdentifier(item)).inserted else { continue }
-                if let view = view(for: item) {
-                    guard !view.isHiddenOrHasHiddenAncestor,
-                        view === root || view.isDescendant(of: root)
-                    else { continue }
+                guard try belongs(item, to: root) else { continue }
+                guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
+                    permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
+                else {
+                    throw AppKitTestError(.unsupported, "A control denied accessibility tree traversal.")
                 }
                 let exposed = item.accessibilityChildren() ?? []
-                // NSSearchField can return private proxies for its accessories. The
-                // text field itself remains testable with public AppKit APIs.
-                let readable =
-                    item is NSSearchFieldCell
-                    ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
+                // Search accessories, table rows and headers may be opaque proxies.
+                // Never manufacture their accessibility metadata from subviews.
+                let hasProxies = item is NSSearchFieldCell || item is NSTableView || item is NSTableHeaderView
+                let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
                 let children = try visit(readable, depth: depth + 1)
                 if item.isAccessibilityElement() {
+                    guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
+                        permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item),
+                        permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item)
+                    else {
+                        throw AppKitTestError(
+                            .unsupported, "A control denied accessibility role or state inspection.")
+                    }
                     nodes.append(Node(item, children: children, omitted: exposed.count - readable.count))
                 } else {
                     nodes.append(contentsOf: children)

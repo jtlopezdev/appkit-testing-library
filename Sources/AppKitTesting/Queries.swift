@@ -101,6 +101,17 @@ extension AppKitHost {
     /// A readable outline of role, name, identifier and enabled state.
     public func debugTree() throws -> String { try nodes().descriptionTree }
 
+    /// Fails when the public traversal omitted any opaque children. Use before
+    /// asserting completeness for a tree that may include search or table proxies.
+    public func requireCompleteTree() throws {
+        if let partial = try nodes().flattened.first(where: { $0.omittedChildren > 0 }) {
+            throw AppKitTestError(
+                .unsupported,
+                "The \(partial.role.rawValue) contains \(partial.omittedChildren) opaque children. Use an external accessibility test."
+            )
+        }
+    }
+
     private enum Count { case one, optional, some, any }
 
     private func matches(_ query: Query, count: Count) throws -> [Element] {
@@ -108,10 +119,20 @@ extension AppKitHost {
         let parent = try query.scope?.resolve(in: self, nodes: tree)
         if let parent, parent.omittedChildren > 0 {
             throw AppKitTestError(
-                .unsupported, "Some search field accessories need an external accessibility query.")
+                .unsupported,
+                "The selected scope includes opaque children. Use tableSnapshot() for tables or an external accessibility query."
+            )
         }
         let roots = parent?.children ?? tree
-        let found = roots.flattened.filter(query.accepts)
+        let nodes = roots.flattened
+        if [.row, .column, .cell].contains(query.role),
+            nodes.contains(where: { $0.view is NSTableView && $0.omittedChildren > 0 })
+        {
+            throw AppKitTestError(
+                .unsupported,
+                "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
+        }
+        let found = nodes.filter(query.accepts)
         if found.isEmpty && (count == .one || count == .some) {
             throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.diagnosticTree)")
         }

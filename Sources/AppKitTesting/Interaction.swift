@@ -106,7 +106,7 @@ extension Element {
         return responder === view || (view as? NSControl)?.currentEditor() === responder
     }
 
-    private func live() throws -> (AppKitHost, Node) {
+    func live() throws -> (AppKitHost, Node) {
         guard let host else {
             throw AppKitTestError(
                 .closed, "The host has been released. Retain it for the duration of the test.")
