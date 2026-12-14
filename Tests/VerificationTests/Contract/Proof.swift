@@ -75,6 +75,8 @@ struct Proof: Codable, Equatable {
         let visibleLinkRoute: String?
         let hiddenRevisionRoute: [Check]?
         let visibleRevisionRoute: [Check]?
+        let hiddenLabelRoute: [Check]?
+        let visibleLabelRoute: [Check]?
         let differences: [Check]
     }
 
@@ -144,6 +146,7 @@ struct Proof: Codable, Equatable {
                 hiddenPrefilledField: run.prefilledField, visiblePrefilledField: external.prefilledField,
                 hiddenLinkRoute: run.linkRoute, visibleLinkRoute: external.linkRoute,
                 hiddenRevisionRoute: run.revisionRoute, visibleRevisionRoute: external.revisionRoute,
+                hiddenLabelRoute: run.labelRoute, visibleLabelRoute: external.labelRoute,
                 differences: differences
             )
         }

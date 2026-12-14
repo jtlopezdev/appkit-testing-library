@@ -35,6 +35,12 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case revisionHealthy, missedLineStart, partialRevision, vetoedInitial, staleMatchCount
     case publishedOldHeading, publishedOldBody
 
+    case labelHealthy, prependSender, appendRoute, appendUnit, vetoedLabelMark, shortLabelSelection
+    case staleUnitPreview, oldLabelUnit, normalizedLabelCode, duplicateLabel
+
+    case estimateHealthy, lateBase, earlyFee, missingGrouping, staleTotal, wrongBase, wrongFee
+    case duplicateEstimate
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -71,13 +77,19 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .revisionHealthy, .missedLineStart, .partialRevision, .vetoedInitial, .staleMatchCount,
             .publishedOldHeading, .publishedOldBody:
             .revision
+        case .labelHealthy, .prependSender, .appendRoute, .appendUnit, .vetoedLabelMark,
+            .shortLabelSelection, .staleUnitPreview, .oldLabelUnit, .normalizedLabelCode, .duplicateLabel:
+            .label
+        case .estimateHealthy, .lateBase, .earlyFee, .missingGrouping, .staleTotal, .wrongBase,
+            .wrongFee, .duplicateEstimate:
+            .estimate
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
     case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
-    case revision
+    case revision, label, estimate
 
     var baseline: Fault {
         switch self {
@@ -93,6 +105,8 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .directory: .directoryHealthy
         case .gallery: .galleryHealthy
         case .revision: .revisionHealthy
+        case .label: .labelHealthy
+        case .estimate: .estimateHealthy
         }
     }
 }
@@ -164,6 +178,8 @@ struct Run: Equatable, Codable, Sendable {
     var linkRoute: String?
     /// Command-arrow shortcut offers and the visible-only popup probes.
     var revisionRoute: [Check]?
+    /// Select All delivery and a deliberate mouse and shortcut override after creation.
+    var labelRoute: [Check]?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

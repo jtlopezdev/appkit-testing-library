@@ -13,6 +13,8 @@ func expected(_ fault: Fault) -> Run {
     case .directory: return expectedDirectory(fault)
     case .gallery: return expectedGallery(fault)
     case .revision: return expectedRevision(fault)
+    case .label: return expectedLabel(fault)
+    case .estimate: return expectedEstimate(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -95,6 +97,9 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        guard actual.labelRoute == expectedLabelRoute(actual.fault, lane) else {
+            throw Discrepancy("\(context) unexpected label route \(actual.labelRoute.debugDescription).")
+        }
         guard actual.revisionRoute == expectedRevisionRoute(actual.fault, lane) else {
             throw Discrepancy(
                 "\(context) unexpected revision route \(actual.revisionRoute.debugDescription).")
@@ -130,6 +135,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             switch actual.fault.workflow {
             case .archive: lane == .hidden ? "0" : "3"
             case .gallery: lane == .hidden ? "0" : "8"
+            case .label: lane == .hidden ? "0" : "6"
             default: nil
             }
         guard actual.windowMouseDowns == windowDowns else {
@@ -171,6 +177,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
                 "confirm.result", "click.effect", "contact.open", "revision.receipt",
+                "label.receipt", "estimate.receipt",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence

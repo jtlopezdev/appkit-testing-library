@@ -15,6 +15,8 @@ extension Workflow {
         case .directory: "contact.open"
         case .gallery: "compare.comparison"
         case .revision: "revision.receipt"
+        case .label: "label.receipt"
+        case .estimate: "estimate.receipt"
         }
     }
 }
