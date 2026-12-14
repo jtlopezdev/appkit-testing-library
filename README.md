@@ -27,17 +27,20 @@ import Testing
 @Test @MainActor
 func togglingPinChangesItsAccessibleState() throws {
     let box = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
-    let host = try AppKitHost(box)
+    box.sizeToFit()
+    let host = try AppKitHost(box, size: box.frame.size)
     defer { host.close() }
 
     let pin = host.byRole(.checkBox, name: "Pin")
     #expect(try pin.get().checkState == .off)
-    try pin.get().press()
+    try pin.get().press(requiringCenterHit: true)
     #expect(try pin.get().checkState == .on)
 }
 ```
 
 <!-- SPDX-SnippetEnd -->
+
+The host gives its root the requested size. A checkbox stretched to fill a large window can have a center outside its clickable area. Here the root fits the checkbox. `requiringCenterHit` checks the midpoint before the native press. It sends no mouse event.
 
 The locator reads a fresh control state each time. A resolved `Element` retains its original identity and the properties captured at lookup. The host rechecks that identity before acting. A replacement button cannot silently inherit a pending press.
 
@@ -116,6 +119,8 @@ For [virtual controls](Tests/AppKitTestingTests/VirtualRouteTests.swift), connec
 ## Find controls and wait for changes
 
 Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Identifiers, placeholders and editable text never supply a missing name.
+
+A control can report different text or state from its cell. Check the user's result as well as `value` or `checkState`. For example, after turning email off, check that the preference was written. A missing value stays `nil` even when a foreground query reports an empty string.
 
 For a [field with a linked caption](Tests/AppKitTestingTests/NameTests.swift), keep the caption in the same hosted content. A hidden, detached or foreign native caption cannot supply the name. A caption elsewhere in the same content can label a mounted table cell. If a callback moves or replaces the caption during lookup, the query can throw `.stale`.
 

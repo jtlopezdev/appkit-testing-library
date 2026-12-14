@@ -17,6 +17,7 @@ public final class Element {
     /// Accessible label, title, associated label, or static text content.
     /// Hidden, detached and foreign native captions cannot supply an
     /// associated label. Editable text never serves as a static text fallback.
+    /// A button can expose a different title from its painted caption.
     public let name: String?
     /// The accessibility enabled flag, constrained by NSControl.isEnabled.
     /// Standard text views can be editable even when this is false.
@@ -29,7 +30,9 @@ public final class Element {
     public let checkState: CheckState?
     /// The accessibility identifier at lookup, if supplied. It need not be unique.
     public let identifier: String?
-    /// A string or number expressed as text. Secure input always returns nil.
+    /// A string or number expressed as text. Secure or denied input returns nil.
+    /// Text fields, buttons and sliders can report a value different from their
+    /// cell or native state. Check the effect on the application separately.
     public let value: String?
 
     weak var host: AppKitHost?

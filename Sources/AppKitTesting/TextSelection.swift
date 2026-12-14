@@ -13,11 +13,11 @@ public struct TextSelection: Equatable, Sendable {
 
 extension Element {
     func requireSelectionAccess(to node: Node, in host: AppKitHost) throws {
+        let attributes = AccessibilityAttributes(node.item)
         guard role == .textField || role == .textArea, subrole != .secureTextField,
-            !(node.view is NSSecureTextField), (node.view as? NSTextView)?.isFieldEditor != true,
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item),
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange), on: item),
-            Node.permits(#selector(NSAccessibilityProtocol.accessibilitySelectedText), on: item)
+            attributes.allowsValue,
+            attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange)),
+            attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedText))
         else {
             throw AppKitTestError(.unsupported, "This element does not expose a readable text selection.")
         }

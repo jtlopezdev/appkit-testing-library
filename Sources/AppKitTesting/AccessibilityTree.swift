@@ -101,10 +101,10 @@ struct Node {
         // Reading an earlier match or checking access can reparent this
         // element. The value getter itself can do the same. Read it once.
         try location.confirm(item)
-        guard Self.canReadValue(item) else { return nil }
-        try location.confirm(item)
-        let raw = item.accessibilityValue()
-        try location.confirm(item)
+        // A later getter cannot authorize a value that was protected
+        // when this node was inspected. A fresh query can observe a change.
+        guard subrole != .secureTextField else { return nil }
+        let raw = try AccessibilityAttributes(item).readValue(for: .value) { try location.confirm(item) }
         switch raw {
         case let string as String: return string
         case let number as NSNumber: return number.stringValue
@@ -121,14 +121,6 @@ struct Node {
         guard item.isAccessibilitySelectorAllowed(selector) else { return false }
         guard let owner = (item as? NSCell)?.controlView else { return true }
         return owner.isAccessibilitySelectorAllowed(selector)
-    }
-
-    private static func canReadValue(_ item: any NSAccessibilityProtocol) -> Bool {
-        !(view(for: item) is NSSecureTextField)
-            && (view(for: item) as? NSTextView)?.isFieldEditor != true
-            && permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item)
-            && item.accessibilitySubrole() != .secureTextField
-            && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
     }
 
     var hasCheckState: Bool {
@@ -152,14 +144,16 @@ struct Node {
         content: NSView
     ) throws {
         omittedChildren = omitted
-        subrole = item.accessibilitySubrole()
+        let attributes = AccessibilityAttributes(item)
+        subrole = try attributes.readSubrole()
         self.item = item
         location = owner
         self.children = children
         role = item.accessibilityRole() ?? .unknown
         name =
-            try Self.labelOrTitle(of: item) ?? Self.linkedTitle(of: item, in: content)
-            ?? (role == .staticText ? Self.staticTextValue(of: item) : nil)
+            try attributes.labelOrTitle() ?? Self.linkedTitle(of: item, in: content)
+            ?? (role == .staticText && subrole != .secureTextField
+                ? Self.staticTextValue(of: item, location: owner) : nil)
         identifier =
             Self.permits(#selector(NSAccessibilityProtocol.accessibilityIdentifier), on: item)
             ? Self.first(
@@ -188,17 +182,8 @@ struct Node {
         try location.confirm(item)
     }
 
-    private static func first(_ choices: String?...) -> String? {
+    static func first(_ choices: String?...) -> String? {
         choices.compactMap { $0 }.first { !$0.isEmpty }
-    }
-
-    private static func labelOrTitle(of item: any NSAccessibilityProtocol) -> String? {
-        if permits(#selector(NSAccessibilityProtocol.accessibilityLabel), on: item) {
-            let owner = (item as? NSCell)?.controlView
-            if let label = first(owner?.accessibilityLabel(), item.accessibilityLabel()) { return label }
-        }
-        guard permits(#selector(NSAccessibilityProtocol.accessibilityTitle), on: item) else { return nil }
-        return first(item.accessibilityTitle())
     }
 
     private static func associatedTitle(of item: any NSAccessibilityProtocol)
@@ -215,20 +200,24 @@ struct Node {
     private static func linkedTitle(of item: any NSAccessibilityProtocol, in content: NSView) throws
         -> String?
     {
-        guard let title = associatedTitle(of: item), try owner(of: title, in: content) != nil else {
+        guard let title = associatedTitle(of: item), let location = try owner(of: title, in: content) else {
             return nil
         }
-        let name = titleText(title)
+        let name = try titleText(title, location: location)
         // An AXTitleUIElement can outlive its association or move to a
         // different window while its own accessibility getters run.
-        guard associatedTitle(of: item) === title, try owner(of: title, in: content) != nil else {
+        guard associatedTitle(of: item) === title else {
             throw AppKitTestError(.stale, "The associated title changed during inspection.")
         }
+        try location.confirm(title)
         return name
     }
 
-    private static func titleText(_ title: any NSAccessibilityProtocol) -> String? {
-        if let name = labelOrTitle(of: title) { return name }
+    private static func titleText(_ title: any NSAccessibilityProtocol, location: Owner) throws -> String? {
+        let attributes = AccessibilityAttributes(title)
+        let readable = attributes.allowsValue
+        if let name = try attributes.labelOrTitle() { return name }
+        guard readable else { return nil }
         let cell = (title as? NSControl)?.cell
         let selector = #selector(NSAccessibilityProtocol.accessibilityRole)
         guard
@@ -237,19 +226,23 @@ struct Node {
         else {
             return nil
         }
-        if let value = staticTextValue(of: title) { return value }
-        guard let cell else { return nil }
-        return staticTextValue(of: cell)
+        if let value = try staticTextValue(of: title, location: location) { return value }
+        // An explicit AXTitleUIElement association can expose the caption
+        // through its own cell. Do not ask the same owner a second time.
+        guard let cell, cell.controlView === title else { return nil }
+        return try staticTextValue(of: cell, location: location, purpose: .linkedCell)
     }
 
-    // A mistaken AXStaticText role must not promote an editable value
-    // into a name that appears in snapshots and query diagnostics.
-    private static func staticTextValue(of item: any NSAccessibilityProtocol) -> String? {
-        let view = view(for: item)
-        guard (view as? NSTextField)?.isEditable != true, (view as? NSTextView)?.isEditable != true,
-            canReadValue(item)
-        else { return nil }
-        return first(item.accessibilityValue() as? String)
+    // An incorrect AXStaticText role must never promote editable text
+    // into a name in snapshots or diagnostics.
+    private static func staticTextValue(
+        of item: any NSAccessibilityProtocol, location: Owner,
+        purpose: AccessibilityAttributes.Purpose = .caption
+    ) throws -> String? {
+        let raw = try AccessibilityAttributes(item).readValue(for: purpose) {
+            try location.confirm(item)
+        }
+        return first(raw as? String)
     }
 
     // The AX hierarchy can skip native parents. Check the actual view chain
@@ -479,7 +472,6 @@ struct Node {
                 let children = try visit(readable, parent: index, depth: depth + 1)
                 if item.isAccessibilityElement() {
                     guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
-                        permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item),
                         permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item)
                     else {
                         throw AppKitTestError(

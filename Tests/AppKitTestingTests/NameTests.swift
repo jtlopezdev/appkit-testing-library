@@ -4,6 +4,31 @@ import Testing
 
 @MainActor
 struct NameTests {
+    @Test func theFinalAssociationCheckCannotMoveTheCaptionOutOfScope() throws {
+        let source = NSView()
+        let destination = NSView()
+        let label = NSTextField(labelWithString: "Account")
+        let field = RecheckingField(string: "")
+        field.setAccessibilityTitleUIElement(label)
+        source.addSubview(label)
+        source.addSubview(field)
+        source.setAccessibilityChildren([try #require(field.cell)])
+        let first = try AppKitHost(source)
+        let second = try AppKitHost(destination)
+        defer {
+            first.close()
+            second.close()
+        }
+        #expect(try first.getByRole(.textField).name == "Account")
+        field.reads = 0
+        field.onSecondRead = { destination.addSubview(label) }
+        expectFailure(.stale) { _ = try first.getByRole(.textField) }
+        #expect(label.window === destination.window)
+        #expect(try first.getByRole(.textField).name == nil)
+        try first.checkIsolation()
+        try second.checkIsolation()
+    }
+
     @Test func movingACaptionToAnotherWindowInvalidatesTheNamedField() throws {
         let local = NSView()
         let other = NSView()
@@ -285,6 +310,20 @@ struct NameTests {
         let host = try AppKitHost(a)
         defer { host.close() }
         expectFailure(.unsupported) { try host.requireCompleteTree() }
+    }
+}
+
+private final class RecheckingField: NSTextField {
+    var reads = 0
+    var onSecondRead: (() -> Void)?
+    override func accessibilityTitleUIElement() -> Any? {
+        reads += 1
+        if reads == 2 {
+            let check = onSecondRead
+            onSecondRead = nil
+            check?()
+        }
+        return super.accessibilityTitleUIElement()
     }
 }
 
