@@ -50,6 +50,19 @@ extension Element {
         guard let table = node.item as? NSTableView, role == .table || role == .outline else {
             throw AppKitTestError(.unsupported, "tableSnapshot() needs a native table or outline view.")
         }
+        // Reloading a short list can leave the viewport unchanged and every
+        // row unmounted in an unordered window. Let AppKit lay out that
+        // viewport. Never request a new cell or scroll to find a row.
+        let range = table.rows(in: table.visibleRect)
+        if range.location != NSNotFound, range.length > 0,
+            (range.location..<NSMaxRange(range)).contains(where: {
+                table.rowView(atRow: $0, makeIfNecessary: false) == nil
+            })
+        {
+            table.needsLayout = true
+            table.layoutSubtreeIfNeeded()
+            _ = try live()
+        }
         let observation = try TableSnapshot(reading: table)
         try host.checkIsolation()
         return observation

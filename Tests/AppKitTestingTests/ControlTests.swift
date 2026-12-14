@@ -31,6 +31,25 @@ struct ControlTests {
         #expect(!covered.isCenterHittable)
     }
 
+    @Test func aChildHitIsInconclusiveEvenInsideAStockSearchField() throws {
+        let root = NSView()
+        let field = NSSearchField(frame: NSRect(x: 24, y: 40, width: 250, height: 28))
+        root.addSubview(field)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let match = try host.getByRole(.textField, subrole: .searchField)
+        #expect(try match.geometry().centerHit != .missed)
+        let overlay = NSView(frame: field.bounds)
+        field.addSubview(overlay)
+        let measurement = try match.geometry()
+        #expect(measurement.centerHit == .descendant)
+        #expect(!measurement.isCenterHittable)
+        expectFailure(.notHittable) { try match.focus(requiringCenterHit: true) }
+        #expect(try !match.hasFocus())
+        root.addSubview(NSView(frame: field.frame))
+        #expect(try match.geometry().centerHit == .missed)
+    }
+
     @Test func geometryUsesHostCoordinatesAndTracksClippingAndMovement() throws {
         let root = NSView()
         let clip = FlippedContainer(frame: NSRect(x: 50, y: 60, width: 140, height: 40))

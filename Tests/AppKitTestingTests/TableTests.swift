@@ -31,6 +31,23 @@ struct TableTests {
         expectFailure(.unsupported) { try host.requireCompleteTree() }
     }
 
+    @Test func reloadWithNoViewportSizeChangeReflectsTheVisibleCells() throws {
+        let list = ListFixture()
+        list.count = 4
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table)
+        #expect(try table.tableSnapshot().visibleRows.count == 4)
+        list.count = 0
+        list.table.reloadData()
+        #expect(try table.tableSnapshot().visibleRows.isEmpty)
+        list.count = 3
+        list.table.reloadData()
+        list.table.selectRowIndexes([0], byExtendingSelection: false)
+        let state = try table.tableSnapshot()
+        #expect(state.visibleRows.map(\.index) == [0, 1, 2])
+    }
+
     @Test func scrollAndReloadYieldFreshRowsAndPreserveOlderObservations() throws {
         let list = ListFixture()
         let host = try AppKitHost(list)
@@ -49,6 +66,11 @@ struct TableTests {
         #expect(empty.visibleRows.isEmpty)
         #expect(empty.axSelectedRowIndexes.isEmpty)
         #expect(latest.axRowCount == 1000)
+        list.count = 4
+        list.table.reloadData()
+        let restored = try table.tableSnapshot()
+        #expect(restored.visibleRows.map(\.index) == [0, 1, 2, 3])
+        #expect(restored.visibleRows.first?.staticTexts == ["Person 0"])
     }
 
     @Test func opaqueRowsCannotProveAbsenceAndAScopedSiblingStillCan() async throws {

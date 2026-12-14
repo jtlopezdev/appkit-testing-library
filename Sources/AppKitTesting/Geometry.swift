@@ -8,9 +8,14 @@ public struct ElementGeometry: Equatable, Sendable {
     /// The part inside the view and host after clipping, or zero if fully clipped.
     /// Overlapping siblings do not change this rect.
     public let visibleRect: NSRect
+    /// A descendant can be AppKit's implementation view or an intercepting
+    /// overlay. Treat it as inconclusive until a visible pointer test.
+    public enum CenterHit: String, Sendable { case target, descendant, missed }
+    public let centerHit: CenterHit
+
     /// Whether the center hits this view or its active field editor. Native buttons
     /// also require their cell's tracking area to contain the center.
-    public let isCenterHittable: Bool
+    public var isCenterHittable: Bool { centerHit == .target }
 }
 
 extension Element {
@@ -36,25 +41,30 @@ extension Node {
         let visible =
             clip.isEmpty ? .zero : view.convert(clip, to: mount.root).intersection(mount.root.bounds)
         let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
-        let hit =
-            clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
-            && hitsTarget(view, center: center, in: mount)
+        let inside = clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
+        let hit = inside ? centerHit(view, center: center, in: mount) : .missed
         return ElementGeometry(
-            frame: frame, visibleRect: visible.isEmpty ? .zero : visible, isCenterHittable: hit)
+            frame: frame, visibleRect: visible.isEmpty ? .zero : visible, centerHit: hit)
     }
 
-    private func hitsTarget(_ view: NSView, center: NSPoint, in mount: AppKitHost.Mount) -> Bool {
+    private func centerHit(_ view: NSView, center: NSPoint, in mount: AppKitHost.Mount)
+        -> ElementGeometry.CenterHit
+    {
         let point = view.convert(center, to: mount.root.superview)
-        guard let hit = mount.root.hitTest(point) else { return false }
-        if hit !== view { return (view as? NSControl)?.currentEditor() === hit }
-        guard let button = view as? NSButton else { return true }
+        guard let hit = mount.root.hitTest(point) else { return .missed }
+        if hit !== view {
+            if (view as? NSControl)?.currentEditor() === hit { return .target }
+            return hit.isDescendant(of: view) ? .descendant : .missed
+        }
+        guard let button = view as? NSButton else { return .target }
         guard let cell = button.cell,
             let event = NSEvent.mouseEvent(
                 with: .leftMouseDown, location: button.convert(center, to: nil), modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             )
-        else { return false }
+        else { return .missed }
         return cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
+            ? .target : .missed
     }
 }
