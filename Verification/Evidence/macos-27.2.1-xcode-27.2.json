@@ -1,128 +1,290 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T01:04:18Z",
+  "date" : "2026-12-14T01:42:47Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
-    "healthy" : [
+    "baselines" : [
       {
-        "key" : "ready",
-        "value" : "Ready"
+        "checks" : [
+          {
+            "key" : "ready",
+            "value" : "Ready"
+          },
+          {
+            "key" : "task.count",
+            "value" : "1"
+          },
+          {
+            "key" : "notes.count",
+            "value" : "1"
+          },
+          {
+            "key" : "pin.count",
+            "value" : "1"
+          },
+          {
+            "key" : "task.initial",
+            "value" : ""
+          },
+          {
+            "key" : "notes.initial",
+            "value" : ""
+          },
+          {
+            "key" : "submit.label",
+            "value" : "Add task"
+          },
+          {
+            "key" : "submit.checkboxCount",
+            "value" : "0"
+          },
+          {
+            "key" : "submit.count",
+            "value" : "1"
+          },
+          {
+            "key" : "submit.enabled",
+            "value" : "true"
+          },
+          {
+            "key" : "pin.before",
+            "value" : "0"
+          },
+          {
+            "key" : "pin.after",
+            "value" : "1"
+          },
+          {
+            "key" : "pin.action",
+            "value" : "Toggled"
+          },
+          {
+            "key" : "task.typed",
+            "value" : "bookk"
+          },
+          {
+            "key" : "edits.typed",
+            "value" : "Edited 5"
+          },
+          {
+            "key" : "task.edited",
+            "value" : "book"
+          },
+          {
+            "key" : "notes.untouched",
+            "value" : ""
+          },
+          {
+            "key" : "edits",
+            "value" : "Edited 6"
+          },
+          {
+            "key" : "feedback",
+            "value" : "Added 1 book pinned"
+          },
+          {
+            "key" : "task.afterFocus",
+            "value" : "book"
+          },
+          {
+            "key" : "notes.afterFocus",
+            "value" : "zz"
+          },
+          {
+            "key" : "task.backTab",
+            "value" : "x"
+          },
+          {
+            "key" : "notes.backTab",
+            "value" : "zz"
+          },
+          {
+            "key" : "task.tab",
+            "value" : "x"
+          },
+          {
+            "key" : "notes.tab",
+            "value" : "y"
+          },
+          {
+            "key" : "details.count",
+            "value" : "1"
+          },
+          {
+            "key" : "details.initial",
+            "value" : ""
+          },
+          {
+            "key" : "details.return",
+            "value" : "one\n"
+          },
+          {
+            "key" : "details.complete",
+            "value" : "one\ntwo"
+          }
+        ],
+        "workflow" : "form"
       },
       {
-        "key" : "task.count",
-        "value" : "1"
-      },
-      {
-        "key" : "notes.count",
-        "value" : "1"
-      },
-      {
-        "key" : "pin.count",
-        "value" : "1"
-      },
-      {
-        "key" : "task.initial",
-        "value" : ""
-      },
-      {
-        "key" : "notes.initial",
-        "value" : ""
-      },
-      {
-        "key" : "submit.label",
-        "value" : "Add task"
-      },
-      {
-        "key" : "submit.checkboxCount",
-        "value" : "0"
-      },
-      {
-        "key" : "submit.count",
-        "value" : "1"
-      },
-      {
-        "key" : "submit.enabled",
-        "value" : "true"
-      },
-      {
-        "key" : "pin.before",
-        "value" : "0"
-      },
-      {
-        "key" : "pin.after",
-        "value" : "1"
-      },
-      {
-        "key" : "pin.action",
-        "value" : "Toggled"
-      },
-      {
-        "key" : "task.typed",
-        "value" : "bookk"
-      },
-      {
-        "key" : "edits.typed",
-        "value" : "Edited 5"
-      },
-      {
-        "key" : "task.edited",
-        "value" : "book"
-      },
-      {
-        "key" : "notes.untouched",
-        "value" : ""
-      },
-      {
-        "key" : "edits",
-        "value" : "Edited 6"
-      },
-      {
-        "key" : "feedback",
-        "value" : "Added 1 book pinned"
-      },
-      {
-        "key" : "task.afterFocus",
-        "value" : "book"
-      },
-      {
-        "key" : "notes.afterFocus",
-        "value" : "zz"
-      },
-      {
-        "key" : "task.backTab",
-        "value" : "x"
-      },
-      {
-        "key" : "notes.backTab",
-        "value" : "zz"
-      },
-      {
-        "key" : "task.tab",
-        "value" : "x"
-      },
-      {
-        "key" : "notes.tab",
-        "value" : "y"
-      },
-      {
-        "key" : "details.count",
-        "value" : "1"
-      },
-      {
-        "key" : "details.initial",
-        "value" : ""
-      },
-      {
-        "key" : "details.return",
-        "value" : "one\n"
-      },
-      {
-        "key" : "details.complete",
-        "value" : "one\ntwo"
+        "checks" : [
+          {
+            "key" : "picker.ready",
+            "value" : "Ready"
+          },
+          {
+            "key" : "search.count",
+            "value" : "1"
+          },
+          {
+            "key" : "table.count",
+            "value" : "1"
+          },
+          {
+            "key" : "actions.count",
+            "value" : "1"
+          },
+          {
+            "key" : "open.globalCount",
+            "value" : "2"
+          },
+          {
+            "key" : "open.count",
+            "value" : "1"
+          },
+          {
+            "key" : "initial.filter",
+            "value" : ""
+          },
+          {
+            "key" : "initial.rows",
+            "value" : "5"
+          },
+          {
+            "key" : "initial.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "initial.text",
+            "value" : "Beta | Plans, Atlas | Personal, Atlas | Work, Delta | Inbox, Tools | Drafts"
+          },
+          {
+            "key" : "initial.status",
+            "value" : "5 spaces"
+          },
+          {
+            "key" : "empty.filter",
+            "value" : "xx"
+          },
+          {
+            "key" : "empty.rows",
+            "value" : "0"
+          },
+          {
+            "key" : "empty.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "empty.text",
+            "value" : ""
+          },
+          {
+            "key" : "empty.status",
+            "value" : "No results"
+          },
+          {
+            "key" : "empty.beforeReturn",
+            "value" : "Ready"
+          },
+          {
+            "key" : "empty.return",
+            "value" : "Ready"
+          },
+          {
+            "key" : "edited.filter",
+            "value" : "a"
+          },
+          {
+            "key" : "edited.rows",
+            "value" : "4"
+          },
+          {
+            "key" : "edited.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "edited.text",
+            "value" : "Beta | Plans, Atlas | Personal, Atlas | Work, Delta | Inbox"
+          },
+          {
+            "key" : "edited.status",
+            "value" : "4 spaces"
+          },
+          {
+            "key" : "firstDown.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "secondDown.selection",
+            "value" : "2"
+          },
+          {
+            "key" : "narrowed.filter",
+            "value" : "at"
+          },
+          {
+            "key" : "narrowed.rows",
+            "value" : "2"
+          },
+          {
+            "key" : "narrowed.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "narrowed.text",
+            "value" : "Atlas | Personal, Atlas | Work"
+          },
+          {
+            "key" : "narrowed.status",
+            "value" : "2 spaces"
+          },
+          {
+            "key" : "narrowed.beforeReturn",
+            "value" : "Ready"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 1 Work"
+          },
+          {
+            "key" : "up.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 1 Work"
+          },
+          {
+            "key" : "press.outcome",
+            "value" : "Opened 2 Personal"
+          },
+          {
+            "key" : "press.selection",
+            "value" : "0"
+          }
+        ],
+        "workflow" : "picker"
       }
     ],
-    "observationsPerDriver" : 249,
+    "observationsPerDriver" : 537,
+    "pointerOnlyFault" : {
+      "afterAccessibilityPress" : "none",
+      "afterMouseClick" : "0",
+      "control" : "Clear selection",
+      "hiddenMouseDownsAfterProbe" : "0",
+      "openedRecordAfterProbe" : "Opened 2 Personal",
+      "visibleMouseDownsAfterProbe" : "1"
+    },
     "scenarios" : [
       {
         "compared" : 29,
@@ -131,7 +293,8 @@
         ],
         "fault" : "healthy",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 9,
@@ -145,7 +308,8 @@
             "value" : "0"
           }
         ],
-        "fault" : "renamed"
+        "fault" : "renamed",
+        "workflow" : "form"
       },
       {
         "compared" : 9,
@@ -162,7 +326,8 @@
             "value" : "0"
           }
         ],
-        "fault" : "wrongRole"
+        "fault" : "wrongRole",
+        "workflow" : "form"
       },
       {
         "compared" : 9,
@@ -175,7 +340,8 @@
             "value" : "0"
           }
         ],
-        "fault" : "hidden"
+        "fault" : "hidden",
+        "workflow" : "form"
       },
       {
         "compared" : 9,
@@ -185,7 +351,8 @@
             "value" : "2"
           }
         ],
-        "fault" : "duplicate"
+        "fault" : "duplicate",
+        "workflow" : "form"
       },
       {
         "compared" : 10,
@@ -195,7 +362,8 @@
             "value" : "false"
           }
         ],
-        "fault" : "disabled"
+        "fault" : "disabled",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -215,7 +383,8 @@
         ],
         "fault" : "missedCenter",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -231,7 +400,8 @@
         ],
         "fault" : "resetToggle",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -243,7 +413,8 @@
         ],
         "fault" : "staleEditFeedback",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -255,7 +426,8 @@
         ],
         "fault" : "ignoredSubmit",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -267,7 +439,8 @@
         ],
         "fault" : "doubleSubmit",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
       },
       {
         "compared" : 29,
@@ -311,12 +484,222 @@
         ],
         "fault" : "wrongFocus",
         "hiddenMouseDowns" : "0",
-        "visibleMouseDowns" : "1"
+        "visibleMouseDowns" : "1",
+        "workflow" : "form"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+
+        ],
+        "fault" : "pickerHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "firstDown.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "secondDown.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "narrowed.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 1 Personal"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 1 Personal"
+          }
+        ],
+        "fault" : "ignoredNavigation",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "narrowed.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 1 Personal"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 1 Personal"
+          }
+        ],
+        "fault" : "lostIdentity",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "empty.status",
+            "value" : "5 spaces"
+          }
+        ],
+        "fault" : "staleEmptyState",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "empty.return",
+            "value" : "Opened 1 Plans"
+          },
+          {
+            "key" : "narrowed.beforeReturn",
+            "value" : "Opened 1 Plans"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 2 Work"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 2 Work"
+          },
+          {
+            "key" : "press.outcome",
+            "value" : "Opened 3 Personal"
+          }
+        ],
+        "fault" : "openedWhileEmpty",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 1 Personal"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 1 Personal"
+          }
+        ],
+        "fault" : "wrongDestination",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "press.outcome",
+            "value" : "Opened 3 Personal"
+          }
+        ],
+        "fault" : "doubleActivation",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "edited.filter",
+            "value" : "xxa"
+          },
+          {
+            "key" : "edited.rows",
+            "value" : "0"
+          },
+          {
+            "key" : "edited.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "edited.text",
+            "value" : ""
+          },
+          {
+            "key" : "edited.status",
+            "value" : "No results"
+          },
+          {
+            "key" : "firstDown.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "secondDown.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "narrowed.filter",
+            "value" : "xxat"
+          },
+          {
+            "key" : "narrowed.rows",
+            "value" : "0"
+          },
+          {
+            "key" : "narrowed.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "narrowed.text",
+            "value" : ""
+          },
+          {
+            "key" : "narrowed.status",
+            "value" : "No results"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Ready"
+          },
+          {
+            "key" : "up.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Ready"
+          },
+          {
+            "key" : "press.outcome",
+            "value" : "Ready"
+          },
+          {
+            "key" : "press.selection",
+            "value" : "none"
+          }
+        ],
+        "fault" : "brokenReplacement",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "picker"
       }
     ]
   },
-  "revision" : "eea292bd0eccd51b22230cf224a1a927e5929b0f",
-  "schema" : 1,
+  "revision" : "ae27fe2e2a4f89271b003a022fdb30dd2d4e16b9",
+  "schema" : 2,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"
 }
