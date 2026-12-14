@@ -169,3 +169,58 @@ private final class SampledGroup: NSView {
         return childrenAtRead(reads)
     }
 }
+
+extension AbsenceTests {
+    @Test func aChildSharedAcrossGroupsCannotDisappearFromTheSecondScope() async throws {
+        let root = SampledGroup()
+        let first = SampledGroup()
+        let second = SampledGroup()
+        first.setAccessibilityIdentifier("first")
+        second.setAccessibilityIdentifier("second")
+        root.addSubview(first)
+        root.addSubview(second)
+        let button = NSButton(title: "Retry", target: nil, action: nil)
+        second.addSubview(button)
+        let cell = try #require(button.cell)
+        root.childrenAtRead = { _ in [first, second] }
+        first.childrenAtRead = { _ in [cell] }
+        second.childrenAtRead = { _ in [cell] }
+        let host = try AppKitHost(root)
+        defer { host.close() }
+
+        let scope = try host.getByRole(.group, identifier: "second")
+        let retry = host.byRole(.button, name: "Retry", within: scope)
+        #expect(try host.queryByRole(.button)?.name == "Retry")
+        #expect(try host.queryAllByRole(.button).count == 1)
+        expectFailure(.unsupported) { try host.requireCompleteTree() }
+        expectFailure(.unsupported) { _ = try retry.query() }
+        expectFailure(.unsupported) { _ = try retry.all() }
+        let absent = await #expect(throws: AppKitTestError.self) {
+            try await retry.requireAbsence(for: .zero)
+        }
+        #expect(absent?.reason == .unsupported)
+        let zero = await #expect(throws: AppKitTestError.self) {
+            try await retry.waitForCount(0, timeout: .zero)
+        }
+        #expect(zero?.reason == .unsupported)
+
+        first.childrenAtRead = { _ in [] }
+        second.childrenAtRead = { _ in [cell, cell] }
+        try host.requireCompleteTree()
+        #expect(try retry.all().count == 1)
+        let present = await #expect(throws: AppKitTestError.self) {
+            try await retry.requireAbsence(for: .zero)
+        }
+        #expect(present?.reason == .unexpectedMatch)
+
+        // A second link arriving after the initial match is not removal.
+        first.reads = 0
+        first.childrenAtRead = { $0 == 1 ? [] : [cell] }
+        let removed = await #expect(throws: AppKitTestError.self) {
+            try await retry.waitForRemoval(timeout: .zero)
+        }
+        #expect(removed?.reason == .unsupported)
+        #expect(first.reads == 2)
+        try host.checkIsolation()
+    }
+}

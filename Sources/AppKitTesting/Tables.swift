@@ -116,7 +116,7 @@ extension TableSnapshot {
             else { return nil }
             return Row(
                 index: index, isFullyVisible: visible.contains(table.rect(ofRow: index)),
-                contents: try Node.tree(view).map(\.snapshot))
+                contents: try Node.tree(view).nodes.map(\.snapshot))
         }
     }
 }

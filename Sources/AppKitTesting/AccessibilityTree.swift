@@ -221,13 +221,27 @@ struct Node {
         }
     }
 
-    static func tree(_ root: NSView, rejectingCycles: Bool = false) throws -> [Node] {
-        guard !root.isHiddenOrHasHiddenAncestor else { return [] }
-        // Keep transient and ignored accessibility objects alive for this
-        // traversal so their addresses cannot be reused by a different node.
-        var seen: [ObjectIdentifier: any NSAccessibilityProtocol] = [:]
-        var active = Set<ObjectIdentifier>()
-        func visit(_ objects: [Any], depth: Int) throws -> [Node] {
+    struct Traversal {
+        let nodes: [Node]
+        let hasConflictingParents: Bool
+
+        func requireTree() throws {
+            guard !hasConflictingParents else {
+                throw AppKitTestError(
+                    .unsupported, "An accessibility child leads back to an ancestor or has multiple parents.")
+            }
+        }
+    }
+
+    static func tree(_ root: NSView) throws -> Traversal {
+        guard !root.isHiddenOrHasHiddenAncestor else {
+            return Traversal(nodes: [], hasConflictingParents: false)
+        }
+        // Keep ignored and transient objects alive and remember which list
+        // exposed each child. Repetition within one list is harmless.
+        var seen: [ObjectIdentifier: (item: any NSAccessibilityProtocol, parent: ObjectIdentifier?)] = [:]
+        var conflict = false
+        func visit(_ objects: [Any], parent: ObjectIdentifier?, depth: Int) throws -> [Node] {
             guard depth < 128 else {
                 throw AppKitTestError(.unsupported, "Accessibility tree exceeds 128 levels.")
             }
@@ -240,14 +254,12 @@ struct Node {
                     )
                 }
                 let identity = ObjectIdentifier(item)
-                if rejectingCycles, active.contains(identity) {
-                    throw AppKitTestError(.unsupported, "An accessibility child leads back to an ancestor.")
+                if let previous = seen[identity] {
+                    if previous.parent != parent { conflict = true }
+                    continue
                 }
-                guard seen[identity] == nil else { continue }
-                seen[identity] = item
-                if rejectingCycles { active.insert(identity) }
-                defer { if rejectingCycles { active.remove(identity) } }
                 guard let owner = try owner(of: item, in: root) else { continue }
+                seen[identity] = (item, parent)
                 guard permits(#selector(NSAccessibilityProtocol.accessibilityChildren), on: item),
                     permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
                 else {
@@ -260,7 +272,7 @@ struct Node {
                     item is NSSearchFieldCell || item is NSComboBoxCell || item is NSTabView
                     || item is NSTableView || item is NSTableHeaderView
                 let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
-                let children = try visit(readable, depth: depth + 1)
+                let children = try visit(readable, parent: identity, depth: depth + 1)
                 if item.isAccessibilityElement() {
                     guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
                         permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item),
@@ -283,7 +295,8 @@ struct Node {
             }
             return nodes
         }
-        return try visit([root], depth: 0)
+        let nodes = try visit([root], parent: nil, depth: 0)
+        return Traversal(nodes: nodes, hasConflictingParents: conflict)
     }
 }
 

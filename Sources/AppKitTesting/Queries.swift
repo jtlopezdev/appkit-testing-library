@@ -124,11 +124,10 @@ extension AppKitHost {
         return observation
     }
 
-    /// Fails on an ancestor cycle or known opaque children. Use before
+    /// Fails on cycles, conflicting parents or known opaque children. Use before
     /// asserting completeness for a tree that may include search or table proxies.
     public func requireCompleteTree() throws {
-        let tree = try nodes(rejectingCycles: true)
-        try requireComplete(tree)
+        _ = try completeScope(within: nil)
     }
 
     /// Requires at least one match and a nonblank accessible name for every
@@ -162,7 +161,9 @@ extension AppKitHost {
     }
 
     private func completeScope(within scope: Element?) throws -> (tree: [Node], roots: [Node]) {
-        let tree = try nodes(rejectingCycles: true)
+        let result = try traversal()
+        try result.requireTree()
+        let tree = result.nodes
         let parent = try scope?.resolve(in: self, nodes: tree)
         try requireComplete(parent.map { [$0] } ?? tree)
         return (tree, parent?.children ?? tree)
@@ -180,7 +181,8 @@ extension AppKitHost {
     enum Count { case one, optional, some, any }
 
     func matches(_ query: Query, count: Count, retryAbsence: Bool = false) throws -> [Element] {
-        let tree = try nodes()
+        let result = try traversal()
+        let tree = result.nodes
         let parent = try query.scope?.resolve(in: self, nodes: tree)
         if let parent, parent.omittedChildren > 0 {
             throw AppKitTestError(
@@ -198,13 +200,14 @@ extension AppKitHost {
                 "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
         }
         let found = nodes.filter(query.accepts)
-        if found.isEmpty, !retryAbsence, count == .any || count == .optional,
-            nodes.contains(where: { $0.omittedChildren > 0 })
-        {
-            throw AppKitTestError(
-                .unsupported,
-                "Cannot establish absence of \(query.description) across opaque accessibility children. Narrow the scope, read tableSnapshot(), or use an external accessibility query."
-            )
+        if found.isEmpty, !retryAbsence, count == .any || count == .optional {
+            try result.requireTree()
+            if nodes.contains(where: { $0.omittedChildren > 0 }) {
+                throw AppKitTestError(
+                    .unsupported,
+                    "Cannot establish absence of \(query.description) across opaque accessibility children. Narrow the scope, read tableSnapshot(), or use an external accessibility query."
+                )
+            }
         }
         if (found.isEmpty && (count == .one || count == .some))
             || (found.count > 1 && (count == .optional || count == .one))

@@ -98,6 +98,29 @@ struct TableTests {
         #expect(ready.name == "Ready")
     }
 
+    @Test func waitingForATableCanStartBeforeItIsAttached() async throws {
+        let root = NSView()
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let people = host.byRole(.table, name: "People")
+        let failure = await #expect(throws: AppKitTestError.self) {
+            _ = try await people.waitForTable(timeout: .zero) { _ in
+                Issue.record("No table is mounted yet.")
+                return true
+            }
+        }
+        #expect(failure?.reason == .timedOut)
+        #expect(failure?.description.contains("last observed absent") == true)
+        let list = ListFixture()
+        list.count = 2
+        let attachment = Task { @MainActor in root.addSubview(list.view) }
+        defer { attachment.cancel() }
+        let state = try await people.waitForTable { $0.axRowCount == 2 }
+        await attachment.value
+        #expect(state.nativeRowCount == 2)
+        #expect(state.visibleRows.first?.staticTexts == ["Person 0"])
+    }
+
     @Test func tableWaitReturnsTheSatisfyingObservationAndReportsBothSelections() async throws {
         let list = ListFixture()
         let host = try AppKitHost(list)

@@ -52,6 +52,11 @@ struct ResizeTests {
             #expect(root.frame == before)
             expectFailure(.invalidHost) { _ = try AppKitHost(NSView(), size: size) }
         }
+        // The content fits by itself, but a titled frame would exceed the limit.
+        let tall = NSSize(width: 150, height: 10_000)
+        expectFailure(.invalidHost) { try host.resize(to: tall) }
+        #expect(root.frame == before)
+        expectFailure(.invalidHost) { _ = try AppKitHost(NSView(), size: tall) }
         host.close()
         expectFailure(.closed) { try host.resize(to: before.size) }
     }

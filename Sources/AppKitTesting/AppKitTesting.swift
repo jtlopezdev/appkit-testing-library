@@ -137,10 +137,12 @@ public final class AppKitHost {
         return mount
     }
 
-    func nodes(rejectingCycles: Bool = false) throws -> [Node] {
+    func nodes() throws -> [Node] { try traversal().nodes }
+
+    func traversal() throws -> Node.Traversal {
         let root = try context().root
         root.layoutSubtreeIfNeeded()
-        let tree = try Node.tree(root, rejectingCycles: rejectingCycles)
+        let tree = try Node.tree(root)
         try checkIsolation()
         return tree
     }
