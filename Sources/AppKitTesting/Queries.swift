@@ -113,14 +113,14 @@ extension AppKitHost {
         let roots = parent?.children ?? tree
         let found = roots.flattened.filter(query.accepts)
         if found.isEmpty && (count == .one || count == .some) {
-            throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.descriptionTree)")
+            throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.diagnosticTree)")
         }
         if found.count > 1 && (count == .optional || count == .one) {
             throw AppKitTestError(
                 .ambiguous,
                 """
                 Found \(found.count) matches for \(query.description). Use within or an identifier.
-                \(roots.descriptionTree)
+                \(roots.diagnosticTree)
                 """)
         }
         let matches = found.map {
@@ -212,6 +212,7 @@ extension AppKitHost {
         }
         try Task.checkCancellation()
         throw AppKitTestError(
-            .timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try debugTree())")
+            .timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try nodes().diagnosticTree)"
+        )
     }
 }

@@ -68,12 +68,16 @@ struct Node {
         }
     }
 
+    private static func permits(_ selector: Selector, on item: any NSAccessibilityProtocol) -> Bool {
+        guard item.isAccessibilitySelectorAllowed(selector) else { return false }
+        guard let owner = (item as? NSCell)?.controlView else { return true }
+        return owner.isAccessibilitySelectorAllowed(selector)
+    }
+
     private static func canReadValue(_ item: any NSAccessibilityProtocol) -> Bool {
         !(view(for: item) is NSSecureTextField)
             && item.accessibilitySubrole() != .secureTextField
-            && item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityValue))
-            && view(for: item)?.isAccessibilitySelectorAllowed(
-                #selector(NSAccessibilityProtocol.accessibilityValue)) != false
+            && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
     }
 
     var snapshot: AccessibilitySnapshot {
@@ -91,21 +95,41 @@ struct Node {
         let view = Self.view(for: item)
         role = item.accessibilityRole() ?? .unknown
         name =
-            Self.first(view?.accessibilityLabel(), item.accessibilityLabel(), item.accessibilityTitle())
-            ?? Self.titleOf(view?.accessibilityTitleUIElement() ?? item.accessibilityTitleUIElement())
+            Self.labelOrTitle(of: item) ?? Self.linkedTitle(of: item)
             ?? (role == .staticText && Self.canReadValue(item)
                 ? Self.first(item.accessibilityValue() as? String) : nil)
-        identifier = Self.first(view?.accessibilityIdentifier(), item.accessibilityIdentifier())
-        enabled = item.isAccessibilityEnabled() && (view as? NSControl)?.isEnabled != false
+        identifier =
+            Self.permits(#selector(NSAccessibilityProtocol.accessibilityIdentifier), on: item)
+            ? Self.first(
+                (item as? NSCell)?.controlView?.accessibilityIdentifier(), item.accessibilityIdentifier())
+            : nil
+        let control = view as? NSControl
+        enabled =
+            item.isAccessibilityEnabled() && control?.isEnabled != false
+            && control?.isAccessibilityEnabled() != false
     }
 
     private static func first(_ choices: String?...) -> String? {
         choices.compactMap { $0 }.first { !$0.isEmpty }
     }
 
-    private static func titleOf(_ title: Any?) -> String? {
-        guard let title = title as? any NSAccessibilityProtocol else { return nil }
-        if let name = first(title.accessibilityLabel(), title.accessibilityTitle()) { return name }
+    private static func labelOrTitle(of item: any NSAccessibilityProtocol) -> String? {
+        if permits(#selector(NSAccessibilityProtocol.accessibilityLabel), on: item) {
+            let owner = (item as? NSCell)?.controlView
+            if let label = first(owner?.accessibilityLabel(), item.accessibilityLabel()) { return label }
+        }
+        guard permits(#selector(NSAccessibilityProtocol.accessibilityTitle), on: item) else { return nil }
+        return first(item.accessibilityTitle())
+    }
+
+    private static func linkedTitle(of item: any NSAccessibilityProtocol) -> String? {
+        guard permits(#selector(NSAccessibilityProtocol.accessibilityTitleUIElement), on: item) else {
+            return nil
+        }
+        let owner = (item as? NSCell)?.controlView
+        let link = owner?.accessibilityTitleUIElement() ?? item.accessibilityTitleUIElement()
+        guard let title = link as? any NSAccessibilityProtocol else { return nil }
+        if let name = labelOrTitle(of: title) { return name }
         let cell = (title as? NSControl)?.cell
         guard title.accessibilityRole() == .staticText || cell?.accessibilityRole() == .staticText else {
             return nil
@@ -158,6 +182,17 @@ struct Node {
 @MainActor
 extension Array where Element == Node {
     var flattened: [Node] { flatMap { [$0] + $0.children.flattened } }
+
+    var diagnosticTree: String {
+        let lines = flatMap { $0.snapshot.lines() }
+        guard !lines.isEmpty else { return "<empty accessibility tree>" }
+        let shown = lines.prefix(30).map { $0.count > 220 ? String($0.prefix(217)) + "..." : $0 }
+        var text = shown.joined(separator: "\n")
+        if lines.count > shown.count || shown != lines {
+            text += "\nTree truncated. Call host.debugTree() for the complete hierarchy."
+        }
+        return text
+    }
 
     var descriptionTree: String {
         let lines = flatMap { $0.snapshot.lines() }

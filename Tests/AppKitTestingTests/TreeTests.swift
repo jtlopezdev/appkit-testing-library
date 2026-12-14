@@ -198,3 +198,70 @@ private final class UnsupportedGroup: NSView {
 private final class CyclicGroup: NSView {
     override func accessibilityChildren() -> [Any]? { [self] }
 }
+
+extension TreeTests {
+    @Test func ownersCanDisableAnOtherwiseEnabledCellForAccessibility() throws {
+        let button = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+        button.setAccessibilityEnabled(false)
+        let host = try AppKitHost(button)
+        defer { host.close() }
+        let match = try host.getByRole(.checkBox, name: "Pin")
+        #expect(!match.isEnabled)
+        let message = expectFailure(.disabled) { try match.press() }
+        #expect(message.contains("Pin"))
+        #expect(button.state == .off)
+    }
+
+    @Test func aDeniedNameAndIdentifierAreNeitherReadNorShownInDiagnostics() throws {
+        let root = NSView()
+        let item = PrivateMetadata()
+        item.setAccessibilityRole(.button)
+        item.setAccessibilityParent(root)
+        root.setAccessibilityChildren([item])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let match = try host.getByRole(.button)
+        #expect(match.name == nil)
+        #expect(match.identifier == nil)
+        #expect(try !host.debugTree().contains("redact"))
+        #expect(item.reads == 0)
+    }
+
+    @Test func errorTreesAreBoundedWhileExplicitDumpsRemainComplete() throws {
+        let root = NSView()
+        for index in 0..<65 {
+            root.addSubview(NSButton(title: "Button \(index)", target: nil, action: nil))
+        }
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let error = expectFailure(.ambiguous) { _ = try host.getByRole(.button) }
+        #expect(error.contains("65 matches"))
+        #expect(error.contains("debugTree"))
+        #expect(error.split(separator: "\n").count < 40)
+        #expect(try host.debugTree().split(separator: "\n").count == 65)
+    }
+}
+
+private final class PrivateMetadata: NSAccessibilityElement {
+    var reads = 0
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        let denied: [Selector] = [
+            #selector(NSAccessibilityProtocol.accessibilityLabel),
+            #selector(NSAccessibilityProtocol.accessibilityTitle),
+            #selector(NSAccessibilityProtocol.accessibilityIdentifier),
+        ]
+        return !denied.contains(selector) && super.isAccessibilitySelectorAllowed(selector)
+    }
+    override func accessibilityLabel() -> String? {
+        reads += 1
+        return "redact label"
+    }
+    override func accessibilityTitle() -> String? {
+        reads += 1
+        return "redact title"
+    }
+    override func accessibilityIdentifier() -> String? {
+        reads += 1
+        return "redact ID"
+    }
+}

@@ -118,7 +118,8 @@ extension Element {
 extension Node {
     func requireEnabled() throws {
         guard enabled else {
-            throw AppKitTestError(.disabled, "The \(role.rawValue) is disabled.")
+            throw AppKitTestError(
+                .disabled, "The \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") is disabled.")
         }
     }
 }

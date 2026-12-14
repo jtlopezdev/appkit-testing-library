@@ -70,7 +70,7 @@ _ = try await host.findByRole(.staticText, name: "Saved", timeout: .seconds(2))
 - The search starts at the content view. Accessible cells, virtual children, and descendants of ignored containers participate. Window chrome and hidden view branches are outside the scope. `within:` searches a match's descendants.
 - Names use the view's accessibility label, the accessible object's label, its title, its linked title element, then the value for static text. Editable contents and placeholders never act as name fallbacks.
 - Search and secure fields share `.textField`. Use `subrole: .searchField` or `subrole: .secureTextField`. A field with no subrole filter also matches those variants. Some search accessories are opaque to public in-process APIs. They are excluded from global counts, annotated in snapshots, and an attempt to query inside an incomplete search field throws.
-- Element properties capture the last query. Query again to see a changed value. Actions recheck identity, name, role, scope, and enabled state. A removed, moved, renamed or newly ambiguous singular target fails before activation.
+- Element properties capture the last query. Query again to see a changed value. Actions recheck identity, name, role, scope, and enabled state. A removed, renamed or newly ambiguous singular target fails before activation. A scoped match also fails if it moves outside the selected group.
 - `findByRole` and `waitUntil` yield the main actor, default to a one-second timeout, and honor task cancellation. Errors from a predicate propagate immediately. Use a read-only predicate.
 
 ```swift
@@ -86,8 +86,10 @@ try await host.waitUntil("Send becomes enabled") {
 | `element.press()` | A native button, checkbox or radio button's `performClick`, or one virtual button AX press | No pointer tracking. Buttons with an action need an explicit target. |
 | `element.press(requiringCenterHit: true)` | Also checks the content hierarchy and native cell's tracking area at the midpoint | Local geometry only. A covered or clipped center can fail. |
 | `element.focus()` and `hasFocus()` | Actual window first responder or the field's current editor | A hidden window does not become the system key window. |
-| `host.typeText("aaB!")` | One local key-down and key-up per printable US ASCII character | Sends to the current responder. Unsupported input fails before the first character. |
+| `host.typeText("aaB!")` | Local key-down and key-up events for printable US ASCII | Sends to the current responder. Unsupported input fails before the first character. |
 | `host.pressKey(.tab)` | Tab, Shift-Tab, Delete, Escape or Return through the responder | No application event loop, window event interception or global shortcuts. |
+
+Focus is checked again before key-up. If key-down transfers focus, the new in-scope responder receives key-up. If editing returns focus to the window itself there is no content responder for key-up.
 
 Use `.value` for a string or numeric value expressed as text. Secure contents are omitted. A stock `NSTextView` can be editable while reporting `isEnabled == false` through AppKit accessibility. Check `isEditable` and the observed edit. A successful press alone cannot prove the action had the desired effect.
 
