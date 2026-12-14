@@ -50,6 +50,7 @@ func simulated(_ lane: Lane) -> [Run] {
         run.alternateHistories = expectedAlternates(fault, lane)
         run.historyRoute = expectedHistoryRoute(fault, lane)
         run.labelRoute = expectedLabelRoute(fault, lane)
+        run.shortcutRoute = expectedShortcutRoute(fault, lane)
         run.revisionRoute = expectedRevisionRoute(fault, lane)
         if fault == .orderHealthy { run.prefilledField = expectedPrefilledField(lane) }
         if fault == .shortcutsHealthy {

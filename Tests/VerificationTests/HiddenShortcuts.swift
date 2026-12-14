@@ -30,11 +30,17 @@ extension HiddenDriver {
         try host.typeText("memo")
         run.record("typed.title", try title.get().value)
 
+        var route = [
+            Check("typed.commit", try status("titleCommit")),
+            Check("typed.action", try status("titleAtAction")),
+        ]
         run.record("review.before", try status("review"))
         let reviewed = try review.get().performKeyEquivalent(.return)
         run.record("review.event", try observedKey("review", accepted: reviewed))
         run.record("review.effect", try status("review"))
         run.record("review.title", try title.get().value)
+        route.append(Check("review.commit", try status("titleCommit")))
+        route.append(Check("review.input", try status("titleAtAction")))
         run.record("save.before", try status("save"))
         let saved = try save.get().performKeyEquivalent(command: "s")
         run.record("save.event", try observedKey("save", accepted: saved))
@@ -50,6 +56,7 @@ extension HiddenDriver {
         run.record("escape.event", try observedKey("dismiss", accepted: dismissed))
         run.record("escape.effect", try status("dismiss"))
         run.record("escape.title", try title.get().value)
+        route.append(Check("escape.input", try status("titleAtAction")))
         run.record("flag.before", try status("flag"))
         let flag = try host.getByRole(.button, name: "Flag")
         let flagged = try flag.performKeyEquivalent(command: "!")
@@ -59,6 +66,8 @@ extension HiddenDriver {
         try save.get().press(requiringCenterHit: true)
         run.record("click.effect", try status("save"))
         run.record("click.title", try title.get().value)
+        route.append(Check("click.commit", try status("titleCommit")))
+        run.shortcutRoute = route
         run.mouseDowns = try status("pointer")
         if fault == .shortcutsHealthy {
             let link = try host.getByRole(.button, name: "Link")

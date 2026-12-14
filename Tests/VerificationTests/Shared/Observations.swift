@@ -217,6 +217,8 @@ struct Run: Equatable, Codable, Sendable {
     var prefilledField: [Check]?
     /// A parent handles Command-K before the visible button can receive it.
     var linkRoute: String?
+    /// Field commits and the editor seen during the Review and Dismiss actions.
+    var shortcutRoute: [Check]?
     /// Command-arrow shortcut offers and the visible-only popup probes.
     var revisionRoute: [Check]?
     /// Select All delivery and a deliberate mouse and shortcut override after creation.

@@ -95,7 +95,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         }
         window.setContentSize(size)
         var start: LaunchFocus?
-        if fault.workflow == .form || fault.workflow == .revision || fault.workflow == .label {
+        if [.form, .revision, .label, .shortcuts].contains(fault.workflow) {
             // Do not open a field editor or its suggestions before the first click.
             let target = LaunchFocus()
             target.setAccessibilityElement(false)

@@ -36,14 +36,14 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         content.addSubview(scroll)
         let title = NSTextField(labelWithString: "Add a task")
         title.font = .boldSystemFont(ofSize: 19)
-        title.frame = NSRect(x: 24, y: 218, width: 400, height: 28)
+        title.frame = NSRect(x: 24, y: 218, width: 256, height: 28)
         root.addSubview(title)
 
         for (field, label, y) in [(task, "Task", 178), (notes, "Notes", 138)] {
             field.frame = NSRect(x: 24, y: y, width: 432, height: 28)
             field.placeholderString = "Enter \(label.lowercased())"
-            // This sequence measures edits followed by a click below the field.
-            // A system completion window can receive that click instead of Add.
+            // The form measures literal edits followed by a click. Other
+            // windows can still appear when completion is disabled.
             field.isAutomaticTextCompletionEnabled = false
             field.setAccessibilityLabel(label)
             root.addSubview(field)
@@ -71,14 +71,15 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         pointer.frame = NSRect(x: 430, y: 94, width: 26, height: 24)
         root.addSubview(pointer)
 
-        let submit = submitButton(x: 24)
+        // Keep the click above the panel observed below Task after Delete.
+        let submit = submitButton(x: 306, y: 214)
         submit.setAccessibilityIdentifier("submit")
         if fault == .wrongRole { submit.setButtonType(.switch) }
         submit.setAccessibilityLabel(fault == .renamed ? "Post" : "Add task")
         submit.isHidden = fault == .hidden
         submit.isEnabled = fault != .disabled
         root.addSubview(submit)
-        if fault == .duplicate { root.addSubview(submitButton(x: 200)) }
+        if fault == .duplicate { root.addSubview(submitButton(x: 24, y: 52)) }
 
         feedback.setAccessibilityIdentifier("feedback")
         feedback.frame = NSRect(x: 24, y: 14, width: 432, height: 24)
@@ -86,10 +87,10 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         view = content
     }
 
-    private func submitButton(x: CGFloat) -> NSButton {
+    private func submitButton(x: CGFloat, y: CGFloat) -> NSButton {
         let button = SubmitButton(title: "Add", target: self, action: #selector(add))
         button.counter = pointer
-        button.frame = NSRect(x: x, y: 52, width: 150, height: 34)
+        button.frame = NSRect(x: x, y: y, width: 150, height: 34)
         button.setAccessibilityLabel("Add task")
         return button
     }

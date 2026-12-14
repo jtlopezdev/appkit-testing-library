@@ -113,6 +113,7 @@ extension Proof {
             run.draftKeys = scenario.visibleDraftKeys
             run.prefilledField = scenario.visiblePrefilledField
             run.linkRoute = scenario.visibleLinkRoute
+            run.shortcutRoute = scenario.visibleShortcutRoute
             run.revisionRoute = scenario.visibleRevisionRoute
             run.labelRoute = scenario.visibleLabelRoute
             run.historyRoute = scenario.visibleHistoryRoute

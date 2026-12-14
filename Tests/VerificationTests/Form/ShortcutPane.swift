@@ -15,6 +15,9 @@ final class ShortcutPane: NSViewController {
     private let flagged = NSTextField(labelWithString: "Not flagged")
     private let pointer = NSTextField(labelWithString: "0")
     private let route = NSTextField(labelWithString: "0 link, 0 intercepted")
+    private let titleCommit = NSTextField(labelWithString: "0 commits")
+    private let titleAtAction = NSTextField(labelWithString: "No action")
+    private var commits = 0
     private var reviews = 0
     private var saves = 0
     private var copies = 0
@@ -36,6 +39,8 @@ final class ShortcutPane: NSViewController {
             self?.interceptions += 1
             self?.updateRoute()
         }
+        // Return and Escape here test the button bindings while editing.
+        field.isAutomaticTextCompletionEnabled = false
         field.setAccessibilityLabel("Draft title")
         field.frame = NSRect(x: 24, y: 366, width: 512, height: 28)
         root.addSubview(field)
@@ -74,12 +79,45 @@ final class ShortcutPane: NSViewController {
         _ = button("Link", #selector(link), "k", .command, route, "linkRoute", 92)
         _ = button("Flag", #selector(flag), "!", [.command, .shift], flagged, "flag", 40)
         pointer.setAccessibilityIdentifier("pointer")
-        pointer.frame = NSRect(x: 24, y: 6, width: 180, height: 24)
+        pointer.frame = NSRect(x: 24, y: 6, width: 42, height: 24)
         root.addSubview(pointer)
+        titleCommit.setAccessibilityIdentifier("titleCommit")
+        titleCommit.frame = NSRect(x: 76, y: 6, width: 152, height: 24)
+        root.addSubview(titleCommit)
+        titleAtAction.setAccessibilityIdentifier("titleAtAction")
+        titleAtAction.frame = NSRect(x: 236, y: 6, width: 300, height: 24)
+        root.addSubview(titleAtAction)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didCommit), name: NSControl.textDidEndEditingNotification, object: field
+        )
         view = root
     }
 
+    @objc private func didCommit(_ note: Notification) {
+        commits += 1
+        titleCommit.stringValue = "\(commits) commit \(field.stringValue)"
+    }
+
+    // Record focus in the action. A later query can see a different selection.
+    private func observeEditor(_ action: String) {
+        let committed = titleCommit.stringValue
+        let state: String
+        if let window = field.window {
+            let active = field.currentEditor()
+            if let editor = active as? NSTextView, window.firstResponder === editor {
+                let range = editor.selectedRange()
+                state = "editor \(range.location)+\(range.length)"
+            } else {
+                state = active == nil && window.firstResponder === window ? "window" : "other"
+            }
+        } else {
+            state = "detached"
+        }
+        titleAtAction.stringValue = "\(action) \(state) | \(committed)"
+    }
+
     @objc private func reviewTitle() {
+        observeEditor("Review")
         reviews += 1
         review.stringValue = "Reviewed \(reviews) \(field.stringValue)"
     }
@@ -101,6 +139,7 @@ final class ShortcutPane: NSViewController {
     }
 
     @objc private func dismissPreview() {
+        observeEditor("Dismiss")
         if fault == .ignoredDismissal { return }
         dismissals += 1
         dismissal.stringValue = "Dismissed \(dismissals)"

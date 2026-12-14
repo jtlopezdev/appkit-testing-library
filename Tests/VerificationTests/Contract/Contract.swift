@@ -123,6 +123,10 @@ private func validateObservations(_ runs: [Run], lane: Lane) throws {
             throw Discrepancy(
                 "\(context) unexpected revision route \(actual.revisionRoute.debugDescription).")
         }
+        guard actual.shortcutRoute == expectedShortcutRoute(actual.fault, lane) else {
+            throw Discrepancy(
+                "\(context) unexpected title input \(actual.shortcutRoute.debugDescription).")
+        }
         let linkRoute: String? =
             actual.fault == .shortcutsHealthy
             ? (lane == .hidden ? "1 link, 0 intercepted" : "0 link, 1 intercepted") : nil

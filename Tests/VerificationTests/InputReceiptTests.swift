@@ -100,7 +100,7 @@ struct InputReceiptTests {
         #expect(try field.get().value == "book")
         #expect(try field.get().hasFocus())
 
-        form.view.addSubview(NSView(frame: NSRect(x: 17, y: 18, width: 332, height: 265)))
+        form.view.addSubview(NSView(frame: before.frame))
         let covered = try add.geometry()
         #expect(covered.visibleRect == before.visibleRect)
         #expect(covered.centerHit == .missed)
@@ -119,6 +119,73 @@ struct InputReceiptTests {
         #expect(try field.get().value == "book")
         #expect(try notes.get().value == "")
         try host.checkIsolation()
+    }
+
+    @Test @MainActor func theMeasuredPanelBelowTaskLeavesAddReachable() throws {
+        let form = TaskForm(fault: .missedCenter)
+        let host = try AppKitHost(form, size: TaskForm.size)
+        defer { host.close() }
+        let task = host.byRole(.textField, name: "Task")
+        let notes = host.byRole(.textField, name: "Notes")
+        let feedback = host.byRole(.staticText, identifier: "feedback")
+        let add = host.byRole(.button, name: "Add task")
+        try task.get().focus(requiringCenterHit: true)
+        try host.typeText("bookk")
+        try host.pressKey(.delete)
+        #expect(try task.get().value == "book")
+        #expect(try feedback.get().value == "Edited 6")
+        #expect(try task.get().hasFocus())
+        // Reproduce the footprint recorded by XCUITest without opening a panel.
+        let footprint = NSRect(x: 17, y: 18, width: 332, height: 265)
+        try #require(try task.get().geometry().frame.minY > footprint.maxY)
+        form.view.addSubview(NSView(frame: footprint))
+        try #require(try add.get().isEnabled)
+        try #require(try add.get().geometry().isCenterHittable)
+        try add.get().press(requiringCenterHit: true)
+        #expect(try feedback.get().value == "Added 1 book plain")
+        #expect(try notes.get().hasFocus())
+        try host.typeText("zz")
+        #expect(try task.get().value == "book")
+        #expect(try notes.get().value == "zz")
+        #expect(try host.getByRole(.staticText, identifier: "pointer").value == "0")
+        try host.checkIsolation()
+    }
+
+    @Test @MainActor func shortcutsKeepTheSameDraftEditorWithoutAutomaticCompletion() throws {
+        let pane = ShortcutPane(fault: .duplicateShortcutCopy)
+        let host = try AppKitHost(pane, size: ShortcutPane.size)
+        defer { host.close() }
+        let field = try #require(
+            pane.view.subviews.compactMap { $0 as? NSTextField }.first {
+                $0.accessibilityLabel() == "Draft title"
+            })
+        let title = host.byRole(.textField, name: "Draft title")
+        try title.get().focus(requiringCenterHit: true)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        #expect(!field.isAutomaticTextCompletionEnabled)
+        #expect(!editor.isAutomaticTextCompletionEnabled)
+        try host.typeText("memo")
+
+        func check(_ id: String, _ expected: String) throws {
+            #expect(try host.getByRole(.staticText, identifier: id).value == expected)
+            #expect(try title.get().value == "memo")
+            #expect(try title.get().isEnabled)
+            #expect(try title.get().hasFocus())
+            #expect(field.currentEditor() === editor)
+            #expect(field.window?.firstResponder === editor)
+            #expect(!editor.isAutomaticTextCompletionEnabled)
+            try host.checkIsolation()
+        }
+        try check("review", "No review")
+        #expect(try host.getByRole(.button, name: "Review").performKeyEquivalent(.return))
+        try check("review", "Reviewed 1 memo")
+        #expect(try host.getByRole(.button, name: "Save").performKeyEquivalent(command: "s"))
+        try check("save", "Saved 1 memo")
+        #expect(try host.getByRole(.button, name: "Save a copy").performKeyEquivalent(command: "S"))
+        try check("copy", "Copied 2 memo")
+        #expect(try host.getByRole(.button, name: "Dismiss").performKeyEquivalent(.escape))
+        try check("dismiss", "Dismissed 1")
+        try check("pointer", "0")
     }
 
     @Test @MainActor func editingBeforeAndAfterAddUsesFieldsWithoutAutomaticCompletion() throws {
@@ -233,5 +300,45 @@ struct InputReceiptTests {
                 #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
             }
         }
+    }
+}
+
+extension InputReceiptTests {
+    @Test(arguments: [false, true]) @MainActor
+    func returnInTheEditorAndReturnOfferedToReviewExerciseDifferentPaths(button: Bool) throws {
+        let pane = ShortcutPane(fault: .shortcutsHealthy)
+        let host = try AppKitHost(pane, size: ShortcutPane.size)
+        defer { host.close() }
+        let title = host.byRole(.textField, name: "Draft title")
+        let review = host.byRole(.button, name: "Review")
+        let commit = host.byRole(.staticText, identifier: "titleCommit")
+        let input = host.byRole(.staticText, identifier: "titleAtAction")
+        try title.get().focus(requiringCenterHit: true)
+        try host.typeText("memo")
+        try #require(try title.get().value == "memo")
+        try #require(try title.get().textSelection().range == NSRange(location: 4, length: 0))
+        #expect(try commit.get().value == "0 commits")
+        #expect(try input.get().value == "No action")
+        if button {
+            #expect(try review.get().performKeyEquivalent(.return))
+            #expect(try host.getByRole(.staticText, identifier: "review").value == "Reviewed 1 memo")
+            #expect(try host.getByRole(.staticText, identifier: "reviewEvent").value == "36/0/13/13")
+            #expect(try commit.get().value == "0 commits")
+            #expect(try input.get().value == "Review editor 4+0 | 0 commits")
+            #expect(try title.get().textSelection().range == NSRange(location: 4, length: 0))
+        } else {
+            try host.pressKey(.return)
+            #expect(try host.getByRole(.staticText, identifier: "review").value == "No review")
+            #expect(try host.getByRole(.staticText, identifier: "reviewEvent").value == "None")
+            #expect(try commit.get().value == "1 commit memo")
+            #expect(try input.get().value == "No action")
+            #expect(try title.get().textSelection().range == NSRange(location: 0, length: 4))
+        }
+        #expect(try title.get().hasFocus())
+        #expect(try title.get().isEnabled)
+        #expect(try review.get().isEnabled)
+        #expect(try title.get().value == "memo")
+        #expect(try host.getByRole(.staticText, identifier: "pointer").value == "0")
+        try host.checkIsolation()
     }
 }

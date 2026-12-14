@@ -39,3 +39,20 @@ func expectedShortcuts(_ fault: Fault) -> Run {
     run.record("click.title", "memo")
     return run
 }
+
+// Return offered to Review tests only its binding. In the foreground
+// AppKit ends editing first and reselects the title before the next key.
+func expectedShortcutRoute(_ fault: Fault, _ lane: Lane) -> [Check]? {
+    guard fault.workflow == .shortcuts else { return nil }
+    let committed = lane == .visible ? "1 commit memo" : "0 commits"
+    let review = lane == .visible ? "Review window | 1 commit memo" : "Review editor 4+0 | 0 commits"
+    let escape = lane == .visible ? "Dismiss editor 0+4 | 1 commit memo" : "Dismiss editor 4+0 | 0 commits"
+    return [
+        Check("typed.commit", "0 commits"),
+        Check("typed.action", "No action"),
+        Check("review.commit", committed),
+        Check("review.input", fault == .missingReviewKey ? "No action" : review),
+        Check("escape.input", escape),
+        Check("click.commit", committed),
+    ]
+}

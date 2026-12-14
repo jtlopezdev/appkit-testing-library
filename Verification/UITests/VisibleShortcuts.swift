@@ -27,12 +27,18 @@ extension VisibleDriver {
         app.typeText("memo")
         run.record("typed.title", title.value as? String)
 
+        var route = [
+            Check("typed.commit", status("titleCommit")),
+            Check("typed.action", status("titleAtAction")),
+        ]
         run.record("review.before", status("review"))
         app.typeKey(.return, modifierFlags: [])
         run.record("review.event", status("reviewEvent"))
         run.record("review.effect", status("review"))
         run.record("review.title", title.value as? String)
         XCTAssertEqual(app.state, .runningForeground)
+        route.append(Check("review.commit", status("titleCommit")))
+        route.append(Check("review.input", status("titleAtAction")))
         run.record("save.before", status("save"))
         app.typeKey("s", modifierFlags: .command)
         run.record("save.event", status("saveEvent"))
@@ -50,6 +56,7 @@ extension VisibleDriver {
         run.record("escape.event", status("dismissEvent"))
         run.record("escape.effect", status("dismiss"))
         run.record("escape.title", title.value as? String)
+        route.append(Check("escape.input", status("titleAtAction")))
         run.record("flag.before", status("flag"))
         XCTAssertEqual(buttons("Flag").count, 1, window.debugDescription)
         XCTAssertEqual(app.state, .runningForeground)
@@ -63,6 +70,8 @@ extension VisibleDriver {
         save.element.click()
         run.record("click.effect", status("save"))
         run.record("click.title", title.value as? String)
+        route.append(Check("click.commit", status("titleCommit")))
+        run.shortcutRoute = route
         run.mouseDowns = status("pointer")
         if fault == .shortcutsHealthy {
             XCTAssertEqual(buttons("Link").count, 1)

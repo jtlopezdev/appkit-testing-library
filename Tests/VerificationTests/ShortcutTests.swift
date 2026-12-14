@@ -36,4 +36,42 @@ struct ShortcutTests {
         local[index].linkRoute = visible[index].linkRoute
         #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: visible) }
     }
+
+    @Test func fieldCommitsAndButtonInputAreRequiredEvenWithTheRightTitle() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        let proof = try Proof(hidden: hidden, visible: visible)
+        let recorded = try proof.visibleRuns()
+        for i in visible.indices where visible[i].fault.workflow == .shortcuts {
+            let local = try #require(hidden[i].shortcutRoute)
+            let external = try #require(visible[i].shortcutRoute)
+            try #require(local.count == 6 && external.count == 6)
+            #expect(recorded[i].shortcutRoute == external)
+            #expect(proof.scenarios[i].hiddenShortcutRoute == local)
+            #expect(proof.scenarios[i].visibleShortcutRoute == external)
+            #expect(hidden[i].checks == visible[i].checks)
+            #expect(local[2] == Check("review.commit", "0 commits"))
+            #expect(external[2] == Check("review.commit", "1 commit memo"))
+            if hidden[i].fault != .missingReviewKey {
+                #expect(local[3] == Check("review.input", "Review editor 4+0 | 0 commits"))
+                #expect(external[3] == Check("review.input", "Review window | 1 commit memo"))
+            }
+            #expect(local[4] == Check("escape.input", "Dismiss editor 4+0 | 0 commits"))
+            #expect(external[4] == Check("escape.input", "Dismiss editor 0+4 | 1 commit memo"))
+            for lane in [Lane.hidden, .visible] {
+                let route = lane == .hidden ? local : external
+                var runs = lane == .hidden ? hidden : visible
+                for index in route.indices {
+                    var changed = route
+                    changed[index] = Check(route[index].key, "wrong")
+                    runs[i].shortcutRoute = changed
+                    #expect(throws: Discrepancy.self) { try validate(runs, lane: lane) }
+                }
+                for different in [nil, lane == .hidden ? external : local] {
+                    runs[i].shortcutRoute = different
+                    #expect(throws: Discrepancy.self) { try validate(runs, lane: lane) }
+                }
+            }
+        }
+    }
 }
