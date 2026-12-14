@@ -142,6 +142,37 @@ public struct Locator {
         }
     }
 
+    /// Checks sampled absence with a positive limit on gaps in observation.
+    /// Sleeps for a quarter of the limit, clamped to 1–10 ms, or the remaining
+    /// time if shorter. Measures from the start of each read to the end of
+    /// the next, including both tree traversals. A single read counts too.
+    ///
+    /// A match, cancellation or an error reading the tree takes precedence.
+    /// Otherwise an overrun throws `.unresponsive` at the end of the interval.
+    /// Shorter changes between samples can still be missed. Record application
+    /// events directly if every appearance matters.
+    public func requireAbsence(for duration: Duration, maximumSampleGap: Duration) async throws {
+        try Task.checkCancellation()
+        let interval = try AppKitHost.samplingInterval(maximumGap: maximumSampleGap)
+        var previousStart = ContinuousClock.now
+        var longest = Duration.zero
+        let failure = try await host.sample(for: duration, every: interval) {
+            let start = ContinuousClock.now
+            let match = try host.unexpectedMatch(lookup)
+            // A node can be inspected anywhere within either traversal.
+            longest = max(longest, ContinuousClock.now - previousStart)
+            previousStart = start
+            return match
+        }
+        if let failure { throw failure }
+        guard longest <= maximumSampleGap else {
+            throw AppKitTestError(
+                .unresponsive,
+                "Longest sampling interval for \(lookup.description) was \(longest), exceeding the limit of \(maximumSampleGap)."
+            )
+        }
+    }
+
     /// Requires exactly one match now and waits for zero matches. A replacement
     /// with the same attributes still counts as present.
     public func waitForRemoval(timeout: Duration = .seconds(1)) async throws {

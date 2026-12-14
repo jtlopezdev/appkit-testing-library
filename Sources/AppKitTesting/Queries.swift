@@ -336,7 +336,8 @@ extension AppKitHost {
     /// Stops at the first non-nil result. Otherwise a positive interval gets a
     /// separate final read, even when the first read consumed the interval.
     func sample<T>(
-        for duration: Duration, until read: @MainActor () throws -> T?
+        for duration: Duration, every interval: Duration = .milliseconds(10),
+        until read: @MainActor () throws -> T?
     ) async throws -> T? {
         guard duration >= .zero else {
             throw AppKitTestError(.unsupported, "An observation interval cannot be negative.")
@@ -353,7 +354,7 @@ extension AppKitHost {
             if result != nil || final { return result }
             let remaining = duration - (clock.now - start)
             if remaining > .zero {
-                try await clock.sleep(for: min(.milliseconds(10), remaining))
+                try await clock.sleep(for: min(interval, remaining))
             }
             final = clock.now - start >= duration
         }

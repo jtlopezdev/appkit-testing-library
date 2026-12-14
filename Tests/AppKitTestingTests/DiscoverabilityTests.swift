@@ -53,6 +53,8 @@ struct DiscoverabilityTests {
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make appearances" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make stress" && !$0.usesDesktop })
+        #expect(inventory.commands.contains { $0.command == "make sampling" && !$0.usesDesktop })
+        #expect(inventory.absence.contains("requireAbsence(for:maximumSampleGap:)"))
         #expect(inventory.commands.contains { $0.command == "make sanitize" && !$0.usesDesktop })
         for path in inventory.examples + inventory.visibleExamples + [
             inventory.comparison, inventory.readme,
@@ -101,6 +103,7 @@ private struct Inventory: Decodable {
     let adjustments: [String]
     let arrowKeyFlags: [String]
     let locatorMethods: [String]
+    let absence: String
     let examples: [String]
     let visibleExamples: [String]
     let comparison: String

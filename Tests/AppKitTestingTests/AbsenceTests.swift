@@ -62,6 +62,103 @@ struct AbsenceTests {
         #expect(box.state == .off)
     }
 
+    @Test(arguments: [1, 2])
+    func aSlowReadCannotProveAbsenceWithinTheSampleBudget(slowRead: Int) async throws {
+        let group = SampledGroup()
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        let warning = host.byRole(.staticText, name: "Warning")
+        let budget = Duration.milliseconds(5)
+        group.reads = 0
+        group.childrenAtRead = { count in
+            if count == slowRead { Thread.sleep(forTimeInterval: 0.015) }
+            return []
+        }
+        let failure = await #expect(throws: AppKitTestError.self) {
+            try await warning.requireAbsence(for: .nanoseconds(1), maximumSampleGap: budget)
+        }
+        #expect(group.reads == 2)
+        #expect(failure?.reason == .unresponsive)
+        #expect(failure?.description.contains(String(describing: budget)) == true)
+        #expect(failure?.description.contains("Warning") == true)
+        try host.checkIsolation()
+    }
+
+    @Test func aLateMatchStillSuppliesCandidatesAfterASlowRead() async throws {
+        let group = SampledGroup()
+        let retry = NSButton(title: "Retry", target: nil, action: nil)
+        group.addSubview(retry)
+        let cell = try #require(retry.cell)
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        group.reads = 0
+        group.childrenAtRead = { count in
+            if count == 1 { Thread.sleep(forTimeInterval: 0.015) }
+            return count == 2 ? [cell] : []
+        }
+        let failure = await #expect(throws: AppKitTestError.self) {
+            try await host.byRole(.button).requireAbsence(
+                for: .nanoseconds(1), maximumSampleGap: .milliseconds(5))
+        }
+        #expect(failure?.reason == .unexpectedMatch)
+        #expect(failure?.candidates.map(\.name) == ["Retry"])
+        #expect(group.reads == 2)
+        try host.checkIsolation()
+    }
+
+    @Test func boundedAbsenceRejectsInvalidBudgetsAndCoversBothEndpoints() async throws {
+        let group = SampledGroup()
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        group.reads = 0
+        let warning = host.byRole(.staticText)
+        for gap: Duration in [.zero, .seconds(-1)] {
+            let error = await #expect(throws: AppKitTestError.self) {
+                try await warning.requireAbsence(for: .seconds(1), maximumSampleGap: gap)
+            }
+            #expect(error?.reason == .unsupported)
+        }
+        let negative = await #expect(throws: AppKitTestError.self) {
+            try await warning.requireAbsence(for: .seconds(-1), maximumSampleGap: .seconds(1))
+        }
+        #expect(negative?.reason == .unsupported)
+        #expect(group.reads == 0)
+        try await warning.requireAbsence(for: .zero, maximumSampleGap: .seconds(30))
+        #expect(group.reads == 1)
+        let start = ContinuousClock.now
+        try await warning.requireAbsence(for: .milliseconds(25), maximumSampleGap: .seconds(30))
+        #expect(ContinuousClock.now - start >= .milliseconds(25))
+        #expect(group.reads >= 3)
+        try host.checkIsolation()
+    }
+
+    @Test func slowChecksStillReportCancellationAndHostLoss() async throws {
+        let group = SampledGroup()
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        let warning = host.byRole(.staticText)
+        group.reads = 0
+        group.childrenAtRead = { _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return []
+        }
+        let checking = Task { @MainActor in
+            try await warning.requireAbsence(for: .zero, maximumSampleGap: .nanoseconds(1))
+        }
+        await #expect(throws: CancellationError.self) { try await checking.value }
+        #expect(group.reads == 1)
+        try host.checkIsolation()
+        group.childrenAtRead = { [weak host] _ in
+            host?.close()
+            return []
+        }
+        let failure = await #expect(throws: AppKitTestError.self) {
+            try await warning.requireAbsence(for: .zero, maximumSampleGap: .nanoseconds(1))
+        }
+        #expect(failure?.reason == .closed)
+        #expect(group.reads == 2)
+    }
+
     @Test func immediateDuplicatesAreEvidenceAndDiagnosticsOmitEditableValues() async throws {
         let fields = (0..<2).map { index in
             let field = NSTextField(string: "private")

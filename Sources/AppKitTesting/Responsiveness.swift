@@ -14,15 +14,19 @@ extension AppKitHost {
         maximumGap: Duration, _ operation: @MainActor () async throws -> Void
     ) async throws {
         try Task.checkCancellation()
-        guard maximumGap > .zero else {
-            throw AppKitTestError(.unsupported, "The maximum main-actor gap must be positive.")
-        }
+        let interval = try Self.samplingInterval(maximumGap: maximumGap)
         try checkIsolation()
-        let interval = max(.milliseconds(1), min(.milliseconds(10), maximumGap / 4))
         let gaps = try await MainActorSampler().measure(every: interval, operation)
         try Task.checkCancellation()
         try checkIsolation()
         try gaps.require(maximumGap: maximumGap)
+    }
+
+    static func samplingInterval(maximumGap: Duration) throws -> Duration {
+        guard maximumGap > .zero else {
+            throw AppKitTestError(.unsupported, "The maximum sampling gap must be positive.")
+        }
+        return max(.milliseconds(1), min(.milliseconds(10), maximumGap / 4))
     }
 }
 

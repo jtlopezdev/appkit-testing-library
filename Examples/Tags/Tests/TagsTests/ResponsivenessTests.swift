@@ -15,7 +15,8 @@ func addingATagStaysResponsiveAndShowsNoValidationError() async throws {
 
     try await host.requireResponsiveness(maximumGap: .milliseconds(500)) {
         try add.press()
-        try await error.requireAbsence(for: .milliseconds(550))
+        // Limit gaps in the actual UI reads as well as main-actor scheduling.
+        try await error.requireAbsence(for: .milliseconds(550), maximumSampleGap: .milliseconds(250))
     }
     #expect(try host.getByRole(.staticText, name: "Added swift").value == "Added swift")
 }
