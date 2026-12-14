@@ -54,19 +54,19 @@ struct LocatorTests {
         let grace = group("Grace")
         let host = try AppKitHost(NSStackView(views: [ada, grace]))
         defer { host.close() }
-        let row = host.byRole(.group).containing(.staticText, name: "Ada").containing(.checkBox, name: "Edit")
+        let row = host.byRole(.group).withChild(.staticText, name: "Ada").withChild(.checkBox, name: "Edit")
         let first = try row.get()
         let edit = try host.byRole(.checkBox, name: "Edit", within: first).get()
         #expect(try row.all().count == 1)
-        #expect(try host.byRole(.group).containing(.staticText, name: "Nobody").query() == nil)
-        #expect(try host.byRole(.group).containing(.group).all().isEmpty)
+        #expect(try host.byRole(.group).withChild(.staticText, name: "Nobody").query() == nil)
+        #expect(try host.byRole(.group).withChild(.group).all().isEmpty)
         let label = try #require(ada.subviews.first as? NSTextField)
         label.stringValue = "Lin"
         #expect(try row.query() == nil)
         expectFailure(.stale) { try edit.press() }
         #expect(try host.getAllByRole(.checkBox).allSatisfy { $0.checkState == .off })
         label.stringValue = "Grace"
-        let both = host.byRole(.group).containing(.staticText, name: "Grace")
+        let both = host.byRole(.group).withChild(.staticText, name: "Grace")
         #expect(try both.all().count == 2)
         expectFailure(.ambiguous) { _ = try both.query() }
         #expect(expectFailure(.missing) { _ = try row.get() }.contains("Ada"))
@@ -88,6 +88,43 @@ struct LocatorTests {
         try pin.get().press()
         #expect(replacement.state == .on)
         #expect(original.state == .off)
+    }
+
+    @Test func rowConstraintsCannotCombineALabelAndActionFromDifferentGroups() throws {
+        let ada = group("Ada")
+        ada.subviews.last?.removeFromSuperview()
+        let grace = group("Grace")
+        let list = NSStackView(views: [ada, grace])
+        list.setAccessibilityElement(true)
+        list.setAccessibilityRole(.group)
+        list.setAccessibilityLabel("Team")
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let rows = host.byRole(.group)
+        let editingAda = rows.withChild(.staticText, name: "Ada").withChild(.checkBox, name: "Edit")
+        #expect(try editingAda.query() == nil)
+        let actual = try rows.withChild(.staticText, name: "Ada").get()
+        #expect(try host.queryByRole(.checkBox, name: "Edit", within: actual) == nil)
+        #expect(try rows.withDescendant(.staticText, name: "Ada").all().count == 2)
+        #expect(try host.getByRole(.checkBox).checkState == .off)
+    }
+
+    @Test func editableWaitRequiresEnabledFieldsButSupportsStockTextViews() async throws {
+        let field = NSTextField(string: "")
+        field.isEnabled = false
+        let editor = NSTextView()
+        let host = try AppKitHost(NSStackView(views: [field, editor]))
+        defer { host.close() }
+        let input = host.byRole(.textField)
+        #expect(try input.get().isEditable == true)
+        do {
+            _ = try await input.wait(for: .editable, timeout: .zero)
+            Issue.record("A disabled field was offered for editing.")
+        } catch let error as AppKitTestError {
+            #expect(error.reason == .timedOut)
+        }
+        try await host.byRole(.textArea).wait(for: .editable, timeout: .zero).focus()
+        #expect(try host.getByRole(.textArea).isFocused)
     }
 
     private func group(_ text: String) -> NSView {

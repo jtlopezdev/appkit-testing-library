@@ -77,7 +77,7 @@ extension Query {
     }
 
     private func refinement(for node: Node, ancestors: [Node], all: [Node]) -> String? {
-        guard scope == nil, descendants.isEmpty, !requiresTableChildren else { return nil }
+        guard scope == nil, children.isEmpty, descendants.isEmpty, !requiresTableChildren else { return nil }
         let byName = Pattern(
             role: node.role, subrole: pattern.subrole, name: node.name, identifier: pattern.identifier)
         if all.filter(byName.accepts).count == 1 { return "try " + byName.source() }

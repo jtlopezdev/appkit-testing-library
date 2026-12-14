@@ -22,9 +22,20 @@ public struct Locator {
         lookup = query
     }
 
-    /// Requires an accessible descendant with these attributes, relative to
-    /// each candidate. Repeated calls require all conditions to hold.
-    public func containing(
+    /// Requires an immediate accessibility child. Use this on a row or group
+    /// to avoid matching an outer container spanning unrelated controls.
+    public func withChild(
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil
+    ) -> Self {
+        var query = lookup
+        query.children.append(Pattern(role: role, subrole: subrole, name: name, identifier: identifier))
+        return Locator(host: host, query: query)
+    }
+
+    /// Requires a descendant at any depth. Multiple conditions can be met in
+    /// separate subtrees of a common ancestor. Prefer `withChild` for repeated rows.
+    public func withDescendant(
         _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
         identifier: String? = nil
     ) -> Self {
@@ -34,7 +45,8 @@ public struct Locator {
     }
 
     /// A state sampled from one fresh match. `enabled` uses the same AX and
-    /// native checks as `Element.isEnabled`. Use `editable` for text editors.
+    /// native checks as `Element.isEnabled`. `editable` requires an editable,
+    /// enabled text field or an editable text view. Actual focus can still fail.
     public enum State: Sendable {
         case present, enabled, disabled, focused, editable
         case checkState(CheckState)
@@ -47,7 +59,7 @@ public struct Locator {
             case .enabled: element.isEnabled
             case .disabled: !element.isEnabled
             case .focused: element.isFocused
-            case .editable: element.isEditable == true
+            case .editable: element.isEditable == true && (element.role == .textArea || element.isEnabled)
             case .checkState(let state): element.checkState == state
             case .value(let value): element.value == value
             }

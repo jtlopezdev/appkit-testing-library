@@ -166,6 +166,7 @@ extension AppKitHost {
 struct Query {
     let pattern: Pattern
     let scope: Element?
+    var children: [Pattern] = []
     var descendants: [Pattern] = []
 
     init(
@@ -177,11 +178,12 @@ struct Query {
     }
 
     var requiresTableChildren: Bool {
-        ([pattern] + descendants).contains { [.row, .column, .cell].contains($0.role) }
+        ([pattern] + children + descendants).contains { [.row, .column, .cell].contains($0.role) }
     }
 
     func accepts(_ node: Node) -> Bool {
-        guard pattern.accepts(node) else { return false }
+        guard pattern.accepts(node), children.allSatisfy({ node.children.contains(where: $0.accepts) })
+        else { return false }
         guard !descendants.isEmpty else { return true }
         let children = node.children.flattened
         return descendants.allSatisfy { children.contains(where: $0.accepts) }
@@ -189,7 +191,8 @@ struct Query {
 
     var description: String {
         var text = pattern.description
-        for child in descendants { text += " containing " + child.description }
+        for child in children { text += " with child " + child.description }
+        for child in descendants { text += " with descendant " + child.description }
         if let scope {
             text += " within " + scope.role.rawValue
             if let name = scope.name { text += " " + name.debugDescription }
