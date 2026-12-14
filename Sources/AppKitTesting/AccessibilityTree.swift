@@ -1,10 +1,27 @@
 import AppKit
 
+/// Semantic AXValue of a checkbox or radio button. Unavailable values stay nil.
+public enum CheckState: String, Codable, CaseIterable, Sendable {
+    case off, on, mixed
+
+    init?(role: NSAccessibility.Role, value: String?) {
+        guard role == .checkBox || role == .radioButton else { return nil }
+        switch value {
+        case "0": self = .off
+        case "1": self = .on
+        case "2": self = .mixed
+        default: return nil
+        }
+    }
+}
+
 /// A serializable view of an accessibility node. It omits editable values.
 public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
     public let role: String
     public let subrole: String?
     public let isEditable: Bool?
+    public let isFocused: Bool
+    public let checkState: CheckState?
     /// Opaque AppKit children unavailable through the public in-process protocol.
     public let omittedChildren: Int
     public let name: String?
@@ -23,6 +40,8 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
             line += " [disabled]"
         }
         if isEditable == false { line += " [read-only]" }
+        if isFocused { line += " [focused]" }
+        if let checkState { line += " [" + checkState.rawValue + "]" }
         if omittedChildren > 0 { line += " [\(omittedChildren) opaque children]" }
         return [line] + children.flatMap { $0.lines(depth: depth + 1) }
     }
@@ -86,9 +105,15 @@ struct Node {
             && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
     }
 
+    var checkState: CheckState? {
+        guard role == .checkBox || role == .radioButton else { return nil }
+        return CheckState(role: role, value: value)
+    }
+
     var snapshot: AccessibilitySnapshot {
         AccessibilitySnapshot(
             role: role.rawValue, subrole: subrole?.rawValue, isEditable: editable,
+            isFocused: focused, checkState: checkState,
             omittedChildren: omittedChildren, name: name, identifier: identifier,
             isEnabled: enabled, children: children.map(\.snapshot))
     }

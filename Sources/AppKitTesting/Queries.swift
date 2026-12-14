@@ -14,6 +14,10 @@ public final class Element {
     public let isEnabled: Bool
     /// Native editability for text fields and text views. Other elements return nil.
     public let isEditable: Bool?
+    /// The native view or its field editor was the first responder at lookup.
+    public let isFocused: Bool
+    /// The AX state for a checkbox or radio button, when exposed.
+    public let checkState: CheckState?
     public let identifier: String?
     /// A string or number expressed as text. Secure input always returns nil.
     public let value: String?
@@ -35,7 +39,9 @@ public final class Element {
         isEnabled = node.enabled
         isEditable = node.editable
         identifier = node.identifier
+        isFocused = node.focused
         value = node.value
+        checkState = CheckState(role: role, value: value)
     }
 
     func resolve(in host: AppKitHost, nodes: [Node]) throws -> Node {
@@ -112,9 +118,9 @@ extension AppKitHost {
         }
     }
 
-    private enum Count { case one, optional, some, any }
+    enum Count { case one, optional, some, any }
 
-    private func matches(_ query: Query, count: Count) throws -> [Element] {
+    func matches(_ query: Query, count: Count) throws -> [Element] {
         let tree = try nodes()
         let parent = try query.scope?.resolve(in: self, nodes: tree)
         if let parent, parent.omittedChildren > 0 {
@@ -125,7 +131,7 @@ extension AppKitHost {
         }
         let roots = parent?.children ?? tree
         let nodes = roots.flattened
-        if [.row, .column, .cell].contains(query.role),
+        if query.requiresTableChildren,
             nodes.contains(where: { $0.view is NSTableView && $0.omittedChildren > 0 })
         {
             throw AppKitTestError(
@@ -153,34 +159,54 @@ extension AppKitHost {
 }
 
 @MainActor
-private struct Query {
-    let role: NSAccessibility.Role
-    let subrole: NSAccessibility.Subrole?
-    let name: String?
-    let identifier: String?
+struct Query {
+    let pattern: Pattern
     let scope: Element?
+    var descendants: [Pattern] = []
 
     init(
         _ role: NSAccessibility.Role, _ name: String?, _ subrole: NSAccessibility.Subrole?,
         _ identifier: String?, _ scope: Element?
     ) {
-        self.subrole = subrole
-        self.role = role
-        self.name = name
-        self.identifier = identifier
+        pattern = Pattern(role: role, subrole: subrole, name: name, identifier: identifier)
         self.scope = scope
     }
+
+    var requiresTableChildren: Bool {
+        ([pattern] + descendants).contains { [.row, .column, .cell].contains($0.role) }
+    }
+
+    func accepts(_ node: Node) -> Bool {
+        guard pattern.accepts(node) else { return false }
+        guard !descendants.isEmpty else { return true }
+        let children = node.children.flattened
+        return descendants.allSatisfy { children.contains(where: $0.accepts) }
+    }
+
+    var description: String {
+        var text = pattern.description
+        for child in descendants { text += " containing " + child.description }
+        if let scope {
+            text += " within " + scope.role.rawValue
+            if let name = scope.name { text += " " + name.debugDescription }
+            if let identifier = scope.identifier { text += " id=" + identifier.debugDescription }
+        }
+        return text
+    }
+}
+
+@MainActor
+struct Pattern {
+    let role: NSAccessibility.Role
+    let subrole: NSAccessibility.Subrole?
+    let name: String?
+    let identifier: String?
 
     var description: String {
         var text = role.rawValue
         if let subrole { text += " (" + subrole.rawValue + ")" }
         if let name { text += " named " + name.debugDescription }
         if let identifier { text += " id=" + identifier.debugDescription }
-        if let scope {
-            text += " within " + scope.role.rawValue
-            if let name = scope.name { text += " " + name.debugDescription }
-            if let identifier = scope.identifier { text += " id=" + identifier.debugDescription }
-        }
         return text
     }
 
@@ -198,10 +224,8 @@ extension AppKitHost {
         identifier: String? = nil,
         within scope: Element? = nil, timeout: Duration = .seconds(1)
     ) async throws -> Element {
-        let query = Query(role, name, subrole, identifier, scope)
-        return try await poll(for: query.description, timeout: timeout) {
-            try matches(query, count: .optional).first
-        }
+        try await byRole(role, name: name, subrole: subrole, identifier: identifier, within: scope)
+            .wait(timeout: timeout)
     }
 
     /// Waits for an observable condition. The check should be free of side effects.
@@ -215,8 +239,8 @@ extension AppKitHost {
         }
     }
 
-    private func poll<T>(
-        for description: String, timeout: Duration, read: @MainActor () throws -> T?
+    func poll<T>(
+        for description: @autoclosure () -> String, timeout: Duration, read: @MainActor () throws -> T?
     ) async throws -> T {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
@@ -233,7 +257,8 @@ extension AppKitHost {
         }
         try Task.checkCancellation()
         throw AppKitTestError(
-            .timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try nodes().diagnosticTree)"
+            .timedOut,
+            "Timed out after \(timeout) waiting for \(description()).\n\(try nodes().diagnosticTree)"
         )
     }
 }

@@ -1,0 +1,129 @@
+import AppKit
+
+extension AppKitHost {
+    /// Describes an exact, reusable query. The hierarchy is read only on resolution.
+    public func byRole(
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil, within scope: Element? = nil
+    ) -> Locator {
+        Locator(host: self, query: Query(role, name, subrole, identifier, scope))
+    }
+}
+
+/// Resolves fresh matches on each read. A returned `Element` keeps its original
+/// identity, as does an explicit `within:` scope. No interaction is replayed.
+@MainActor
+public struct Locator {
+    private let host: AppKitHost
+    private let lookup: Query
+
+    init(host: AppKitHost, query: Query) {
+        self.host = host
+        lookup = query
+    }
+
+    /// Requires an accessible descendant with these attributes, relative to
+    /// each candidate. Repeated calls require all conditions to hold.
+    public func containing(
+        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
+        identifier: String? = nil
+    ) -> Self {
+        var query = lookup
+        query.descendants.append(Pattern(role: role, subrole: subrole, name: name, identifier: identifier))
+        return Locator(host: host, query: query)
+    }
+
+    /// A state sampled from one fresh match. `enabled` uses the same AX and
+    /// native checks as `Element.isEnabled`. Use `editable` for text editors.
+    public enum State: Sendable {
+        case present, enabled, disabled, focused, editable
+        case checkState(CheckState)
+        case value(String)
+
+        @MainActor
+        fileprivate func matches(_ element: Element) -> Bool {
+            switch self {
+            case .present: true
+            case .enabled: element.isEnabled
+            case .disabled: !element.isEnabled
+            case .focused: element.isFocused
+            case .editable: element.isEditable == true
+            case .checkState(let state): element.checkState == state
+            case .value(let value): element.value == value
+            }
+        }
+
+        fileprivate var label: String {
+            switch self {
+            case .present: "present"
+            case .enabled: "enabled"
+            case .disabled: "disabled"
+            case .focused: "focused"
+            case .editable: "editable"
+            case .checkState(let state): state.rawValue
+            case .value: "the requested value"
+            }
+        }
+    }
+
+    /// Waits across absence and state changes. Ambiguity, cancellation, a
+    /// stale parent and isolation failures stop the wait immediately.
+    public func wait(for state: State = .present, timeout: Duration = .seconds(1)) async throws -> Element {
+        var last = "absent"
+        return try await host.poll(
+            for: "\(lookup.description) to be \(state.label), last observed \(last)", timeout: timeout
+        ) {
+            guard let match = try query() else {
+                last = "absent"
+                return nil
+            }
+            guard state.matches(match) else {
+                last = match.stateDescription
+                return nil
+            }
+            return match
+        }
+    }
+
+    /// Waits for exactly this many matches. Zero can succeed on the first read.
+    public func waitForCount(_ count: Int, timeout: Duration = .seconds(1)) async throws -> [Element] {
+        guard count >= 0 else { throw AppKitTestError(.unsupported, "A match count cannot be negative.") }
+        var observed = 0
+        return try await host.poll(
+            for: "\(count) matches for \(lookup.description), last observed \(observed)", timeout: timeout
+        ) {
+            let matches = try all()
+            observed = matches.count
+            return observed == count ? matches : nil
+        }
+    }
+
+    /// Requires exactly one match now and waits for zero matches. A replacement
+    /// with the same attributes still counts as present.
+    public func waitForRemoval(timeout: Duration = .seconds(1)) async throws {
+        try Task.checkCancellation()
+        _ = try get()
+        let _: Void = try await host.poll(for: "\(lookup.description) to disappear", timeout: timeout) {
+            try query() == nil ? () : nil
+        }
+    }
+
+    /// Returns exactly one match. Both absence and ambiguity are errors.
+    public func get() throws -> Element { try host.matches(lookup, count: .one)[0] }
+
+    /// Returns nil for absence and throws for ambiguity.
+    public func query() throws -> Element? { try host.matches(lookup, count: .optional).first }
+
+    /// Returns zero or more matches in accessibility order.
+    public func all() throws -> [Element] { try host.matches(lookup, count: .any) }
+}
+
+extension Element {
+    fileprivate var stateDescription: String {
+        var traits = [isEnabled ? "enabled" : "disabled"]
+        if let checkState { traits.append(checkState.rawValue) }
+        if let isEditable { traits.append(isEditable ? "editable" : "read-only") }
+        traits.append(isFocused ? "focused" : "unfocused")
+        return traits.joined(separator: ", ")
+    }
+}
