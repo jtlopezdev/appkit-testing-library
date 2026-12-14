@@ -7,10 +7,11 @@ args=(-Xswiftc -warnings-as-errors)
 serial=1
 coverage=0
 sanitizer=""
+sdk=""
 filter=""
 package=""
 usage() {
-    printf 'Usage: test.sh --coverage or test.sh [--sanitize address|thread] [--default-scheduling] [--filter PATTERN] [-c CONFIGURATION] [--package-path PATH]\n' >&2
+    printf 'Usage: test.sh --coverage or test.sh [--sdk PATH] [--sanitize address|thread] [--default-scheduling] [--filter PATTERN] [-c CONFIGURATION] [--package-path PATH]\n' >&2
     exit 2
 }
 # A coverage report is always for this package's entire test suite.
@@ -28,6 +29,14 @@ while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 && -n "${2:-}" ]] || usage
     case "$1" in
         -c|--configuration) args+=("$1" "$2") ;;
+        --sdk)
+            [[ -z "$sdk" && -f "$2/SDKSettings.plist" ]] || usage
+            sdk="$(cd -- "$2" && pwd -P)"
+            # With Swift 6.4.2 the default engine ignored --sdk, and the
+            # native linker also needed SDKROOT. Check both results below.
+            export SDKROOT="$sdk"
+            args+=(--build-system native --sdk "$sdk")
+            ;;
         --sanitize)
             [[ -z "$sanitizer" && ( "$2" == address || "$2" == thread ) ]] || usage
             sanitizer="$2"
@@ -48,14 +57,20 @@ done
 cd "${package:-$root}"
 mkdir -p .build/test-runs
 out="$(mktemp -d "$PWD/.build/test-runs/run.XXXXXXXX")"
-if [[ $coverage -eq 1 || -n "$sanitizer" ]]; then
-    # Keep the logs and remove this run’s temporary instrumented build on exit.
+if [[ $coverage -eq 1 || -n "$sanitizer" || -n "$sdk" ]]; then
+    # Keep the logs and remove this run's temporary build on exit.
     trap 'rm -rf -- "$out/build"' EXIT
     args+=(--scratch-path "$out/build")
     if [[ $coverage -eq 1 ]]; then args+=(--enable-code-coverage); fi
 fi
 
 run=("${args[@]}")
+if [[ -n "$sdk" ]]; then
+    swift build "${args[@]}" --build-tests 2>&1 | tee "$out/build.log"
+    bin="$(swift build "${args[@]}" --show-bin-path)"
+    /bin/bash "$root/Verification/check-sdk.sh" "$sdk" "$bin" | tee "$out/sdk.log"
+    run+=(--skip-build)
+fi
 if [[ $serial -eq 1 ]]; then run+=(--no-parallel); fi
 if [[ -n "$filter" ]]; then run+=(--filter "$filter"); fi
 swift test "${run[@]}" --event-stream-output-path "$out/events.jsonl" 2>&1 | tee "$out/console.log"

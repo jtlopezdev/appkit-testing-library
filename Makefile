@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MPL-2.0
 
 SWIFT_TEST = ./Verification/test.sh
+SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize measure sampling stress replay appearances drawing compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure sampling stress replay appearances drawing compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -16,6 +17,7 @@ help:
 	@echo "make check         Run all quiet checks above"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
+	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"
 	@echo "make measure       Measure Release presses, drags, text editing and table snapshots with correctness checks"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
 	@echo "make stress        Check editor sequences, 16 active windows, table navigation and 49,146 altered comparisons"
@@ -51,6 +53,10 @@ coverage:
 sanitize:
 	$(SWIFT_TEST) --sanitize address
 	$(SWIFT_TEST) --sanitize thread --default-scheduling
+
+sdk-check:
+	$(SWIFT_TEST) -c release --sdk "$(SDK)"
+	$(SWIFT_TEST) -c release --sdk "$(SDK)" --package-path $(EXAMPLE)
 
 measure:
 	APPKIT_TESTING_MEASURE=1 $(SWIFT_TEST) -c release --filter 'measurePressesAcrossFormSizes|measureDragsAcrossFormSizes|EditingSequenceTests|measureSnapshotsAcrossTableSizes'

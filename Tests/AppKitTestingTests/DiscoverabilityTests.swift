@@ -57,6 +57,7 @@ struct DiscoverabilityTests {
         #expect(inventory.commands.contains { $0.command == "make sampling" && !$0.usesDesktop })
         #expect(inventory.absence.contains("requireAbsence(for:maximumSampleGap:)"))
         #expect(inventory.commands.contains { $0.command == "make sanitize" && !$0.usesDesktop })
+        #expect(inventory.commands.contains { $0.command == "make sdk-check" && !$0.usesDesktop })
         for path in inventory.examples + inventory.visibleExamples + [
             inventory.comparison, inventory.readme,
         ] {
