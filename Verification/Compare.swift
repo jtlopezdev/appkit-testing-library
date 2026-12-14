@@ -68,6 +68,9 @@ enum Compare {
         print(
             "VISIBLE ONLY  Stepper up and down and Team selection fired three changes. Quiet attempts were refused with zero changes."
         )
+        print(
+            "EXPECTED GAP  Typing after focus replaced seed with x. A center click appended x. Right Arrow before typing gave seedx on both paths."
+        )
         print("Report saved to \(output.path)")
     }
 }

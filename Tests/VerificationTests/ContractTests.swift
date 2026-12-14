@@ -41,8 +41,12 @@ func simulated(_ lane: Lane) -> [Run] {
             }
         }
         if fault == .scheduleHealthy { run.nativeControls = expectedNativeControls(lane) }
+        if fault == .orderHealthy { run.prefilledField = expectedPrefilledField(lane) }
         if run.checks.contains(where: {
-            ["feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt"].contains($0.key)
+            [
+                "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
+                "confirm.result",
+            ].contains($0.key)
         }) {
             run.mouseDowns = lane == .hidden ? "0" : "1"
         }
@@ -318,7 +322,22 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 57)
+        #expect(runs.count == 65)
+        let orders = runs.filter { $0.fault.workflow == .order }
+        #expect(orders.flatMap(\.checks).count == 312)
+        #expect(
+            orders.first?.checks.map(\.key) == [
+                "order.ready", "quantity.count", "reference.count", "confirm.count", "initial.quantity",
+                "initial.reference", "initial.note", "initial.validation", "initial.commit", "initial.review",
+                "zero.quantity", "zero.edits", "zero.commit", "rejected.quantity", "rejected.validation",
+                "rejected.commit", "cleared.quantity", "cleared.reference", "cleared.edits",
+                "corrected.quantity",
+                "corrected.reference", "corrected.edits", "corrected.commit", "tab.validation", "tab.commit",
+                "tab.reference", "typed.quantity", "typed.reference", "typed.note", "typed.edits",
+                "typed.review",
+                "return.review", "return.reference", "return.result", "confirm.result", "confirm.commit",
+                "confirm.review", "append.before", "append.after",
+            ])
         let schedules = runs.filter { $0.fault.workflow.rawValue == "schedule" }
         #expect(schedules.flatMap(\.checks).count == 168)
         #expect(

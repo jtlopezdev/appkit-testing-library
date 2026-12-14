@@ -30,6 +30,7 @@ final class VisibleDriver: XCTestCase {
         case .draft: return try exerciseDraft(fault, in: window, app: app)
         case .transfer: return try exerciseTransfer(fault, in: window, app: app)
         case .schedule: return try exerciseSchedule(fault, in: window, app: app)
+        case .order: return try exerciseOrder(fault, in: window, app: app)
         case .settings: return try exerciseSettings(fault, in: window, app: app)
         case .picker: return try exercisePicker(fault, in: window, app: app)
         case .form: break

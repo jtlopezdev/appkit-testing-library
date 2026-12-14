@@ -20,6 +20,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
 
     case scheduleHealthy, weeklyReverted, lostMixed, staleCadence, wrongCadence, doubleApply
 
+    case orderHealthy, acceptedZero, silentRejection, staleValidation, missedCommit
+    case reviewedOldReference, wrongQuantity, doubleOrder
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -41,12 +44,15 @@ enum Fault: String, CaseIterable, Codable, Sendable {
             .transfer
         case .scheduleHealthy, .weeklyReverted, .lostMixed, .staleCadence, .wrongCadence, .doubleApply:
             .schedule
+        case .orderHealthy, .acceptedZero, .silentRejection, .staleValidation, .missedCommit,
+            .reviewedOldReference, .wrongQuantity, .doubleOrder:
+            .order
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
-    case form, picker, settings, archive, draft, transfer, schedule
+    case form, picker, settings, archive, draft, transfer, schedule, order
 
     var baseline: Fault {
         switch self {
@@ -57,6 +63,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .draft: .draftHealthy
         case .transfer: .transferHealthy
         case .schedule: .scheduleHealthy
+        case .order: .orderHealthy
         }
     }
 }
@@ -122,6 +129,8 @@ struct Run: Equatable, Codable, Sendable {
     var menu: MenuProbe?
     /// Quiet refusal vs. visible activation. Kept outside the paired checks.
     var nativeControls: [Check]?
+    /// Typing after first-responder focus vs. a center click on a nonempty field.
+    var prefilledField: [Check]?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))

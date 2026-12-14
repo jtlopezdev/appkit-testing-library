@@ -28,6 +28,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .draft: DraftPane.size
             case .transfer: TransferPane.size
             case .schedule: SchedulePane.size
+            case .order: OrderPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
@@ -49,6 +50,7 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             installMenu(for: draft)
         case .transfer: window.contentViewController = TransferPane(fault: fault)
         case .schedule: window.contentViewController = SchedulePane(fault: fault)
+        case .order: window.contentViewController = OrderPane(fault: fault)
         }
         window.setContentSize(size)
         window.center()

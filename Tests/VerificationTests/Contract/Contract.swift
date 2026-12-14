@@ -8,6 +8,7 @@ func expected(_ fault: Fault) -> Run {
     case .draft: return expectedDraft(fault)
     case .transfer: return expectedTransfer(fault)
     case .schedule: return expectedSchedule(fault)
+    case .order: return expectedOrder(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -90,6 +91,11 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        let prefilled = actual.fault == .orderHealthy ? expectedPrefilledField(lane) : nil
+        guard actual.prefilledField == prefilled else {
+            throw Discrepancy(
+                "\(context) unexpected prefilled field edits \(actual.prefilledField.debugDescription).")
+        }
         let nativeControls = actual.fault == .scheduleHealthy ? expectedNativeControls(lane) : nil
         guard actual.nativeControls == nativeControls else {
             throw Discrepancy(
@@ -143,7 +149,10 @@ func validate(_ runs: [Run], lane: Lane) throws {
             )
         }
         let pressed = reference.contains {
-            ["feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt"].contains($0.key)
+            [
+                "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
+                "confirm.result",
+            ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence
         let keySequence = actual.fault.workflow == .draft ? arrows : nil
