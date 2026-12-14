@@ -6,8 +6,8 @@ import Testing
 // A real tracking loop or gesture recognizer needs an interactive test.
 extension RemoveTagButton: LocalMouseEventTarget {}
 
-@Test @MainActor
-func releasingOutsideCancelsRemoval() throws {
+@Test(arguments: [false, true]) @MainActor
+func releasingOutsideCancelsRemoval(evenlySpaced: Bool) throws {
     let root = NSView()
     let status = NSTextField(labelWithString: "Pinned")
     status.frame = NSRect(x: 160, y: 30, width: 120, height: 24)
@@ -23,14 +23,26 @@ func releasingOutsideCancelsRemoval() throws {
     defer { host.close() }
 
     let button = host.byRole(.button, name: "Remove tag")
-    try button.get().sendMouseSequence(draggingThrough: [NSPoint(x: 150, y: 40)])
+    let outside = NSPoint(x: 150, y: 40)
+    if evenlySpaced {
+        // Visit intermediate positions that change the button's armed state.
+        try button.get().sendLinearDrag(to: outside, steps: 5)
+    } else {
+        try button.get().sendMouseSequence(draggingThrough: [outside])
+    }
+    #expect(remove.draggedInside == evenlySpaced)
+    #expect(remove.cancellations == 1)
     #expect(try host.getByRole(.staticText).value == "Pinned")
     try button.get().sendMouseSequence()
     #expect(try host.getByRole(.staticText).value == "Removed")
+    #expect(remove.cancellations == 1)
+    try host.checkIsolation()
 }
 
 private final class RemoveTagButton: NSView {
     var onRemove: (() -> Void)?
+    private(set) var draggedInside = false
+    private(set) var cancellations = 0
     private var armed = false
 
     override func mouseDown(with event: NSEvent) {
@@ -39,11 +51,16 @@ private final class RemoveTagButton: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         armed = bounds.contains(convert(event.locationInWindow, from: nil))
+        if armed { draggedInside = true }
     }
 
     override func mouseUp(with event: NSEvent) {
         defer { armed = false }
-        if armed && bounds.contains(convert(event.locationInWindow, from: nil)) { onRemove?() }
+        if armed && bounds.contains(convert(event.locationInWindow, from: nil)) {
+            onRemove?()
+        } else {
+            cancellations += 1
+        }
     }
 
     override func accessibilityPerformPress() -> Bool {

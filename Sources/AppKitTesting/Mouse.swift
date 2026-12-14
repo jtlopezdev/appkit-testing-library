@@ -35,7 +35,25 @@ extension Element {
     public func sendMouseSequence(
         draggingThrough points: [NSPoint] = [], modifiers: NSEvent.ModifierFlags
     ) throws {
-        try deliverMouseEvents(points, modifiers: modifiers, doubleClick: false)
+        try deliverMouseEvents(.single(points), modifiers: modifiers)
+    }
+
+    /// Drags from the hit-tested center of an opted-in custom button to a
+    /// different point in host content coordinates. Calls mouseDragged once
+    /// per evenly spaced step (1...256), then mouseUp at the exact endpoint.
+    /// Use multiple steps for handlers that react to intermediate locations.
+    ///
+    /// The steps control position only. They do not simulate timing,
+    /// coalescing, a gesture recognizer or system drag and drop. The same
+    /// checks and partial delivery rules as sendMouseSequence apply.
+    public func sendLinearDrag(
+        to point: NSPoint, steps: Int, modifiers: NSEvent.ModifierFlags = []
+    ) throws {
+        // Bound generated work before allocating a path or invoking a handler.
+        guard (1...256).contains(steps) else {
+            throw AppKitTestError(.unsupported, "Provide between 1 and 256 drag steps.")
+        }
+        try deliverMouseEvents(.linear(point, steps), modifiers: modifiers)
     }
 
     /// Delivers two down/up pairs with click counts 1 and 2 to the same
@@ -44,12 +62,16 @@ extension Element {
     /// Use this to test clickCount handlers. System timing, gesture recognition
     /// and window dispatch require a visible test.
     public func sendDoubleClick(modifiers: NSEvent.ModifierFlags = []) throws {
-        try deliverMouseEvents([], modifiers: modifiers, doubleClick: true)
+        try deliverMouseEvents(.doubleClick, modifiers: modifiers)
     }
 
-    private func deliverMouseEvents(
-        _ points: [NSPoint], modifiers: NSEvent.ModifierFlags, doubleClick: Bool
-    ) throws {
+    private enum MouseSequence {
+        case single([NSPoint])
+        case linear(NSPoint, Int)
+        case doubleClick
+    }
+
+    private func deliverMouseEvents(_ sequence: MouseSequence, modifiers: NSEvent.ModifierFlags) throws {
         guard modifiers.isSubset(of: [.shift, .option, .command]) else {
             throw AppKitTestError(.unsupported, "Local mouse input supports Shift, Option and Command only.")
         }
@@ -60,15 +82,32 @@ extension Element {
             throw AppKitTestError(.unsupported, "Local mouse input requires an opted-in custom button view.")
         }
         try node.requireEnabled()
-        try requireHandlers(on: view, dragging: !points.isEmpty)
         let mount = try host.context()
-        guard points.allSatisfy({ $0.x.isFinite && $0.y.isFinite && mount.root.bounds.contains($0) }) else {
-            throw AppKitTestError(.unsupported, "Provide finite drag positions within the host's content.")
-        }
         func center() -> NSPoint {
             view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         }
         let start = center()
+        let points: [NSPoint]
+        switch sequence {
+        case .single(let requested): points = requested
+        case .doubleClick: points = []
+        case .linear(let end, let steps):
+            let origin = mount.root.convert(start, from: nil)
+            guard end != origin else {
+                throw AppKitTestError(.unsupported, "The drag must move away from the center.")
+            }
+            points = (1...steps).map { step in
+                if step == steps { return end }
+                let progress = CGFloat(step) / CGFloat(steps)
+                return NSPoint(
+                    x: origin.x + (end.x - origin.x) * progress,
+                    y: origin.y + (end.y - origin.y) * progress)
+            }
+        }
+        try requireHandlers(on: view, dragging: !points.isEmpty)
+        guard points.allSatisfy({ $0.x.isFinite && $0.y.isFinite && mount.root.bounds.contains($0) }) else {
+            throw AppKitTestError(.unsupported, "Provide finite drag positions within the host's content.")
+        }
         let path = points.map { mount.root.convert($0, to: nil) }
 
         func requirePosition(_ point: NSPoint, _ position: NSPoint) throws {
@@ -121,7 +160,7 @@ extension Element {
             try send(.leftMouseDragged, at: position, from: point, count: 1, to: view.mouseDragged)
         }
         try send(.leftMouseUp, at: path.last ?? start, from: points.last, count: 1, to: view.mouseUp)
-        if doubleClick {
+        if case .doubleClick = sequence {
             try send(.leftMouseDown, at: start, count: 2, to: view.mouseDown)
             try send(.leftMouseUp, at: start, count: 2, to: view.mouseUp)
         }
