@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T14:14:24Z",
+  "date" : "2026-12-14T14:41:36Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -2363,6 +2363,155 @@
           }
         ],
         "workflow" : "inventory"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "caption.count",
+            "value" : "1"
+          },
+          {
+            "key" : "caption.initial",
+            "value" : ""
+          },
+          {
+            "key" : "history.before",
+            "value" : "No save"
+          },
+          {
+            "key" : "typed.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "typed.selection",
+            "value" : "3+0"
+          },
+          {
+            "key" : "typed.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "typed.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "selected.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "selected.selection",
+            "value" : "2+1"
+          },
+          {
+            "key" : "selected.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "selected.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "corrected.text",
+            "value" : "car"
+          },
+          {
+            "key" : "corrected.selection",
+            "value" : "3+0"
+          },
+          {
+            "key" : "corrected.preview",
+            "value" : "Caption car"
+          },
+          {
+            "key" : "corrected.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "undo.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "undo.selection",
+            "value" : "2+1"
+          },
+          {
+            "key" : "undo.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "undo.history",
+            "value" : "Undo Redo"
+          },
+          {
+            "key" : "redo.text",
+            "value" : "car"
+          },
+          {
+            "key" : "redo.selection",
+            "value" : "3+0"
+          },
+          {
+            "key" : "redo.preview",
+            "value" : "Caption car"
+          },
+          {
+            "key" : "redo.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "again.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "again.selection",
+            "value" : "2+1"
+          },
+          {
+            "key" : "again.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "again.history",
+            "value" : "Undo Redo"
+          },
+          {
+            "key" : "branch.text",
+            "value" : "cat!"
+          },
+          {
+            "key" : "branch.selection",
+            "value" : "4+0"
+          },
+          {
+            "key" : "branch.preview",
+            "value" : "Caption cat!"
+          },
+          {
+            "key" : "branch.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "discarded.text",
+            "value" : "cat!"
+          },
+          {
+            "key" : "discarded.selection",
+            "value" : "4+0"
+          },
+          {
+            "key" : "discarded.preview",
+            "value" : "Caption cat!"
+          },
+          {
+            "key" : "discarded.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "history.receipt",
+            "value" : "Saved 1 cat!"
+          }
+        ],
+        "workflow" : "history"
       }
     ],
     "menuRoutingFault" : {
@@ -2476,7 +2625,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 4423,
+    "observationsPerDriver" : 4675,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -5726,6 +5875,3870 @@
         "hiddenMouseDowns" : "0",
         "visibleMouseDowns" : "1",
         "workflow" : "inventory"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+
+        ],
+        "fault" : "historyHealthy",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue blue"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "AX 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "0"
+              },
+              {
+                "key" : "backup",
+                "value" : "AX 2 Backup"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "0"
+              }
+            ]
+          },
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "omitRefresh1",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 1, 8 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue blue"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "AX 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "0"
+              },
+              {
+                "key" : "backup",
+                "value" : "AX 2 Backup"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "0"
+              }
+            ]
+          },
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "omitRefresh2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue blue"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "AX 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "0"
+              },
+              {
+                "key" : "backup",
+                "value" : "AX 2 Backup"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "0"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          },
+          {
+            "key" : "before.repaint",
+            "value" : "light light"
+          },
+          {
+            "key" : "saved.repaint",
+            "value" : "blue blue"
+          },
+          {
+            "key" : "initial",
+            "value" : "No version"
+          },
+          {
+            "key" : "original",
+            "value" : "AX 1 Original"
+          },
+          {
+            "key" : "original.downs",
+            "value" : "0"
+          },
+          {
+            "key" : "backup",
+            "value" : "AX 2 Backup"
+          },
+          {
+            "key" : "backup.downs",
+            "value" : "0"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 8 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue light"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "6"
+              },
+              {
+                "key" : "backup",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "8"
+              }
+            ]
+          },
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "omitRefresh1",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 1, 8 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue light"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "6"
+              },
+              {
+                "key" : "backup",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "8"
+              }
+            ]
+          },
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "omitRefresh2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 8 edits"
+              },
+              {
+                "key" : "before.repaint",
+                "value" : "light light"
+              },
+              {
+                "key" : "saved.repaint",
+                "value" : "blue light"
+              },
+              {
+                "key" : "initial",
+                "value" : "No version"
+              },
+              {
+                "key" : "original",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "original.downs",
+                "value" : "6"
+              },
+              {
+                "key" : "backup",
+                "value" : "Double 1 Original"
+              },
+              {
+                "key" : "backup.downs",
+                "value" : "8"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          },
+          {
+            "key" : "before.repaint",
+            "value" : "light light"
+          },
+          {
+            "key" : "saved.repaint",
+            "value" : "blue light"
+          },
+          {
+            "key" : "initial",
+            "value" : "No version"
+          },
+          {
+            "key" : "original",
+            "value" : "Double 1 Original"
+          },
+          {
+            "key" : "original.downs",
+            "value" : "6"
+          },
+          {
+            "key" : "backup",
+            "value" : "Double 1 Original"
+          },
+          {
+            "key" : "backup.downs",
+            "value" : "8"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "undo.text",
+            "value" : "car"
+          },
+          {
+            "key" : "undo.selection",
+            "value" : "3+0"
+          },
+          {
+            "key" : "undo.preview",
+            "value" : "Caption car"
+          },
+          {
+            "key" : "undo.history",
+            "value" : "Undo"
+          }
+        ],
+        "fault" : "skippedUndo",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 6 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 6 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 6 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "redo.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "redo.selection",
+            "value" : "2+1"
+          },
+          {
+            "key" : "redo.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "redo.history",
+            "value" : "Undo Redo"
+          },
+          {
+            "key" : "again.text",
+            "value" : ""
+          },
+          {
+            "key" : "again.selection",
+            "value" : "0+0"
+          },
+          {
+            "key" : "again.preview",
+            "value" : "Caption "
+          },
+          {
+            "key" : "again.history",
+            "value" : "Redo"
+          },
+          {
+            "key" : "branch.text",
+            "value" : "!"
+          },
+          {
+            "key" : "branch.selection",
+            "value" : "1+0"
+          },
+          {
+            "key" : "branch.preview",
+            "value" : "Caption !"
+          },
+          {
+            "key" : "discarded.text",
+            "value" : "!"
+          },
+          {
+            "key" : "discarded.selection",
+            "value" : "1+0"
+          },
+          {
+            "key" : "discarded.preview",
+            "value" : "Caption !"
+          },
+          {
+            "key" : "history.receipt",
+            "value" : "Saved 1 !"
+          }
+        ],
+        "fault" : "skippedRedo",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "again.text",
+                "value" : ""
+              },
+              {
+                "key" : "again.selection",
+                "value" : "0+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption "
+              },
+              {
+                "key" : "again.history",
+                "value" : "Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "1+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption !"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "1+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption !"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 !"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 7 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "again.text",
+                "value" : ""
+              },
+              {
+                "key" : "again.selection",
+                "value" : "0+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption "
+              },
+              {
+                "key" : "again.history",
+                "value" : "Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "1+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption !"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "1+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption !"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 !"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 7 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 7 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "undo.history",
+            "value" : "Empty"
+          },
+          {
+            "key" : "redo.text",
+            "value" : "cat"
+          },
+          {
+            "key" : "redo.selection",
+            "value" : "2+1"
+          },
+          {
+            "key" : "redo.preview",
+            "value" : "Caption cat"
+          },
+          {
+            "key" : "redo.history",
+            "value" : "Empty"
+          },
+          {
+            "key" : "again.history",
+            "value" : "Empty"
+          }
+        ],
+        "fault" : "forgottenHistory",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 6 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Empty"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 6 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 6 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "again.text",
+            "value" : "car"
+          },
+          {
+            "key" : "again.selection",
+            "value" : "3+0"
+          },
+          {
+            "key" : "again.preview",
+            "value" : "Caption car"
+          },
+          {
+            "key" : "again.history",
+            "value" : "Undo"
+          },
+          {
+            "key" : "branch.text",
+            "value" : "car!"
+          },
+          {
+            "key" : "branch.preview",
+            "value" : "Caption car!"
+          },
+          {
+            "key" : "discarded.text",
+            "value" : "car!"
+          },
+          {
+            "key" : "discarded.preview",
+            "value" : "Caption car!"
+          },
+          {
+            "key" : "history.receipt",
+            "value" : "Saved 1 car!"
+          }
+        ],
+        "fault" : "lostSecondUndo",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "car"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "car!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption car!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "car!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption car!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 car!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 7 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "car"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "car!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption car!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "car!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption car!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 car!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 7 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 7 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "history.receipt",
+            "value" : "Saved 1 cat"
+          }
+        ],
+        "fault" : "savedOlderCaption",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 1 cat"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 8 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
+      },
+      {
+        "compared" : 36,
+        "differences" : [
+          {
+            "key" : "history.receipt",
+            "value" : "Saved 2 cat!"
+          }
+        ],
+        "fault" : "duplicateCaption",
+        "hiddenAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 2 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "0",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Button U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Button U Button R"
+              },
+              {
+                "key" : "all",
+                "value" : "Button U Button R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "0"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 5 edits"
+              }
+            ]
+          }
+        ],
+        "hiddenHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Button U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Button U Button R"
+          },
+          {
+            "key" : "all",
+            "value" : "Button U Button R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "0"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "visibleAlternates" : [
+          {
+            "checks" : [
+              {
+                "key" : "caption.count",
+                "value" : "1"
+              },
+              {
+                "key" : "caption.initial",
+                "value" : ""
+              },
+              {
+                "key" : "history.before",
+                "value" : "No save"
+              },
+              {
+                "key" : "typed.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "typed.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "typed.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "typed.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "selected.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "selected.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "selected.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "selected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "corrected.text",
+                "value" : "car"
+              },
+              {
+                "key" : "corrected.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "corrected.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "corrected.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "undo.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "undo.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "undo.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "undo.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "redo.text",
+                "value" : "car"
+              },
+              {
+                "key" : "redo.selection",
+                "value" : "3+0"
+              },
+              {
+                "key" : "redo.preview",
+                "value" : "Caption car"
+              },
+              {
+                "key" : "redo.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "again.text",
+                "value" : "cat"
+              },
+              {
+                "key" : "again.selection",
+                "value" : "2+1"
+              },
+              {
+                "key" : "again.preview",
+                "value" : "Caption cat"
+              },
+              {
+                "key" : "again.history",
+                "value" : "Undo Redo"
+              },
+              {
+                "key" : "branch.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "branch.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "branch.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "branch.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "discarded.text",
+                "value" : "cat!"
+              },
+              {
+                "key" : "discarded.selection",
+                "value" : "4+0"
+              },
+              {
+                "key" : "discarded.preview",
+                "value" : "Caption cat!"
+              },
+              {
+                "key" : "discarded.history",
+                "value" : "Undo"
+              },
+              {
+                "key" : "history.receipt",
+                "value" : "Saved 2 cat!"
+              }
+            ],
+            "mode" : "textKit2",
+            "mouseDowns" : "1",
+            "route" : [
+              {
+                "key" : "undo",
+                "value" : "Menu U"
+              },
+              {
+                "key" : "redo",
+                "value" : "Menu U Menu R"
+              },
+              {
+                "key" : "all",
+                "value" : "Menu U Menu R Button U Button R"
+              },
+              {
+                "key" : "downs",
+                "value" : "4"
+              },
+              {
+                "key" : "editor",
+                "value" : "TextKit 2, 8 edits"
+              }
+            ]
+          }
+        ],
+        "visibleHistoryRoute" : [
+          {
+            "key" : "undo",
+            "value" : "Menu U"
+          },
+          {
+            "key" : "redo",
+            "value" : "Menu U Menu R"
+          },
+          {
+            "key" : "all",
+            "value" : "Menu U Menu R Button U Button R"
+          },
+          {
+            "key" : "downs",
+            "value" : "4"
+          },
+          {
+            "key" : "editor",
+            "value" : "TextKit 1, 8 edits"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "workflow" : "history"
       }
     ],
     "windowRoutingFault" : {
@@ -5739,7 +9752,7 @@
       }
     }
   },
-  "revision" : "831e7205651596fb9059d8f9ce48e7d4fbb9271b",
+  "revision" : "734496e8bc0edde89a6107ac1e4f8d2c8be8a357",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
