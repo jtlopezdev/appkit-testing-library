@@ -441,10 +441,11 @@ struct VirtualRouteTests {
         try second.checkIsolation()
     }
 
-    @Test func aVirtualRecipientCannotRedirectAnEarlierKeyboardResponder() throws {
+    @Test(arguments: [false, true])
+    func aVirtualRecipientCannotRedirectAnEarlierKeyboardResponder(viaBinding: Bool) throws {
         let root = NSView()
         let source = KeyRelay()
-        let relay = NSButton()
+        let relay = BindingRelay()
         let remote = KeyRelay()
         root.addSubview(source)
         root.addSubview(relay)
@@ -462,10 +463,19 @@ struct VirtualRouteTests {
         receiver.setAccessibilityParent(root)
         relay.target = receiver
         relay.action = #selector(VirtualReceiver.record)
-        receiver.onInspect = { receiver.afterWindow = { source.nextResponder = remote } }
+        let redirect: @MainActor () -> Void = { source.nextResponder = remote }
+        receiver.onInspect = {
+            if viaBinding {
+                relay.readTarget = redirect
+            } else {
+                receiver.afterWindow = redirect
+            }
+        }
         expectFailure(.stale) { try host.typeText("a") }
         #expect(source.nextResponder === remote)
-        #expect(receiver.actions == 0 && source.keys == 0 && remote.keys == 0)
+        #expect(receiver.actions == 0)
+        #expect(source.keys == 0)
+        #expect(remote.keys == 0)
         #expect(root.window?.firstResponder === source)
         try host.checkIsolation()
         try second.checkIsolation()
@@ -518,6 +528,20 @@ struct VirtualRouteTests {
     }
 }
 
+private final class BindingRelay: NSButton {
+    var readTarget: (() -> Void)?
+    override var target: AnyObject? {
+        get {
+            let result = super.target
+            let callback = readTarget
+            readTarget = nil
+            callback?()
+            return result
+        }
+        set { super.target = newValue }
+    }
+}
+
 private final class KeyRelay: NSView {
     var keys = 0
     override var acceptsFirstResponder: Bool { true }
@@ -551,6 +575,7 @@ private final class VirtualReceiver: NSAccessibilityElement {
     }
 
     @objc func record(_ sender: NSControl) { actions += 1 }
+    @objc func cancel(_ sender: Any) { actions += 1 }
     override func accessibilityPerformPress() -> Bool {
         actions += 1
         return true
@@ -564,5 +589,122 @@ private final class VirtualReceiver: NSAccessibilityElement {
             MainActor.assumeIsolated { callback?() }
         }
         return super.responds(to: selector)
+    }
+}
+
+extension VirtualRouteTests {
+    @Test(arguments: [false, true])
+    func anEnabledCheckCannotMoveTheCommitRecipientToAnotherWindow(viaLaterTarget: Bool) throws {
+        let field = RevalidatingField(string: "")
+        let relay = NSButton()
+        let root = NSView()
+        field.frame = NSRect(x: 10, y: 20, width: 150, height: 32)
+        root.addSubview(field)
+        root.addSubview(relay)
+        let host = try AppKitHost(root)
+        let foreign = NSView()
+        let second = try AppKitHost(foreign)
+        defer {
+            host.close()
+            second.close()
+        }
+        let item = try host.getByRole(.textField)
+        try item.focus()
+        try host.typeText("sample")
+        let editor = try #require(field.currentEditor())
+        let initial = editor.nextResponder
+        defer { editor.nextResponder = initial }
+        editor.nextResponder = relay
+        let receiver = VirtualReceiver()
+        receiver.setAccessibilityParent(root)
+        field.target = receiver
+        field.action = #selector(VirtualReceiver.record)
+        let recipient = VirtualReceiver()
+        recipient.setAccessibilityParent(root)
+        relay.target = recipient
+        relay.action = #selector(VirtualReceiver.record)
+        let move: @MainActor () -> Void = { receiver.setAccessibilityParent(foreign) }
+        receiver.onInspect = {
+            field.whenEnabled = {
+                if viaLaterTarget {
+                    recipient.afterWindow = move
+                } else {
+                    move()
+                }
+            }
+        }
+        expectFailure(.isolation) { try host.pressKey(.return) }
+        #expect(receiver.accessibilityParent() as? NSView === foreign)
+        #expect(receiver.actions == 0)
+        #expect(recipient.actions == 0)
+        #expect(editor.string == "sample" && field.currentEditor() === editor)
+        #expect(try item.hasFocus())
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+}
+
+extension VirtualRouteTests {
+    @Test(arguments: [false, true])
+    func aSearchTargetCannotMoveTheEarlierCancelRecipientAcrossWindows(virtual: Bool) throws {
+        let local = SearchReceiver()
+        let foreign = NSView()
+        let host = try AppKitHost(local)
+        let second = try AppKitHost(foreign)
+        defer {
+            host.close()
+            second.close()
+        }
+        let item = try local.begin(in: host)
+        let editor = try #require(local.field.currentEditor())
+        let native = SearchReceiver()
+        local.addSubview(native)
+        let recipient = VirtualReceiver()
+        recipient.setAccessibilityParent(local)
+        let cancel = try local.cancelButton()
+        if virtual {
+            cancel.target = recipient
+            cancel.action = #selector(VirtualReceiver.cancel)
+        } else {
+            cancel.target = native
+            cancel.action = #selector(SearchReceiver.cancel)
+        }
+        let receiver = VirtualReceiver()
+        receiver.setAccessibilityParent(local)
+        local.field.target = receiver
+        local.field.action = #selector(VirtualReceiver.record)
+        var moved = false
+        receiver.onInspect = {
+            receiver.afterWindow = {
+                receiver.afterWindow = {
+                    moved = true
+                    if virtual {
+                        recipient.setAccessibilityWindow(foreign.window)
+                    } else {
+                        foreign.addSubview(native)
+                    }
+                }
+            }
+        }
+        expectFailure(.isolation) { try host.pressKey(.escape) }
+        #expect(moved)
+        #expect(receiver.actions == 0)
+        #expect(native.cancels == 0)
+        #expect(recipient.actions == 0)
+        #expect(editor.string == "abc" && local.field.currentEditor() === editor)
+        #expect(try item.hasFocus())
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+}
+
+private final class RevalidatingField: NSTextField {
+    var whenEnabled: (@MainActor () -> Void)?
+    override func isAccessibilityEnabled() -> Bool {
+        let enabled = super.isAccessibilityEnabled()
+        let effect = whenEnabled
+        whenEnabled = nil
+        MainActor.assumeIsolated { effect?() }
+        return enabled
     }
 }

@@ -44,7 +44,7 @@ extension AppKitHost.Mount {
         // A virtual recipient's AXWindow getter can redirect a responder
         // or the cancel button of an earlier field. Finish all destination
         // checks before the final comparison of the native links.
-        for action in actions { try action.checkDestinations(in: window) }
+        try ControlAction.checkDestinations(actions, in: window)
         for (receiver, next) in links {
             if receiver !== first, receiver !== client, let view = receiver as? NSView {
                 try route.requireSafeReceiver(view)
@@ -55,12 +55,17 @@ extension AppKitHost.Mount {
             try requireLocalDestination(receiver, in: window)
         }
         for action in actions { try action.confirm(in: window) }
+        // A control's target or action getter can itself redirect an earlier
+        // nextResponder. Check the original receiver last, before keyDown.
+        for (receiver, next) in links.reversed() where receiver.nextResponder !== next {
+            throw AppKitTestError(.stale, "The responder chain changed while checking control actions.")
+        }
     }
 
     func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
         let action = try ControlAction(control, in: window)
         try validate()
-        try action.checkDestinations(in: window)
+        try ControlAction.checkDestinations([action], in: window)
         try action.confirm(in: window)
     }
 }
@@ -123,9 +128,7 @@ private struct ControlAction {
             }
         }
 
-        func checkDestination(in window: NSWindow) throws {
-            if action != nil, let target { try requireLocalDestination(target, in: window) }
-        }
+        var destination: AnyObject? { action == nil ? nil : target }
 
         func confirm(action current: Selector?, target receiver: AnyObject?) throws {
             guard current == action, action == nil || receiver === target else {
@@ -254,15 +257,26 @@ private struct ControlAction {
         for link in forwarded { try link.binding.requireHandler(in: window) }
     }
 
-    // Selector checks and the final scope lookup can both run fixture code.
-    // A target can also keep its identity while moving to another window.
-    func checkDestinations(in window: NSWindow) throws {
-        for link in forwarded.reversed() { try link.binding.checkDestination(in: window) }
-        if let (button, binding) = cancellation {
-            if let button { try requireLocalDestination(button, in: window) }
-            try binding.checkDestination(in: window)
+    // A later AXWindow getter can move an already checked recipient to a
+    // different window without changing its action or object identity.
+    // Revisit earlier destinations across the whole responder route before
+    // confirming the native bindings. Never retry a handler.
+    static func checkDestinations(_ actions: [Self], in window: NSWindow) throws {
+        var destinations: [AnyObject] = []
+        for action in actions {
+            for link in action.forwarded.reversed() {
+                if let target = link.binding.destination { destinations.append(target) }
+            }
+            if let (button, binding) = action.cancellation {
+                if let button { destinations.append(button) }
+                if let target = binding.destination { destinations.append(target) }
+            }
+            if let target = action.primary.binding.destination { destinations.append(target) }
         }
-        try primary.binding.checkDestination(in: window)
+        for target in destinations { try requireLocalDestination(target, in: window) }
+        for target in destinations.dropLast().reversed() {
+            try requireLocalDestination(target, in: window)
+        }
     }
 
     func confirm(in window: NSWindow) throws {
