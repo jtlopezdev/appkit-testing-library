@@ -41,8 +41,10 @@ extension Element {
         return try measure(node, in: host, forActivation: false)
     }
 
-    func requireCenterHit(of node: Node, in host: AppKitHost) throws {
-        let measurement = try measure(node, in: host, forActivation: true)
+    func requireCenterHit(
+        of node: Node, in host: AppKitHost, beforeConfirmation check: () throws -> Void = {}
+    ) throws {
+        let measurement = try measure(node, in: host, forActivation: true, beforeConfirmation: check)
         guard measurement.isCenterHittable else {
             throw AppKitTestError(
                 .notHittable,
@@ -51,11 +53,15 @@ extension Element {
         }
     }
 
-    private func measure(_ node: Node, in host: AppKitHost, forActivation: Bool) throws -> ElementGeometry {
+    private func measure(
+        _ node: Node, in host: AppKitHost, forActivation: Bool,
+        beforeConfirmation check: () throws -> Void = {}
+    ) throws -> ElementGeometry {
         let measurement = try node.geometry(in: host.context()) {
             // A hit can schedule layout. A neighboring getter can also install
             // an overlay without moving or reparenting the original control.
             _ = try live(forActivation: forActivation)
+            try check()
         }
         try host.checkIsolation()
         return measurement

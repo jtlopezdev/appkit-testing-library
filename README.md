@@ -216,7 +216,7 @@ For Shift, Command or Option, use `try button.sendMouseSequence(modifiers: .shif
 
 When the hosted window sets `ignoresMouseEvents`, geometry reports a missed center. Strict presses and focus, center caret placement and direct mouse handlers refuse delivery. A change during a sequence can leave earlier events delivered. Keyboard and semantic actions remain available.
 
-The host [rechecks the original scope](Tests/AppKitTestingTests/MouseValidationTests.swift) around gesture inspection for each event. This can be expensive for a long path. The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
+The host [rechecks the original scope](Tests/AppKitTestingTests/MouseValidationTests.swift) around gesture inspection for each event. Before each mouse-down it checks for a reused row or a new cover between two center hits. This can be expensive for a long path. The host leaves the cursor and event queue alone. It does not establish normal window routing, automatic focus transfer, drag-and-drop, event timing or gesture recognition. The [regressions](Tests/AppKitTestingTests/MouseTests.swift) check the handler calls and resulting UI.
 
 ## Test a table
 

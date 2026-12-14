@@ -18,8 +18,9 @@ extension Element {
     /// A drag point that leaves the host or moves in window coordinates
     /// during validation or delivery stops the sequence with a stale error.
     /// Each event requires a window that accepts mouse events and rechecks
-    /// scope and enabled state around gesture inspection. Validation cost
-    /// grows with the tree and path.
+    /// scope and enabled state around gesture inspection. Each mouse-down
+    /// checks the original query and gesture recognizers between two center
+    /// hit tests. Validation cost grows with the tree and path.
     ///
     /// This never posts events, changes focus, calls an accessibility action,
     /// or drives a gesture recognizer. Use a visible test for event routing,
@@ -132,7 +133,13 @@ extension Element {
             // or another getter can install a recognizer on the current path.
             try requireReceiver()
             if type == .leftMouseDown {
-                try requireCenterHit(of: node, in: host)
+                try requireCenterHit(of: node, in: host) {
+                    // The first hit can trigger a gesture update which reuses
+                    // the row or installs a cover. Resolve the original query
+                    // after that update and before the confirming hit.
+                    try requireNoGestures(on: view, in: mount)
+                    try revalidateActivation()
+                }
             }
             try requireReceiver()
             if type == .leftMouseDown, center() != start {

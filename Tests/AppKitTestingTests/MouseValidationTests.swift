@@ -220,6 +220,88 @@ struct MouseValidationTests {
 }
 
 extension MouseValidationTests {
+    enum ChangeAfterHit: CaseIterable {
+        case button, row, duplicate, cover, deferredCover, recognizer
+
+        var failure: AppKitTestError.Reason {
+            switch self {
+            case .button, .row: .stale
+            case .duplicate: .ambiguous
+            case .cover, .deferredCover: .notHittable
+            case .recognizer: .unsupported
+            }
+        }
+    }
+
+    @Test(arguments: ChangeAfterHit.allCases, [false, true])
+    func aHitCanScheduleReuseOrOcclusionDuringGestureInspection(
+        _ change: ChangeAfterHit, secondClick: Bool
+    ) throws {
+        let root = NSView()
+        let row = ReusedRow(frame: NSRect(x: 0, y: 0, width: 320, height: 130))
+        row.setAccessibilityElement(true)
+        row.setAccessibilityRole(.group)
+        row.setAccessibilityLabel("Draft")
+        root.addSubview(row)
+        let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 120, height: 40))
+        row.addSubview(view)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let draft = try host.getByRole(.group, name: "Draft")
+        let button = try host.getByRole(.button, name: "Clear", within: draft)
+        var changed = false
+        func arm() {
+            view.onHit = {
+                view.onGestureRead = {
+                    changed = true
+                    switch change {
+                    case .button: view.setAccessibilityLabel("Publish")
+                    case .row: row.setAccessibilityLabel("Published")
+                    case .duplicate:
+                        row.addSubview(MouseButton(frame: NSRect(x: 175, y: 20, width: 120, height: 40)))
+                    case .cover: row.addSubview(NSView(frame: view.frame))
+                    case .deferredCover:
+                        row.coverOnLayout = NSView(frame: view.frame)
+                        row.needsLayout = true
+                    case .recognizer: view.addGestureRecognizer(NSClickGestureRecognizer())
+                    }
+                }
+            }
+        }
+        if secondClick {
+            view.didReceive = { event in
+                if event == .leftMouseUp && view.actions == 1 { arm() }
+            }
+        } else {
+            arm()
+        }
+        defer {
+            view.onHit = nil
+            view.onGestureRead = nil
+            view.didReceive = nil
+        }
+        expectFailure(change.failure) { try button.sendDoubleClick() }
+        #expect(changed)
+        #expect(view.events.map(\.type) == (secondClick ? [.leftMouseDown, .leftMouseUp] : []))
+        #expect(view.actions == (secondClick ? 1 : 0))
+        #expect(view.doubleActions == 0 && view.presses == 0)
+        try host.checkIsolation()
+    }
+}
+
+private final class ReusedRow: NSView {
+    var coverOnLayout: NSView?
+
+    override func layout() {
+        super.layout()
+        if let cover = coverOnLayout {
+            coverOnLayout = nil
+            addSubview(cover)
+        }
+    }
+}
+
+extension MouseValidationTests {
     enum LayoutChange: CaseIterable { case shrink, scroll, scale }
     enum Before: CaseIterable { case down, drag, release }
 
