@@ -102,10 +102,18 @@ extension AppKitHost {
     }
 
     /// Serializes the accessible hierarchy under the host's content view.
-    public func snapshot() throws -> [AccessibilitySnapshot] { try nodes().map(\.snapshot) }
+    public func snapshot() throws -> [AccessibilitySnapshot] {
+        try observe { $0.map(\.snapshot) }
+    }
 
     /// A readable outline of role, name, identifier and enabled state.
-    public func debugTree() throws -> String { try nodes().descriptionTree }
+    public func debugTree() throws -> String { try observe { $0.descriptionTree } }
+
+    private func observe<T>(_ read: ([Node]) -> T) throws -> T {
+        let observation = try read(nodes())
+        try checkIsolation()
+        return observation
+    }
 
     /// Fails when the public traversal omitted any opaque children. Use before
     /// asserting completeness for a tree that may include search or table proxies.
@@ -254,7 +262,7 @@ extension AppKitHost {
         try Task.checkCancellation()
         throw AppKitTestError(
             .timedOut,
-            "Timed out after \(timeout) waiting for \(description()).\n\(try nodes().diagnosticTree)"
+            "Timed out after \(timeout) waiting for \(description()).\n\(try observe { $0.diagnosticTree })"
         )
     }
 }

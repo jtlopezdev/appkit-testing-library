@@ -100,6 +100,7 @@ struct Node {
 
     private static func canReadValue(_ item: any NSAccessibilityProtocol) -> Bool {
         !(view(for: item) is NSSecureTextField)
+            && (view(for: item) as? NSTextView)?.isFieldEditor != true
             && permits(#selector(NSAccessibilityProtocol.accessibilitySubrole), on: item)
             && item.accessibilitySubrole() != .secureTextField
             && permits(#selector(NSAccessibilityProtocol.accessibilityValue), on: item)
