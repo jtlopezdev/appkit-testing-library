@@ -1,49 +1,123 @@
 import AppKit
 
-/// A private, unpresented window for testing a real AppKit view or view controller.
+/// A private test scope for one real AppKit content view.
 ///
-/// Create one per test on the main actor. Call `close()` in a defer block.
+/// Mount one fixture per test on the main actor. Use `defer { host.close() }`.
+/// This never runs an application event loop or orders a window on screen.
 @MainActor
 public final class AppKitHost {
-    private let window: NSWindow
-    private let root: NSView
-    private var closed = false
+    private var mount: Mount?
 
-    /// Mounts a detached view. The default canvas is 640 × 480 points.
-    public init(_ view: NSView, size: NSSize = NSSize(width: 640, height: 480)) throws {
-        guard view.window == nil, view.superview == nil else {
-            throw AppKitTestError(.invalidHost, "The view is already attached. Pass a detached root.")
-        }
-        _ = NSApplication.shared
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                          styleMask: .titled, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        root = view
-        window.contentView = view
-        view.layoutSubtreeIfNeeded()
+    /// Mounts a detached view on a canvas measured in points.
+    public convenience init(_ view: NSView, size: NSSize = NSSize(width: 640, height: 480)) throws {
+        try self.init(view: view, controller: nil, size: size)
     }
 
-    /// Detaches the fixture. Repeated calls have no effect.
+    /// Loads and mounts a controller as the hidden window's content view controller.
+    public convenience init(_ controller: NSViewController, size: NSSize = NSSize(width: 640, height: 480)) throws {
+        _ = NSApplication.shared
+        try self.init(view: controller.view, controller: controller, size: size)
+    }
+
+    private init(view: NSView, controller: NSViewController?, size: NSSize) throws {
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else {
+            throw AppKitTestError(.invalidHost, "Provide a finite, positive canvas size.")
+        }
+        guard view.window == nil, view.superview == nil else {
+            throw AppKitTestError(.invalidHost, "The view is attached. Pass a detached root or use AppKitHost(window:).")
+        }
+        _ = NSApplication.shared
+        let window = FixtureWindow(contentRect: NSRect(origin: .zero, size: size),
+                                   styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        mount = Mount(window: window, root: view, owned: true)
+        if let controller {
+            window.contentViewController = controller
+            window.setContentSize(size)
+        } else {
+            window.contentView = view
+        }
+        view.layoutSubtreeIfNeeded()
+        try checkIsolation()
+    }
+
+    /// Borrows the content of a caller-owned hidden window. The caller retains
+    /// responsibility for presentation, the lifetime of its controller, and cleanup.
+    public init(window: NSWindow) throws {
+        guard let root = window.contentView else {
+            throw AppKitTestError(.invalidHost, "The borrowed window needs a content view.")
+        }
+        mount = Mount(window: window, root: root, owned: false)
+        try checkIsolation()
+    }
+
+    /// Detaches the fixture and closes owned windows. Repeated calls have no effect.
     public func close() {
-        guard !closed else { return }
-        closed = true
-        window.contentView = nil
-        window.close()
+        guard let mount else { return }
+        self.mount = nil
+        guard mount.owned else { return }
+        mount.window.contentViewController = nil
+        mount.window.contentView = nil
+        mount.window.close()
     }
 
     isolated deinit { close() }
 
-    func nodes() throws -> [Node] {
-        guard !closed else { throw AppKitTestError(.closed, "This host has been closed.") }
-        root.layoutSubtreeIfNeeded()
-        return try Node.tree(root)
+    /// Verifies that this host is still attached, hidden, and neither key nor main.
+    /// An attempted presentation on an owned window is a persistent failure.
+    public func checkIsolation() throws {
+        _ = try context()
     }
+
+    struct Mount {
+        let window: NSWindow
+        let root: NSView
+        let owned: Bool
+    }
+
+    func context() throws -> Mount {
+        guard let mount else { throw AppKitTestError(.closed, "This host has been closed.") }
+        let window = mount.window
+        guard !window.isVisible, !window.isKeyWindow, !window.isMainWindow,
+              (window as? FixtureWindow)?.attemptedPresentation != true else {
+            throw AppKitTestError(.isolation, "The fixture tried to present a window. Use a visible integration test.")
+        }
+        guard window.contentView === mount.root, mount.root.window === window else {
+            throw AppKitTestError(.invalidHost, "The fixture's content view has been replaced or detached.")
+        }
+        return mount
+    }
+
+    func nodes() throws -> [Node] {
+        let root = try context().root
+        root.layoutSubtreeIfNeeded()
+        let tree = try Node.tree(root)
+        try checkIsolation()
+        return tree
+    }
+}
+
+private final class FixtureWindow: NSWindow {
+    private(set) var attemptedPresentation = false
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        if place == .out {
+            super.order(place, relativeTo: otherWin)
+        } else {
+            attemptedPresentation = true
+        }
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) { attemptedPresentation = true }
+    override func orderFrontRegardless() { attemptedPresentation = true }
+    override func makeKey() { attemptedPresentation = true }
+    override func makeMain() { attemptedPresentation = true }
 }
 
 /// A query or interaction failed. The reason is stable for programmatic checks.
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
     public enum Reason: String, Sendable {
-        case invalidHost, closed, missing, ambiguous, unsupported, stale
+        case invalidHost, closed, isolation, missing, ambiguous, unsupported, stale
     }
 
     public let reason: Reason

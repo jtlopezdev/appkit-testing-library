@@ -1,0 +1,114 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@Suite(.serialized)
+@MainActor
+struct HostTests {
+    @Test func mountsControllerAndDetachesItExactlyOnce() throws {
+        let controller = TestController()
+        let host = try AppKitHost(controller, size: .init(width: 500, height: 320))
+        let window = try #require(controller.view.window)
+        #expect(window.contentViewController === controller)
+        #expect(controller.view.bounds.size == NSSize(width: 500, height: 320))
+        try host.checkIsolation()
+        _ = try host.getByRole(.button, name: "Continue")
+        host.close()
+        host.close()
+        #expect(controller.view.window == nil)
+        #expect(window.contentViewController == nil)
+        expectFailure(.closed) { _ = try host.getByRole(.button) }
+    }
+
+    @Test func releasesFixtureOnThrowWithoutExplicitClose() throws {
+        let view = NSView()
+        enum Interrupted: Error { case earlyExit }
+        func failingTest() throws {
+            let host = try AppKitHost(view)
+            try host.checkIsolation()
+            throw Interrupted.earlyExit
+        }
+        #expect(throws: Interrupted.earlyExit) { try failingTest() }
+        #expect(view.window == nil)
+    }
+
+    @Test func rejectsInvalidFramesAndAlreadyMountedViewsWithoutMovingThem() throws {
+        let view = NSView()
+        for width in [CGFloat.zero, -1, .infinity, .nan] {
+            expectFailure(.invalidHost) { _ = try AppKitHost(view, size: .init(width: width, height: 100)) }
+        }
+        let parent = NSView()
+        parent.addSubview(view)
+        expectFailure(.invalidHost) { _ = try AppKitHost(view) }
+        #expect(view.superview === parent)
+        let host = try AppKitHost(parent)
+        defer { host.close() }
+        expectFailure(.invalidHost) { _ = try AppKitHost(parent) }
+        try host.checkIsolation()
+    }
+
+    @Test func borrowsAnExistingHiddenWindowWithoutReparentingOrClosing() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let controller = TestController()
+        window.contentViewController = controller
+        let host = try AppKitHost(window: window)
+        _ = try host.getByRole(.button, name: "Continue")
+        #expect(try host.queryAllByRole(.button).count == 1)
+        host.close()
+        #expect(window.contentViewController === controller)
+        #expect(window.contentView === controller.view)
+        #expect(!window.isVisible)
+        expectFailure(.closed) { try host.checkIsolation() }
+    }
+
+    @Test func replacingTheBorrowedContentInvalidatesTheHost() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let host = try AppKitHost(window: window)
+        window.contentView = NSView()
+        expectFailure(.invalidHost) { _ = try host.snapshot() }
+        host.close()
+    }
+
+    @Test func recordsAndRejectsAttemptsToPresentAnOwnedWindow() throws {
+        let view = NSView()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let window = try #require(view.window)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFront(nil)
+        window.orderFrontRegardless()
+        #expect(!window.isVisible)
+        #expect(!window.isKeyWindow)
+        #expect(!window.isMainWindow)
+        expectFailure(.isolation) { try host.checkIsolation() }
+        expectFailure(.isolation) { _ = try host.debugTree() }
+    }
+
+    @Test func separateHostsNeverCrossScopes() throws {
+        let a = try AppKitHost(NSButton(title: "Save", target: nil, action: nil))
+        defer { a.close() }
+        let b = try AppKitHost(NSButton(title: "Save", target: nil, action: nil))
+        defer { b.close() }
+        let foreign = try a.getByRole(.button)
+        expectFailure(.stale) { _ = try b.queryByRole(.button, within: foreign) }
+    }
+}
+
+@MainActor
+func makeWindow() -> NSWindow {
+    _ = NSApplication.shared
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 340),
+                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    return window
+}
+
+@MainActor
+private final class TestController: NSViewController {
+    override func loadView() {
+        view = NSView()
+        view.addSubview(NSButton(title: "Continue", target: nil, action: nil))
+    }
+}
