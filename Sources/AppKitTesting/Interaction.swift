@@ -90,7 +90,9 @@ extension Element {
 
     /// Asks this window to make a text field or text view its first responder.
     /// Set requiringCenterHit to reject a covered or clipped center before focusing.
-    /// Rechecks the destination and any pending end-edit action before changing focus.
+    /// Rechecks the destination and any pending end-edit or incremental
+    /// search action before changing focus. An earlier edit can already have
+    /// queued work in AppKit. Keep the target local until that work finishes.
     /// This does not make the window key or synthesize a pointer click.
     public func focus(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
@@ -126,6 +128,8 @@ extension Element {
         let responder = mount.window.firstResponder
         let field = mount.focusedField
         let commits = field?.cell?.sendsActionOnEndEditing == true
+        let search = field as? NSSearchField
+        let wholeSearch = search?.sendsWholeSearchString
         let canFocus = view.acceptsFirstResponder
         func validateDestination() throws {
             if requiringCenterHit { try activationTarget().1.requireCenterHit(in: host) }
@@ -135,12 +139,15 @@ extension Element {
             guard mount.window.firstResponder === responder, mount.focusedField === field else {
                 throw AppKitTestError(.noFocus, "Focus changed during responder validation.")
             }
-            guard (field?.cell?.sendsActionOnEndEditing == true) == commits else {
+            guard (field?.cell?.sendsActionOnEndEditing == true) == commits,
+                search?.sendsWholeSearchString == wholeSearch
+            else {
                 throw AppKitTestError(.stale, "The end-edit action policy changed during validation.")
             }
         }
-        // Even refocusing the same field can commit its current editor.
-        if let field, commits {
+        // Even refocusing the same field can flush a pending incremental
+        // search, independently of sendsActionOnEndEditing.
+        if let field, commits || wholeSearch == false {
             try mount.requireLocalTarget(field, rechecking: validateDestination)
         } else {
             try validateDestination()
