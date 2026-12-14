@@ -181,7 +181,7 @@ For line or document boundaries, `pressKey` accepts Command with an arrow and op
 
 Down in a combo box or Command-Down in a search field with a menu can present a popup. [The host refuses both](Tests/AppKitTestingTests/CommandNavigationTests.swift), including when offered as key equivalents or forwarded along the responder chain. Use a visible test to open a list, menu or `NSPopUpButton`.
 
-Changing focus can dispatch a [pending incremental search](Tests/AppKitTestingTests/SearchCancelTests.swift) even with `sendsActionOnEndEditing` disabled. The host checks that route before changing focus. Keep the target local for the entire search. Rejecting a later input cannot cancel a callback queued by earlier typing.
+Changing focus can dispatch a [pending incremental search](Tests/AppKitTestingTests/SearchFocusTests.swift) even with `sendsActionOnEndEditing` disabled. The host checks that route before changing focus. Keep the target local for the entire search. Rejecting a later input cannot cancel a callback queued by earlier typing.
 
 Escape can use the search field's separate cancel button target. The host checks that route before sending the key. On the tested system a single Escape key-down produced two empty-string actions on a field with `sendsWholeSearchString` enabled. In incremental mode, typing and pressing Return also produced two callbacks for the same text. The [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) checks that the app starts only one lookup while a matching request is pending and accepts the same query again after completion.
 

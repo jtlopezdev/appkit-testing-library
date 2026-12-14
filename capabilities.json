@@ -118,6 +118,7 @@
     "Tests/AppKitTestingTests/InterleavedEditorTests.swift",
     "Tests/AppKitTestingTests/CommandNavigationTests.swift",
     "Tests/AppKitTestingTests/SearchCancelTests.swift",
+    "Tests/AppKitTestingTests/SearchFocusTests.swift",
     "Tests/AppKitTestingTests/MouseTests.swift",
     "Tests/AppKitTestingTests/LocatorWaitingTests.swift",
     "Tests/AppKitTestingTests/NameTests.swift",
