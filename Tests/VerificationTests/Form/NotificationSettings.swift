@@ -4,7 +4,7 @@ import AppKit
 /// independent accessibility action. The warning arrives after the action.
 @MainActor
 final class NotificationSettings: NSViewController {
-    static let size = NSSize(width: 480, height: 362)
+    static let size = NSSize(width: 480, height: 424)
 
     private let fault: Fault
     private let alerts = NSSwitch()
@@ -14,6 +14,11 @@ final class NotificationSettings: NSViewController {
     private let validation = NSTextField(labelWithString: "Unchecked")
     private let warning = NSTextField(labelWithString: "Preview unavailable")
     private let route = NSTextField(labelWithString: "Press 0, double 0")
+    private let digest = DigestButton(checkboxWithTitle: "Email", target: nil, action: nil)
+    private let native = DigestStatus(labelWithString: "Off")
+    private let saved = NSTextField(labelWithString: "Saved off, writes 0")
+    private var emailEnabled = false
+    private var writes = 0
     private var edits = 0
     private var previews = 0
     private var pending: Task<Void, Never>?
@@ -61,6 +66,21 @@ final class NotificationSettings: NSViewController {
             field.setAccessibilityIdentifier(identifier)
             root.addSubview(field)
         }
+
+        digest.setAccessibilityIdentifier("digest")
+        digest.sizeToFit()
+        digest.setFrameOrigin(NSPoint(x: 24, y: 372))
+        digest.target = self
+        digest.action = #selector(changeDigest)
+        root.addSubview(digest)
+
+        native.digest = digest
+        native.setAccessibilityIdentifier("digestNative")
+        native.frame = NSRect(x: 136, y: 370, width: 132, height: 24)
+        root.addSubview(native)
+        saved.setAccessibilityIdentifier("digestSaved")
+        saved.frame = NSRect(x: 274, y: 370, width: 184, height: 24)
+        root.addSubview(saved)
         view = root
     }
 
@@ -75,6 +95,18 @@ final class NotificationSettings: NSViewController {
         edits += 1
         if fault == .staleLevel && level.integerValue == 5 { return }
         changes.stringValue = "Level \(level.integerValue), change \(edits)"
+    }
+
+    @objc private func changeDigest() {
+        native.actions += 1
+        native.stringValue = digest.state == .on ? "On" : "Off"
+        if native.actions == 2 {
+            if fault == .staleDigestValue { digest.stale = true }
+            if fault == .missingDigestWrite { return }
+        }
+        emailEnabled = digest.state == .on
+        writes += 1
+        saved.stringValue = "Saved \(emailEnabled ? "on":"off"), writes \(writes)"
     }
 
     private func play() {
@@ -93,6 +125,26 @@ final class NotificationSettings: NSViewController {
         previews += 1
         result.stringValue =
             alerts.state == .on ? "Played \(previews) at \(level.integerValue)" : "Muted \(previews)"
+    }
+}
+
+// The short printed title and underlying cell state may disagree with
+// the attributes reported by the control.
+private final class DigestButton: NSButton {
+    var stale = false
+    override func accessibilityTitle() -> String? { "Daily email" }
+    override func accessibilityValue() -> Any? { NSNumber(value: stale ? 1 : state.rawValue) }
+}
+
+// Read the native state directly, independently of the accessibility
+// getter and of the recorded preference. Count every delivered action.
+private final class DigestStatus: NSTextField {
+    weak var digest: NSButton?
+    var actions = 0
+    override func accessibilityValue() -> String? {
+        guard let digest else { return nil }
+        let state = digest.state == .on ? "On" : "Off"
+        return "\(state), \(actions) \(actions == 1 ? "action" : "actions")"
     }
 }
 

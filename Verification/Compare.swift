@@ -51,7 +51,7 @@ enum Compare {
         else { throw Discrepancy("Incomplete comparison challenge or changed input.") }
         print("CHALLENGE  Rejected \(rejected) alterations to the raw exports.")
         let probes = try challengeProbes(hidden: hidden, visible: visible, center: center, exhaustive: true)
-        guard probes == ProbeCounts(fields: 21, hidden: 6444, visible: 6338, center: 251, unchangedSwaps: 23)
+        guard probes == ProbeCounts(fields: 21, hidden: 6488, visible: 6382, center: 251, unchangedSwaps: 23)
         else { throw Discrepancy("Incomplete probe challenge. \(probes)") }
         print("PROBES  Rejected \(probes.rejected) changes. \(probes.unchangedSwaps) swaps had no effect.")
         let encoder = JSONEncoder()

@@ -3,6 +3,22 @@ import AppKitTesting
 import Testing
 
 struct InputReceiptTests {
+    @Test @MainActor func aHiddenFieldEditorCannotClaimTheDesktopHeadingRoute() throws {
+        let host = try AppKitHost(RevisionPane(fault: .missedLineStart), size: RevisionPane.size)
+        defer { host.close() }
+        let status = host.byRole(.staticText, identifier: "headingReady")
+        let heading = host.byRole(.textField, name: "Heading")
+        #expect(try status.get().value == "No heading editor")
+        try heading.get().focus(requiringCenterHit: true)
+        #expect(try heading.get().hasFocus())
+        #expect(try status.get().value == "Inactive window")
+        try host.pressKey(.tab)
+        #expect(try !heading.get().hasFocus())
+        #expect(try host.getByRole(.textField, name: "Find").hasFocus())
+        #expect(try status.get().value == "No heading editor")
+        try host.checkIsolation()
+    }
+
     @Test func desktopProbeRequiresOneEntireHealthyVisibleForm() throws {
         let run = try #require(simulated(.visible).first { $0.fault == .healthy })
         try #require(run.checks.count == 29)

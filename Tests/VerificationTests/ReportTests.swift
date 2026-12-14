@@ -2,6 +2,30 @@ import Foundation
 import Testing
 
 struct ReportTests {
+    @Test func theSettingsTraceMustSeparateTheExposedStateFromAnUnwrittenChange() throws {
+        let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
+        let healthy = try #require(proof.baselines.first { $0.workflow == .settings })
+        #expect(
+            Array(healthy.checks.suffix(12)) == [
+                Check("digest.initial.title", "Daily email"),
+                Check("digest.initial.value", "0"),
+                Check("digest.initial.native", "Off, 0 actions"),
+                Check("digest.initial.saved", "Saved off, writes 0"),
+                Check("digest.on.title", "Daily email"),
+                Check("digest.on.value", "1"),
+                Check("digest.on.native", "On, 1 action"),
+                Check("digest.on.saved", "Saved on, writes 1"),
+                Check("digest.off.title", "Daily email"),
+                Check("digest.off.value", "0"),
+                Check("digest.off.native", "Off, 2 actions"),
+                Check("digest.off.saved", "Saved off, writes 2"),
+            ])
+        let stale = try #require(proof.scenarios.first { $0.fault == .staleDigestValue })
+        #expect(stale.differences == [Check("digest.off.value", "1")])
+        let missing = try #require(proof.scenarios.first { $0.fault == .missingDigestWrite })
+        #expect(missing.differences == [Check("digest.off.saved", "Saved on, writes 1")])
+    }
+
     private let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -9,12 +33,12 @@ struct ReportTests {
         let proof = try Proof(hidden: simulated(.hidden), visible: simulated(.visible))
         let review = try proof.singleResultReview()
         #expect(review.changed.count == 68)
-        #expect(review.unchanged.count == 46)
+        #expect(review.unchanged.count == 48)
         #expect(review.unreached == [.renamed, .wrongRole, .hidden, .duplicate, .disabled])
         #expect(review.unchanged.contains(.missedLineStart))
         #expect(review.unchanged.contains(.lateWarning))
         #expect(review.changed.contains(.staleContactID))
-        #expect(Set(review.changed + review.unchanged + review.unreached).count == 119)
+        #expect(Set(review.changed + review.unchanged + review.unreached).count == 121)
         // Independently recompute the classifications from the reconstructed
         // traces, including stops before the result key.
         let runs = try proof.visibleRuns()
@@ -58,10 +82,13 @@ struct ReportTests {
         }
         #expect(earlierOnly.count == 40)
         #expect(earlierOnly.contains(.silentRejection))
-        #expect(laterOnly == [.wrongFocus, .lostArchiveLabel, .staleStock])
+        #expect(
+            laterOnly == [
+                .wrongFocus, .staleDigestValue, .missingDigestWrite, .lostArchiveLabel, .staleStock,
+            ])
         #expect(both == [.stuckHighlight, .stalePartBadge, .staleShiftDisplay])
         #expect(Set(earlierOnly + laterOnly + both) == Set(review.unchanged))
-        #expect(singleDifferenceWithMatchingResult == 18)
+        #expect(singleDifferenceWithMatchingResult == 20)
     }
 
     @Test func advertisedWorkflowCountsStayInSyncWithTheContract() throws {
@@ -193,8 +220,8 @@ struct ReportTests {
     @Test func aReportIncludesActualObservationsAndEveryDistinctDefect() throws {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
-        #expect(proof.scenarios.count == 136)
-        #expect(proof.observationsPerDriver == 5002)
+        #expect(proof.scenarios.count == 138)
+        #expect(proof.observationsPerDriver == 5130)
         let label = try #require(proof.scenarios.first { $0.fault.rawValue == "lostArchiveLabel" })
         #expect(
             label.differences == [

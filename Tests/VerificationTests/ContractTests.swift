@@ -353,7 +353,7 @@ extension ContractTests {
 
     @Test func distinctFaultSignaturesAndStableCheckpoints() throws {
         let runs = Fault.allCases.map(expected)
-        #expect(runs.count == 136)
+        #expect(runs.count == 138)
         let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
         #expect(shortcuts.flatMap(\.checks).count == 196)
         #expect(
@@ -439,7 +439,7 @@ extension ContractTests {
                 "inside.status", "inside.phase", "inside.state", "inside.route", "inside.undo",
                 "archive.finalCount", "archive.identifierCount", "names.after",
             ])
-        #expect(runs.filter { $0.fault.workflow == .settings }.flatMap(\.checks).count == 110)
+        #expect(runs.filter { $0.fault.workflow == .settings }.flatMap(\.checks).count == 238)
         #expect(
             expected(.settingsHealthy).checks.map(\.key) == [
                 "settings.ready", "alerts.count", "level.count", "preview.count", "alerts.initial",
@@ -447,6 +447,10 @@ extension ContractTests {
                 "level.effect", "level.restored", "level.lastEffect", "preview.before",
                 "validation.initial", "warning.initial", "route.initial", "preview.outcome",
                 "warning.observed", "validation.finished", "warning.finalCount", "preview.final",
+                "digest.initial.title", "digest.initial.value", "digest.initial.native",
+                "digest.initial.saved", "digest.on.title", "digest.on.value", "digest.on.native",
+                "digest.on.saved", "digest.off.title", "digest.off.value", "digest.off.native",
+                "digest.off.saved",
             ])
         #expect(runs.filter { $0.fault.workflow == .form }.flatMap(\.checks).count == 249)
         #expect(

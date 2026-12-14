@@ -25,5 +25,18 @@ func expectedSettings(_ fault: Fault) -> Run {
     run.record("validation.finished", "Checked")
     run.record("warning.finalCount", fault == .lateWarning ? "1" : "0")
     run.record("preview.final", outcome)
+    run.record("digest.initial.title", "Daily email")
+    run.record("digest.initial.value", "0")
+    run.record("digest.initial.native", "Off, 0 actions")
+    run.record("digest.initial.saved", "Saved off, writes 0")
+    run.record("digest.on.title", "Daily email")
+    run.record("digest.on.value", "1")
+    run.record("digest.on.native", "On, 1 action")
+    run.record("digest.on.saved", "Saved on, writes 1")
+    run.record("digest.off.title", "Daily email")
+    run.record("digest.off.value", fault == .staleDigestValue ? "1" : "0")
+    run.record("digest.off.native", "Off, 2 actions")
+    run.record(
+        "digest.off.saved", fault == .missingDigestWrite ? "Saved on, writes 1" : "Saved off, writes 2")
     return run
 }

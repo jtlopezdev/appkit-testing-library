@@ -16,7 +16,7 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | --- | ---: | ---: | ---: |
 | [Task form](../Tests/VerificationTests) | 29 | 11 | 249 |
 | [Space picker](../Tests/VerificationTests) | 36 | 7 | 288 |
-| [Notification settings](../Tests/VerificationTests) | 22 | 4 | 110 |
+| [Notification settings](../Tests/VerificationTests) | 34 | 6 | 238 |
 | [Invoice archive](../Tests/VerificationTests) | 27 | 7 | 216 |
 | [Draft editor](../Tests/VerificationTests) | 153 | 8 | 457 |
 | [Document transfer](../Tests/VerificationTests) | 51 | 8 | 459 |
@@ -38,7 +38,7 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | --- | --- | ---: | ---: | ---: |
 | Task form | `feedback` | 4 | 2 | 5 |
 | Space picker | `press.outcome` | 3 | 4 | 0 |
-| Notification settings | `preview.final` | 2 | 2 | 0 |
+| Notification settings | `preview.final` | 2 | 4 | 0 |
 | Invoice archive | `inside.status` | 5 | 2 | 0 |
 | Draft editor | `draft.saved` | 5 | 3 | 0 |
 | Document transfer | `queue.outcome` | 6 | 2 | 0 |
@@ -53,4 +53,4 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | Parts inventory | `ship.receipt` | 4 | 4 | 0 |
 | Caption history | `history.receipt` | 4 | 2 | 0 |
 | Shift roster | `roster.receipt` | 5 | 2 | 0 |
-| **All** | | **68** | **46** | **5** |
+| **All** | | **68** | **48** | **5** |

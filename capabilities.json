@@ -27,10 +27,10 @@
     { "command": "make sdk-check", "usesDesktop": false, "purpose": "Run Release tests and the external consumer with the selected macOS SDK. Pass SDK=/path/to/MacOSX.sdk to choose an installed SDK. Check Swift object and linked bundle versions. The OS runtime stays the same." },
     { "command": "make measure", "usesDesktop": false, "purpose": "Run verified Release measurements for 21 warm checkbox presses per mode, center caret placements and Select All calls at 40, 160 and 640 labels, 21 warm clicks, double-clicks and 18-event drags at 8, 40 and 160 labels, 2,700 edits and 21 warm snapshots each at 100, 1,000 and 10,000 rows" },
     { "command": "make sampling", "usesDesktop": false, "purpose": "Compare warning lifetimes with actual UI reads across 2,800 Release trials including 400 controls without warnings. Count matches, misses and timing overruns separately." },
-    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Check 64 drag paths against shift bounds. Require rejection of 75,387 main and 13,033 supporting changes on simulated traces." },
+    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Check 64 drag paths against shift bounds. Require rejection of 77,313 main and 13,121 supporting changes on simulated traces." },
     { "command": "make check", "usesDesktop": false, "purpose": "Lint, serial and default Debug scheduling, consumer, Release and replay checks" },
     { "command": "make desktop-probe", "usesDesktop": true, "purpose": "One visible XCUITest launch. Check real mouse-downs and all 29 task form observations including typing, deletion, Tab, Shift-Tab and Return. Produces no comparison report." },
-    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of 75,387 main and 13,033 supporting changes on the raw exports." }
+    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of 77,313 main and 13,121 supporting changes on the raw exports." }
   ],
   "repeatability": "./Verification/replay.sh --pair EARLIER.json LATER.json",
   "runtimeComparison": "./Verification/replay.sh --across-os A1.json A2.json B1.json B2.json",
@@ -84,6 +84,7 @@
   "responsiveness": "Checks main-actor scheduling gaps during a single operation. Includes unrelated actor work. Operation errors, cancellation and isolation checks take precedence over the gap assertion. It cannot stop blocked code or measure frame or input latency.",
   "customActionNames": "Read names on the exposed node in order with duplicates. Recheck the original scope, identity and permission around the read. Empty means none, denied access throws unsupported. Standard Press is separate. Named actions cannot be invoked.",
   "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Segments, steppers and pop-up buttons are read-only, including actions exposed through their child lists and shared groups.",
+  "reportedValues": "For a text field, native button or slider, a control can supply a different accessible value from its cell. Check the effect separately. Preserve nil versus an empty string. Withhold secure and restricted values. A change of owner, cell or read access during inspection can throw stale.",
   "observations": [
     "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
     "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()",
@@ -206,6 +207,14 @@
     "Verification/UITests/VisibleHistory.swift",
     "Verification/UITests/VisibleRoster.swift"
   ],
+  "independentControllers": {
+    "guide": "Verification/Independent/README.md",
+    "source": "transmission/transmission@4c99ee734cd91797f003b66efc371c7e5915ece2",
+    "quiet": "./Verification/Independent/check.sh PATH_TO_TRANSMISSION_SOURCE",
+    "usesDesktopWithVisibleFlag": true,
+    "faults": ["prefix", "restored", "stale"],
+    "scope": "Two original AppKit sheet controllers and their nibs. Uses in-memory models. No upstream download or build scripts. Only --visible presents sheets and submits the address."
+  },
   "pairedWorkflows": [
     "Task form", "Space picker", "Notification settings", "Invoice archive", "Draft editor",
     "Document transfer", "Schedule", "Order form", "Button shortcuts", "Contact search", "Frame gallery",
@@ -217,14 +226,15 @@
     "architecture": "arm64",
     "xcode": "Xcode 27.2 (27B52)",
     "swift": "6.4.2",
-    "scenarios": 136,
-    "visibleLaunches": 145,
+    "status": "Counts describe the candidate contract. Fresh full foreground comparison pending. The report link still points to the preceding reference revision.",
+    "scenarios": 138,
+    "visibleLaunches": 147,
     "additionalEditorRuns": 9,
     "additionalEditorObservationsPerDriver": 324,
     "additionalShortcutObservationsPerDriver": 42,
     "textKit2HistoryDifferences": 16,
-    "injectedFaults": 119,
-    "observationsPerDriver": 5002,
+    "injectedFaults": 121,
+    "observationsPerDriver": 5130,
     "xcodeSummaryRuntimeWarnings": 1,
     "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },

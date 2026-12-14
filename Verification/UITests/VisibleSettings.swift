@@ -67,6 +67,24 @@ extension VisibleDriver {
         run.record("warning.finalCount", String(warnings.count))
         run.record("preview.final", status("result").value as? String)
         run.previewRoute = status("route").value as? String
+
+        let email = window.checkBoxes.matching(NSPredicate(format: "identifier == %@", "digest"))
+        func readEmail(_ stage: String) {
+            XCTAssertEqual(app.state, .runningForeground)
+            XCTAssertEqual(email.count, 1, window.debugDescription)
+            let button = email.element
+            run.record("digest.\(stage).title", button.title)
+            run.record("digest.\(stage).value", number(button))
+            run.record("digest.\(stage).native", status("digestNative").value as? String)
+            run.record("digest.\(stage).saved", status("digestSaved").value as? String)
+        }
+        readEmail("initial")
+        XCTAssertTrue(email.element.isHittable)
+        email.element.click()
+        readEmail("on")
+        XCTAssertTrue(email.element.isHittable)
+        email.element.click()
+        readEmail("off")
         XCTAssertEqual(app.state, .runningForeground)
         return run
     }

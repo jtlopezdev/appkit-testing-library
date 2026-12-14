@@ -14,7 +14,7 @@ struct ComparisonStressTests {
         ]
         let expected =
             full
-            ? ProbeCounts(fields: 21, hidden: 6444, visible: 6338, center: 251, unchangedSwaps: 23)
+            ? ProbeCounts(fields: 21, hidden: 6488, visible: 6382, center: 251, unchangedSwaps: 23)
             : ProbeCounts(fields: 21, hidden: 58, visible: 58, center: 251)
         let counts = try challengeProbes(hidden: hidden, visible: visible, center: center, exhaustive: full)
         #expect(counts == expected)

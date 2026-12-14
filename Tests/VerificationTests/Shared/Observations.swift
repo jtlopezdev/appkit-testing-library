@@ -8,6 +8,7 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case openedWhileEmpty, wrongDestination, doubleActivation, brokenReplacement
 
     case settingsHealthy, revertedSwitch, staleLevel, duplicatePreview, lateWarning
+    case staleDigestValue, missingDigestWrite
 
     case archiveHealthy, archivedOnDown, archivedOutside, ignoredRelease, duplicateArchive
     case wrongArchive, stuckHighlight, lostArchiveLabel
@@ -58,7 +59,8 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .pickerHealthy, .ignoredNavigation, .lostIdentity, .staleEmptyState, .openedWhileEmpty,
             .wrongDestination, .doubleActivation, .brokenReplacement:
             .picker
-        case .settingsHealthy, .revertedSwitch, .staleLevel, .duplicatePreview, .lateWarning:
+        case .settingsHealthy, .revertedSwitch, .staleLevel, .duplicatePreview, .lateWarning,
+            .staleDigestValue, .missingDigestWrite:
             .settings
         case .archiveHealthy, .archivedOnDown, .archivedOutside, .ignoredRelease, .duplicateArchive,
             .wrongArchive, .stuckHighlight, .lostArchiveLabel:

@@ -52,6 +52,21 @@ extension HiddenDriver {
         run.record("warning.finalCount", String(try warning.all().count))
         run.record("preview.final", try text("result"))
         run.previewRoute = try text("route")
+
+        let digest = host.byRole(.checkBox, identifier: "digest")
+        func recordDigest(_ phase: String) throws {
+            let current = try digest.get()
+            run.record("digest.\(phase).title", current.name)
+            run.record("digest.\(phase).value", current.value)
+            run.record("digest.\(phase).native", try text("digestNative"))
+            run.record("digest.\(phase).saved", try text("digestSaved"))
+            try monitor.check()
+        }
+        try recordDigest("initial")
+        try digest.get().press(requiringCenterHit: true)
+        try recordDigest("on")
+        try digest.get().press(requiringCenterHit: true)
+        try recordDigest("off")
         try host.checkIsolation()
         try monitor.check()
         return run

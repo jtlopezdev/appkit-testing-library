@@ -1,5 +1,13 @@
 import XCTest
 
+private struct HeadingUnavailable: Error, CustomStringConvertible {
+    let before: String
+    let state: String?
+    var description: String {
+        "The heading editor was unavailable before \(before). Last state was \(state ?? "unknown"). No key sent."
+    }
+}
+
 extension VisibleDriver {
     @MainActor
     func exerciseRevision(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
@@ -26,17 +34,34 @@ extension VisibleDriver {
             app.typeKey(key, modifierFlags: flags)
             run.record(id, status("position"))
         }
+        func headingArrow(_ id: String, _ arrow: XCUIKeyboardKey, _ flags: XCUIElement.KeyModifierFlags)
+            throws
+        {
+            // Wait for the input route before a vertical key. A key-equivalent
+            // offer cannot establish that the field editor received that key.
+            if arrow == .upArrow || arrow == .downArrow {
+                let query = NSPredicate(format: "identifier == %@ AND value == %@", "headingReady", "Ready")
+                let ready = window.staticTexts.matching(query).element
+                if !ready.exists {
+                    print("Waiting for the heading editor before \(id).")
+                    guard ready.waitForExistence(timeout: 3) else {
+                        throw HeadingUnavailable(before: id, state: status("headingReady"))
+                    }
+                }
+            }
+            key(id, arrow, flags)
+        }
         XCTAssertTrue(heading.element.isHittable)
         heading.element.click()
-        key("heading.left", .leftArrow, .command)
-        key("heading.first", .rightArrow, .shift)
-        key("heading.collapse", .upArrow, [.command, .shift])
-        key("heading.end", .rightArrow, .command)
-        key("heading.full", .leftArrow, [.command, .shift])
-        key("heading.down", .downArrow, .command)
-        key("heading.step", .leftArrow, [])
-        key("heading.tail", .downArrow, [.command, .shift])
-        key("heading.back", .upArrow, [.command, .shift])
+        try headingArrow("heading.left", .leftArrow, .command)
+        try headingArrow("heading.first", .rightArrow, .shift)
+        try headingArrow("heading.collapse", .upArrow, [.command, .shift])
+        try headingArrow("heading.end", .rightArrow, .command)
+        try headingArrow("heading.full", .leftArrow, [.command, .shift])
+        try headingArrow("heading.down", .downArrow, .command)
+        try headingArrow("heading.step", .leftArrow, [])
+        try headingArrow("heading.tail", .downArrow, [.command, .shift])
+        try headingArrow("heading.back", .upArrow, [.command, .shift])
         let commands = status("headingCommands")
         app.typeText("Log")
         run.record("heading.after", heading.element.value as? String)

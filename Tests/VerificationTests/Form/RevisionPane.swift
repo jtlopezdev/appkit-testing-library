@@ -47,6 +47,12 @@ final class RevisionPane: NSViewController, NSTextViewDelegate, NSSearchFieldDel
         // This case tests editor navigation. A completion window can take
         // the vertical arrows even while the heading keeps keyboard focus.
         heading.isAutomaticTextCompletionEnabled = false
+        let readiness = HeadingReadiness(labelWithString: "Heading status")
+        readiness.heading = heading
+        readiness.setAccessibilityIdentifier("headingReady")
+        readiness.font = .systemFont(ofSize: 10)
+        readiness.frame = NSRect(x: 376, y: 302, width: 120, height: 12)
+        root.addSubview(readiness)
         heading.delegate = commands
         commands.trace.setAccessibilityIdentifier("headingCommands")
         commands.trace.frame = NSRect(x: 24, y: 246, width: 492, height: 20)
@@ -206,5 +212,23 @@ private final class RevisionView: NSTextView {
     private func record(_ phase: String, _ event: NSEvent) {
         phases.append(phase + keySignature(event))
         trace.stringValue = phases.joined(separator: " ")
+    }
+}
+
+// A shortcut offer can reach the key window even while another window takes
+// its vertical arrows. Expose the current route without posting any input.
+@MainActor
+private final class HeadingReadiness: NSTextField {
+    weak var heading: NSTextField?
+
+    override func accessibilityValue() -> String? {
+        guard let window, let heading,
+            let editor = heading.currentEditor(), window.firstResponder === editor
+        else { return "No heading editor" }
+        guard window.isKeyWindow else { return "Inactive window" }
+        if NSApp.windows.contains(where: { $0 !== window && $0.isVisible }) {
+            return "Additional window"
+        }
+        return "Ready"
     }
 }
