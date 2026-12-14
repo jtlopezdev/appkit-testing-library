@@ -67,12 +67,50 @@ private struct ControlAction {
         let action: Selector?
         let target: AnyObject?
 
-        func requireHandler() throws {
+        func requireHandler(in window: NSWindow) throws {
             guard let action else { return }
+            if let target {
+                // Even responds(to:) can run code in a different fixture.
+                try requireLocalDestination(target, in: window)
+                try Self.requireQuietAction(action, on: target)
+            }
             // An implicit target can dispatch to the application's key window.
             guard let target, target.responds(to: action) else {
                 throw AppKitTestError(
                     .unsupported, "Control routing needs an explicit target that handles its action.")
+            }
+        }
+
+        // A target can be local while the standard action affects the desktop.
+        // Custom handlers remain responsible for the operations they perform.
+        private static func requireQuietAction(_ action: Selector, on target: AnyObject) throws {
+            if target is NSWindow,
+                [
+                    #selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.orderFront(_:)),
+                    #selector(NSWindow.orderBack(_:)), #selector(NSWindow.orderFrontRegardless),
+                    #selector(NSWindow.makeKey), #selector(NSWindow.makeMain),
+                    #selector(NSWindow.toggleFullScreen(_:)), #selector(NSWindow.deminiaturize(_:)),
+                ].contains(action)
+            {
+                throw AppKitTestError(.unsupported, "Use a visible test for window presentation.")
+            }
+            if target is NSWindowController, action == #selector(NSWindowController.showWindow(_:)) {
+                throw AppKitTestError(.unsupported, "Use a visible test to show a window.")
+            }
+            if action == #selector(NSAccessibilityProtocol.accessibilityPerformShowMenu),
+                target is NSResponder || target is NSCell || target is NSAccessibilityElement
+            {
+                throw AppKitTestError(.unsupported, "Use a visible test to open a menu.")
+            }
+            if target is NSText,
+                [
+                    #selector(NSText.copy(_:)), #selector(NSText.cut(_:)), #selector(NSText.paste(_:)),
+                    #selector(NSText.copyFont(_:)), #selector(NSText.pasteFont(_:)),
+                    #selector(NSText.copyRuler(_:)), #selector(NSText.pasteRuler(_:)),
+                    #selector(NSTextView.pasteAsPlainText(_:)), #selector(NSTextView.pasteAsRichText(_:)),
+                ].contains(action)
+            {
+                throw AppKitTestError(.unsupported, "Use a separate test for system pasteboard actions.")
             }
         }
 
@@ -196,9 +234,9 @@ private struct ControlAction {
             links += try Link.chain(from: control, via: cancellation.binding, in: window)
         }
         forwarded = links
-        try primary.binding.requireHandler()
-        try cancellation?.binding.requireHandler()
-        for link in forwarded { try link.binding.requireHandler() }
+        try primary.binding.requireHandler(in: window)
+        try cancellation?.binding.requireHandler(in: window)
+        for link in forwarded { try link.binding.requireHandler(in: window) }
     }
 
     // Selector checks and the final scope lookup can both run fixture code.

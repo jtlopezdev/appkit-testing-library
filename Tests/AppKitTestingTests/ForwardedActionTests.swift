@@ -8,6 +8,71 @@ struct ForwardedActionTests {
     enum Link: CaseIterable { case click, cell, press, twoButtons }
     enum Change: CaseIterable { case swap, disable, detach, cell }
 
+    @Test func nativePresentationActionsStopBeforeTheFirstClick() throws {
+        let panel = Form()
+        let relay = CountingReceiver()
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+        panel.install([start, relay])
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        let window = try #require(panel.window)
+        let controller = NSWindowController(windowNibName: "Unused")
+        try #require(!controller.isWindowLoaded)
+        let cell = try #require(start.cell)
+        let showMenu = #selector(NSAccessibilityProtocol.accessibilityPerformShowMenu)
+        let routes: [(AnyObject, Selector)] = [
+            (window, #selector(NSWindow.makeKeyAndOrderFront(_:))),
+            (window, #selector(NSWindow.orderFront(_:))),
+            (window, #selector(NSWindow.orderBack(_:))),
+            (window, #selector(NSWindow.orderFrontRegardless)),
+            (window, #selector(NSWindow.makeKey)),
+            (window, #selector(NSWindow.makeMain)),
+            (window, #selector(NSWindow.toggleFullScreen(_:))),
+            (window, #selector(NSWindow.deminiaturize(_:))),
+            (controller, #selector(NSWindowController.showWindow(_:))),
+            (start, showMenu),
+            (cell, showMenu),
+        ]
+        for (target, action) in routes {
+            // Only the counter can be invoked, even if the preflight fails.
+            try #require(target.responds(to: action))
+            relay.target = target
+            relay.action = action
+            let check = try host.getByRole(.checkBox, name: "Start")
+            expectFailure(.unsupported) { try check.press() }
+            #expect(start.state == .off && relay.clicks == 0)
+            #expect(!controller.isWindowLoaded)
+            try host.checkIsolation()
+        }
+    }
+
+    @Test func nativeTextTransferActionsCannotReachTheGeneralPasteboard() throws {
+        let panel = Form()
+        let relay = CountingReceiver()
+        let start = NSButton(
+            checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
+        panel.install([start, relay])
+        let notes = NSTextView(frame: NSRect(x: 0, y: 200, width: 200, height: 100))
+        panel.addSubview(notes)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        // Inspect only the selector. The inert relay never invokes any of these.
+        relay.target = notes
+        for action in [
+            #selector(NSText.copy(_:)), #selector(NSText.cut(_:)), #selector(NSText.paste(_:)),
+            #selector(NSText.copyFont(_:)), #selector(NSText.pasteFont(_:)),
+            #selector(NSText.copyRuler(_:)), #selector(NSText.pasteRuler(_:)),
+            #selector(NSTextView.pasteAsPlainText(_:)), #selector(NSTextView.pasteAsRichText(_:)),
+        ] {
+            try #require(notes.responds(to: action))
+            relay.action = action
+            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            #expect(start.state == .off && relay.clicks == 0)
+            try host.checkIsolation()
+        }
+    }
+
     @Test func aCustomActionCanHaveTheSameNameAsANativeClick() throws {
         let form = Form()
         let start = NSButton(checkboxWithTitle: "Start", target: form, action: #selector(Form.performClick))
@@ -18,6 +83,40 @@ struct ForwardedActionTests {
         #expect(form.received == ["Start"])
         #expect(start.state == .on)
         try host.checkIsolation()
+    }
+
+    @Test func selectorNamesAloneDoNotIdentifyNativePresentationOrEditing() throws {
+        let form = Form()
+        let copy = NSButton(checkboxWithTitle: "Copy", target: form, action: #selector(Form.copyRecord))
+        let open = NSButton(checkboxWithTitle: "Open", target: form, action: #selector(Form.showWindow))
+        form.install([copy, open])
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        try host.getByRole(.checkBox, name: "Copy").press()
+        #expect(form.received == ["Copy"])
+        try host.getByRole(.checkBox, name: "Open").press()
+        #expect(form.received == ["Copy", "Open"])
+        try host.checkIsolation()
+    }
+
+    @Test func aKnownForeignReceiverShouldNotBeAskedToResolveTheAction() throws {
+        let panel = Form()
+        let remote = Form()
+        let host = try AppKitHost(panel)
+        let other = try AppKitHost(remote)
+        defer {
+            host.close()
+            other.close()
+        }
+        let start = NSButton(checkboxWithTitle: "Start", target: remote, action: #selector(Form.receive))
+        panel.install([start])
+        let check = try host.getByRole(.checkBox, name: "Start")
+        remote.queries = 0
+        expectFailure(.isolation) { try check.press() }
+        #expect(remote.queries == 0 && remote.received.isEmpty)
+        #expect(start.state == .off)
+        try host.checkIsolation()
+        try other.checkIsolation()
     }
 
     @Test func aDisabledLocalDestinationKeepsItsNativeNoOp() throws {
@@ -293,8 +392,18 @@ private final class CountingReceiver: NSButton {
 
 private final class Form: NSView {
     var received: [String] = []
+    var queries = 0
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if selector == #selector(Form.receive) {
+            MainActor.assumeIsolated { queries += 1 }
+        }
+        return super.responds(to: selector)
+    }
 
     @objc func performClick(_ sender: NSControl) { receive(sender) }
+    @objc(copy:) func copyRecord(_ sender: NSControl) { receive(sender) }
+    @objc func showWindow(_ sender: NSControl) { receive(sender) }
 
     func install(_ controls: [NSControl]) {
         for (i, control) in controls.enumerated() {
