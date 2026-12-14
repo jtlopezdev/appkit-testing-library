@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T13:08:23Z",
+  "date" : "2026-12-14T13:56:13Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -1824,6 +1824,384 @@
           }
         ],
         "workflow" : "revision"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "sender.count",
+            "value" : "1"
+          },
+          {
+            "key" : "sender.initial",
+            "value" : "seed"
+          },
+          {
+            "key" : "sender.caret",
+            "value" : "4+0"
+          },
+          {
+            "key" : "sender.edited",
+            "value" : "seedx"
+          },
+          {
+            "key" : "sender.after",
+            "value" : "5+0"
+          },
+          {
+            "key" : "sender.changes",
+            "value" : "1"
+          },
+          {
+            "key" : "route.count",
+            "value" : "1"
+          },
+          {
+            "key" : "route.initial",
+            "value" : "A🌙🌙A"
+          },
+          {
+            "key" : "route.caret",
+            "value" : "3+0"
+          },
+          {
+            "key" : "route.edited",
+            "value" : "A🌙x🌙A"
+          },
+          {
+            "key" : "route.after",
+            "value" : "4+0"
+          },
+          {
+            "key" : "route.changes",
+            "value" : "2"
+          },
+          {
+            "key" : "unit.count",
+            "value" : "1"
+          },
+          {
+            "key" : "unit.initial",
+            "value" : "7B"
+          },
+          {
+            "key" : "unit.caret",
+            "value" : "0+0"
+          },
+          {
+            "key" : "unit.edited",
+            "value" : "27B"
+          },
+          {
+            "key" : "unit.after",
+            "value" : "1+0"
+          },
+          {
+            "key" : "unit.changes",
+            "value" : "3"
+          },
+          {
+            "key" : "code.count",
+            "value" : "1"
+          },
+          {
+            "key" : "code.initial",
+            "value" : "éé"
+          },
+          {
+            "key" : "code.caret",
+            "value" : "2+0"
+          },
+          {
+            "key" : "code.edited",
+            "value" : "é-é"
+          },
+          {
+            "key" : "code.after",
+            "value" : "3+0"
+          },
+          {
+            "key" : "code.changes",
+            "value" : "4"
+          },
+          {
+            "key" : "unit.preview",
+            "value" : "Unit 27B"
+          },
+          {
+            "key" : "note.count",
+            "value" : "1"
+          },
+          {
+            "key" : "note.initial",
+            "value" : "one\nab🌙🌙cd\nend"
+          },
+          {
+            "key" : "note.caret",
+            "value" : "8+0"
+          },
+          {
+            "key" : "note.edited",
+            "value" : "one\nab🌙!🌙cd\nend"
+          },
+          {
+            "key" : "note.after",
+            "value" : "9+0"
+          },
+          {
+            "key" : "note.changes",
+            "value" : "1"
+          },
+          {
+            "key" : "note.selection",
+            "value" : "0+17"
+          },
+          {
+            "key" : "note.commands",
+            "value" : "1"
+          },
+          {
+            "key" : "note.replaced",
+            "value" : "ok"
+          },
+          {
+            "key" : "note.end",
+            "value" : "2+0"
+          },
+          {
+            "key" : "note.total",
+            "value" : "3"
+          },
+          {
+            "key" : "label.before",
+            "value" : "No label"
+          },
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙x🌙A | 27B | é-é | ok"
+          }
+        ],
+        "workflow" : "label"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "base.count",
+            "value" : "1"
+          },
+          {
+            "key" : "fee.count",
+            "value" : "1"
+          },
+          {
+            "key" : "base.initial",
+            "value" : "1,234.50"
+          },
+          {
+            "key" : "fee.initial",
+            "value" : "10,50"
+          },
+          {
+            "key" : "initial.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "initial.total",
+            "value" : "Total 124500"
+          },
+          {
+            "key" : "base.caret",
+            "value" : "8+0"
+          },
+          {
+            "key" : "base.selection",
+            "value" : "0+8"
+          },
+          {
+            "key" : "base.first.text",
+            "value" : "2"
+          },
+          {
+            "key" : "base.first.position",
+            "value" : "1+0"
+          },
+          {
+            "key" : "base.first.cents",
+            "value" : "200 | 1050"
+          },
+          {
+            "key" : "base.second.text",
+            "value" : "25"
+          },
+          {
+            "key" : "base.second.position",
+            "value" : "2+0"
+          },
+          {
+            "key" : "base.second.cents",
+            "value" : "2500 | 1050"
+          },
+          {
+            "key" : "base.third.text",
+            "value" : "250"
+          },
+          {
+            "key" : "base.third.position",
+            "value" : "3+0"
+          },
+          {
+            "key" : "base.third.cents",
+            "value" : "25000 | 1050"
+          },
+          {
+            "key" : "base.whole.text",
+            "value" : "2500"
+          },
+          {
+            "key" : "base.whole.position",
+            "value" : "4+0"
+          },
+          {
+            "key" : "base.whole.cents",
+            "value" : "250000 | 1050"
+          },
+          {
+            "key" : "base.point.text",
+            "value" : "2500."
+          },
+          {
+            "key" : "base.point.position",
+            "value" : "5+0"
+          },
+          {
+            "key" : "base.point.cents",
+            "value" : "250000 | 1050"
+          },
+          {
+            "key" : "base.tenths.text",
+            "value" : "2500.9"
+          },
+          {
+            "key" : "base.tenths.position",
+            "value" : "6+0"
+          },
+          {
+            "key" : "base.tenths.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "base.complete.text",
+            "value" : "2500.90"
+          },
+          {
+            "key" : "base.complete.position",
+            "value" : "7+0"
+          },
+          {
+            "key" : "base.complete.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "base.committed",
+            "value" : "2,500.90"
+          },
+          {
+            "key" : "tab.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "tab.total",
+            "value" : "Total 251140"
+          },
+          {
+            "key" : "fee.selection",
+            "value" : "0+5"
+          },
+          {
+            "key" : "fee.first.text",
+            "value" : "1"
+          },
+          {
+            "key" : "fee.first.position",
+            "value" : "1+0"
+          },
+          {
+            "key" : "fee.first.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "fee.whole.text",
+            "value" : "12"
+          },
+          {
+            "key" : "fee.whole.position",
+            "value" : "2+0"
+          },
+          {
+            "key" : "fee.whole.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "fee.point.text",
+            "value" : "12,"
+          },
+          {
+            "key" : "fee.point.position",
+            "value" : "3+0"
+          },
+          {
+            "key" : "fee.point.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "fee.tenths.text",
+            "value" : "12,7"
+          },
+          {
+            "key" : "fee.tenths.position",
+            "value" : "4+0"
+          },
+          {
+            "key" : "fee.tenths.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "fee.complete.text",
+            "value" : "12,75"
+          },
+          {
+            "key" : "fee.complete.position",
+            "value" : "5+0"
+          },
+          {
+            "key" : "fee.complete.cents",
+            "value" : "250090 | 1050"
+          },
+          {
+            "key" : "fee.committed",
+            "value" : "12,75"
+          },
+          {
+            "key" : "back.selection",
+            "value" : "0+8"
+          },
+          {
+            "key" : "back.cents",
+            "value" : "250090 | 1275"
+          },
+          {
+            "key" : "back.total",
+            "value" : "Total 251365"
+          },
+          {
+            "key" : "estimate.before",
+            "value" : "No estimate"
+          },
+          {
+            "key" : "estimate.receipt",
+            "value" : "Estimate 1 | 250090 + 1275 = 251365"
+          }
+        ],
+        "workflow" : "estimate"
       }
     ],
     "menuRoutingFault" : {
@@ -1937,7 +2315,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 3260,
+    "observationsPerDriver" : 4072,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -4409,6 +4787,546 @@
           }
         ],
         "workflow" : "revision"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+
+        ],
+        "fault" : "labelHealthy",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          },
+          {
+            "key" : "sender.overrides",
+            "value" : "0"
+          },
+          {
+            "key" : "sender.position",
+            "value" : "5+0"
+          },
+          {
+            "key" : "sender.insert",
+            "value" : "seedxq"
+          },
+          {
+            "key" : "sender.intercepts",
+            "value" : "0"
+          },
+          {
+            "key" : "sender.selection",
+            "value" : "0+6"
+          },
+          {
+            "key" : "sender.result",
+            "value" : "n"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          },
+          {
+            "key" : "sender.overrides",
+            "value" : "1"
+          },
+          {
+            "key" : "sender.position",
+            "value" : "0+5"
+          },
+          {
+            "key" : "sender.insert",
+            "value" : "q"
+          },
+          {
+            "key" : "sender.intercepts",
+            "value" : "1"
+          },
+          {
+            "key" : "sender.selection",
+            "value" : "1+0"
+          },
+          {
+            "key" : "sender.result",
+            "value" : "qn"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "sender.caret",
+            "value" : "0+0"
+          },
+          {
+            "key" : "sender.edited",
+            "value" : "xseed"
+          },
+          {
+            "key" : "sender.after",
+            "value" : "1+0"
+          },
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 xseed | A🌙x🌙A | 27B | é-é | ok"
+          }
+        ],
+        "fault" : "prependSender",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "route.caret",
+            "value" : "6+0"
+          },
+          {
+            "key" : "route.edited",
+            "value" : "A🌙🌙Ax"
+          },
+          {
+            "key" : "route.after",
+            "value" : "7+0"
+          },
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙🌙Ax | 27B | é-é | ok"
+          }
+        ],
+        "fault" : "appendRoute",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "unit.caret",
+            "value" : "2+0"
+          },
+          {
+            "key" : "unit.edited",
+            "value" : "7B2"
+          },
+          {
+            "key" : "unit.after",
+            "value" : "3+0"
+          },
+          {
+            "key" : "unit.preview",
+            "value" : "Unit 7B2"
+          },
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙x🌙A | 7B2 | é-é | ok"
+          }
+        ],
+        "fault" : "appendUnit",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "note.edited",
+            "value" : "one\nab🌙🌙cd\nend"
+          },
+          {
+            "key" : "note.after",
+            "value" : "8+0"
+          },
+          {
+            "key" : "note.changes",
+            "value" : "0"
+          },
+          {
+            "key" : "note.selection",
+            "value" : "0+16"
+          },
+          {
+            "key" : "note.total",
+            "value" : "2"
+          }
+        ],
+        "fault" : "vetoedLabelMark",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "note.selection",
+            "value" : "0+3"
+          },
+          {
+            "key" : "note.replaced",
+            "value" : "ok\nab🌙!🌙cd\nend"
+          },
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙x🌙A | 27B | é-é | ok/ab🌙!🌙cd/end"
+          }
+        ],
+        "fault" : "shortLabelSelection",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "rejected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "unit.preview",
+            "value" : "Unit 7B"
+          }
+        ],
+        "fault" : "staleUnitPreview",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙x🌙A | 7B | é-é | ok"
+          }
+        ],
+        "fault" : "oldLabelUnit",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "label.receipt",
+            "value" : "Label 1 seedx | A🌙x🌙A | 27B | é-é | ok"
+          }
+        ],
+        "fault" : "normalizedLabelCode",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "label.receipt",
+            "value" : "Label 2 seedx | A🌙x🌙A | 27B | é-é | ok"
+          }
+        ],
+        "fault" : "duplicateLabel",
+        "hiddenLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "selected"
+          }
+        ],
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleLabelRoute" : [
+          {
+            "key" : "delivery",
+            "value" : "Command-A"
+          }
+        ],
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "6",
+        "workflow" : "label"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+
+        ],
+        "fault" : "estimateHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "base.first.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.second.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.third.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.whole.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.point.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.tenths.cents",
+            "value" : "123450 | 1050"
+          },
+          {
+            "key" : "base.complete.cents",
+            "value" : "123450 | 1050"
+          }
+        ],
+        "fault" : "lateBase",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "fee.first.cents",
+            "value" : "250090 | 100"
+          },
+          {
+            "key" : "fee.whole.cents",
+            "value" : "250090 | 1200"
+          },
+          {
+            "key" : "fee.point.cents",
+            "value" : "250090 | 1200"
+          },
+          {
+            "key" : "fee.tenths.cents",
+            "value" : "250090 | 1270"
+          },
+          {
+            "key" : "fee.complete.cents",
+            "value" : "250090 | 1275"
+          }
+        ],
+        "fault" : "earlyFee",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "base.initial",
+            "value" : "1234.50"
+          },
+          {
+            "key" : "base.caret",
+            "value" : "7+0"
+          },
+          {
+            "key" : "base.selection",
+            "value" : "0+7"
+          },
+          {
+            "key" : "base.committed",
+            "value" : "2500.90"
+          },
+          {
+            "key" : "back.selection",
+            "value" : "0+7"
+          }
+        ],
+        "fault" : "missingGrouping",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "tab.total",
+            "value" : "Total 124500"
+          },
+          {
+            "key" : "back.total",
+            "value" : "Total 124500"
+          }
+        ],
+        "fault" : "staleTotal",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "estimate.receipt",
+            "value" : "Estimate 1 | 123450 + 1275 = 124725"
+          }
+        ],
+        "fault" : "wrongBase",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "estimate.receipt",
+            "value" : "Estimate 1 | 250090 + 1050 = 251140"
+          }
+        ],
+        "fault" : "wrongFee",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
+      },
+      {
+        "compared" : 54,
+        "differences" : [
+          {
+            "key" : "estimate.receipt",
+            "value" : "Estimate 2 | 250090 + 1275 = 251365"
+          }
+        ],
+        "fault" : "duplicateEstimate",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "estimate"
       }
     ],
     "windowRoutingFault" : {
@@ -4422,7 +5340,7 @@
       }
     }
   },
-  "revision" : "e347db759e0a8bbb7928d0d9674302e128bc506b",
+  "revision" : "70e74851c897fc0ba4562353dee9f3dfe6ba9d44",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
