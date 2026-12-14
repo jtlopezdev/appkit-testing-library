@@ -154,7 +154,7 @@ extension Element {
             throw AppKitTestError(
                 .closed, "The host has been released. Retain it for the duration of the test.")
         }
-        return (host, try resolve(in: host, nodes: host.nodes()))
+        return (host, try resolve(in: host, traversal: host.traversal()))
     }
 }
 

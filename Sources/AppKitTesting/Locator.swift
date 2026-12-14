@@ -15,6 +15,7 @@ extension AppKitHost {
 
 /// Resolves fresh matches on each read. A returned `Element` keeps its original
 /// identity, as does an explicit `within:` scope. No interaction is replayed.
+/// Scopes and relative filters require a tree without cycles or conflicting parents.
 @MainActor
 public struct Locator {
     private let host: AppKitHost

@@ -40,7 +40,7 @@
   "arrowKeyFlags": ["functionAndNumericPad", "functionOnly"],
   "arrowKeys": "host.arrowKeyFlags defaults to functionAndNumericPad. Use functionOnly to test the arrow flags recorded from XCUITest. Applies to pressKey and performKeyEquivalent.",
   "editingModifiers": "pressKey accepts Shift and Option. Command is limited to arrows with optional Shift in an editable NSTextView or active field editor. It delivers keyDown only and bypasses key-equivalent lookup. Unmodified Down in a combo box and Command-Down in a search field with a menu require visible testing.",
-  "matchPolicy": "Exact and case-sensitive. Singular queries reject duplicates. A Locator resolves fresh matches. An Element keeps its identity and captured properties. Prefer withChild for repeated groups.",
+  "matchPolicy": "Exact and case-sensitive. Singular queries reject duplicates. A Locator resolves fresh matches. An Element keeps its identity and captured properties. Prefer withChild for repeated groups. within, withChild and withDescendant require an acyclic hierarchy without conflicting parents. Retained elements recheck the same scope and opaque child restrictions as a fresh query.",
   "partialTrees": "Search and combo box accessories, tab items, table rows and headers may be opaque. A zero-result query across known omissions cannot prove absence. Narrow the scope or use tableSnapshot().",
   "actions": [
     "element.press()",
@@ -109,6 +109,7 @@
     "Tests/AppKitTestingTests/TableTests.swift",
     "Tests/AppKitTestingTests/SettingsTests.swift",
     "Tests/AppKitTestingTests/DeliveryTests.swift",
+    "Tests/AppKitTestingTests/TraversalBoundaryTests.swift",
     "Tests/AppKitTestingTests/ActionRouteTests.swift",
     "Tests/AppKitTestingTests/InputValidationTests.swift",
     "Tests/AppKitTestingTests/ButtonShortcutTests.swift",

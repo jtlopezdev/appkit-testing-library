@@ -4,6 +4,7 @@
 import AppKit
 
 /// A match with values captured at query time. Query again after an interaction.
+/// Live operations recheck the original scope, filters and object identity.
 @MainActor
 public final class Element {
     /// The role exposed by AppKit, including for virtual accessibility children.
@@ -52,9 +53,8 @@ public final class Element {
         checkState = node.hasCheckState ? CheckState(value: value) : nil
     }
 
-    func resolve(in host: AppKitHost, nodes: [Node]) throws -> Node {
-        let roots = try query.scope?.resolve(in: host, nodes: nodes).children ?? nodes
-        let candidates = roots.flattened.filter(query.accepts)
+    func resolve(in host: AppKitHost, traversal: Node.Traversal) throws -> Node {
+        let candidates = try query.selection(in: host, traversal: traversal).found
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
             node.view === originalView, node.role == role, node.subrole == subrole, node.name == name,
             node.identifier == identifier
@@ -164,7 +164,7 @@ extension AppKitHost {
         let result = try traversal()
         try result.requireTree()
         let tree = result.nodes
-        let parent = try scope?.resolve(in: self, nodes: tree)
+        let parent = try scope?.resolve(in: self, traversal: result)
         try requireComplete(parent.map { [$0] } ?? tree)
         return (tree, parent?.children ?? tree)
     }
@@ -183,23 +183,7 @@ extension AppKitHost {
     func matches(_ query: Query, count: Count, retryAbsence: Bool = false) throws -> [Element] {
         let result = try traversal()
         let tree = result.nodes
-        let parent = try query.scope?.resolve(in: self, nodes: tree)
-        if let parent, parent.omittedChildren > 0 {
-            throw AppKitTestError(
-                .unsupported,
-                "The selected scope includes opaque children. Use tableSnapshot() for tables or an external accessibility query."
-            )
-        }
-        let roots = parent?.children ?? tree
-        let nodes = roots.flattened
-        if query.requiresTableChildren,
-            nodes.contains(where: { $0.view is NSTableView && $0.omittedChildren > 0 })
-        {
-            throw AppKitTestError(
-                .unsupported,
-                "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
-        }
-        let found = nodes.filter(query.accepts)
+        let (roots, nodes, found) = try query.selection(in: self, traversal: result)
         if found.isEmpty, !retryAbsence, count == .any || count == .optional {
             try result.requireTree()
             if nodes.contains(where: { $0.omittedChildren > 0 }) {
@@ -241,6 +225,34 @@ struct Query {
 
     var requiresTableChildren: Bool {
         ([pattern] + children + descendants).contains { [.row, .column, .cell].contains($0.role) }
+    }
+
+    // A retained element must meet the same scope checks as a fresh lookup.
+    // Traversal visits an object only once. When two rows list it, the row
+    // visited first cannot establish ownership for a structural query.
+    func selection(in host: AppKitHost, traversal: Node.Traversal) throws
+        -> (roots: [Node], nodes: [Node], found: [Node])
+    {
+        if scope != nil || !children.isEmpty || !descendants.isEmpty {
+            try traversal.requireTree()
+        }
+        let parent = try scope?.resolve(in: host, traversal: traversal)
+        if let parent, parent.omittedChildren > 0 {
+            throw AppKitTestError(
+                .unsupported,
+                "The selected scope includes opaque children. Use tableSnapshot() for tables or an external accessibility query."
+            )
+        }
+        let roots = parent?.children ?? traversal.nodes
+        let nodes = roots.flattened
+        if requiresTableChildren,
+            nodes.contains(where: { $0.view is NSTableView && $0.omittedChildren > 0 })
+        {
+            throw AppKitTestError(
+                .unsupported,
+                "AppKit exposes opaque table children. Use tableSnapshot() for rows and selection.")
+        }
+        return (roots, nodes, nodes.filter(accepts))
     }
 
     func accepts(_ node: Node) -> Bool {

@@ -4,6 +4,85 @@ import Testing
 
 @MainActor
 struct TraversalBoundaryTests {
+    @Test func twoRowsCannotClaimTheSameActionAfterReuse() throws {
+        let root = NSView()
+        let ada = ReportingRow()
+        let grace = ReportingRow()
+        for (name, row) in [("Ada", ada), ("Grace", grace)] {
+            row.setAccessibilityElement(true)
+            row.setAccessibilityRole(.group)
+            row.setAccessibilityLabel(name)
+            root.addSubview(row)
+        }
+        root.setAccessibilityChildren([ada, grace])
+        let edit = NSButton(checkboxWithTitle: "Edit", target: nil, action: nil)
+        ada.addSubview(edit)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+
+        let rows = host.byRole(.group, name: "Ada")
+        let original = try rows.get()
+        let query = host.byRole(.checkBox, name: "Edit", within: original)
+        let handle = try query.get()
+        let items = try #require(ada.accessibilityChildren())
+        try #require(items.count == 1)
+        ada.reported = items + items
+        try host.requireCompleteTree()
+        #expect(try query.all().count == 1)
+
+        // The old row kept a stale child list while the new one acquired
+        // the same native button. Traversal order must not decide its owner.
+        grace.addSubview(edit)
+        grace.reported = items
+        expectFailure(.unsupported) { try host.requireCompleteTree() }
+        expectFailure(.unsupported) { _ = try query.get() }
+        expectFailure(.unsupported) { _ = try rows.withChild(.checkBox, name: "Edit").get() }
+        expectFailure(.unsupported) { _ = try rows.withDescendant(.checkBox, name: "Edit").get() }
+        expectFailure(.unsupported) { try handle.press() }
+        #expect(edit.state == .off)
+        ada.reported = []
+        expectFailure(.stale) { try handle.press() }
+        let destination = try host.getByRole(.group, name: "Grace")
+        try host.getByRole(.checkBox, name: "Edit", within: destination).press()
+        #expect(edit.state == .on)
+        try host.checkIsolation()
+    }
+
+    @Test func anOldHandleCannotActThroughAScopeThatNowOmitsChildren() throws {
+        let table = ReportingTable()
+        let button = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+        table.addSubview(button)
+        let host = try AppKitHost(table)
+        defer { host.close() }
+        table.reported = [try #require(button.cell)]
+        let scope = try host.getByRole(.table)
+        let pin = host.byRole(.checkBox, name: "Pin", within: scope)
+        let handle = try pin.get()
+        table.reported.append(NSObject())
+        expectFailure(.unsupported) { _ = try pin.get() }
+        expectFailure(.unsupported) { try handle.press() }
+        #expect(button.state == .off)
+        try host.checkIsolation()
+    }
+
+    @Test func aRetainedRowFilterCannotBypassAnOpaqueTable() throws {
+        let table = ReportingTable()
+        let row = NSAccessibilityElement()
+        row.setAccessibilityParent(table)
+        row.setAccessibilityRole(.row)
+        row.setAccessibilityLabel("Pinned")
+        table.reported = [row]
+        let host = try AppKitHost(table)
+        defer { host.close() }
+        let query = host.byRole(.table).withChild(.row, name: "Pinned")
+        let handle = try query.get()
+        table.reported.append(NSObject())
+        expectFailure(.unsupported) { _ = try query.get() }
+        expectFailure(.unsupported) { try handle.requestFirstResponder() }
+        #expect(table.window?.firstResponder !== table)
+        try host.checkIsolation()
+    }
+
     @Test func anIgnoredOpaqueTableCannotCollapseIntoACompleteEmptyTree() throws {
         let host = try AppKitHost(IgnoredTable())
         defer { host.close() }
@@ -89,6 +168,16 @@ struct TraversalBoundaryTests {
         expectFailure(.unsupported) { try match.press() }
         #expect(action.presses == 0)
     }
+}
+
+private final class ReportingRow: NSView {
+    var reported: [Any]?
+    override func accessibilityChildren() -> [Any]? { reported ?? super.accessibilityChildren() }
+}
+
+private final class ReportingTable: NSTableView {
+    var reported: [Any] = []
+    override func accessibilityChildren() -> [Any]? { reported }
 }
 
 private final class IgnoredTable: NSTableView {
