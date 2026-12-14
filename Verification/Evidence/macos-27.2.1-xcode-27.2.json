@@ -1,0 +1,262 @@
+{
+  "architecture" : "arm64",
+  "cleanCheckout" : true,
+  "date" : "2026-12-14T00:43:43Z",
+  "operatingSystem" : "macOS 27.2.1 (26B131)",
+  "proof" : {
+    "healthy" : [
+      {
+        "key" : "ready",
+        "value" : "Ready"
+      },
+      {
+        "key" : "task.count",
+        "value" : "1"
+      },
+      {
+        "key" : "notes.count",
+        "value" : "1"
+      },
+      {
+        "key" : "pin.count",
+        "value" : "1"
+      },
+      {
+        "key" : "task.initial",
+        "value" : ""
+      },
+      {
+        "key" : "notes.initial",
+        "value" : ""
+      },
+      {
+        "key" : "submit.label",
+        "value" : "Add task"
+      },
+      {
+        "key" : "submit.checkboxCount",
+        "value" : "0"
+      },
+      {
+        "key" : "submit.count",
+        "value" : "1"
+      },
+      {
+        "key" : "submit.enabled",
+        "value" : "true"
+      },
+      {
+        "key" : "pin.before",
+        "value" : "0"
+      },
+      {
+        "key" : "pin.after",
+        "value" : "1"
+      },
+      {
+        "key" : "pin.action",
+        "value" : "Toggled"
+      },
+      {
+        "key" : "task.typed",
+        "value" : "bookk"
+      },
+      {
+        "key" : "edits.typed",
+        "value" : "Edited 5"
+      },
+      {
+        "key" : "task.edited",
+        "value" : "book"
+      },
+      {
+        "key" : "notes.untouched",
+        "value" : ""
+      },
+      {
+        "key" : "edits",
+        "value" : "Edited 6"
+      },
+      {
+        "key" : "feedback",
+        "value" : "Added 1 book pinned"
+      },
+      {
+        "key" : "task.afterFocus",
+        "value" : "book"
+      },
+      {
+        "key" : "notes.afterFocus",
+        "value" : "zz"
+      }
+    ],
+    "observationsPerDriver" : 193,
+    "scenarios" : [
+      {
+        "compared" : 21,
+        "differences" : [
+
+        ],
+        "fault" : "healthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 9,
+        "differences" : [
+          {
+            "key" : "submit.label",
+            "value" : "Post"
+          },
+          {
+            "key" : "submit.count",
+            "value" : "0"
+          }
+        ],
+        "fault" : "renamed"
+      },
+      {
+        "compared" : 9,
+        "differences" : [
+          {
+            "key" : "submit.label"
+          },
+          {
+            "key" : "submit.checkboxCount",
+            "value" : "1"
+          },
+          {
+            "key" : "submit.count",
+            "value" : "0"
+          }
+        ],
+        "fault" : "wrongRole"
+      },
+      {
+        "compared" : 9,
+        "differences" : [
+          {
+            "key" : "submit.label"
+          },
+          {
+            "key" : "submit.count",
+            "value" : "0"
+          }
+        ],
+        "fault" : "hidden"
+      },
+      {
+        "compared" : 9,
+        "differences" : [
+          {
+            "key" : "submit.count",
+            "value" : "2"
+          }
+        ],
+        "fault" : "duplicate"
+      },
+      {
+        "compared" : 10,
+        "differences" : [
+          {
+            "key" : "submit.enabled",
+            "value" : "false"
+          }
+        ],
+        "fault" : "disabled"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "pin.after",
+            "value" : "0"
+          },
+          {
+            "key" : "pin.action",
+            "value" : "Ready"
+          },
+          {
+            "key" : "feedback",
+            "value" : "Added 1 book plain"
+          }
+        ],
+        "fault" : "missedCenter",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "pin.after",
+            "value" : "0"
+          },
+          {
+            "key" : "feedback",
+            "value" : "Added 1 book plain"
+          }
+        ],
+        "fault" : "resetToggle",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "edits",
+            "value" : "Edited 5"
+          }
+        ],
+        "fault" : "staleEditFeedback",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "feedback",
+            "value" : "Edited 6"
+          }
+        ],
+        "fault" : "ignoredSubmit",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "feedback",
+            "value" : "Added 2 book pinned"
+          }
+        ],
+        "fault" : "doubleSubmit",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      },
+      {
+        "compared" : 21,
+        "differences" : [
+          {
+            "key" : "task.afterFocus",
+            "value" : "zz"
+          },
+          {
+            "key" : "notes.afterFocus",
+            "value" : ""
+          }
+        ],
+        "fault" : "wrongFocus",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1"
+      }
+    ]
+  },
+  "revision" : "de6484a4b56f1abf5d89e70709dc50017e5f3bb3",
+  "schema" : 1,
+  "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+  "xcode" : "Xcode 27.2\nBuild version 27B52"
+}
