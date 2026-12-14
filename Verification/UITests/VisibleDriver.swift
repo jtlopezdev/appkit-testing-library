@@ -1,0 +1,81 @@
+import XCTest
+
+/// External process only. All observations are made through XCUIAutomation.
+final class VisibleDriver: XCTestCase {
+    @MainActor
+    func testVisibleObservations() throws {
+        continueAfterFailure = false
+        var runs: [Run] = []
+        for fault in Fault.allCases {
+            runs.append(try exercise(fault))
+        }
+        let data = try JSONEncoder().encode(runs)
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        attachment.name = "visible-observations"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func exercise(_ fault: Fault) throws -> Run {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["REFERENCE_FAULT": fault.rawValue]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        let window = app.windows["AppKit Reference"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5), app.debugDescription)
+        let feedback = window.staticTexts["feedback"]
+        XCTAssertTrue(feedback.waitForExistence(timeout: 3), app.debugDescription)
+
+        let tasks = window.textFields.matching(NSPredicate(format: "label == %@", "Task"))
+        let notes = window.textFields.matching(NSPredicate(format: "label == %@", "Notes"))
+        // The checkbox uses its native title. It has no explicit AX label.
+        let pins = window.checkBoxes.matching(NSPredicate(format: "title == %@", "Pin"))
+        let primary = window.buttons.matching(identifier: "submit")
+        let roleChanges = window.checkBoxes.matching(identifier: "submit")
+        let buttons = window.buttons.matching(NSPredicate(format: "label == %@", "Add task"))
+        var run = Run(fault: fault)
+        run.record("ready", feedback.value as? String)
+        run.record("task.count", String(tasks.count))
+        run.record("notes.count", String(notes.count))
+        run.record("pin.count", String(pins.count))
+        XCTAssertEqual(tasks.count, 1, window.debugDescription)
+        XCTAssertEqual(notes.count, 1, window.debugDescription)
+        XCTAssertEqual(pins.count, 1, window.debugDescription)
+        let task = tasks.element
+        let note = notes.element
+        let pin = pins.element
+        run.record("task.initial", task.value as? String)
+        run.record("notes.initial", note.value as? String)
+        run.record("submit.label", primary.count == 1 ? primary.element.label : nil)
+        run.record("submit.checkboxCount", String(roleChanges.count))
+        run.record("submit.count", String(buttons.count))
+        guard buttons.count == 1 else { return run }
+        let submit = buttons.element
+        run.record("submit.enabled", String(submit.isEnabled))
+        guard submit.isEnabled else { return run }
+
+        run.record("pin.before", pin.value.map { String(describing: $0) })
+        XCTAssertTrue(pin.isHittable)
+        pin.click()
+        run.record("pin.after", pin.value.map { String(describing: $0) })
+        XCTAssertTrue(task.isHittable)
+        task.click()
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeText("bookk")
+        run.record("task.typed", task.value as? String)
+        app.typeKey(.delete, modifierFlags: [])
+        run.record("task.edited", task.value as? String)
+        run.record("notes.untouched", note.value as? String)
+        run.record("edits", feedback.value as? String)
+        XCTAssertTrue(submit.isHittable)
+        submit.click()
+        run.record("feedback", feedback.value as? String)
+        XCTAssertEqual(app.state, .runningForeground)
+        app.typeText("zz")
+        run.record("task.afterFocus", task.value as? String)
+        run.record("notes.afterFocus", note.value as? String)
+        return run
+    }
+}

@@ -1,0 +1,118 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AC0000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					AC0000000000000000000012 = { TestTargetID = AC0000000000000000000011; };
+				};
+			};
+			buildConfigurationList = AC0000000000000000000050;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = AC0000000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AC0000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AC0000000000000000000011, AC0000000000000000000012);
+		};
+		AC0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (AC0000000000000000000004, AC0000000000000000000005, AC0000000000000000000006, AC0000000000000000000007, AC0000000000000000000003);
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000003 = {
+			isa = PBXGroup;
+			children = (AC0000000000000000000008, AC0000000000000000000009);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000004 = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		AC0000000000000000000005 = { isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		AC0000000000000000000006 = { isa = PBXFileSystemSynchronizedRootGroup; path = "../Tests/VerificationTests/Form"; sourceTree = "<group>"; };
+		AC0000000000000000000007 = { isa = PBXFileSystemSynchronizedRootGroup; path = "../Tests/VerificationTests/Shared"; sourceTree = "<group>"; };
+		AC0000000000000000000008 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = AppKitReference.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AC0000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = AppKitReferenceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AC0000000000000000000011 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000051;
+			buildPhases = (AC0000000000000000000021);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (AC0000000000000000000004, AC0000000000000000000006, AC0000000000000000000007);
+			name = AppKitReference;
+			productName = AppKitReference;
+			productReference = AC0000000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		AC0000000000000000000012 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000052;
+			buildPhases = (AC0000000000000000000022);
+			buildRules = ();
+			dependencies = (AC0000000000000000000031);
+			fileSystemSynchronizedGroups = (AC0000000000000000000005, AC0000000000000000000007);
+			name = AppKitReferenceUITests;
+			productName = AppKitReferenceUITests;
+			productReference = AC0000000000000000000009;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AC0000000000000000000021 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AC0000000000000000000022 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AC0000000000000000000031 = { isa = PBXTargetDependency; target = AC0000000000000000000011; targetProxy = AC0000000000000000000032; };
+		AC0000000000000000000032 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AC0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = AC0000000000000000000011;
+			remoteInfo = AppKitReference;
+		};
+		AC0000000000000000000050 = { isa = XCConfigurationList; buildConfigurations = (AC0000000000000000000060); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		AC0000000000000000000051 = { isa = XCConfigurationList; buildConfigurations = (AC0000000000000000000061); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		AC0000000000000000000052 = { isa = XCConfigurationList; buildConfigurations = (AC0000000000000000000062); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		AC0000000000000000000060 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				/* Neither target defines any App Intents to extract. */
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		AC0000000000000000000061 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = local.appkittesting.reference;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+			};
+			name = Debug;
+		};
+		AC0000000000000000000062 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = local.appkittesting.reference.uitests;
+				TEST_TARGET_NAME = AppKitReference;
+			};
+			name = Debug;
+		};
+	};
+	rootObject = AC0000000000000000000001;
+}
