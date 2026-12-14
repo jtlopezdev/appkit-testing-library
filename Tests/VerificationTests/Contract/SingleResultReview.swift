@@ -18,6 +18,7 @@ extension Workflow {
         case .label: "label.receipt"
         case .estimate: "estimate.receipt"
         case .inventory: "ship.receipt"
+        case .history: "history.receipt"
         }
     }
 }

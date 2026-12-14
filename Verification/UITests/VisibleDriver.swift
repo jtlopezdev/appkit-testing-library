@@ -7,7 +7,15 @@ final class VisibleDriver: XCTestCase {
         continueAfterFailure = false
         var runs: [Run] = []
         for fault in Fault.allCases {
-            runs.append(try exercise(fault))
+            var run = try exercise(fault)
+            if fault.workflow == .history {
+                var modes = [HistoryMode.textKit2]
+                if fault == .historyHealthy { modes += [.omitRefresh1, .omitRefresh2] }
+                run.alternateHistories = try modes.map { mode in
+                    try HistorySample(mode, exercise(fault, mode: mode))
+                }
+            }
+            runs.append(run)
         }
         let data = try JSONEncoder().encode(runs)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
@@ -17,9 +25,11 @@ final class VisibleDriver: XCTestCase {
     }
 
     @MainActor
-    private func exercise(_ fault: Fault) throws -> Run {
+    private func exercise(_ fault: Fault, mode: HistoryMode = .textKit1) throws -> Run {
         let app = XCUIApplication()
-        app.launchEnvironment = ["REFERENCE_FAULT": fault.rawValue]
+        var arguments = ["REFERENCE_FAULT": fault.rawValue]
+        if fault.workflow == .history { arguments["REFERENCE_HISTORY"] = mode.rawValue }
+        app.launchEnvironment = arguments
         app.launch()
         defer { app.terminate() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
@@ -37,6 +47,7 @@ final class VisibleDriver: XCTestCase {
         case .revision: return try exerciseRevision(fault, in: window, app: app)
         case .label: return try exerciseLabel(fault, in: window, app: app)
         case .estimate: return try exerciseEstimate(fault, in: window, app: app)
+        case .history: return try exerciseHistory(fault, in: window, app: app)
         case .inventory: return try exerciseInventory(fault, in: window, app: app)
         case .settings: return try exerciseSettings(fault, in: window, app: app)
         case .picker: return try exercisePicker(fault, in: window, app: app)

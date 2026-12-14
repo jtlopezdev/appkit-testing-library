@@ -16,6 +16,7 @@ func expected(_ fault: Fault) -> Run {
     case .label: return expectedLabel(fault)
     case .estimate: return expectedEstimate(fault)
     case .inventory: return expectedInventory(fault)
+    case .history: return expectedHistory(fault)
     case .form: break
     }
     var run = Run(fault: fault)
@@ -98,6 +99,12 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
+        guard actual.alternateHistories == expectedAlternates(actual.fault, lane) else {
+            throw Discrepancy("\(context) unexpected alternate editor history.")
+        }
+        guard actual.historyRoute == expectedHistoryRoute(actual.fault, lane) else {
+            throw Discrepancy("\(context) unexpected history route \(actual.historyRoute.debugDescription).")
+        }
         guard actual.labelRoute == expectedLabelRoute(actual.fault, lane) else {
             throw Discrepancy("\(context) unexpected label route \(actual.labelRoute.debugDescription).")
         }
@@ -178,7 +185,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
             [
                 "feedback", "press.outcome", "draft.saved", "queue.outcome", "schedule.receipt",
                 "confirm.result", "click.effect", "contact.open", "revision.receipt",
-                "label.receipt", "estimate.receipt", "ship.receipt",
+                "label.receipt", "estimate.receipt", "ship.receipt", "history.receipt",
             ].contains($0.key)
         }
         let arrows = lane == .hidden ? draftKeySequence : functionOnlyDraftKeySequence

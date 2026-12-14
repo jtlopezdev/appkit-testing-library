@@ -36,11 +36,12 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .label: LabelPane.size
             case .estimate: EstimatePane.size
             case .inventory: InventoryPane.size
+            case .history: HistoryPane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
         let window =
-            [.archive, .gallery, .label].contains(fault.workflow)
+            [.archive, .gallery, .label, .history].contains(fault.workflow)
             ? PointerWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         self.window = window
@@ -65,6 +66,26 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .label:
             window.contentViewController = LabelPane(fault: fault)
             installEditMenu()
+        case .history:
+            guard let raw = ProcessInfo.processInfo.environment["REFERENCE_HISTORY"],
+                let mode = HistoryMode(rawValue: raw)
+            else {
+                NSApp.terminate(nil)
+                return
+            }
+            let history = HistoryPane(fault: fault, mode: mode)
+            window.contentViewController = history
+            installEditMenu()
+            if let menu = NSApp.mainMenu?.items.last?.submenu {
+                let undo = menu.addItem(
+                    withTitle: "Undo correction", action: #selector(HistoryPane.undoCorrection),
+                    keyEquivalent: "z")
+                let redo = menu.addItem(
+                    withTitle: "Redo correction", action: #selector(HistoryPane.redoCorrection),
+                    keyEquivalent: "Z")
+                undo.target = history
+                redo.target = history
+            }
         case .inventory: window.contentViewController = InventoryPane(fault: fault)
         case .estimate:
             window.contentViewController = EstimatePane(fault: fault)

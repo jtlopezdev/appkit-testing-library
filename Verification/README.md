@@ -29,6 +29,7 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Shipping label](../Tests/VerificationTests) | 38 | 9 | 380 |
 | [Cost estimate](../Tests/VerificationTests) | 54 | 7 | 432 |
 | [Parts inventory](../Tests/VerificationTests) | 39 | 8 | 351 |
+| [Caption history](../Tests/VerificationTests) | 36 | 6 | 252 |
 
 ## What one result would miss
 
@@ -49,4 +50,5 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | Shipping label | `label.receipt` | 7 | 2 | 0 |
 | Cost estimate | `estimate.receipt` | 3 | 4 | 0 |
 | Parts inventory | `ship.receipt` | 4 | 4 | 0 |
-| **All** | | **59** | **42** | **5** |
+| Caption history | `history.receipt` | 4 | 2 | 0 |
+| **All** | | **63** | **44** | **5** |

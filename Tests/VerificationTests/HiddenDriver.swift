@@ -37,6 +37,7 @@ struct HiddenDriver {
             case .revision: runs.append(try exerciseRevision(fault, monitor: monitor))
             case .label: runs.append(try exerciseLabel(fault, monitor: monitor))
             case .estimate: runs.append(try exerciseEstimate(fault, monitor: monitor))
+            case .history: runs.append(try await exerciseHistory(fault, monitor: monitor))
             case .inventory: runs.append(try exerciseInventory(fault, monitor: monitor))
             case .settings: runs.append(try await exerciseSettings(fault, monitor: monitor))
             case .form: runs.append(try exercise(fault, monitor: monitor))
@@ -46,7 +47,12 @@ struct HiddenDriver {
             if let audit, let before {
                 // Draft also tries alternate arrow flags. The healthy picker
                 // repeats the workflow on an independent mouse fixture.
-                let expected = fault.workflow == .draft || fault == .pickerHealthy ? 2 : 1
+                let expected =
+                    switch fault.workflow {
+                    case .history: fault == .historyHealthy ? 4 : 2
+                    case .draft: 2
+                    default: fault == .pickerHealthy ? 2 : 1
+                    }
                 guard audit.count - before == expected else {
                     throw Discrepancy("Missed a hosted fixture for \(fault).")
                 }

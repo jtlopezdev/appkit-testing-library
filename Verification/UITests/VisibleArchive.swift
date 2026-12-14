@@ -17,11 +17,11 @@ extension VisibleDriver {
         return identifiers.sorted().joined(separator: ",")
     }
 
-    /// Inspect only a 5×5 patch inside the reference button. Avoid its border,
+    /// Inspect only a 5×5 patch inside a reference control. Avoid its border,
     /// caption and center pointer position. Never attach a screenshot.
     @MainActor
-    private func fill(of button: XCUIElement) throws -> String {
-        let image = try XCTUnwrap(NSBitmapImageRep(data: button.screenshot().pngRepresentation))
+    func fill(of element: XCUIElement) throws -> String {
+        let image = try XCTUnwrap(NSBitmapImageRep(data: element.screenshot().pngRepresentation))
         let x = image.pixelsWide / 10
         let y = image.pixelsHigh / 2
         guard x >= 3, y >= 3 else { return "empty" }

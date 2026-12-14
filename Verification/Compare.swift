@@ -35,6 +35,12 @@ enum Compare {
             runtimeWarningCount: summary.runtimeWarnings?.count
         )
         try report.requireProvenance()
+        let rejected = try challengeComparison(hidden: hidden, visible: visible, exhaustive: true)
+        let faults = proof.scenarios.count - proof.baselines.count
+        guard rejected == 3 * (5 * proof.observationsPerDriver + faults),
+            try Proof(hidden: hidden, visible: visible) == proof
+        else { throw Discrepancy("Incomplete comparison challenge or changed input.") }
+        print("CHALLENGE  Rejected \(rejected) alterations to the raw exports.")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -49,6 +55,7 @@ enum Compare {
         print("Matched \(proof.observationsPerDriver) observations per driver. Mouse-down checks passed.")
         print(try proof.singleResultReview())
         print(report.warningNotice)
+        print(try proof.historySummary())
         let gap = proof.pointerOnlyFault
         print(
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."

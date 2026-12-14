@@ -61,6 +61,8 @@ extension Proof {
             run.linkRoute = scenario.visibleLinkRoute
             run.revisionRoute = scenario.visibleRevisionRoute
             run.labelRoute = scenario.visibleLabelRoute
+            run.historyRoute = scenario.visibleHistoryRoute
+            run.alternateHistories = scenario.visibleAlternates
             if scenario.fault == .draftHealthy { run.menu = menuRoutingFault.visibleShortcut }
             if scenario.fault == .scheduleHealthy { run.nativeControls = nativeControls.visible }
             if scenario.fault == .archiveHealthy { run.undo = windowRoutingFault.visibleClick }

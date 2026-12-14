@@ -77,6 +77,10 @@ struct Proof: Codable, Equatable {
         let visibleRevisionRoute: [Check]?
         let hiddenLabelRoute: [Check]?
         let visibleLabelRoute: [Check]?
+        let hiddenHistoryRoute: [Check]?
+        let visibleHistoryRoute: [Check]?
+        let hiddenAlternates: [HistorySample]?
+        let visibleAlternates: [HistorySample]?
         let differences: [Check]
     }
 
@@ -147,6 +151,8 @@ struct Proof: Codable, Equatable {
                 hiddenLinkRoute: run.linkRoute, visibleLinkRoute: external.linkRoute,
                 hiddenRevisionRoute: run.revisionRoute, visibleRevisionRoute: external.revisionRoute,
                 hiddenLabelRoute: run.labelRoute, visibleLabelRoute: external.labelRoute,
+                hiddenHistoryRoute: run.historyRoute, visibleHistoryRoute: external.historyRoute,
+                hiddenAlternates: run.alternateHistories, visibleAlternates: external.alternateHistories,
                 differences: differences
             )
         }

@@ -20,6 +20,9 @@ final class PointerWindow: NSWindow {
         if event.type == .leftMouseDown, let label = contentViewController as? LabelPane {
             label.recordWindowDown()
         }
+        if event.type == .leftMouseDown, let history = contentViewController as? HistoryPane {
+            history.recordWindowDown()
+        }
         super.sendEvent(event)
     }
 }

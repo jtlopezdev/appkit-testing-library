@@ -37,6 +37,7 @@ enum Replay {
                 }
                 print(try report.proof.singleResultReview())
                 print(report.warningNotice)
+                print(try report.proof.historySummary())
                 let version = report.xcode.replacingOccurrences(of: "\n", with: " ")
                 print(
                     "REPLAY  \(report.proof.observationsPerDriver) fresh hidden observations matched the recorded visible run."

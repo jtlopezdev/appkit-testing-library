@@ -8,7 +8,7 @@ mkdir -p .build/comparisons
 out="$(mktemp -d "$PWD/.build/comparisons/run.XXXXXXXX")"
 printf 'Collecting evidence under %s\n' "$out"
 
-xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
+xcrun swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Compare.swift -o "$out/compare"
 APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" APPKIT_TESTING_ORDER_EXPORT="$out/center-order.json" \
@@ -25,6 +25,7 @@ if ! xcodebuild -project Verification/Reference.xcodeproj -scheme Reference \
     tail -n 60 "$out/xcodebuild.log" >&2
     exit 1
 fi
+printf 'The visible test finished. The desktop is free while the raw exports are checked.\n'
 ./Verification/comparison-revision.sh "$revision"
 xcrun xcresulttool get test-results summary --path "$out/visible.xcresult" > "$out/summary.json"
 xcrun xcresulttool export attachments --path "$out/visible.xcresult" \
@@ -34,4 +35,5 @@ xcrun xcresulttool export attachments --path "$out/visible.xcresult" \
 "$out/compare" "$out" "$revision" clean \
     "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))" "$(uname -m)" \
     "$(xcodebuild -version)" "$(xcrun swift --version | head -n 1)"
+./Verification/comparison-revision.sh "$revision"
 ./Verification/visible-inputs.sh "$out/report.json" > "$out/report.sha256"

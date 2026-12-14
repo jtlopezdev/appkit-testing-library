@@ -44,6 +44,9 @@ enum Fault: String, CaseIterable, Codable, Sendable {
     case inventoryHealthy, lostInventoryEnd, lostInventoryHome, wrongTypeMatch, lostInventoryRange
     case stalePartBadge, firstPartOnly, staleStock, duplicateShipment
 
+    case historyHealthy, skippedUndo, skippedRedo, forgottenHistory
+    case lostSecondUndo, savedOlderCaption, duplicateCaption
+
     var workflow: Workflow {
         switch self {
         case .healthy, .renamed, .wrongRole, .hidden, .duplicate, .disabled, .missedCenter, .resetToggle,
@@ -89,13 +92,16 @@ enum Fault: String, CaseIterable, Codable, Sendable {
         case .inventoryHealthy, .lostInventoryEnd, .lostInventoryHome, .wrongTypeMatch, .lostInventoryRange,
             .stalePartBadge, .firstPartOnly, .staleStock, .duplicateShipment:
             .inventory
+        case .historyHealthy, .skippedUndo, .skippedRedo, .forgottenHistory,
+            .lostSecondUndo, .savedOlderCaption, .duplicateCaption:
+            .history
         }
     }
 }
 
 enum Workflow: String, CaseIterable, Codable, Sendable {
     case form, picker, settings, archive, draft, transfer, schedule, order, shortcuts, directory, gallery
-    case revision, label, estimate, inventory
+    case revision, label, estimate, inventory, history
 
     var baseline: Fault {
         switch self {
@@ -114,6 +120,7 @@ enum Workflow: String, CaseIterable, Codable, Sendable {
         case .label: .labelHealthy
         case .estimate: .estimateHealthy
         case .inventory: .inventoryHealthy
+        case .history: .historyHealthy
         }
     }
 }
@@ -159,6 +166,25 @@ struct MenuProbe: Equatable, Codable, Sendable {
     let effect: String?
 }
 
+// Each alternate editor has its own app launch or fresh hidden window.
+enum HistoryMode: String, Codable, Sendable {
+    case textKit1, textKit2, omitRefresh1, omitRefresh2
+}
+
+struct HistorySample: Equatable, Codable, Sendable {
+    let mode: HistoryMode
+    let checks: [Check]
+    let route: [Check]?
+    let mouseDowns: String?
+
+    init(_ mode: HistoryMode, _ run: Run) {
+        self.mode = mode
+        checks = run.checks
+        route = run.historyRoute
+        mouseDowns = run.mouseDowns
+    }
+}
+
 struct Run: Equatable, Codable, Sendable {
     let fault: Fault
     var checks: [Check] = []
@@ -187,6 +213,9 @@ struct Run: Equatable, Codable, Sendable {
     var revisionRoute: [Check]?
     /// Select All delivery and a deliberate mouse and shortcut override after creation.
     var labelRoute: [Check]?
+    /// Menu vs. button delivery, followed by two independent version preview gestures.
+    var historyRoute: [Check]?
+    var alternateHistories: [HistorySample]?
 
     mutating func record(_ key: String, _ value: String?) {
         checks.append(Check(key, value))
