@@ -1,7 +1,7 @@
 import AppKit
 
 /// Navigation and editing keys sent directly to the window's current responder.
-public enum Key: Sendable, CaseIterable {
+public enum Key: String, CaseIterable, Sendable {
     case tab, shiftTab, delete, escape, `return`
 }
 

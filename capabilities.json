@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "package": "AppKitTesting",
+  "product": "AppKitTesting",
+  "platform": "macOS 15+",
+  "tools": "Swift 6.2+",
+  "execution": "MainActor, in-process AppKit, one hidden content tree per host",
+  "commands": [
+    { "command": "make test", "usesDesktop": false, "purpose": "Unit tests and local reference traces" },
+    { "command": "make examples", "usesDesktop": false, "purpose": "Swift Testing and XCTest consumer" },
+    { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
+    { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
+    { "command": "make check", "usesDesktop": false, "purpose": "All quiet checks" },
+    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in XCUITest comparison against the visible reference app" }
+  ],
+  "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
+  "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole"],
+  "filters": ["name", "subrole", "identifier", "within"],
+  "matchPolicy": "Exact, case-sensitive strings. Singular queries throw on duplicates. Re-query after state changes.",
+  "actions": [
+    "element.press()",
+    "element.press(requiringCenterHit: true)",
+    "element.focus()",
+    "element.hasFocus()",
+    "host.typeText(_:)",
+    "host.pressKey(_:)",
+    "host.waitUntil(_:timeout:_:)"
+  ],
+  "text": "Printable US ASCII sent to the current content responder",
+  "keys": ["tab", "shiftTab", "delete", "escape", "return"],
+  "diagnostics": ["host.debugTree()", "host.snapshot()", "host.checkIsolation()", "AppKitTestError.reason"],
+  "errorReasons": [
+    "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
+    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable"
+  ],
+  "requiresVisibleSession": [
+    "Application startup and activation", "Global key equivalents and window event interception",
+    "Pointer tracking and occlusion", "System menus and sheets", "Input methods and keyboard layouts",
+    "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
+  ],
+  "example": "Examples/Tags/Tests/TagsTests/TagEditorTests.swift",
+  "comparison": "Verification/README.md",
+  "evidenceDirectory": "Verification/Evidence"
+}

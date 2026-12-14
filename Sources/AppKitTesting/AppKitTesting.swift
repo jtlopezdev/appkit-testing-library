@@ -126,7 +126,7 @@ private final class FixtureWindow: NSWindow {
 
 /// A query or interaction failed. The reason is stable for programmatic checks.
 public struct AppKitTestError: LocalizedError, CustomStringConvertible {
-    public enum Reason: String, Sendable {
+    public enum Reason: String, CaseIterable, Sendable {
         case invalidHost, closed, isolation, missing, ambiguous, unsupported, stale
         case disabled, rejected, noFocus, timedOut, notHittable
     }

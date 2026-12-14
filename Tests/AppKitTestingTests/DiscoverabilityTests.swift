@@ -1,0 +1,51 @@
+import AppKitTesting
+import Foundation
+import Testing
+
+/// The copyable example is compiled by the separate consumer package. The
+/// machine-readable capability list must change with the public failure modes.
+struct DiscoverabilityTests {
+    private let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    @Test func readmeStartsWithTheTestedQuickstart() throws {
+        let readme = try file("README.md")
+        let example = try file("Examples/Tags/Tests/TagsTests/TagEditorTests.swift")
+        #expect(readme.contains("```swift\n" + example + "```"))
+    }
+
+    @Test func commandAndFailureInventoryStayCurrent() throws {
+        let bytes = Data(try file("capabilities.json").utf8)
+        let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
+        #expect(inventory.schema == 1)
+        #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
+        #expect(Set(inventory.keys) == Set(Key.allCases.map(\.rawValue)))
+        #expect(
+            Set(inventory.queries) == [
+                "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole",
+            ])
+        #expect(inventory.commands.filter(\.usesDesktop).map(\.command) == ["make compare"])
+        let makefile = try file("Makefile")
+        for entry in inventory.commands {
+            let name = entry.command.split(separator: " ").last.map(String.init) ?? ""
+            #expect(makefile.contains("\n" + name + ":"))
+        }
+    }
+
+    private func file(_ path: String) throws -> String {
+        try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+}
+
+private struct Inventory: Decodable {
+    struct Command: Decodable {
+        let command: String
+        let usesDesktop: Bool
+    }
+
+    let schema: Int
+    let commands: [Command]
+    let queries: [String]
+    let keys: [String]
+    let errorReasons: [String]
+}
