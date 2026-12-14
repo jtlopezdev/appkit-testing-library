@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T14:41:36Z",
+  "date" : "2026-12-14T16:24:12Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -714,6 +714,386 @@
           {
             "key" : "keys.shiftDelete",
             "value" : "20 D51/2/127/127 U51/2/127/127"
+          },
+          {
+            "key" : "ascii.32",
+            "value" : "21 D49/0/32/32 U49/0/32/32"
+          },
+          {
+            "key" : "ascii.33",
+            "value" : "22 D18/2/33/33 U18/2/33/33"
+          },
+          {
+            "key" : "ascii.34",
+            "value" : "23 D39/2/34/34 U39/2/34/34"
+          },
+          {
+            "key" : "ascii.35",
+            "value" : "24 D20/2/35/35 U20/2/35/35"
+          },
+          {
+            "key" : "ascii.36",
+            "value" : "25 D21/2/36/36 U21/2/36/36"
+          },
+          {
+            "key" : "ascii.37",
+            "value" : "26 D23/2/37/37 U23/2/37/37"
+          },
+          {
+            "key" : "ascii.38",
+            "value" : "27 D26/2/38/38 U26/2/38/38"
+          },
+          {
+            "key" : "ascii.39",
+            "value" : "28 D39/0/39/39 U39/0/39/39"
+          },
+          {
+            "key" : "ascii.40",
+            "value" : "29 D25/2/40/40 U25/2/40/40"
+          },
+          {
+            "key" : "ascii.41",
+            "value" : "30 D29/2/41/41 U29/2/41/41"
+          },
+          {
+            "key" : "ascii.42",
+            "value" : "31 D28/2/42/42 U28/2/42/42"
+          },
+          {
+            "key" : "ascii.43",
+            "value" : "32 D24/2/43/43 U24/2/43/43"
+          },
+          {
+            "key" : "ascii.44",
+            "value" : "33 D43/0/44/44 U43/0/44/44"
+          },
+          {
+            "key" : "ascii.45",
+            "value" : "34 D27/0/45/45 U27/0/45/45"
+          },
+          {
+            "key" : "ascii.46",
+            "value" : "35 D47/0/46/46 U47/0/46/46"
+          },
+          {
+            "key" : "ascii.47",
+            "value" : "36 D44/0/47/47 U44/0/47/47"
+          },
+          {
+            "key" : "ascii.48",
+            "value" : "37 D29/0/48/48 U29/0/48/48"
+          },
+          {
+            "key" : "ascii.49",
+            "value" : "38 D18/0/49/49 U18/0/49/49"
+          },
+          {
+            "key" : "ascii.50",
+            "value" : "39 D19/0/50/50 U19/0/50/50"
+          },
+          {
+            "key" : "ascii.51",
+            "value" : "40 D20/0/51/51 U20/0/51/51"
+          },
+          {
+            "key" : "ascii.52",
+            "value" : "41 D21/0/52/52 U21/0/52/52"
+          },
+          {
+            "key" : "ascii.53",
+            "value" : "42 D23/0/53/53 U23/0/53/53"
+          },
+          {
+            "key" : "ascii.54",
+            "value" : "43 D22/0/54/54 U22/0/54/54"
+          },
+          {
+            "key" : "ascii.55",
+            "value" : "44 D26/0/55/55 U26/0/55/55"
+          },
+          {
+            "key" : "ascii.56",
+            "value" : "45 D28/0/56/56 U28/0/56/56"
+          },
+          {
+            "key" : "ascii.57",
+            "value" : "46 D25/0/57/57 U25/0/57/57"
+          },
+          {
+            "key" : "ascii.58",
+            "value" : "47 D41/2/58/58 U41/2/58/58"
+          },
+          {
+            "key" : "ascii.59",
+            "value" : "48 D41/0/59/59 U41/0/59/59"
+          },
+          {
+            "key" : "ascii.60",
+            "value" : "49 D43/2/60/60 U43/2/60/60"
+          },
+          {
+            "key" : "ascii.61",
+            "value" : "50 D24/0/61/61 U24/0/61/61"
+          },
+          {
+            "key" : "ascii.62",
+            "value" : "51 D47/2/62/62 U47/2/62/62"
+          },
+          {
+            "key" : "ascii.63",
+            "value" : "52 D44/2/63/63 U44/2/63/63"
+          },
+          {
+            "key" : "ascii.64",
+            "value" : "53 D19/2/64/64 U19/2/64/64"
+          },
+          {
+            "key" : "ascii.65",
+            "value" : "54 D0/2/65/65 U0/2/65/65"
+          },
+          {
+            "key" : "ascii.66",
+            "value" : "55 D11/2/66/66 U11/2/66/66"
+          },
+          {
+            "key" : "ascii.67",
+            "value" : "56 D8/2/67/67 U8/2/67/67"
+          },
+          {
+            "key" : "ascii.68",
+            "value" : "57 D2/2/68/68 U2/2/68/68"
+          },
+          {
+            "key" : "ascii.69",
+            "value" : "58 D14/2/69/69 U14/2/69/69"
+          },
+          {
+            "key" : "ascii.70",
+            "value" : "59 D3/2/70/70 U3/2/70/70"
+          },
+          {
+            "key" : "ascii.71",
+            "value" : "60 D5/2/71/71 U5/2/71/71"
+          },
+          {
+            "key" : "ascii.72",
+            "value" : "61 D4/2/72/72 U4/2/72/72"
+          },
+          {
+            "key" : "ascii.73",
+            "value" : "62 D34/2/73/73 U34/2/73/73"
+          },
+          {
+            "key" : "ascii.74",
+            "value" : "63 D38/2/74/74 U38/2/74/74"
+          },
+          {
+            "key" : "ascii.75",
+            "value" : "64 D40/2/75/75 U40/2/75/75"
+          },
+          {
+            "key" : "ascii.76",
+            "value" : "65 D37/2/76/76 U37/2/76/76"
+          },
+          {
+            "key" : "ascii.77",
+            "value" : "66 D46/2/77/77 U46/2/77/77"
+          },
+          {
+            "key" : "ascii.78",
+            "value" : "67 D45/2/78/78 U45/2/78/78"
+          },
+          {
+            "key" : "ascii.79",
+            "value" : "68 D31/2/79/79 U31/2/79/79"
+          },
+          {
+            "key" : "ascii.80",
+            "value" : "69 D35/2/80/80 U35/2/80/80"
+          },
+          {
+            "key" : "ascii.81",
+            "value" : "70 D12/2/81/81 U12/2/81/81"
+          },
+          {
+            "key" : "ascii.82",
+            "value" : "71 D15/2/82/82 U15/2/82/82"
+          },
+          {
+            "key" : "ascii.83",
+            "value" : "72 D1/2/83/83 U1/2/83/83"
+          },
+          {
+            "key" : "ascii.84",
+            "value" : "73 D17/2/84/84 U17/2/84/84"
+          },
+          {
+            "key" : "ascii.85",
+            "value" : "74 D32/2/85/85 U32/2/85/85"
+          },
+          {
+            "key" : "ascii.86",
+            "value" : "75 D9/2/86/86 U9/2/86/86"
+          },
+          {
+            "key" : "ascii.87",
+            "value" : "76 D13/2/87/87 U13/2/87/87"
+          },
+          {
+            "key" : "ascii.88",
+            "value" : "77 D7/2/88/88 U7/2/88/88"
+          },
+          {
+            "key" : "ascii.89",
+            "value" : "78 D16/2/89/89 U16/2/89/89"
+          },
+          {
+            "key" : "ascii.90",
+            "value" : "79 D6/2/90/90 U6/2/90/90"
+          },
+          {
+            "key" : "ascii.91",
+            "value" : "80 D33/0/91/91 U33/0/91/91"
+          },
+          {
+            "key" : "ascii.92",
+            "value" : "81 D42/0/92/92 U42/0/92/92"
+          },
+          {
+            "key" : "ascii.93",
+            "value" : "82 D30/0/93/93 U30/0/93/93"
+          },
+          {
+            "key" : "ascii.94",
+            "value" : "83 D22/2/94/94 U22/2/94/94"
+          },
+          {
+            "key" : "ascii.95",
+            "value" : "84 D27/2/95/95 U27/2/95/95"
+          },
+          {
+            "key" : "ascii.96",
+            "value" : "85 D50/0/96/96 U50/0/96/96"
+          },
+          {
+            "key" : "ascii.97",
+            "value" : "86 D0/0/97/97 U0/0/97/97"
+          },
+          {
+            "key" : "ascii.98",
+            "value" : "87 D11/0/98/98 U11/0/98/98"
+          },
+          {
+            "key" : "ascii.99",
+            "value" : "88 D8/0/99/99 U8/0/99/99"
+          },
+          {
+            "key" : "ascii.100",
+            "value" : "89 D2/0/100/100 U2/0/100/100"
+          },
+          {
+            "key" : "ascii.101",
+            "value" : "90 D14/0/101/101 U14/0/101/101"
+          },
+          {
+            "key" : "ascii.102",
+            "value" : "91 D3/0/102/102 U3/0/102/102"
+          },
+          {
+            "key" : "ascii.103",
+            "value" : "92 D5/0/103/103 U5/0/103/103"
+          },
+          {
+            "key" : "ascii.104",
+            "value" : "93 D4/0/104/104 U4/0/104/104"
+          },
+          {
+            "key" : "ascii.105",
+            "value" : "94 D34/0/105/105 U34/0/105/105"
+          },
+          {
+            "key" : "ascii.106",
+            "value" : "95 D38/0/106/106 U38/0/106/106"
+          },
+          {
+            "key" : "ascii.107",
+            "value" : "96 D40/0/107/107 U40/0/107/107"
+          },
+          {
+            "key" : "ascii.108",
+            "value" : "97 D37/0/108/108 U37/0/108/108"
+          },
+          {
+            "key" : "ascii.109",
+            "value" : "98 D46/0/109/109 U46/0/109/109"
+          },
+          {
+            "key" : "ascii.110",
+            "value" : "99 D45/0/110/110 U45/0/110/110"
+          },
+          {
+            "key" : "ascii.111",
+            "value" : "100 D31/0/111/111 U31/0/111/111"
+          },
+          {
+            "key" : "ascii.112",
+            "value" : "101 D35/0/112/112 U35/0/112/112"
+          },
+          {
+            "key" : "ascii.113",
+            "value" : "102 D12/0/113/113 U12/0/113/113"
+          },
+          {
+            "key" : "ascii.114",
+            "value" : "103 D15/0/114/114 U15/0/114/114"
+          },
+          {
+            "key" : "ascii.115",
+            "value" : "104 D1/0/115/115 U1/0/115/115"
+          },
+          {
+            "key" : "ascii.116",
+            "value" : "105 D17/0/116/116 U17/0/116/116"
+          },
+          {
+            "key" : "ascii.117",
+            "value" : "106 D32/0/117/117 U32/0/117/117"
+          },
+          {
+            "key" : "ascii.118",
+            "value" : "107 D9/0/118/118 U9/0/118/118"
+          },
+          {
+            "key" : "ascii.119",
+            "value" : "108 D13/0/119/119 U13/0/119/119"
+          },
+          {
+            "key" : "ascii.120",
+            "value" : "109 D7/0/120/120 U7/0/120/120"
+          },
+          {
+            "key" : "ascii.121",
+            "value" : "110 D16/0/121/121 U16/0/121/121"
+          },
+          {
+            "key" : "ascii.122",
+            "value" : "111 D6/0/122/122 U6/0/122/122"
+          },
+          {
+            "key" : "ascii.123",
+            "value" : "112 D33/2/123/123 U33/2/123/123"
+          },
+          {
+            "key" : "ascii.124",
+            "value" : "113 D42/2/124/124 U42/2/124/124"
+          },
+          {
+            "key" : "ascii.125",
+            "value" : "114 D30/2/125/125 U30/2/125/125"
+          },
+          {
+            "key" : "ascii.126",
+            "value" : "115 D50/2/126/126 U50/2/126/126"
           }
         ],
         "workflow" : "draft"
@@ -2512,6 +2892,127 @@
           }
         ],
         "workflow" : "history"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "ari.count",
+            "value" : "1"
+          },
+          {
+            "key" : "bo.count",
+            "value" : "1"
+          },
+          {
+            "key" : "tue.count",
+            "value" : "1"
+          },
+          {
+            "key" : "wed.count",
+            "value" : "1"
+          },
+          {
+            "key" : "thu.count",
+            "value" : "1"
+          },
+          {
+            "key" : "publish.count",
+            "value" : "1"
+          },
+          {
+            "key" : "roster.before",
+            "value" : "No roster"
+          },
+          {
+            "key" : "initial.roster",
+            "value" : "Tue Jo | Wed Kim | Thu Lee"
+          },
+          {
+            "key" : "initial.status",
+            "value" : "Choose a shift"
+          },
+          {
+            "key" : "initial.visits",
+            "value" : "None"
+          },
+          {
+            "key" : "initial.input",
+            "value" : "Idle"
+          },
+          {
+            "key" : "initial.counts",
+            "value" : "0 down, 0 up, 0 AX, 0 slots"
+          },
+          {
+            "key" : "add.roster",
+            "value" : "Tue Jo | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "add.status",
+            "value" : "Added Ari to Wed"
+          },
+          {
+            "key" : "add.visits",
+            "value" : "Tue Wed"
+          },
+          {
+            "key" : "add.input",
+            "value" : "Ari D1/0/8/1.0@64.0,32.0 M1/0/8/1.0@512.0,32.0 U1/0/8/0.0@512.0,32.0"
+          },
+          {
+            "key" : "add.counts",
+            "value" : "1 down, 1 up, 0 AX, 0 slots"
+          },
+          {
+            "key" : "locked.roster",
+            "value" : "Tue Jo | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "locked.status",
+            "value" : "Thu locked"
+          },
+          {
+            "key" : "locked.visits",
+            "value" : "Thu"
+          },
+          {
+            "key" : "locked.input",
+            "value" : "Bo D1/0/0/1.0@64.0,32.0 M1/0/0/1.0@288.0,32.0 U1/0/0/0.0@288.0,32.0"
+          },
+          {
+            "key" : "locked.counts",
+            "value" : "2 down, 2 up, 0 AX, 0 slots"
+          },
+          {
+            "key" : "assign.roster",
+            "value" : "Tue Bo | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "assign.status",
+            "value" : "Set Tue to Bo"
+          },
+          {
+            "key" : "assign.visits",
+            "value" : "Tue"
+          },
+          {
+            "key" : "assign.input",
+            "value" : "Bo D1/0/0/1.0@64.0,32.0 M1/0/0/1.0@288.0,-96.0 U1/0/0/0.0@288.0,-96.0"
+          },
+          {
+            "key" : "assign.counts",
+            "value" : "3 down, 3 up, 0 AX, 0 slots"
+          },
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 1 Tue Bo | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "roster.after",
+            "value" : "Tue Bo | Wed Kim Ari | Thu Lee"
+          }
+        ],
+        "workflow" : "roster"
       }
     ],
     "menuRoutingFault" : {
@@ -2625,7 +3126,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 4675,
+    "observationsPerDriver" : 5002,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -2794,7 +3295,9 @@
         ],
         "fault" : "healthy",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2884,7 +3387,9 @@
         ],
         "fault" : "missedCenter",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2901,7 +3406,9 @@
         ],
         "fault" : "resetToggle",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2914,7 +3421,9 @@
         ],
         "fault" : "staleEditFeedback",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2927,7 +3436,9 @@
         ],
         "fault" : "ignoredSubmit",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2940,7 +3451,9 @@
         ],
         "fault" : "doubleSubmit",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -2985,7 +3498,9 @@
         ],
         "fault" : "wrongFocus",
         "hiddenMouseDowns" : "0",
+        "hiddenPinMouseDowns" : "0",
         "visibleMouseDowns" : "1",
+        "visiblePinMouseDowns" : "1",
         "workflow" : "form"
       },
       {
@@ -3493,7 +4008,7 @@
         "workflow" : "archive"
       },
       {
-        "compared" : 58,
+        "compared" : 153,
         "differences" : [
 
         ],
@@ -4803,6 +5318,10 @@
             "value" : "None"
           },
           {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
+          },
+          {
             "key" : "heading.start",
             "value" : "3+0"
           },
@@ -4828,6 +5347,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           },
           {
             "key" : "heading.start",
@@ -4882,6 +5405,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -4893,6 +5420,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -4935,6 +5466,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -4946,6 +5481,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -4984,6 +5523,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -4995,6 +5538,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -5017,6 +5564,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -5028,6 +5579,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -5050,6 +5605,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -5061,6 +5620,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -5083,6 +5646,10 @@
           {
             "key" : "focused.offers",
             "value" : "None"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "visibleMouseDowns" : "1",
@@ -5094,6 +5661,10 @@
           {
             "key" : "focused.offers",
             "value" : "125/144 123/144 124/146 126/144 125/146 124/144 123/146 126/146"
+          },
+          {
+            "key" : "heading.commands",
+            "value" : "moveToLeftEndOfLine: moveRightAndModifySelection: moveToBeginningOfDocumentAndModifySelection: moveToRightEndOfLine: moveToLeftEndOfLineAndModifySelection: moveToEndOfDocument: moveLeft: moveToEndOfDocumentAndModifySelection: moveToBeginningOfDocumentAndModifySelection:"
           }
         ],
         "workflow" : "revision"
@@ -9739,6 +10310,175 @@
         ],
         "visibleMouseDowns" : "1",
         "workflow" : "history"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+
+        ],
+        "fault" : "rosterHealthy",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "add.visits",
+            "value" : "Wed"
+          }
+        ],
+        "fault" : "missedShiftPreview",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "add.roster",
+            "value" : "Tue Jo | Wed Ari | Thu Lee"
+          },
+          {
+            "key" : "add.status",
+            "value" : "Set Wed to Ari"
+          },
+          {
+            "key" : "locked.roster",
+            "value" : "Tue Jo | Wed Ari | Thu Lee"
+          },
+          {
+            "key" : "assign.roster",
+            "value" : "Tue Bo | Wed Ari | Thu Lee"
+          },
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 1 Tue Bo | Wed Ari | Thu Lee"
+          },
+          {
+            "key" : "roster.after",
+            "value" : "Tue Bo | Wed Ari | Thu Lee"
+          }
+        ],
+        "fault" : "replacedShift",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "locked.roster",
+            "value" : "Tue Jo | Wed Kim Ari | Thu Bo"
+          },
+          {
+            "key" : "locked.status",
+            "value" : "Set Thu to Bo"
+          },
+          {
+            "key" : "assign.roster",
+            "value" : "Tue Bo | Wed Kim Ari | Thu Bo"
+          },
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 1 Tue Bo | Wed Kim Ari | Thu Bo"
+          },
+          {
+            "key" : "roster.after",
+            "value" : "Tue Bo | Wed Kim Ari | Thu Bo"
+          }
+        ],
+        "fault" : "acceptedLockedShift",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "assign.roster",
+            "value" : "Tue Ari | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "assign.status",
+            "value" : "Set Tue to Ari"
+          },
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 1 Tue Ari | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "roster.after",
+            "value" : "Tue Ari | Wed Kim Ari | Thu Lee"
+          }
+        ],
+        "fault" : "wrongShiftMember",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "assign.roster",
+            "value" : "Tue Jo | Wed Kim Ari | Thu Lee"
+          },
+          {
+            "key" : "roster.after",
+            "value" : "Tue Jo | Wed Kim Ari | Thu Lee"
+          }
+        ],
+        "fault" : "staleShiftDisplay",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 1 Tue Jo | Wed Kim Ari | Thu Lee"
+          }
+        ],
+        "fault" : "savedOldRoster",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
+      },
+      {
+        "compared" : 29,
+        "differences" : [
+          {
+            "key" : "roster.receipt",
+            "value" : "Published 2 Tue Bo | Wed Kim Ari | Thu Lee"
+          }
+        ],
+        "fault" : "duplicateRoster",
+        "hiddenMouseDowns" : "0",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "visibleWindowMouseDowns" : "4",
+        "workflow" : "roster"
       }
     ],
     "windowRoutingFault" : {
@@ -9752,7 +10492,7 @@
       }
     }
   },
-  "revision" : "734496e8bc0edde89a6107ac1e4f8d2c8be8a357",
+  "revision" : "83c1736802080b6c7c495c9ae0421216be4d3736",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
