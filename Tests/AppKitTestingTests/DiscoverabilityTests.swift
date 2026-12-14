@@ -10,19 +10,31 @@ struct DiscoverabilityTests {
 
     @Test func readmeStartsWithTheTestedQuickstart() throws {
         let readme = try file("README.md")
-        let example = try file("Examples/Tags/Tests/TagsTests/TagEditorTests.swift")
-        #expect(readme.contains("```swift\n" + example + "```"))
+        for name in ["CheckboxTests", "TagEditorTests"] {
+            let example = try file("Examples/Tags/Tests/TagsTests/\(name).swift")
+            #expect(readme.contains("```swift\n" + example + "```"))
+        }
     }
 
     @Test func commandAndFailureInventoryStayCurrent() throws {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
-        #expect(inventory.schema == 1)
+        #expect(inventory.schema == 2)
+        #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
+        #expect(
+            Set(inventory.locatorMethods) == [
+                "withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount",
+                "waitForTable", "waitForRemoval",
+            ])
+        #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
+        for path in inventory.examples + [inventory.comparison, inventory.readme] {
+            #expect(try !file(path).isEmpty)
+        }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
         #expect(Set(inventory.keys) == Set(Key.allCases.map(\.rawValue)))
         #expect(
             Set(inventory.queries) == [
-                "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole",
+                "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole",
             ])
         #expect(inventory.commands.filter(\.usesDesktop).map(\.command) == ["make compare"])
         let makefile = try file("Makefile")
@@ -46,6 +58,11 @@ private struct Inventory: Decodable {
     let schema: Int
     let commands: [Command]
     let queries: [String]
+    let checkStates: [String]
+    let locatorMethods: [String]
+    let examples: [String]
+    let comparison: String
+    let readme: String
     let keys: [String]
     let errorReasons: [String]
 }

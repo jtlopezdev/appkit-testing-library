@@ -118,6 +118,35 @@ struct TableTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func equalSizedResultsAndLateDeliveryNeedContentAssertions(acceptsStale: Bool) async throws {
+        let list = ListFixture()
+        list.count = 2
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let rows = host.byRole(.table, name: "People")
+        let first = try await rows.waitForTable(timeout: .zero) { $0.axRowCount == 2 }
+        #expect(first.visibleRows.first?.staticTexts == ["Person 0"])
+
+        let response = Task { @MainActor in list.replaceNames(with: "Updated") }
+        let fresh = try await rows.waitForTable { state in
+            state.axRowCount == 2 && state.visibleRows.first?.staticTexts == ["Updated 0"]
+        }
+        await response.value
+        #expect(fresh.visibleRows.last?.staticTexts == ["Updated 1"])
+
+        // A satisfied wait cannot guarantee the UI will stay correct. Deliver
+        // the older response last and observe the state after its handler ends.
+        let late = Task { @MainActor in
+            if acceptsStale { list.replaceNames(with: "Stale") }
+        }
+        await late.value
+        let final = try rows.get().tableSnapshot()
+        #expect(final.axRowCount == first.axRowCount)
+        #expect(final.visibleRows.first?.staticTexts == (acceptsStale ? ["Stale 0"] : ["Updated 0"]))
+        #expect((fresh == final) == !acceptsStale)
+    }
+
     @Test func invalidRowsAndRepeatedSelectionAreRejected() throws {
         let list = ListFixture()
         let host = try AppKitHost(list)
@@ -189,6 +218,12 @@ private final class ResultsTable: NSTableView {
 private final class ListFixture: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     let table = ResultsTable()
     var count = 1000
+    private var prefix = "Person"
+
+    func replaceNames(with value: String) {
+        prefix = value
+        table.reloadData()
+    }
     var producedRows: [Int] = []
 
     override func loadView() {
@@ -215,6 +250,6 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
     func numberOfRows(in tableView: NSTableView) -> Int { count }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         producedRows.append(row)
-        return NSTextField(labelWithString: "Person \(row)")
+        return NSTextField(labelWithString: "\(prefix) \(row)")
     }
 }

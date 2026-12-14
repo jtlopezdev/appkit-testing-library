@@ -1,34 +1,52 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "AppKitTesting",
   "product": "AppKitTesting",
   "platform": "macOS 15+",
   "tools": "Swift 6.2+",
-  "execution": "MainActor, in-process AppKit, one hidden content tree per host",
+  "execution": "MainActor, in-process AppKit with a Mac windowing session. One hidden content tree per host.",
   "commands": [
     { "command": "make test", "usesDesktop": false, "purpose": "Unit tests and local reference traces" },
-    { "command": "make examples", "usesDesktop": false, "purpose": "Swift Testing and XCTest consumer" },
+    { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
-    { "command": "make check", "usesDesktop": false, "purpose": "All quiet checks" },
-    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in XCUITest comparison against the visible reference app" }
+    { "command": "make replay", "usesDesktop": false, "purpose": "Compare fresh hidden results against saved, versioned XCUITest evidence" },
+    { "command": "make check", "usesDesktop": false, "purpose": "Lint, Debug, consumer, Release and replay checks" },
+    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer." }
   ],
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
-  "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole"],
+  "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
+  "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole"],
   "filters": ["name", "subrole", "identifier", "within"],
-  "matchPolicy": "Exact, case-sensitive strings. Singular queries throw on duplicates. Re-query after state changes.",
+  "locatorMethods": ["withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount", "waitForRemoval", "waitForTable"],
+  "states": ["present", "enabled", "disabled", "editable", "focused", "checkState(CheckState)", "value(String)"],
+  "checkStates": ["off", "on", "mixed"],
+  "matchPolicy": "Exact and case-sensitive. Singular queries reject duplicates. A Locator resolves fresh matches. An Element keeps its identity and captured properties. Prefer withChild for repeated groups.",
+  "partialTrees": "Search accessories, table rows and headers may be opaque. A zero-result query across known omissions cannot prove absence. Narrow the scope or use tableSnapshot().",
   "actions": [
     "element.press()",
     "element.press(requiringCenterHit: true)",
+    "element.performAccessibilityPress()",
     "element.focus()",
-    "element.hasFocus()",
+    "element.focus(requiringCenterHit: true)",
+    "element.requestFirstResponder()",
     "host.typeText(_:)",
-    "host.pressKey(_:)",
+    "host.insertText(_:)",
+    "host.pressKey(_:modifiers:)",
+    "host.performKeyEquivalent(_:modifiers:)",
     "host.waitUntil(_:timeout:_:)"
   ],
-  "text": "Printable US ASCII sent to the current content responder",
+  "observations": [
+    "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
+    "element.hasFocus()", "element.textSelection()", "element.geometry()", "element.tableSnapshot()"
+  ],
+  "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
+  "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection uses UTF-16. Neither API changes focus first.",
   "keys": ["tab", "shiftTab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
-  "diagnostics": ["host.debugTree()", "host.snapshot()", "host.checkIsolation()", "AppKitTestError.reason"],
+  "diagnostics": [
+    "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
+    "AppKitTestError.reason", "AppKitTestError.candidates", "QueryCandidate.suggestedQuery"
+  ],
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
     "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled"
@@ -38,7 +56,16 @@
     "Pointer tracking and occlusion", "System menus and sheets", "Input methods and keyboard layouts",
     "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
   ],
-  "example": "Examples/Tags/Tests/TagsTests/TagEditorTests.swift",
+  "examples": [
+    "Examples/Tags/Tests/TagsTests/CheckboxTests.swift",
+    "Examples/Tags/Tests/TagsTests/TagEditorTests.swift",
+    "Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift",
+    "Tests/AppKitTestingTests/LocatorWaitingTests.swift",
+    "Tests/AppKitTestingTests/TableTests.swift",
+    "Tests/VerificationTests/RecipeTests.swift",
+    "Tests/VerificationTests/HiddenPicker.swift"
+  ],
   "comparison": "Verification/README.md",
+  "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }

@@ -1,12 +1,46 @@
 # AppKitTesting
 
-Test a real AppKit view in a hidden window with `swift test`. Find controls by accessible name, send keys to the actual first responder, and check what changed. No app launch, desktop input, VM, or Accessibility permission is needed for the library's local path.
+Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in an unordered window. It never launches your app, posts desktop events or asks for Accessibility permission.
 
-This is a working name for an experimental macOS package. It uses AppKit and a Mac windowing session. Native controls, delegates, formatters and actions still run.
+This is an experimental Swift package with a working name. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
 ## A first test
 
-This [test](Examples/Tags/Tests/TagsTests/TagEditorTests.swift) exercises the [tag editor](Examples/Tags/Sources/Tags/TagEditor.swift) from a separate Swift package.
+[This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. Paste it into a test target that imports the package.
+
+```swift
+import AppKit
+import AppKitTesting
+import Testing
+
+@Test @MainActor
+func togglingPinChangesItsAccessibleState() throws {
+    let box = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+    let host = try AppKitHost(box)
+    defer { host.close() }
+
+    let pin = host.byRole(.checkBox, name: "Pin")
+    #expect(try pin.get().checkState == .off)
+    try pin.get().press()
+    #expect(try pin.get().checkState == .on)
+}
+```
+
+The locator reads a fresh control state each time. A resolved `Element` retains its original identity and the properties captured at lookup. The host rechecks that identity before acting. A replacement button cannot silently inherit a pending press.
+
+## Use it in a project
+
+Give the test target access to your AppKit view or controller. In a sibling Swift package, add the dependency and link the product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).
+
+```swift
+.package(name: "AppKitTesting", path: "../appkit-testing")
+```
+
+```swift
+.product(name: "AppKitTesting", package: "AppKitTesting")
+```
+
+Here is a [controller test](Examples/Tags/Tests/TagsTests/TagEditorTests.swift) for the example package's [tag editor](Examples/Tags/Sources/Tags/TagEditor.swift). Run `make examples` to exercise both snippets and the [XCTest example](Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift).
 
 ```swift
 import AppKitTesting
@@ -28,84 +62,83 @@ func addingATagUpdatesTheConfirmation() throws {
 }
 ```
 
-Run `make examples` to try it alongside the [XCTest version](Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift). Only the example's test target links this package.
+Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
-## Use it in a local project
+**Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. It cannot prevent arbitrary app code from opening another window or changing the clipboard.
 
-Use Swift 6.2 or newer on macOS. The deployment target is macOS 15. Give your tests access to the actual AppKit component, for example through a library target. The [example manifest](Examples/Tags/Package.swift) shows a complete setup. With sibling checkouts, add this dependency to your package.
+## Find controls and wait for changes
 
-```swift
-.package(name: "AppKitTesting", path: "../appkit-testing")
-```
+Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Identifiers, placeholders and editable text never supply a missing name.
 
-Add the product to your **test target** dependencies.
-
-```swift
-.product(name: "AppKitTesting", package: "AppKitTesting")
-```
-
-Run on the main actor. Use `try AppKitHost(view)` or `try AppKitHost(controller)` for a detached fixture. Pass `size:` to override the default 640 × 480 point canvas. Use `try AppKitHost(window: existingWindow)` to exercise an already constructed, hidden window. Keep its own controller alive. `close()` detaches an owned fixture and leaves borrowed windows intact.
-
-The library cannot sandbox your code. A callback can still open another window or perform real I/O. Use controlled collaborators and keep the component's production wiring intact.
-
-## Find a control
-
-Start with the role and accessible name a person would use. All queries accept `name:`, `subrole:`, `identifier:` and `within:`. Omitted filters match anything. String comparisons are exact and case-sensitive. An identifier can narrow a search, but it never supplies a missing accessible name.
-
-| Query | No matches | One match | Multiple matches |
+| Query | No match in a readable scope | One match | Multiple matches |
 | --- | --- | --- | --- |
-| `getByRole` | Throws | Element | Throws |
-| `queryByRole` | `nil` | Element | Throws |
+| `getByRole` or `locator.get()` | Throws | Element | Throws |
+| `queryByRole` or `locator.query()` | `nil` | Element | Throws |
 | `getAllByRole` | Throws | Array | Array |
-| `queryAllByRole` | Empty array | Array | Array |
-| `findByRole` | Waits up to a deadline | Element | Throws immediately |
+| `queryAllByRole` or `locator.all()` | Empty array | Array | Array |
+| `findByRole` or `locator.wait()` | Waits to deadline | Element | Throws immediately |
+
+For repeated groups, start with a direct child. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
 
 ```swift
-let footer = try host.getByRole(.group, name: "Footer")
-let save = try host.getByRole(.button, name: "Save", within: footer)
-try save.press()
-_ = try await host.findByRole(.staticText, name: "Saved", timeout: .seconds(2))
+let row = try host.byRole(.group).withChild(.staticText, name: "Ada").get()
+let edit = host.byRole(.button, name: "Edit", within: row)
+let button = try await edit.wait(for: .enabled, timeout: .seconds(2))
+try button.press()
+_ = try await host.findByRole(.staticText, name: "Editing Ada")
 ```
 
-- The search starts at the content view. Accessible cells, virtual children, and descendants of ignored containers participate. Window chrome and hidden view branches are outside the scope. `within:` searches a match's descendants.
-- Names use the view's accessibility label, the accessible object's label, its title, its linked title element, then the value for static text. Editable contents and placeholders never act as name fallbacks.
-- Search and secure fields share `.textField`. Use `subrole: .searchField` or `subrole: .secureTextField`. A field with no subrole filter also matches those variants. Some search accessories are opaque to public in-process APIs. They are excluded from global counts, annotated in snapshots, and an attempt to query inside an incomplete search field throws.
-- Element properties capture the last query. Query again to see a changed value. Actions recheck identity, name, role, scope, and enabled state. A removed, renamed or newly ambiguous singular target fails before activation. A scoped match also fails if it moves outside the selected group.
-- `findByRole` and `waitUntil` yield the main actor, default to a one-second timeout, and honor task cancellation. Errors from a predicate propagate immediately. Use a read-only predicate.
+- `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent.
+- [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editable, focused, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
+- `waitForCount(0)` can succeed immediately. `waitForRemoval()` first requires exactly one match. Use `host.waitUntil` for a read-only custom predicate. Predicate errors end the wait.
+- Search accessories and some table children are opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
-```swift
-try await host.waitUntil("Send becomes enabled") {
-    try host.getByRole(.button, name: "Send").isEnabled
-}
-```
+## Choose the interaction that matches the claim
 
-## Interact and inspect the result
-
-| Operation | What it exercises | Boundary |
+| Operation | What it exercises | What to check |
 | --- | --- | --- |
-| `element.press()` | A native button, checkbox or radio button's `performClick`, or one virtual button AX press | No pointer tracking. Buttons with an action need an explicit target. |
-| `element.press(requiringCenterHit: true)` | Also checks the content hierarchy and native cell's tracking area at the midpoint | Local geometry only. A covered or clipped center can fail. |
-| `element.focus()` and `hasFocus()` | Actual window first responder or the field's current editor | A hidden window does not become the system key window. |
-| `host.typeText("aaB!")` | Local key-down and key-up events for printable US ASCII | Sends to the current responder. Unsupported input fails before the first character. |
-| `host.pressKey(.tab)` | Tab, Shift-Tab, Delete, Escape or Return through the responder | No application event loop, window event interception or global shortcuts. |
+| `element.press()` | Native `performClick` for buttons, checkboxes and radio buttons, or a virtual AX action | Check changed state and feedback. Native actions need an explicit target. |
+| `element.performAccessibilityPress()` | One custom NSView or virtual button accessibility action | A refusal throws even if the handler fired. Never retry automatically. |
+| `element.geometry()` | Frame and clipped bounds in host points, plus local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` for a strict local check. |
+| `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. A custom text-area view can use `requestFirstResponder()`. |
+| `host.typeText("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
+| `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection()` for the primary AX text and UTF-16 range. |
+| `host.insertText("café")` | One Unicode commit through the focused text input client | Verify the resulting edit. Input method composition requires a real session. |
+| `host.performKeyEquivalent(.leftArrow, modifiers: .command)` | The current responder's answer to one local probe | Check the effect and the returned Boolean. No application menu lookup or fallback dispatch. |
 
-Focus is checked again before key-up. If key-down transfers focus, the new in-scope responder receives key-up. If editing returns focus to the window itself there is no content responder for key-up.
+Keyboard input always goes to the current content responder. The host checks it again before key-up. Input never refocuses the intended field for you. See [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
 
-Use `.value` for a string or numeric value expressed as text. Secure contents are omitted. A stock `NSTextView` can be editable while reporting `isEnabled == false` through AppKit accessibility. Check `isEditable` and the observed edit. A successful press alone cannot prove the action had the desired effect.
+## Test a table
 
-New windows without an initial responder ask AppKit to calculate their key-view loop after layout. Use a borrowed window for application-managed key order. An owned window refuses presentation and remembers the attempt. `try host.checkIsolation()` verifies attachment and window state. This guard covers the hosted window only.
+[This recipe](Tests/VerificationTests/RecipeTests.swift) starts with the [space picker](Tests/VerificationTests/Form/SpacePicker.swift) mounted as `host`. Search for `a`, move to the second Atlas, then narrow to `at`. Check the owner before committing the selection.
 
-## Diagnose a failure
+```swift
+try host.getByRole(.textField, name: "Filter spaces", subrole: .searchField).focus()
+try host.typeText("a")
+try host.pressKey(.downArrow)
+try host.pressKey(.downArrow)
+try host.typeText("t")
 
-Print `try host.debugTree()` or encode `try host.snapshot()` with `JSONEncoder`. Both omit editable values. Labels, identifiers, and static text are visible, so use synthetic fixture data. Catch `AppKitTestError` and inspect `reason` when asserting a specific failure.
-
-```text
-Found 2 matches for AXButton named "Save". Use within or an identifier.
-AXGroup "Toolbar" [disabled]
-  AXButton "Save" id="Toolbar"
-AXGroup "Footer" [disabled]
-  AXButton "Save" id="Footer"
+let spaces = host.byRole(.table, name: "Spaces")
+let result = try await spaces.waitForTable { table in
+    table.axRowCount == 2 && table.axSelectedRowIndexes == [1]
+        && table.nativeSelectedRowIndexes == [1]
+        && table.visibleRows.first { $0.index == 1 }?.staticTexts == ["Atlas", "Work"]
+}
+#expect(result.nativeRowCount == 2)
+try host.pressKey(.return)
+_ = try await host.findByRole(.staticText, name: "Opened 1 Work")
 ```
+
+`tableSnapshot()` reads AX row count and selection separately from native count and selection. It asks AppKit to lay out missing viewport rows after a reload. It neither scrolls nor requests offscreen cells. Mounted row text comes from those row views' accessible descendants. Equal indexes alone cannot tell you which record opened. [The picker](Tests/VerificationTests/HiddenPicker.swift) checks both the selected row and the resulting action.
+
+For remote results, wait for the expected contents. After delivering any outstanding older response, read the table again. A wait can succeed before a stale response overwrites it. The [equal-sized result tests](Tests/AppKitTestingTests/TableTests.swift) exercise both delivery outcomes.
+
+## Diagnose an accessibility failure
+
+- `try host.requireAccessibleNames(for: .button)` requires at least one button and a nonblank name on every button, including disabled ones. Add `within:` for a narrower scope. Check important wording with exact name queries.
+- `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data.
+- `AppKitTestError.reason` is stable for assertions. `candidates` includes up to five matches or alternatives and their named ancestors. `suggestedQuery` is available only for a verified unique refinement of a duplicate. Inspect the [diagnostics tests](Tests/AppKitTestingTests/DiagnosticTests.swift).
 
 ## Decide which tests to keep visible
 
@@ -115,7 +148,7 @@ Use XCUITest for application launch, key windows, menus, shortcuts, sheets, real
 
 ## Run the package tests
 
-From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite.
+From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite. The suite includes `make replay`, which compares a fresh hidden run with saved observations. It does not operate the desktop.
 
 See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
 
