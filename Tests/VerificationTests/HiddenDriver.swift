@@ -20,6 +20,9 @@ struct HiddenDriver {
         defer { if audit != nil { NSApp.appearance = original } }
         var runs: [Run] = []
         for fault in Fault.allCases {
+            // Give queued AppKit work and other main-actor tests a turn
+            // between fixtures. Keep each workflow's observation window intact.
+            await Task.yield()
             try monitor.check()
             let before = audit?.count
             switch fault.workflow {

@@ -172,9 +172,11 @@ struct EditorTeardownTests {
         #expect(field.cell?.sendsActionOnEndEditing == false)
 
         // Leave the second editor open until its own native search arrives.
+        // This control proves delivery. With other main-actor tests under
+        // Thread Sanitizer the callback took up to nine seconds.
         try second.getByRole(.textField, name: "Title").focus()
         try second.typeText("z")
-        try await second.waitUntil("control search", timeout: .seconds(5)) { other.actions.contains("z") }
+        try await second.waitUntil("control search", timeout: .seconds(30)) { other.actions.contains("z") }
         #expect(other.actions == ["z"])
         #expect(root.actions.isEmpty)
         try second.checkIsolation()
