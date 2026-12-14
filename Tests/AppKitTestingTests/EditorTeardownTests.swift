@@ -151,6 +151,12 @@ struct EditorTeardownTests {
             host.close()
             second.close()
         }
+        // Let existing main-queue work run before starting the entire edit.
+        // A task yield alone still left the native callback waiting over 39 s
+        // under Thread Sanitizer. Keep the edit and teardown uninterrupted.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
         let field = refusesCancellation ? RefusingSearchField() : NSSearchField()
         let control = NSSearchField()
         root.install(field)
@@ -172,8 +178,7 @@ struct EditorTeardownTests {
         #expect(field.cell?.sendsActionOnEndEditing == false)
 
         // Leave the second editor open until its own native search arrives.
-        // This control proves delivery. With other main-actor tests under
-        // Thread Sanitizer the callback took up to nine seconds.
+        // Its action proves native delivery was possible in this run.
         try second.getByRole(.textField, name: "Title").focus()
         try second.typeText("z")
         try await second.waitUntil("control search", timeout: .seconds(30)) { other.actions.contains("z") }
