@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T16:44:31Z",
+  "date" : "2026-12-14T18:29:47Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -4954,8 +4954,60 @@
         "fault" : "shortcutsHealthy",
         "hiddenLinkRoute" : "1 link, 0 intercepted",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleLinkRoute" : "0 link, 1 intercepted",
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -4972,7 +5024,59 @@
         ],
         "fault" : "missingReviewKey",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "No action"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "No action"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -5001,7 +5105,59 @@
         ],
         "fault" : "missingSaveKey",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -5018,7 +5174,59 @@
         ],
         "fault" : "missingCopyKey",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -5043,7 +5251,59 @@
         ],
         "fault" : "staleShortcutTitle",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -5056,7 +5316,59 @@
         ],
         "fault" : "duplicateShortcutCopy",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -5069,7 +5381,59 @@
         ],
         "fault" : "ignoredDismissal",
         "hiddenMouseDowns" : "0",
+        "hiddenShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 4+0 | 0 commits"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "0 commits"
+          }
+        ],
         "visibleMouseDowns" : "1",
+        "visibleShortcutRoute" : [
+          {
+            "key" : "typed.commit",
+            "value" : "0 commits"
+          },
+          {
+            "key" : "typed.action",
+            "value" : "No action"
+          },
+          {
+            "key" : "review.commit",
+            "value" : "1 commit memo"
+          },
+          {
+            "key" : "review.input",
+            "value" : "Review window | 1 commit memo"
+          },
+          {
+            "key" : "escape.input",
+            "value" : "Dismiss editor 0+4 | 1 commit memo"
+          },
+          {
+            "key" : "click.commit",
+            "value" : "1 commit memo"
+          }
+        ],
         "workflow" : "shortcuts"
       },
       {
@@ -10492,7 +10856,7 @@
       }
     }
   },
-  "revision" : "9a05f6397046ea78721160127c57c23c6478bafe",
+  "revision" : "83aad9e56adea3e60681f416966c78e67a63a293",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
