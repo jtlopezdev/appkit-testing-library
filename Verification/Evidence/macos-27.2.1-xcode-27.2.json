@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T03:12:18Z",
+  "date" : "2026-12-14T04:51:07Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -367,14 +367,873 @@
           }
         ],
         "workflow" : "settings"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "archive.ready",
+            "value" : "Invoice"
+          },
+          {
+            "key" : "archive.count",
+            "value" : "1"
+          },
+          {
+            "key" : "undo.count",
+            "value" : "1"
+          },
+          {
+            "key" : "names.initial",
+            "value" : ""
+          },
+          {
+            "key" : "initial.status",
+            "value" : "Inbox"
+          },
+          {
+            "key" : "initial.phase",
+            "value" : "No action"
+          },
+          {
+            "key" : "initial.state",
+            "value" : "Idle"
+          },
+          {
+            "key" : "initial.route",
+            "value" : "0 down, 0 up, 0 drags, 0 AX"
+          },
+          {
+            "key" : "initial.undo",
+            "value" : "0 undo, 0 intercepted"
+          },
+          {
+            "key" : "outside.status",
+            "value" : "Inbox"
+          },
+          {
+            "key" : "outside.phase",
+            "value" : "No action"
+          },
+          {
+            "key" : "outside.state",
+            "value" : "Idle"
+          },
+          {
+            "key" : "outside.route",
+            "value" : "1 down, 1 up, 1 drag, 0 AX"
+          },
+          {
+            "key" : "outside.undo",
+            "value" : "0 undo, 0 intercepted"
+          },
+          {
+            "key" : "click.status",
+            "value" : "Archived 1 Invoice"
+          },
+          {
+            "key" : "click.phase",
+            "value" : "On up"
+          },
+          {
+            "key" : "click.state",
+            "value" : "Idle"
+          },
+          {
+            "key" : "click.route",
+            "value" : "2 down, 2 up, 1 drag, 0 AX"
+          },
+          {
+            "key" : "click.undo",
+            "value" : "0 undo, 0 intercepted"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Archived 2 Invoice"
+          },
+          {
+            "key" : "inside.phase",
+            "value" : "On up"
+          },
+          {
+            "key" : "inside.state",
+            "value" : "Idle"
+          },
+          {
+            "key" : "inside.route",
+            "value" : "3 down, 3 up, 2 drags, 0 AX"
+          },
+          {
+            "key" : "inside.undo",
+            "value" : "0 undo, 0 intercepted"
+          },
+          {
+            "key" : "archive.finalCount",
+            "value" : "1"
+          },
+          {
+            "key" : "archive.identifierCount",
+            "value" : "1"
+          },
+          {
+            "key" : "names.after",
+            "value" : ""
+          }
+        ],
+        "workflow" : "archive"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "draft.ready",
+            "value" : "Unsaved"
+          },
+          {
+            "key" : "draft.count",
+            "value" : "1"
+          },
+          {
+            "key" : "save.count",
+            "value" : "1"
+          },
+          {
+            "key" : "draft.initial",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "end.text",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "end.selection",
+            "value" : "6+0 []"
+          },
+          {
+            "key" : "end.edits",
+            "value" : "0"
+          },
+          {
+            "key" : "left.text",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "left.selection",
+            "value" : "5+0 []"
+          },
+          {
+            "key" : "left.edits",
+            "value" : "0"
+          },
+          {
+            "key" : "mark.text",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "mark.selection",
+            "value" : "3+2 [é]"
+          },
+          {
+            "key" : "mark.edits",
+            "value" : "0"
+          },
+          {
+            "key" : "pair.text",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "pair.selection",
+            "value" : "1+4 [🌙é]"
+          },
+          {
+            "key" : "pair.edits",
+            "value" : "0"
+          },
+          {
+            "key" : "replace.text",
+            "value" : "AB!"
+          },
+          {
+            "key" : "replace.selection",
+            "value" : "2+0 []"
+          },
+          {
+            "key" : "replace.edits",
+            "value" : "1"
+          },
+          {
+            "key" : "delete.text",
+            "value" : "AB"
+          },
+          {
+            "key" : "delete.selection",
+            "value" : "2+0 []"
+          },
+          {
+            "key" : "delete.edits",
+            "value" : "2"
+          },
+          {
+            "key" : "append.text",
+            "value" : "AB cd"
+          },
+          {
+            "key" : "append.selection",
+            "value" : "5+0 []"
+          },
+          {
+            "key" : "append.edits",
+            "value" : "5"
+          },
+          {
+            "key" : "word.text",
+            "value" : "AB cd"
+          },
+          {
+            "key" : "word.selection",
+            "value" : "3+2 [cd]"
+          },
+          {
+            "key" : "word.edits",
+            "value" : "5"
+          },
+          {
+            "key" : "tag.text",
+            "value" : "AB tag"
+          },
+          {
+            "key" : "tag.selection",
+            "value" : "6+0 []"
+          },
+          {
+            "key" : "tag.edits",
+            "value" : "8"
+          },
+          {
+            "key" : "review.before",
+            "value" : "No review"
+          },
+          {
+            "key" : "review.shortcut",
+            "value" : "36/16/13/13"
+          },
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 AB tag"
+          },
+          {
+            "key" : "review.text",
+            "value" : "AB tag"
+          },
+          {
+            "key" : "save.before",
+            "value" : "Unsaved"
+          },
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 AB tag"
+          },
+          {
+            "key" : "draft.afterSave",
+            "value" : "AB tag"
+          }
+        ],
+        "workflow" : "draft"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "transfer.ready",
+            "value" : "Not queued"
+          },
+          {
+            "key" : "documents.count",
+            "value" : "1"
+          },
+          {
+            "key" : "folders.count",
+            "value" : "1"
+          },
+          {
+            "key" : "queue.count",
+            "value" : "1"
+          },
+          {
+            "key" : "documents.rows",
+            "value" : "20"
+          },
+          {
+            "key" : "initial.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "initial.names",
+            "value" : "Document 0"
+          },
+          {
+            "key" : "initial.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down1.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "down1.names",
+            "value" : "Document 1"
+          },
+          {
+            "key" : "down1.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down2.selection",
+            "value" : "3"
+          },
+          {
+            "key" : "down2.names",
+            "value" : "Document 3"
+          },
+          {
+            "key" : "down2.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down3.selection",
+            "value" : "4"
+          },
+          {
+            "key" : "down3.names",
+            "value" : "Document 4"
+          },
+          {
+            "key" : "down3.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down4.selection",
+            "value" : "5"
+          },
+          {
+            "key" : "down4.names",
+            "value" : "Document 5"
+          },
+          {
+            "key" : "down4.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down5.selection",
+            "value" : "6"
+          },
+          {
+            "key" : "down5.names",
+            "value" : "Document 6"
+          },
+          {
+            "key" : "down5.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down6.selection",
+            "value" : "7"
+          },
+          {
+            "key" : "down6.names",
+            "value" : "Document 7"
+          },
+          {
+            "key" : "down6.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "down7.selection",
+            "value" : "8"
+          },
+          {
+            "key" : "down7.names",
+            "value" : "Document 8"
+          },
+          {
+            "key" : "down7.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "extend.selection",
+            "value" : "8,9"
+          },
+          {
+            "key" : "extend.names",
+            "value" : "Document 8, Document 9"
+          },
+          {
+            "key" : "extend.feedback",
+            "value" : "2 selected"
+          },
+          {
+            "key" : "extendAgain.selection",
+            "value" : "8,9,10"
+          },
+          {
+            "key" : "extendAgain.names",
+            "value" : "Document 8, Document 9, Document 10"
+          },
+          {
+            "key" : "extendAgain.feedback",
+            "value" : "3 selected"
+          },
+          {
+            "key" : "contract.selection",
+            "value" : "8,9"
+          },
+          {
+            "key" : "contract.names",
+            "value" : "Document 8, Document 9"
+          },
+          {
+            "key" : "contract.feedback",
+            "value" : "2 selected"
+          },
+          {
+            "key" : "folders.initial",
+            "value" : "Work, Drafts"
+          },
+          {
+            "key" : "folders.initialSelection",
+            "value" : "0"
+          },
+          {
+            "key" : "folders.initialPath",
+            "value" : "Work"
+          },
+          {
+            "key" : "folders.expanded",
+            "value" : "Work, Drafts, Notes, Drafts"
+          },
+          {
+            "key" : "folders.expandedSelection",
+            "value" : "0"
+          },
+          {
+            "key" : "folders.expandedPath",
+            "value" : "Work"
+          },
+          {
+            "key" : "folders.chosen",
+            "value" : "Work, Drafts, Notes, Drafts"
+          },
+          {
+            "key" : "folders.chosenSelection",
+            "value" : "1"
+          },
+          {
+            "key" : "folders.chosenPath",
+            "value" : "Work/Drafts"
+          },
+          {
+            "key" : "documents.beforeQueue",
+            "value" : "8,9"
+          },
+          {
+            "key" : "queue.before",
+            "value" : "Not queued"
+          },
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | J7,M9 | Work/Drafts"
+          },
+          {
+            "key" : "documents.afterQueue",
+            "value" : "8,9"
+          }
+        ],
+        "workflow" : "transfer"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "schedule.ready",
+            "value" : "Unsaved"
+          },
+          {
+            "key" : "daily.count",
+            "value" : "1"
+          },
+          {
+            "key" : "weekly.count",
+            "value" : "1"
+          },
+          {
+            "key" : "notify.count",
+            "value" : "1"
+          },
+          {
+            "key" : "apply.count",
+            "value" : "1"
+          },
+          {
+            "key" : "copies.count",
+            "value" : "1"
+          },
+          {
+            "key" : "audience.count",
+            "value" : "1"
+          },
+          {
+            "key" : "copies.enabled",
+            "value" : "true"
+          },
+          {
+            "key" : "up.enabled",
+            "value" : "false"
+          },
+          {
+            "key" : "down.enabled",
+            "value" : "false"
+          },
+          {
+            "key" : "copies.value",
+            "value" : "5"
+          },
+          {
+            "key" : "mine.value",
+            "value" : "1"
+          },
+          {
+            "key" : "team.value",
+            "value" : "0"
+          },
+          {
+            "key" : "initial.daily",
+            "value" : "1"
+          },
+          {
+            "key" : "initial.weekly",
+            "value" : "0"
+          },
+          {
+            "key" : "initial.notify",
+            "value" : "2"
+          },
+          {
+            "key" : "initial.changes",
+            "value" : "Unchanged"
+          },
+          {
+            "key" : "weekly.daily",
+            "value" : "0"
+          },
+          {
+            "key" : "weekly.weekly",
+            "value" : "1"
+          },
+          {
+            "key" : "weekly.change",
+            "value" : "Weekly, change 1"
+          },
+          {
+            "key" : "first.notify",
+            "value" : "1"
+          },
+          {
+            "key" : "first.change",
+            "value" : "On, change 2"
+          },
+          {
+            "key" : "second.notify",
+            "value" : "0"
+          },
+          {
+            "key" : "second.change",
+            "value" : "Off, change 3"
+          },
+          {
+            "key" : "third.notify",
+            "value" : "2"
+          },
+          {
+            "key" : "third.change",
+            "value" : "Mixed, change 4"
+          },
+          {
+            "key" : "before.apply",
+            "value" : "Unsaved"
+          },
+          {
+            "key" : "schedule.receipt",
+            "value" : "Applied 1 Weekly Mixed"
+          }
+        ],
+        "workflow" : "schedule"
       }
     ],
-    "observationsPerDriver" : 647,
+    "menuRoutingFault" : {
+      "localEquivalent" : {
+        "answer" : false,
+        "effect" : "1 responder, 0 menu"
+      },
+      "visibleShortcut" : {
+        "effect" : "1 responder, 1 menu"
+      }
+    },
+    "nativeControls" : {
+      "hidden" : [
+        {
+          "key" : "increment",
+          "value" : "unsupported"
+        },
+        {
+          "key" : "copies.afterUp",
+          "value" : "5"
+        },
+        {
+          "key" : "effect.afterUp",
+          "value" : "Unchanged"
+        },
+        {
+          "key" : "decrement",
+          "value" : "unsupported"
+        },
+        {
+          "key" : "copies.afterDown",
+          "value" : "5"
+        },
+        {
+          "key" : "effect.afterDown",
+          "value" : "Unchanged"
+        },
+        {
+          "key" : "chooseTeam",
+          "value" : "unsupported"
+        },
+        {
+          "key" : "mine",
+          "value" : "1"
+        },
+        {
+          "key" : "team",
+          "value" : "0"
+        },
+        {
+          "key" : "effect.afterTeam",
+          "value" : "Unchanged"
+        },
+        {
+          "key" : "pointer.afterTeam",
+          "value" : "0 up, 0 down, 0 segment"
+        }
+      ],
+      "visible" : [
+        {
+          "key" : "stepper.hittable",
+          "value" : "false"
+        },
+        {
+          "key" : "up.hittable",
+          "value" : "true"
+        },
+        {
+          "key" : "down.hittable",
+          "value" : "true"
+        },
+        {
+          "key" : "copies.afterUp",
+          "value" : "6"
+        },
+        {
+          "key" : "effect.afterUp",
+          "value" : "Copies 6, event 1"
+        },
+        {
+          "key" : "pointer.afterUp",
+          "value" : "1 up, 0 down, 0 segment"
+        },
+        {
+          "key" : "copies.afterDown",
+          "value" : "5"
+        },
+        {
+          "key" : "effect.afterDown",
+          "value" : "Copies 5, event 2"
+        },
+        {
+          "key" : "pointer.afterDown",
+          "value" : "1 up, 1 down, 0 segment"
+        },
+        {
+          "key" : "mine",
+          "value" : "0"
+        },
+        {
+          "key" : "team",
+          "value" : "1"
+        },
+        {
+          "key" : "effect.afterTeam",
+          "value" : "Team, event 3"
+        },
+        {
+          "key" : "pointer.afterTeam",
+          "value" : "1 up, 1 down, 1 segment"
+        }
+      ]
+    },
+    "observationsPerDriver" : 1832,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
       "control" : "Clear selection",
       "hiddenMouseDownsAfterProbe" : "0",
+      "localHandlers" : {
+        "checks" : [
+          {
+            "key" : "picker.ready",
+            "value" : "Ready"
+          },
+          {
+            "key" : "search.count",
+            "value" : "1"
+          },
+          {
+            "key" : "table.count",
+            "value" : "1"
+          },
+          {
+            "key" : "actions.count",
+            "value" : "1"
+          },
+          {
+            "key" : "open.globalCount",
+            "value" : "2"
+          },
+          {
+            "key" : "open.count",
+            "value" : "1"
+          },
+          {
+            "key" : "initial.filter",
+            "value" : ""
+          },
+          {
+            "key" : "initial.rows",
+            "value" : "5"
+          },
+          {
+            "key" : "initial.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "initial.text",
+            "value" : "Beta | Plans, Atlas | Personal, Atlas | Work, Delta | Inbox, Tools | Drafts"
+          },
+          {
+            "key" : "initial.status",
+            "value" : "5 spaces"
+          },
+          {
+            "key" : "empty.filter",
+            "value" : "xx"
+          },
+          {
+            "key" : "empty.rows",
+            "value" : "0"
+          },
+          {
+            "key" : "empty.selection",
+            "value" : "none"
+          },
+          {
+            "key" : "empty.text",
+            "value" : ""
+          },
+          {
+            "key" : "empty.status",
+            "value" : "No results"
+          },
+          {
+            "key" : "empty.beforeReturn",
+            "value" : "Ready"
+          },
+          {
+            "key" : "empty.return",
+            "value" : "Ready"
+          },
+          {
+            "key" : "edited.filter",
+            "value" : "a"
+          },
+          {
+            "key" : "edited.rows",
+            "value" : "4"
+          },
+          {
+            "key" : "edited.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "edited.text",
+            "value" : "Beta | Plans, Atlas | Personal, Atlas | Work, Delta | Inbox"
+          },
+          {
+            "key" : "edited.status",
+            "value" : "4 spaces"
+          },
+          {
+            "key" : "firstDown.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "secondDown.selection",
+            "value" : "2"
+          },
+          {
+            "key" : "narrowed.filter",
+            "value" : "at"
+          },
+          {
+            "key" : "narrowed.rows",
+            "value" : "2"
+          },
+          {
+            "key" : "narrowed.selection",
+            "value" : "1"
+          },
+          {
+            "key" : "narrowed.text",
+            "value" : "Atlas | Personal, Atlas | Work"
+          },
+          {
+            "key" : "narrowed.status",
+            "value" : "2 spaces"
+          },
+          {
+            "key" : "narrowed.beforeReturn",
+            "value" : "Ready"
+          },
+          {
+            "key" : "return.outcome",
+            "value" : "Opened 1 Work"
+          },
+          {
+            "key" : "up.selection",
+            "value" : "0"
+          },
+          {
+            "key" : "up.outcome",
+            "value" : "Opened 1 Work"
+          },
+          {
+            "key" : "press.outcome",
+            "value" : "Opened 2 Personal"
+          },
+          {
+            "key" : "press.selection",
+            "value" : "0"
+          }
+        ],
+        "clearMouseDowns" : "1",
+        "openMouseDowns" : "1",
+        "opened" : "Opened 2 Personal",
+        "selection" : "0"
+      },
       "openedRecordAfterProbe" : "Opened 2 Personal",
       "visibleMouseDownsAfterProbe" : "1"
     },
@@ -870,11 +1729,940 @@
         "hiddenPreviewRoute" : "Press 1, double 0",
         "visiblePreviewRoute" : "Press 0, double 1",
         "workflow" : "settings"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+
+        ],
+        "fault" : "archiveHealthy",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "outside.status",
+            "value" : "Archived 1 Invoice"
+          },
+          {
+            "key" : "outside.phase",
+            "value" : "On down"
+          },
+          {
+            "key" : "click.status",
+            "value" : "Archived 2 Invoice"
+          },
+          {
+            "key" : "click.phase",
+            "value" : "On down"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Archived 3 Invoice"
+          },
+          {
+            "key" : "inside.phase",
+            "value" : "On down"
+          }
+        ],
+        "fault" : "archivedOnDown",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "outside.status",
+            "value" : "Archived 1 Invoice"
+          },
+          {
+            "key" : "outside.phase",
+            "value" : "On up"
+          },
+          {
+            "key" : "click.status",
+            "value" : "Archived 2 Invoice"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Archived 3 Invoice"
+          }
+        ],
+        "fault" : "archivedOutside",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "click.status",
+            "value" : "Inbox"
+          },
+          {
+            "key" : "click.phase",
+            "value" : "No action"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Inbox"
+          },
+          {
+            "key" : "inside.phase",
+            "value" : "No action"
+          }
+        ],
+        "fault" : "ignoredRelease",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "click.status",
+            "value" : "Archived 2 Invoice"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Archived 4 Invoice"
+          }
+        ],
+        "fault" : "duplicateArchive",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "click.status",
+            "value" : "Archived 1 Receipt"
+          },
+          {
+            "key" : "inside.status",
+            "value" : "Archived 2 Receipt"
+          }
+        ],
+        "fault" : "wrongArchive",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "outside.state",
+            "value" : "Armed"
+          },
+          {
+            "key" : "click.state",
+            "value" : "Armed"
+          },
+          {
+            "key" : "inside.state",
+            "value" : "Armed"
+          }
+        ],
+        "fault" : "stuckHighlight",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "blue",
+          "blue",
+          "blue"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 27,
+        "differences" : [
+          {
+            "key" : "archive.finalCount",
+            "value" : "0"
+          },
+          {
+            "key" : "names.after",
+            "value" : "archiveAction"
+          }
+        ],
+        "fault" : "lostArchiveLabel",
+        "hiddenWindowMouseDowns" : "0",
+        "visibleFill" : [
+          "light",
+          "light",
+          "light",
+          "light"
+        ],
+        "visibleWindowMouseDowns" : "3",
+        "workflow" : "archive"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+
+        ],
+        "fault" : "draftHealthy",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "mark.selection",
+            "value" : "5+0 []"
+          },
+          {
+            "key" : "pair.selection",
+            "value" : "3+2 [é]"
+          },
+          {
+            "key" : "replace.text",
+            "value" : "A🌙B!"
+          },
+          {
+            "key" : "replace.selection",
+            "value" : "4+0 []"
+          },
+          {
+            "key" : "delete.text",
+            "value" : "A🌙B"
+          },
+          {
+            "key" : "delete.selection",
+            "value" : "4+0 []"
+          },
+          {
+            "key" : "append.text",
+            "value" : "A🌙B cd"
+          },
+          {
+            "key" : "append.selection",
+            "value" : "7+0 []"
+          },
+          {
+            "key" : "word.text",
+            "value" : "A🌙B cd"
+          },
+          {
+            "key" : "word.selection",
+            "value" : "5+2 [cd]"
+          },
+          {
+            "key" : "tag.text",
+            "value" : "A🌙B tag"
+          },
+          {
+            "key" : "tag.selection",
+            "value" : "8+0 []"
+          },
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 A🌙B tag"
+          },
+          {
+            "key" : "review.text",
+            "value" : "A🌙B tag"
+          },
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 A🌙B tag"
+          },
+          {
+            "key" : "draft.afterSave",
+            "value" : "A🌙B tag"
+          }
+        ],
+        "fault" : "shortSelection",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "replace.text",
+            "value" : "A🌙é!"
+          },
+          {
+            "key" : "replace.selection",
+            "value" : "1+4 [🌙é]"
+          },
+          {
+            "key" : "replace.edits",
+            "value" : "0"
+          },
+          {
+            "key" : "delete.text",
+            "value" : "A!"
+          },
+          {
+            "key" : "delete.selection",
+            "value" : "1+0 []"
+          },
+          {
+            "key" : "delete.edits",
+            "value" : "1"
+          },
+          {
+            "key" : "append.text",
+            "value" : "A cd!"
+          },
+          {
+            "key" : "append.selection",
+            "value" : "4+0 []"
+          },
+          {
+            "key" : "append.edits",
+            "value" : "4"
+          },
+          {
+            "key" : "word.text",
+            "value" : "A cd!"
+          },
+          {
+            "key" : "word.selection",
+            "value" : "2+2 [cd]"
+          },
+          {
+            "key" : "word.edits",
+            "value" : "4"
+          },
+          {
+            "key" : "tag.text",
+            "value" : "A tag!"
+          },
+          {
+            "key" : "tag.selection",
+            "value" : "5+0 []"
+          },
+          {
+            "key" : "tag.edits",
+            "value" : "7"
+          },
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 A tag!"
+          },
+          {
+            "key" : "review.text",
+            "value" : "A tag!"
+          },
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 A tag!"
+          },
+          {
+            "key" : "draft.afterSave",
+            "value" : "A tag!"
+          }
+        ],
+        "fault" : "vetoedReplacement",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "delete.text",
+            "value" : "AB!"
+          },
+          {
+            "key" : "delete.edits",
+            "value" : "1"
+          },
+          {
+            "key" : "append.text",
+            "value" : "AB cd!"
+          },
+          {
+            "key" : "append.edits",
+            "value" : "4"
+          },
+          {
+            "key" : "word.text",
+            "value" : "AB cd!"
+          },
+          {
+            "key" : "word.edits",
+            "value" : "4"
+          },
+          {
+            "key" : "tag.text",
+            "value" : "AB tag!"
+          },
+          {
+            "key" : "tag.edits",
+            "value" : "7"
+          },
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 AB tag!"
+          },
+          {
+            "key" : "review.text",
+            "value" : "AB tag!"
+          },
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 AB tag!"
+          },
+          {
+            "key" : "draft.afterSave",
+            "value" : "AB tag!"
+          }
+        ],
+        "fault" : "ignoredForwardDelete",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "word.selection",
+            "value" : "5+0 []"
+          },
+          {
+            "key" : "tag.text",
+            "value" : "AB cdtag"
+          },
+          {
+            "key" : "tag.selection",
+            "value" : "8+0 []"
+          },
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 AB cdtag"
+          },
+          {
+            "key" : "review.text",
+            "value" : "AB cdtag"
+          },
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 AB cdtag"
+          },
+          {
+            "key" : "draft.afterSave",
+            "value" : "AB cdtag"
+          }
+        ],
+        "fault" : "lostWordSelection",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "draft.saved",
+            "value" : "Saved 1 A🌙é!"
+          }
+        ],
+        "fault" : "savedOldDraft",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "review.result",
+            "value" : "No review"
+          }
+        ],
+        "fault" : "ignoredReview",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 1 A🌙é!"
+          }
+        ],
+        "fault" : "reviewedOldDraft",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 38,
+        "differences" : [
+          {
+            "key" : "review.result",
+            "value" : "Reviewed 2 AB tag"
+          }
+        ],
+        "fault" : "doubleReview",
+        "functionOnlyDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenDraftKeys" : "D125/160/63233/63233 U125/160/63233/63233 D123/160/63234/63234 U123/160/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D123/162/63234/63234 U123/162/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/170/63234/63234 U123/170/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "hiddenMouseDowns" : "0",
+        "visibleDraftKeys" : "D125/128/63233/63233 U125/128/63233/63233 D123/128/63234/63234 U123/128/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D123/130/63234/63234 U123/130/63234/63234 D11/2/66/66 U11/2/66/66 D117/128/63272/63272 U117/128/63272/63272 D49/0/32/32 U49/0/32/32 D8/0/99/99 U8/0/99/99 D2/0/100/100 U2/0/100/100 D123/138/63234/63234 U123/138/63234/63234 D17/0/116/116 U17/0/116/116 D0/0/97/97 U0/0/97/97 D5/0/103/103 U5/0/103/103",
+        "visibleMouseDowns" : "1",
+        "workflow" : "draft"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+
+        ],
+        "fault" : "transferHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "down2.selection",
+            "value" : "2"
+          },
+          {
+            "key" : "down2.names",
+            "value" : "Document 2"
+          },
+          {
+            "key" : "down3.selection",
+            "value" : "3"
+          },
+          {
+            "key" : "down3.names",
+            "value" : "Document 3"
+          },
+          {
+            "key" : "down4.selection",
+            "value" : "4"
+          },
+          {
+            "key" : "down4.names",
+            "value" : "Document 4"
+          },
+          {
+            "key" : "down5.selection",
+            "value" : "5"
+          },
+          {
+            "key" : "down5.names",
+            "value" : "Document 5"
+          },
+          {
+            "key" : "down6.selection",
+            "value" : "6"
+          },
+          {
+            "key" : "down6.names",
+            "value" : "Document 6"
+          },
+          {
+            "key" : "down7.selection",
+            "value" : "7"
+          },
+          {
+            "key" : "down7.names",
+            "value" : "Document 7"
+          },
+          {
+            "key" : "extend.selection",
+            "value" : "7,8"
+          },
+          {
+            "key" : "extend.names",
+            "value" : "Document 7, Document 8"
+          },
+          {
+            "key" : "extendAgain.selection",
+            "value" : "7,8,9"
+          },
+          {
+            "key" : "extendAgain.names",
+            "value" : "Document 7, Document 8, Document 9"
+          },
+          {
+            "key" : "contract.selection",
+            "value" : "7,8"
+          },
+          {
+            "key" : "contract.names",
+            "value" : "Document 7, Document 8"
+          },
+          {
+            "key" : "documents.beforeQueue",
+            "value" : "7,8"
+          },
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | V4,J7 | Work/Drafts"
+          },
+          {
+            "key" : "documents.afterQueue",
+            "value" : "7,8"
+          }
+        ],
+        "fault" : "unlockedRow",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "extend.selection",
+            "value" : "9"
+          },
+          {
+            "key" : "extend.names",
+            "value" : "Document 9"
+          },
+          {
+            "key" : "extend.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "extendAgain.selection",
+            "value" : "10"
+          },
+          {
+            "key" : "extendAgain.names",
+            "value" : "Document 10"
+          },
+          {
+            "key" : "extendAgain.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "contract.selection",
+            "value" : "9"
+          },
+          {
+            "key" : "contract.names",
+            "value" : "Document 9"
+          },
+          {
+            "key" : "contract.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "documents.beforeQueue",
+            "value" : "9"
+          },
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | M9 | Work/Drafts"
+          },
+          {
+            "key" : "documents.afterQueue",
+            "value" : "9"
+          }
+        ],
+        "fault" : "singleSelection",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "extend.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "extendAgain.feedback",
+            "value" : "1 selected"
+          },
+          {
+            "key" : "contract.feedback",
+            "value" : "1 selected"
+          }
+        ],
+        "fault" : "staleBatchCount",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "extend.names",
+            "value" : "Document 8, Document 90"
+          },
+          {
+            "key" : "extendAgain.names",
+            "value" : "Document 8, Document 90, Document 10"
+          },
+          {
+            "key" : "contract.names",
+            "value" : "Document 8, Document 90"
+          }
+        ],
+        "fault" : "wrongDocumentLabel",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "folders.expanded",
+            "value" : "Work, Drafts"
+          },
+          {
+            "key" : "folders.chosen",
+            "value" : "Work, Drafts"
+          },
+          {
+            "key" : "folders.chosenPath",
+            "value" : "Drafts"
+          },
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | J7,M9 | Drafts"
+          }
+        ],
+        "fault" : "blockedExpansion",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | J7,M9 | Drafts"
+          }
+        ],
+        "fault" : "wrongFolder",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 1 | J7 | Work/Drafts"
+          }
+        ],
+        "fault" : "queuedFirstOnly",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 51,
+        "differences" : [
+          {
+            "key" : "queue.outcome",
+            "value" : "Queued 2 | J7,M9 | Work/Drafts"
+          }
+        ],
+        "fault" : "doubleQueue",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "transfer"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+
+        ],
+        "fault" : "scheduleHealthy",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "weekly.daily",
+            "value" : "1"
+          },
+          {
+            "key" : "weekly.weekly",
+            "value" : "0"
+          },
+          {
+            "key" : "weekly.change",
+            "value" : "Daily, change 1"
+          },
+          {
+            "key" : "schedule.receipt",
+            "value" : "Applied 1 Daily Mixed"
+          }
+        ],
+        "fault" : "weeklyReverted",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "initial.notify",
+            "value" : "0"
+          },
+          {
+            "key" : "third.notify",
+            "value" : "1"
+          },
+          {
+            "key" : "third.change",
+            "value" : "On, change 4"
+          },
+          {
+            "key" : "schedule.receipt",
+            "value" : "Applied 1 Weekly On"
+          }
+        ],
+        "fault" : "lostMixed",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "weekly.change",
+            "value" : "Unchanged"
+          }
+        ],
+        "fault" : "staleCadence",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "schedule.receipt",
+            "value" : "Applied 1 Daily Mixed"
+          }
+        ],
+        "fault" : "wrongCadence",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
+      },
+      {
+        "compared" : 28,
+        "differences" : [
+          {
+            "key" : "schedule.receipt",
+            "value" : "Applied 2 Weekly Mixed"
+          }
+        ],
+        "fault" : "doubleApply",
+        "hiddenMouseDowns" : "0",
+        "visibleMouseDowns" : "1",
+        "workflow" : "schedule"
       }
-    ]
+    ],
+    "windowRoutingFault" : {
+      "localHandlers" : {
+        "result" : "Restored Invoice",
+        "route" : "1 undo, 0 intercepted"
+      },
+      "visibleClick" : {
+        "result" : "Archived 2 Invoice",
+        "route" : "0 undo, 1 intercepted"
+      }
+    }
   },
-  "revision" : "d0b126b5d9c18c093ef38d4e2b0b75d819415f78",
-  "schema" : 2,
+  "revision" : "735591df35d3951e84c5151f0389fdb1d4418312",
+  "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"
 }

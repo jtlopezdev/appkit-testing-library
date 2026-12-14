@@ -26,7 +26,12 @@ extension Element {
             throw AppKitTestError(.unsupported, "Adjustment requires an accessible slider.")
         }
         try node.requireEnabled()
-        try host.context().requireLocalTarget(control, rechecking: revalidateActivation)
+        try host.context().requireLocalTarget(control) {
+            guard Node.permits(selector, on: item) else {
+                throw AppKitTestError(.unsupported, "The slider denied the requested adjustment.")
+            }
+            try revalidateActivation()
+        }
         return try host.deliver {
             direction == .increment
                 ? item.accessibilityPerformIncrement() : item.accessibilityPerformDecrement()

@@ -17,8 +17,13 @@ extension Element {
             (control is NSButton && !(control is NSPopUpButton)) || control is NSSwitch,
             item === control || item === control.cell
         {
-            if requiringCenterHit { try node.requireCenterHit(in: host) }
-            try host.context().requireLocalTarget(control, rechecking: revalidateActivation)
+            try host.context().requireLocalTarget(control) {
+                // Resolving the target can install an overlay or revoke Press.
+                // The hit test and permission check can in turn change the tree.
+                if requiringCenterHit { try node.requireCenterHit(in: host) }
+                try node.requirePress()
+                try revalidateActivation()
+            }
             try host.deliver { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
@@ -78,12 +83,12 @@ extension Element {
 
     /// Asks this window to make a text field or text view its first responder.
     /// Set requiringCenterHit to reject a covered or clipped center before focusing.
+    /// Rechecks the destination and any pending end-edit action before changing focus.
     /// This does not make the window key or synthesize a pointer click.
     public func focus(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
         let view = try node.editableView()
-        if requiringCenterHit { try node.requireCenterHit(in: host) }
-        try makeFirstResponder(view, in: host, requiresEditing: true)
+        try makeFirstResponder(view, in: host, requiresEditing: true, requiringCenterHit: requiringCenterHit)
     }
 
     /// Requests keyboard focus for a native table or outline, or for a custom
@@ -107,15 +112,31 @@ extension Element {
         try makeFirstResponder(view, in: host, requiresEditing: false)
     }
 
-    private func makeFirstResponder(_ view: NSView, in host: AppKitHost, requiresEditing: Bool) throws {
+    private func makeFirstResponder(
+        _ view: NSView, in host: AppKitHost, requiresEditing: Bool, requiringCenterHit: Bool = false
+    ) throws {
         let mount = try host.context()
+        let responder = mount.window.firstResponder
+        let field = mount.focusedField
+        let commits = field?.cell?.sendsActionOnEndEditing == true
         let canFocus = view.acceptsFirstResponder
-        let (_, current) = try activationTarget()
-        if requiresEditing { _ = try current.editableView() }
-        if view is NSTableView { try current.requireEnabled() }
+        func validateDestination() throws {
+            if requiringCenterHit { try activationTarget().1.requireCenterHit(in: host) }
+            let (_, current) = try activationTarget()
+            if requiresEditing { _ = try current.editableView() }
+            if view is NSTableView { try current.requireEnabled() }
+            guard mount.window.firstResponder === responder, mount.focusedField === field else {
+                throw AppKitTestError(.noFocus, "Focus changed during responder validation.")
+            }
+            guard (field?.cell?.sendsActionOnEndEditing == true) == commits else {
+                throw AppKitTestError(.stale, "The end-edit action policy changed during validation.")
+            }
+        }
         // Even refocusing the same field can commit its current editor.
-        if let field = mount.focusedField, field.cell?.sendsActionOnEndEditing == true {
-            try mount.requireLocalTarget(field)
+        if let field, commits {
+            try mount.requireLocalTarget(field, rechecking: validateDestination)
+        } else {
+            try validateDestination()
         }
         let accepted = try host.deliver { canFocus && mount.window.makeFirstResponder(view) }
         guard accepted, try hasFocus() else {

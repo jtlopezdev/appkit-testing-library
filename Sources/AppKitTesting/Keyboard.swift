@@ -103,29 +103,38 @@ extension AppKitHost.Mount {
                 .noFocus,
                 "No content view has focus. Call focus() or verify the action that should focus it.")
         }
-        guard !Node.hasReadOnlyOwner(responder) else {
-            throw AppKitTestError(.unsupported, "Use a visible test for segment or stepper keyboard input.")
+        let field = focusedField
+        func requireLocalOwner() throws {
+            guard !Node.hasReadOnlyOwner(responder), field.map(Node.hasReadOnlyOwner) != true else {
+                throw AppKitTestError(
+                    .unsupported, "Use a visible test for segment or stepper keyboard input.")
+            }
         }
+        try requireLocalOwner()
         // A field can retain its shared editor after becoming disabled.
         // A standalone text view can be editable with AXEnabled false.
-        let field = focusedField
         if let control = field ?? responder as? NSControl {
-            let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
-            guard control.isAccessibilitySelectorAllowed(enabled),
-                control.cell?.isAccessibilitySelectorAllowed(enabled) != false
-            else {
-                throw AppKitTestError(.unsupported, "The focused control denied an enabled-state check.")
-            }
-            guard control.isEnabled, control.isAccessibilityEnabled(),
-                control.cell?.isAccessibilityEnabled() != false
-            else {
-                throw AppKitTestError(.disabled, "The focused control is disabled.")
+            func requireEnabled() throws {
+                let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
+                guard control.isAccessibilitySelectorAllowed(enabled),
+                    control.cell?.isAccessibilitySelectorAllowed(enabled) != false
+                else {
+                    throw AppKitTestError(.unsupported, "The focused control denied an enabled-state check.")
+                }
+                guard control.isEnabled, control.isAccessibilityEnabled(),
+                    control.cell?.isAccessibilityEnabled() != false
+                else {
+                    throw AppKitTestError(.disabled, "The focused control is disabled.")
+                }
+                if field?.isEditable == false {
+                    throw AppKitTestError(.disabled, "The focused field is read-only.")
+                }
             }
             // Search fields can dispatch edits before Return or a focus change.
-            try requireLocalTarget(control)
-            if field?.isEditable == false {
-                throw AppKitTestError(.disabled, "The focused field is read-only.")
-            }
+            // Check both sides of target resolution, which can run fixture code.
+            try requireEnabled()
+            try requireLocalTarget(control, rechecking: requireEnabled)
+            try requireLocalOwner()
         }
         // The same field editor can change clients while a selector or
         // target is being inspected. Object identity alone misses this.
