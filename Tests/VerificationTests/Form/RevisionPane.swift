@@ -44,6 +44,9 @@ final class RevisionPane: NSViewController, NSTextViewDelegate, NSSearchFieldDel
         style.addItems(withObjectValues: ["Plain", "Quote", "Code"])
         style.stringValue = "Plain"
         find.delegate = self
+        // This case tests editor navigation. A completion window can take
+        // the vertical arrows even while the heading keeps keyboard focus.
+        heading.isAutomaticTextCompletionEnabled = false
         heading.delegate = commands
         commands.trace.setAccessibilityIdentifier("headingCommands")
         commands.trace.frame = NSRect(x: 24, y: 246, width: 492, height: 20)

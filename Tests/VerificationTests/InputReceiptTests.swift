@@ -80,6 +80,29 @@ struct InputReceiptTests {
         }
     }
 
+    @Test @MainActor func headingCommandsReachAnEditorWithoutAutomaticCompletion() throws {
+        let pane = RevisionPane(fault: .publishedOldHeading)
+        let host = try AppKitHost(pane, size: RevisionPane.size)
+        defer { host.close() }
+        let heading = try #require(
+            pane.view.subviews.compactMap { $0 as? NSTextField }.first {
+                $0.accessibilityLabel() == "Heading"
+            })
+        let query = host.byRole(.textField, name: "Heading")
+        #expect(!heading.isAutomaticTextCompletionEnabled)
+        try query.get().focus(requiringCenterHit: true)
+        let editor = try #require(heading.currentEditor() as? NSTextView)
+        #expect(!editor.isAutomaticTextCompletionEnabled)
+        #expect(heading.window?.firstResponder === editor)
+        try host.pressKey(.leftArrow, modifiers: [.command, .shift])
+        try host.pressKey(.downArrow, modifiers: .command)
+        #expect(try query.get().textSelection().range == NSRange(location: 7, length: 0))
+        #expect(try query.get().isFocused)
+        #expect(try query.get().isEnabled)
+        #expect(heading.currentEditor() === editor)
+        try host.checkIsolation()
+    }
+
     @Test func headingNavigationIncludesEveryCommandBeforeTyping() throws {
         let hidden = simulated(.hidden)
         let visible = simulated(.visible)
