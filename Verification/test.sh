@@ -4,13 +4,20 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 args=(-Xswiftc -warnings-as-errors)
+serial=1
 filter=""
 package=""
 usage() {
-    printf 'Use one --filter PATTERN, -c CONFIGURATION or --package-path PATH with a nonempty value.\n' >&2
+    printf 'Usage: test.sh [--default-scheduling] [--filter PATTERN] [-c CONFIGURATION] [--package-path PATH]\n' >&2
     exit 2
 }
 while [[ $# -gt 0 ]]; do
+    if [[ "$1" == --default-scheduling ]]; then
+        [[ $serial -eq 1 ]] || usage
+        serial=0
+        shift
+        continue
+    fi
     [[ $# -ge 2 && -n "${2:-}" ]] || usage
     case "$1" in
         -c|--configuration) args+=("$1" "$2") ;;
@@ -27,7 +34,8 @@ while [[ $# -gt 0 ]]; do
     shift 2
 done
 cd "${package:-$root}"
-run=("${args[@]}" --no-parallel)
+run=("${args[@]}")
+if [[ $serial -eq 1 ]]; then run+=(--no-parallel); fi
 if [[ -n "$filter" ]]; then run+=(--filter "$filter"); fi
 
 mkdir -p .build/test-runs

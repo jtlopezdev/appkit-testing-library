@@ -36,6 +36,7 @@ struct DiscoverabilityTests {
         #expect(inventory.schema == 2)
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.adjust(_:)"))
+        #expect(inventory.actions.contains("host.requireResponsiveness(maximumGap:_:)"))
         #expect(inventory.observations.contains("element.customActionNames()"))
         #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
         #expect(

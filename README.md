@@ -199,6 +199,12 @@ For remote results, wait for the expected contents. After delivering any outstan
 - `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data.
 - `AppKitTestError.reason` is stable for assertions. `candidates` includes up to five matches or alternatives and their named ancestors. `suggestedQuery` is available only for a verified unique refinement of a duplicate. Inspect the [diagnostics tests](Tests/AppKitTestingTests/DiagnosticTests.swift).
 
+## Check for a blocked main actor
+
+Wrap one operation in `try await host.requireResponsiveness(maximumGap: .milliseconds(250)) { try save.press() }`. Include any wait for the result inside the closure. Assert the effect separately. A slow network response can leave the main actor available throughout, while a synchronous handler can block it even if the final label looks right.
+
+The [sampler](Tests/AppKitTestingTests/ResponsivenessTests.swift) checks scheduling gaps from entry through return and reports `.unresponsive` with the largest gap and the chosen limit. It samples every quarter of the limit, bounded to 1–10 ms. Choose a generous budget and run latency-sensitive tests separately. The [tag editor example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift) observes the UI for longer than the gap limit. Other work on the main actor counts. This check cannot interrupt a hang or measure rendering and input latency.
+
 ## Decide which tests to keep visible
 
 Use a quiet test for the behavior your component owns. Check the visible state and the value sent to the model. A correct confirmation can hide an uncleared field or a change to the wrong record.

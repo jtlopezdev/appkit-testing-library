@@ -15,11 +15,12 @@
   "execution": "MainActor, in-process AppKit with a Mac windowing session. One hidden content tree per host.",
   "commands": [
     { "command": "make test", "usesDesktop": false, "purpose": "Serial unit tests and local reference traces with independent completion checks" },
+    { "command": "make test-default", "usesDesktop": false, "purpose": "Test with SwiftPM default scheduling and verify completion against discovery" },
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
     { "command": "make replay", "usesDesktop": false, "purpose": "Compare fresh hidden results against saved, versioned XCUITest evidence" },
-    { "command": "make check", "usesDesktop": false, "purpose": "Lint, Debug, consumer, Release and replay checks" },
+    { "command": "make check", "usesDesktop": false, "purpose": "Lint, serial and default Debug scheduling, consumer, Release and replay checks" },
     { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer." }
   ],
   "filteredTest": "./Verification/test.sh --filter LocatorTests",
@@ -47,8 +48,10 @@
     "host.insertText(_:)",
     "host.pressKey(_:modifiers:)",
     "host.performKeyEquivalent(_:modifiers:)",
-    "host.waitUntil(_:timeout:_:)"
+    "host.waitUntil(_:timeout:_:)",
+    "host.requireResponsiveness(maximumGap:_:)"
   ],
+  "responsiveness": "Checks main-actor scheduling gaps during a single operation. Includes unrelated actor work. It cannot stop blocked code or measure frame or input latency.",
   "settings": "Switches use role button and subrole switch. Read the fresh checkState after press(). For a slider, adjust once and verify the value. The AX return flag can be false after delivery. Read segment and stepper state only.",
   "observations": [
     "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused",
@@ -64,7 +67,7 @@
   ],
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
-    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled", "unexpectedMatch"
+    "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled", "unexpectedMatch", "unresponsive"
   ],
   "requiresVisibleSession": [
     "Application startup and activation", "Global key equivalents and window event interception",
@@ -75,10 +78,12 @@
     "Examples/Tags/Tests/TagsTests/CheckboxTests.swift",
     "Examples/Tags/Tests/TagsTests/TagEditorTests.swift",
     "Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift",
+    "Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift",
     "Tests/AppKitTestingTests/LocatorWaitingTests.swift",
     "Tests/AppKitTestingTests/TableTests.swift",
     "Tests/AppKitTestingTests/SettingsTests.swift",
     "Tests/AppKitTestingTests/AbsenceTests.swift",
+    "Tests/AppKitTestingTests/ResponsivenessTests.swift",
     "Tests/AppKitTestingTests/CustomActionTests.swift",
     "Tests/VerificationTests/RecipeTests.swift",
     "Tests/VerificationTests/HiddenPicker.swift"
