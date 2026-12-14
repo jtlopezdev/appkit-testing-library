@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T00:43:43Z",
+  "date" : "2026-12-14T01:04:18Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "healthy" : [
@@ -88,12 +88,44 @@
       {
         "key" : "notes.afterFocus",
         "value" : "zz"
+      },
+      {
+        "key" : "task.backTab",
+        "value" : "x"
+      },
+      {
+        "key" : "notes.backTab",
+        "value" : "zz"
+      },
+      {
+        "key" : "task.tab",
+        "value" : "x"
+      },
+      {
+        "key" : "notes.tab",
+        "value" : "y"
+      },
+      {
+        "key" : "details.count",
+        "value" : "1"
+      },
+      {
+        "key" : "details.initial",
+        "value" : ""
+      },
+      {
+        "key" : "details.return",
+        "value" : "one\n"
+      },
+      {
+        "key" : "details.complete",
+        "value" : "one\ntwo"
       }
     ],
-    "observationsPerDriver" : 193,
+    "observationsPerDriver" : 249,
     "scenarios" : [
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
 
         ],
@@ -166,7 +198,7 @@
         "fault" : "disabled"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "pin.after",
@@ -186,7 +218,7 @@
         "visibleMouseDowns" : "1"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "pin.after",
@@ -202,7 +234,7 @@
         "visibleMouseDowns" : "1"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "edits",
@@ -214,7 +246,7 @@
         "visibleMouseDowns" : "1"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "feedback",
@@ -226,7 +258,7 @@
         "visibleMouseDowns" : "1"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "feedback",
@@ -238,7 +270,7 @@
         "visibleMouseDowns" : "1"
       },
       {
-        "compared" : 21,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "task.afterFocus",
@@ -247,6 +279,34 @@
           {
             "key" : "notes.afterFocus",
             "value" : ""
+          },
+          {
+            "key" : "task.backTab",
+            "value" : "zz"
+          },
+          {
+            "key" : "notes.backTab",
+            "value" : ""
+          },
+          {
+            "key" : "task.tab",
+            "value" : "zz"
+          },
+          {
+            "key" : "notes.tab",
+            "value" : ""
+          },
+          {
+            "key" : "details.initial",
+            "value" : "x\ty"
+          },
+          {
+            "key" : "details.return",
+            "value" : "x\tyone\n"
+          },
+          {
+            "key" : "details.complete",
+            "value" : "x\tyone\ntwo"
           }
         ],
         "fault" : "wrongFocus",
@@ -255,7 +315,7 @@
       }
     ]
   },
-  "revision" : "de6484a4b56f1abf5d89e70709dc50017e5f3bb3",
+  "revision" : "eea292bd0eccd51b22230cf224a1a927e5929b0f",
   "schema" : 1,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"
