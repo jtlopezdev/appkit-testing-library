@@ -123,7 +123,10 @@ struct Node {
             isEnabled: enabled, children: children.map(\.snapshot))
     }
 
-    private init(_ item: any NSAccessibilityProtocol, children: [Node], omitted: Int, owner: Owner) {
+    private init(
+        _ item: any NSAccessibilityProtocol, children: [Node], omitted: Int, owner: Owner,
+        content: NSView
+    ) throws {
         omittedChildren = omitted
         subrole = item.accessibilitySubrole()
         requiresVisibleActivation =
@@ -133,9 +136,8 @@ struct Node {
         let view = Self.view(for: item)
         role = item.accessibilityRole() ?? .unknown
         name =
-            Self.labelOrTitle(of: item) ?? Self.linkedTitle(of: item)
-            ?? (role == .staticText && Self.canReadValue(item)
-                ? Self.first(item.accessibilityValue() as? String) : nil)
+            try Self.labelOrTitle(of: item) ?? Self.linkedTitle(of: item, in: content)
+            ?? (role == .staticText ? Self.staticTextValue(of: item) : nil)
         identifier =
             Self.permits(#selector(NSAccessibilityProtocol.accessibilityIdentifier), on: item)
             ? Self.first(
@@ -160,13 +162,33 @@ struct Node {
         return first(item.accessibilityTitle())
     }
 
-    private static func linkedTitle(of item: any NSAccessibilityProtocol) -> String? {
+    private static func associatedTitle(of item: any NSAccessibilityProtocol)
+        -> (any NSAccessibilityProtocol)?
+    {
         guard permits(#selector(NSAccessibilityProtocol.accessibilityTitleUIElement), on: item) else {
             return nil
         }
         let owner = (item as? NSCell)?.controlView
         let link = owner?.accessibilityTitleUIElement() ?? item.accessibilityTitleUIElement()
-        guard let title = link as? any NSAccessibilityProtocol else { return nil }
+        return link as? any NSAccessibilityProtocol
+    }
+
+    private static func linkedTitle(of item: any NSAccessibilityProtocol, in content: NSView) throws
+        -> String?
+    {
+        guard let title = associatedTitle(of: item), try owner(of: title, in: content) != nil else {
+            return nil
+        }
+        let name = titleText(title)
+        // An AXTitleUIElement can outlive its association or move to a
+        // different window while its own accessibility getters run.
+        guard associatedTitle(of: item) === title, try owner(of: title, in: content) != nil else {
+            throw AppKitTestError(.stale, "The associated title changed during inspection.")
+        }
+        return name
+    }
+
+    private static func titleText(_ title: any NSAccessibilityProtocol) -> String? {
         if let name = labelOrTitle(of: title) { return name }
         let cell = (title as? NSControl)?.cell
         let selector = #selector(NSAccessibilityProtocol.accessibilityRole)
@@ -176,9 +198,19 @@ struct Node {
         else {
             return nil
         }
-        if canReadValue(title), let value = first(title.accessibilityValue() as? String) { return value }
-        guard let cell, canReadValue(cell) else { return nil }
-        return first(cell.accessibilityValue() as? String)
+        if let value = staticTextValue(of: title) { return value }
+        guard let cell else { return nil }
+        return staticTextValue(of: cell)
+    }
+
+    // A mistaken AXStaticText role must not promote an editable value
+    // into a name that appears in snapshots and query diagnostics.
+    private static func staticTextValue(of item: any NSAccessibilityProtocol) -> String? {
+        let view = view(for: item)
+        guard (view as? NSTextField)?.isEditable != true, (view as? NSTextView)?.isEditable != true,
+            canReadValue(item)
+        else { return nil }
+        return first(item.accessibilityValue() as? String)
     }
 
     // The AX hierarchy can skip native parents. Check the actual view chain
@@ -209,6 +241,8 @@ struct Node {
             !view.isHiddenOrHasHiddenAncestor && (view === root || view.isDescendant(of: root))
         }
         if let view = view(for: item) { return contains(view) ? Owner(view) : nil }
+        if item is NSCell { return nil }
+        if let window = item as? NSWindow { return window === root.window ? .local : nil }
         guard let virtual = item as? NSAccessibilityElement else { return .local }
         var child = virtual
         var ancestors = Set<ObjectIdentifier>()
@@ -250,6 +284,8 @@ struct Node {
         guard !root.isHiddenOrHasHiddenAncestor else {
             return Traversal(nodes: [], hasConflictingParents: false)
         }
+        // A mounted table cell can refer to a caption outside its subtree.
+        let content = root.window?.contentView ?? root
         // Keep ignored and transient objects alive and remember which list
         // exposed each child. Repetition within one list is harmless.
         var seen: [ObjectIdentifier: (item: any NSAccessibilityProtocol, parent: ObjectIdentifier?)] = [:]
@@ -295,7 +331,9 @@ struct Node {
                             .unsupported, "A control denied accessibility role or state inspection.")
                     }
                     nodes.append(
-                        Node(item, children: children, omitted: exposed.count - readable.count, owner: owner))
+                        try Node(
+                            item, children: children, omitted: exposed.count - readable.count, owner: owner,
+                            content: content))
                 } else {
                     // Flattening an ignored node would lose its omissions and
                     // make an incomplete traversal look complete.

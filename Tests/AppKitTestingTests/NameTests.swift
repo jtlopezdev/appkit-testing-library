@@ -4,6 +4,210 @@ import Testing
 
 @MainActor
 struct NameTests {
+    @Test func movingACaptionToAnotherWindowInvalidatesTheNamedField() throws {
+        let local = NSView()
+        let other = NSView()
+        let field = NSTextField(string: "")
+        let caption = CountingCaption(labelWithString: "Delivery instructions")
+        field.setAccessibilityTitleUIElement(caption)
+        local.addSubview(field)
+        local.addSubview(caption)
+        let host = try AppKitHost(local)
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let named = try host.getByRole(.textField, name: "Delivery instructions")
+        other.addSubview(caption)
+        try #require(field.accessibilityTitleUIElement() as? NSView === caption)
+        try #require(field.window !== caption.window)
+        caption.reads = 0
+        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try !host.debugTree().contains("Delivery instructions"))
+        expectFailure(.unlabeled) { try host.requireAccessibleNames(for: .textField) }
+        expectFailure(.stale) { try named.focus() }
+        #expect(field.currentEditor() == nil)
+        #expect(caption.reads == 0)
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    @Test func aVirtualCaptionMustStillBelongToTheHostedContent() throws {
+        let local = NSView()
+        let other = NSView()
+        let host = try AppKitHost(local)
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let title = NSAccessibilityElement()
+        title.setAccessibilityRole(.staticText)
+        title.setAccessibilityValue("Billing")
+        title.setAccessibilityParent(local)
+        let field = NSTextField(string: "")
+        field.setAccessibilityTitleUIElement(title)
+        local.addSubview(field)
+        #expect(try host.getByRole(.textField).name == "Billing")
+        title.setAccessibilityParent(other)
+        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try !host.debugTree().contains("Billing"))
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    @Test func aLinkedCaptionCannotLeaveTheHostDuringItsLabelRead() throws {
+        let root = NSView()
+        let other = NSView()
+        let field = NSTextField(string: "")
+        let caption = CountingCaption(labelWithString: "Delivery instructions")
+        field.setAccessibilityTitleUIElement(caption)
+        root.addSubview(field)
+        root.addSubview(caption)
+        root.setAccessibilityChildren([try #require(field.cell)])
+        let host = try AppKitHost(root)
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let named = try host.getByRole(.textField, name: "Delivery instructions")
+        caption.onRead = { other.addSubview(caption) }
+        expectFailure(.stale) { try named.focus() }
+        #expect(caption.window === other.window)
+        #expect(field.currentEditor() == nil)
+        #expect(try host.getByRole(.textField).name == nil)
+        root.addSubview(caption)
+        caption.onRead = { other.addSubview(caption) }
+        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    @Test func aWindowCannotSupplyAnotherWindowsFieldName() throws {
+        let field = NSTextField(string: "")
+        let root = NSView()
+        let host = try AppKitHost(field)
+        let second = try AppKitHost(root)
+        defer {
+            host.close()
+            second.close()
+        }
+        let remote = try #require(root.window)
+        remote.title = "Another order"
+        field.setAccessibilityTitleUIElement(remote)
+        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try !host.debugTree().contains("Another order"))
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    @Test func aHiddenOrDetachedCaptionCellCannotNameALocalField() throws {
+        let root = NSView()
+        let group = NSView()
+        let field = NSTextField(string: "")
+        let caption = NSTextField(labelWithString: "Address line")
+        root.addSubview(group)
+        root.addSubview(field)
+        group.addSubview(caption)
+        let cell = try #require(caption.cell)
+        field.setAccessibilityTitleUIElement(cell)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let fields = host.byRole(.textField)
+        try #require(try fields.get().name == "Address line")
+        group.isHidden = true
+        #expect(try fields.get().name == nil)
+        group.isHidden = false
+        #expect(try fields.get().name == "Address line")
+        caption.removeFromSuperview()
+        #expect(try fields.get().name == nil)
+        cell.controlView = nil
+        try #require(cell.controlView == nil)
+        #expect(try fields.get().name == nil)
+        try host.checkIsolation()
+    }
+
+    @Test func aFieldCannotBorrowNewInputAsItsAccessibleName() throws {
+        let target = NSTextField(string: "")
+        let source = NSTextField(string: "private reference")
+        target.setAccessibilityIdentifier("target")
+        target.setAccessibilityTitleUIElement(source)
+        let host = try AppKitHost(NSStackView(views: [target, source]))
+        defer { host.close() }
+        #expect(try host.getByRole(.textField, identifier: "target").name == nil)
+        #expect(try !host.debugTree().contains("private reference"))
+        try host.checkIsolation()
+    }
+
+    @Test func aMistakenStaticRoleCannotPublishEditableContentsAsNames() throws {
+        let root = NSView()
+        let field = NSTextField(string: "reference number")
+        let editor = NSTextView()
+        editor.string = "draft contents"
+        let consumer = NSTextField(string: "")
+        let fieldCell = try #require(field.cell)
+        fieldCell.setAccessibilityRole(.staticText)
+        editor.setAccessibilityRole(.staticText)
+        consumer.setAccessibilityTitleUIElement(field)
+        for view in [field, editor, consumer] { root.addSubview(view) }
+        root.setAccessibilityChildren([fieldCell, editor, try #require(consumer.cell)])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        try #require(field.isEditable && editor.isEditable)
+        let labels = try host.getAllByRole(.staticText)
+        try #require(labels.count == 2)
+        #expect(labels.compactMap(\.name).isEmpty)
+        #expect(try host.getByRole(.textField).name == nil)
+        let json = String(decoding: try JSONEncoder().encode(host.snapshot()), as: UTF8.self)
+        let failure = expectFailure(.missing) { _ = try host.getByRole(.button) }
+        for line in [json, failure, try host.debugTree()] {
+            #expect(!line.contains("reference number"))
+            #expect(!line.contains("draft contents"))
+        }
+        try host.checkIsolation()
+    }
+
+    @Test func aLocalStaticCaptionCanExposeItsTextOnlyThroughItsCell() throws {
+        let field = NSTextField(string: "")
+        let caption = CellCaption(labelWithString: "Postal code")
+        field.setAccessibilityTitleUIElement(caption)
+        let host = try AppKitHost(NSStackView(views: [caption, field]))
+        defer { host.close() }
+        #expect(try host.getByRole(.textField).name == "Postal code")
+        caption.deny = true
+        #expect(try host.getByRole(.textField).name == nil)
+        try host.checkIsolation()
+    }
+
+    @Test func deniedAssociationsAreNeverFollowed() throws {
+        let field = DeniedAssociation(string: "")
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        field.reads = 0
+        #expect(try host.getByRole(.textField).name == nil)
+        #expect(field.reads == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func reassociatingACaptionDuringLookupCannotReturnItsOldName() throws {
+        let root = NSView()
+        let field = NSTextField(string: "")
+        let first = CountingCaption(labelWithString: "Delivery instructions")
+        let second = NSTextField(labelWithString: "Billing instructions")
+        for view in [first, second, field] { root.addSubview(view) }
+        field.setAccessibilityTitleUIElement(first)
+        root.setAccessibilityChildren([try #require(field.cell)])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        #expect(try host.getByRole(.textField).name == "Delivery instructions")
+        first.onRead = { field.setAccessibilityTitleUIElement(second) }
+        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        #expect(try host.getByRole(.textField).name == "Billing instructions")
+        try host.checkIsolation()
+    }
+
     @Test func traversalDistinguishesAnAncestorCycleFromARepeatedChild() throws {
         let root = Group()
         let first = try AppKitHost(root)
@@ -82,6 +286,43 @@ struct NameTests {
         defer { host.close() }
         expectFailure(.unsupported) { try host.requireCompleteTree() }
     }
+}
+
+private final class CountingCaption: NSTextField {
+    var reads = 0
+    var onRead: (() -> Void)?
+    override func accessibilityLabel() -> String? {
+        reads += 1
+        let action = onRead
+        onRead = nil
+        action?()
+        return "Delivery instructions"
+    }
+}
+
+private final class DeniedAssociation: NSTextField {
+    var reads = 0
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != #selector(NSAccessibilityProtocol.accessibilityTitleUIElement)
+            && super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    override func accessibilityTitleUIElement() -> Any? {
+        reads += 1
+        return nil
+    }
+}
+
+private final class CellCaption: NSTextField {
+    var deny = false
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if deny, selector == #selector(NSAccessibilityProtocol.accessibilityValue) { return false }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    override func accessibilityValue() -> String? { nil }
 }
 
 private final class Group: NSView {

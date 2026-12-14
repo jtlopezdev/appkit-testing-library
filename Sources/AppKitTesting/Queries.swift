@@ -12,6 +12,8 @@ public final class Element {
     /// A more specific kind, such as a search field or secure text field.
     public let subrole: NSAccessibility.Subrole?
     /// Accessible label, title, associated label, or static text content.
+    /// Hidden, detached and foreign native captions cannot supply an
+    /// associated label. Editable text never serves as a static text fallback.
     public let name: String?
     /// The accessibility enabled flag, constrained by NSControl.isEnabled.
     /// Standard text views can be editable even when this is false.

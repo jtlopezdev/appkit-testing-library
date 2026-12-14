@@ -4,6 +4,25 @@ import Testing
 
 @MainActor
 struct TableTests {
+    @Test func aMountedCellMayUseACaptionAcrossTheSameContentView() throws {
+        let list = ListFixture()
+        list.count = 2
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let caption = NSTextField(labelWithString: "Assigned contact")
+        list.view.addSubview(caption)
+        let people = try host.getByRole(.table, name: "People")
+        try #require(try people.tableSnapshot().visibleRows.first?.staticTexts == ["Person 0"])
+        let label = try #require(list.table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? NSTextField)
+        label.setAccessibilityTitleUIElement(caption)
+        let named = try people.tableSnapshot()
+        #expect(named.visibleRows.flatMap(\.staticTexts) == ["Assigned contact", "Person 1"])
+        caption.removeFromSuperview()
+        let detached = try people.tableSnapshot()
+        #expect(detached.visibleRows.flatMap(\.staticTexts) == ["Person 0", "Person 1"])
+        try host.checkIsolation()
+    }
+
     @Test func readsSelectionAndMountedContentWithoutMaterializingOtherRows() throws {
         let list = ListFixture()
         let host = try AppKitHost(list)

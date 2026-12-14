@@ -107,6 +107,8 @@ Mount one detached view or controller per test on the main actor. Set `size:` to
 
 Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Identifiers, placeholders and editable text never supply a missing name.
 
+For a [field with a linked caption](Tests/AppKitTestingTests/NameTests.swift), keep the caption in the same hosted content. A hidden, detached or foreign native caption cannot supply the name. A caption elsewhere in the same content can label a mounted table cell. If a callback moves or replaces the caption during lookup, the query can throw `.stale`.
+
 | Query | No match in a readable scope | One match | Multiple matches |
 | --- | --- | --- | --- |
 | `getByRole` or `locator.get()` | Throws | Element | Throws |
