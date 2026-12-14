@@ -36,6 +36,8 @@ extension AppKitHost {
     /// Command-arrows, with optional Shift, require an editable NSTextView
     /// or active field editor. They deliver only keyDown, as observed in
     /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.
+    /// For Tab and Shift-Tab in a field, the linked key views in that
+    /// direction must stay in the hosted content through validation.
     /// Escape checks a search field's separate cancel button action.
     /// One key event can trigger multiple native action callbacks.
     /// Use a visible test for Down in a combo box and Command-Down in a
@@ -94,7 +96,7 @@ extension AppKitHost {
             // Editing may end, transfer focus to another field, or leave the
             // content entirely during keyDown. Recheck before every delivery.
             if type == .keyUp && window.firstResponder === window { return }
-            let responder = try mount.contentResponder(for: route)
+            let responder = try mount.contentResponder(for: route, phase: type)
             let event = try stroke.event(type, in: window)
             try deliver {
                 if type == .keyDown {
@@ -160,6 +162,50 @@ extension AppKitHost.Mount {
         }
     }
 
+    // A field's Tab route is separate from the responder chain. AppKit can
+    // commit and ask another window's field whether it accepts focus, even
+    // when it never transfers focus there. Follow raw links so validation
+    // doesn't itself ask a foreign view or skip a disabled intermediate.
+    @MainActor
+    private struct FieldTabPath {
+        private let backward: Bool
+        private var links: [(NSView, NSView?)] = []
+
+        init?(from field: NSTextField?, in mount: AppKitHost.Mount, route: KeyRoute, phase: NSEvent.EventType)
+            throws
+        {
+            guard phase == .keyDown, let field, case .editing(let key, let flags) = route,
+                key == .tab || key == .shiftTab, !flags.contains(.option)
+            else { return nil }
+            backward = key == .shiftTab || flags.contains(.shift)
+            var seen = Set<ObjectIdentifier>()
+            var current: NSView? = field
+            while let view = current, seen.insert(ObjectIdentifier(view)).inserted {
+                guard owns(view, in: mount) else {
+                    throw AppKitTestError(.isolation, "The field's Tab path leaves the hosted content.")
+                }
+                current = neighbor(of: view)
+                links.append((view, current))
+            }
+        }
+
+        func confirm(in mount: AppKitHost.Mount) throws {
+            for (view, next) in links.reversed() {
+                guard owns(view, in: mount), neighbor(of: view) === next else {
+                    throw AppKitTestError(.stale, "The field's Tab path changed during validation.")
+                }
+            }
+        }
+
+        private func owns(_ view: NSView, in mount: AppKitHost.Mount) -> Bool {
+            view.window === mount.window && (view === mount.root || view.isDescendant(of: mount.root))
+        }
+
+        private func neighbor(of view: NSView) -> NSView? {
+            backward ? view.previousKeyView : view.nextKeyView
+        }
+    }
+
     @MainActor
     private func contains(_ view: NSView) -> Bool {
         view.window === window && !view.isHiddenOrHasHiddenAncestor
@@ -167,7 +213,9 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    func contentResponder(for route: KeyRoute, rechecking validate: () throws -> Void = {}) throws -> NSView {
+    func contentResponder(
+        for route: KeyRoute, phase: NSEvent.EventType = .keyDown, rechecking validate: () throws -> Void = {}
+    ) throws -> NSView {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
@@ -175,6 +223,7 @@ extension AppKitHost.Mount {
         }
         let field = focusedField
         let client = field ?? responder as? NSControl
+        let path = try FieldTabPath(from: field, in: self, route: route, phase: phase)
         func requireEligibleResponder() throws {
             try route.requireSafeReceiver(responder)
             if let field, field !== responder { try route.requireSafeReceiver(field) }
@@ -207,7 +256,11 @@ extension AppKitHost.Mount {
             }
             try validate()
             try requireEligibleResponder()
+            try path?.confirm(in: self)
         }
+        // A final control target getter can change a previously checked
+        // key-view link without changing the action or the first responder.
+        try path?.confirm(in: self)
         // The same field editor can change clients while a selector or
         // target is being inspected. Object identity alone misses this.
         guard window.firstResponder === responder, focusedField === field, contains(responder) else {
