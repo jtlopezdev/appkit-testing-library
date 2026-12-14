@@ -18,6 +18,7 @@ struct CommandNavigationTests {
         try #require(combo.currentEditor() === owner.editor)
         try #require(window.firstResponder === owner.editor)
         expectFailure(.unsupported) { try host.pressKey(.downArrow) }
+        expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.downArrow) }
         #expect(owner.editor.events == 0)
         #expect(owner.editor.string == "One")
         #expect(window.firstResponder === owner.editor)
@@ -44,6 +45,7 @@ struct CommandNavigationTests {
         try #require(window.firstResponder === owner.editor)
         try #require(field.searchMenuTemplate != nil)
         expectFailure(.unsupported) { try host.pressKey(.downArrow, modifiers: .command) }
+        expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.downArrow, modifiers: .command) }
         #expect(owner.editor.events == 0)
         #expect(try element.hasFocus())
         #expect(owner.editor.string == "untouched")
@@ -206,6 +208,10 @@ private final class MenuEditorOwner: NSObject, NSWindowDelegate {
         var events = 0
         override func keyDown(with event: NSEvent) { events += 1 }
         override func keyUp(with event: NSEvent) { events += 1 }
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            events += 1
+            return true
+        }
     }
 }
 

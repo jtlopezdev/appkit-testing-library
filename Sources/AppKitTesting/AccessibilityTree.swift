@@ -186,7 +186,9 @@ struct Node {
     static func hasReadOnlyOwner(_ view: NSView) -> Bool {
         var current: NSView? = view
         while let ancestor = current {
-            if ancestor is NSSegmentedControl || ancestor is NSStepper { return true }
+            if ancestor is NSSegmentedControl || ancestor is NSStepper || ancestor is NSPopUpButton {
+                return true
+            }
             current = ancestor.superview
         }
         return false

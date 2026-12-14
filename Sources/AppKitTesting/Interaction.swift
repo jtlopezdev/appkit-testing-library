@@ -56,11 +56,13 @@ extension Element {
         return (host, node)
     }
 
-    /// Check both snapshots. A virtual child can acquire or lose a segment
-    /// or stepper owner between discovery and activation.
+    /// Check both snapshots. A virtual child can acquire or lose a read-only
+    /// owner between discovery and activation.
     func activationTarget() throws -> (AppKitHost, Node) {
         let failure = AppKitTestError(
-            .unsupported, "Segment or stepper activation can stop the test run loop. Use a visible test.")
+            .unsupported,
+            "Use a visible test to activate a segment, stepper or pop-up button. Segments and steppers can stop the test run loop."
+        )
         if requiresVisibleActivation { throw failure }
         let current = try live()
         if current.1.requiresVisibleActivation { throw failure }
@@ -212,7 +214,7 @@ extension AppKitHost.Mount {
     // the chain to the hosted window without walking on into NSApp. A later
     // target's responds(to:) can change an earlier link or action.
     func requireLocalKeyRoute(
-        from first: NSView, client: NSControl?, rechecking validate: () throws -> Void
+        from first: NSView, client: NSControl?, route: KeyRoute, rechecking validate: () throws -> Void
     ) throws {
         var links: [(NSResponder, NSResponder?)] = []
         var actions: [ControlAction] = []
@@ -224,8 +226,8 @@ extension AppKitHost.Mount {
                 throw AppKitTestError(.unsupported, "Keyboard input requires an acyclic responder chain.")
             }
             try requireLocalDestination(responder, in: window)
-            if let view = responder as? NSView, Node.hasReadOnlyOwner(view) {
-                throw AppKitTestError(.unsupported, "Keyboard input could reach a segment or stepper.")
+            if responder !== first, responder !== client, let view = responder as? NSView {
+                try route.requireSafeReceiver(view)
             }
             if let control = responder as? NSControl, control !== client {
                 actions.append(try ControlAction(control, in: window))
@@ -237,6 +239,9 @@ extension AppKitHost.Mount {
         }
         try validate()
         for (receiver, next) in links {
+            if receiver !== first, receiver !== client, let view = receiver as? NSView {
+                try route.requireSafeReceiver(view)
+            }
             guard receiver.nextResponder === next else {
                 throw AppKitTestError(.stale, "The keyboard responder chain changed during validation.")
             }

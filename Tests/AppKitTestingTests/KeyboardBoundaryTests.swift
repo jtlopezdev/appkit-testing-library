@@ -4,6 +4,44 @@ import Testing
 
 @MainActor
 struct KeyboardBoundaryTests {
+    @Test func aFocusedPopUpButtonCannotStartTrackingFromTheKeyboard() throws {
+        let popup = InertPopUpButton(frame: NSRect(x: 0, y: 0, width: 200, height: 30), pullsDown: false)
+        popup.addItems(withTitles: ["Draft", "Review"])
+        let host = try AppKitHost(popup)
+        defer { host.close() }
+        try #require(popup.window?.makeFirstResponder(popup) == true)
+        try #require(popup.window?.firstResponder === popup)
+        expectFailure(.unsupported) { try host.typeText(" ") }
+        expectFailure(.unsupported) { try host.pressKey(.downArrow) }
+        expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.return) }
+        #expect(popup.events == 0)
+        #expect(popup.indexOfSelectedItem == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func aForwardedKeyCannotReachANativeMenuControl() throws {
+        let root = NSView()
+        let source = ForwardingView()
+        let popup = InertPopUpButton(frame: .zero, pullsDown: true)
+        let combo = InertComboBox()
+        for view in [source, popup, combo] as [NSView] { root.addSubview(view) }
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        try #require(source.window?.makeFirstResponder(source) == true)
+        let original = source.nextResponder
+        defer { source.nextResponder = original }
+        source.nextResponder = popup
+        expectFailure(.unsupported) { try host.typeText(" ") }
+        #expect(popup.events == 0)
+        source.nextResponder = combo
+        expectFailure(.unsupported) { try host.pressKey(.downArrow) }
+        #expect(combo.events == 0)
+        try host.pressKey(.downArrow, modifiers: .shift)
+        #expect(combo.events == 2)
+        #expect(source.window?.firstResponder === source)
+        try host.checkIsolation()
+    }
+
     @Test func aNestedCustomViewCannotBypassTheReadOnlyOwner() throws {
         let root = NSView()
         let stepper = InertStepper()
@@ -18,6 +56,26 @@ struct KeyboardBoundaryTests {
         defer { host.close() }
         let item = try host.getByRole(.button)
         expectFailure(.unsupported) { try item.performAccessibilityPress() }
+        try #require(child.window?.makeFirstResponder(child) == true)
+        expectFailure(.unsupported) { try host.pressKey(.return) }
+        #expect(child.calls == 0)
+        try host.checkIsolation()
+    }
+
+    @Test func descendantsOfAPopUpButtonCannotBeActivatedLocally() throws {
+        let root = NSView()
+        let popup = InertPopUpButton(frame: .zero, pullsDown: false)
+        let child = InertChild()
+        child.setAccessibilityElement(true)
+        child.setAccessibilityRole(.button)
+        child.setAccessibilityEnabled(true)
+        root.addSubview(popup)
+        popup.addSubview(child)
+        root.setAccessibilityChildren([child])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let button = try host.getByRole(.button)
+        expectFailure(.unsupported) { try button.performAccessibilityPress() }
         try #require(child.window?.makeFirstResponder(child) == true)
         expectFailure(.unsupported) { try host.pressKey(.return) }
         #expect(child.calls == 0)
@@ -81,6 +139,24 @@ struct KeyboardBoundaryTests {
         try host.checkIsolation()
         try other.checkIsolation()
     }
+}
+
+// Count deliveries without invoking the native code that presents menus.
+private final class InertPopUpButton: NSPopUpButton {
+    var events = 0
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) { events += 1 }
+    override func keyUp(with event: NSEvent) { events += 1 }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        events += 1
+        return true
+    }
+}
+
+private final class InertComboBox: NSComboBox {
+    var events = 0
+    override func keyDown(with event: NSEvent) { events += 1 }
+    override func keyUp(with event: NSEvent) { events += 1 }
 }
 
 private final class InertChild: NSView {

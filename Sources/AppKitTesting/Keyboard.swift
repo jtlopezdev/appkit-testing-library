@@ -22,7 +22,7 @@ extension AppKitHost {
     /// Each event goes to the content's current first responder. App-level
     /// shortcuts and custom window event routing require a visible test.
     /// Checks the responder chain and explicit control targets before each
-    /// event. A route into another window, a stepper or a segment is refused.
+    /// event. Routes to another window, steppers, segments or pop-up buttons are refused.
     /// An error after key-down can leave a partial edit. Never retry the input.
     public func typeText(_ text: String) throws {
         try checkIsolation()
@@ -53,13 +53,14 @@ extension AppKitHost {
     /// equivalent. Returns that responder's answer. No key is replayed on
     /// refusal, and the host never searches windows or the application menu.
     /// Rejects nested controls or key handlers that could receive the offer.
+    /// The same menu-opening keys refused by pressKey are also refused here.
     /// A custom responder may still run its own handlers.
     public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
         let mount = try context()
-        let responder = try mount.contentResponder(for: .shortcut)
+        let responder = try mount.contentResponder(for: .shortcut(key, modifiers))
         let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
         let event = try stroke.event(.keyDown, in: mount.window)
         return try deliver { responder.performKeyEquivalent(with: event) }
@@ -104,9 +105,31 @@ extension AppKitHost {
 }
 
 extension AppKitHost.Mount {
-    fileprivate enum KeyRoute: Equatable {
-        case text, shortcut
+    enum KeyRoute {
+        case text
+        case shortcut(Key, NSEvent.ModifierFlags)
         case editing(Key, NSEvent.ModifierFlags)
+
+        // Check the field editor's client and possible forwarding destinations
+        // as well as the first responder. An inherited keyDown can pass the
+        // event on to a different control that enters native menu tracking.
+        @MainActor
+        func requireSafeReceiver(_ view: NSView) throws {
+            guard !Node.hasReadOnlyOwner(view) else {
+                throw AppKitTestError(
+                    .unsupported, "Use a visible test for segment, stepper or pop-up button keyboard input.")
+            }
+            switch self {
+            case .editing(.downArrow, let flags), .shortcut(.downArrow, let flags):
+                if flags.isEmpty, view is NSComboBox {
+                    throw AppKitTestError(.unsupported, "Use a visible test to open the combo box.")
+                }
+                if flags == .command, let search = view as? NSSearchField, search.searchMenuTemplate != nil {
+                    throw AppKitTestError(.unsupported, "Use a visible test to open the search menu.")
+                }
+            default: break
+            }
+        }
     }
 
     @MainActor
@@ -125,24 +148,14 @@ extension AppKitHost.Mount {
         let field = focusedField
         let client = field ?? responder as? NSControl
         func requireEligibleResponder() throws {
-            guard !Node.hasReadOnlyOwner(responder), field.map(Node.hasReadOnlyOwner) != true else {
-                throw AppKitTestError(
-                    .unsupported, "Use a visible test for segment or stepper keyboard input.")
-            }
-            if route == .editing(.downArrow, []), field is NSComboBox {
-                throw AppKitTestError(.unsupported, "Use a visible test to open the combo box.")
-            }
-            if case .editing(let key, let modifiers) = route, modifiers.contains(.command) {
+            try route.requireSafeReceiver(responder)
+            if let field, field !== responder { try route.requireSafeReceiver(field) }
+            if case .editing(_, let modifiers) = route, modifiers.contains(.command) {
                 guard let editor = responder as? NSTextView else {
                     throw AppKitTestError(.unsupported, "Command-arrow navigation requires a text editor.")
                 }
                 guard editor.isEditable else {
                     throw AppKitTestError(.disabled, "The focused editor is read-only.")
-                }
-                if key == .downArrow, modifiers == .command,
-                    let search = field as? NSSearchField, search.searchMenuTemplate != nil
-                {
-                    throw AppKitTestError(.unsupported, "Use a visible test to open the search menu.")
                 }
             }
             // A field may keep its shared editor after becoming disabled.
@@ -166,8 +179,8 @@ extension AppKitHost.Mount {
         // Search fields can dispatch edits before Return or a focus change.
         // Check both sides of target resolution, which can run fixture code.
         try requireEligibleResponder()
-        try requireLocalKeyRoute(from: responder, client: client) {
-            if route == .shortcut && hasShortcutHandler(below: responder) {
+        try requireLocalKeyRoute(from: responder, client: client, route: route) {
+            if case .shortcut = route, hasShortcutHandler(below: responder) {
                 throw AppKitTestError(
                     .unsupported, "The focused view contains another control or shortcut handler.")
             }
