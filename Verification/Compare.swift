@@ -54,6 +54,9 @@ enum Compare {
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
         )
         print("CARET  A fresh order using center placement matched the clicked Note with zero mouse-downs.")
+        print(
+            "EXPECTED GAP  After printing the label, the Sender mouse handler produced q instead of seedxq. Intercepting Command-A then produced qn instead of n."
+        )
         print("HANDLERS  The local picker matched the visible click, including the broken Clear handler.")
         print("VISIBLE ONLY  Archive button pixels confirmed the resting and stuck highlights.")
         print(

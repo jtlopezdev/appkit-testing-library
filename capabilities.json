@@ -206,9 +206,9 @@
     "injectedFaults": 98,
     "observationsPerDriver": 4072,
     "xcodeSummaryRuntimeWarnings": 1,
-    "limits": "Pending a fresh visible run for the two new workflows. Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
+    "limits": "Includes repeated observations. Known differences in pointer, focus, key and menu routing, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
-  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo groups and text history", "Native action forwarding and cell agreement", "Number formatting and Cocoa bindings", "Search cancel target routing", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],
+  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo groups and text history", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Table Home and End scrolling and type selection", "Virtual controls", "Resizing", "Modified drags"],
   "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }
