@@ -16,6 +16,20 @@ struct DiscoverabilityTests {
         }
     }
 
+    @Test func thePackageAndCopyableExamplesIdentifyTheirOwnLicenses() throws {
+        let bytes = Data(try file("capabilities.json").utf8)
+        let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
+        #expect(inventory.license == "MPL-2.0")
+        #expect(inventory.copyableExamples.license == "MIT-0")
+        #expect(inventory.copyableExamples.includesReadmeSnippets)
+        let exampleLicense = inventory.copyableExamples.directory + "/LICENSE"
+        let readme = try file("README.md")
+        #expect(readme.contains("[MPL-2.0](LICENSE)"))
+        #expect(readme.contains("[MIT-0](\(exampleLicense))"))
+        #expect(try file("LICENSE").hasPrefix("Mozilla Public License Version 2.0"))
+        #expect(try file(exampleLicense).hasPrefix("MIT No Attribution"))
+    }
+
     @Test func commandAndFailureInventoryStayCurrent() throws {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
@@ -57,7 +71,15 @@ private struct Inventory: Decodable {
         let usesDesktop: Bool
     }
 
+    struct CopyableExamples: Decodable {
+        let license: String
+        let directory: String
+        let includesReadmeSnippets: Bool
+    }
+
     let schema: Int
+    let license: String
+    let copyableExamples: CopyableExamples
     let commands: [Command]
     let queries: [String]
     let checkStates: [String]

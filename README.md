@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MPL-2.0
+-->
+
 # AppKitTesting
 
 Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in an unordered window. It never launches your app, posts desktop events or asks for Accessibility permission.
@@ -6,7 +11,13 @@ This is an experimental Swift package with a working name. It needs a Mac window
 
 ## A first test
 
-[This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. Paste it into a test target that imports the package.
+[This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. Paste it into a test target that imports the package. All README code examples are [free to copy without attribution](#license).
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
 
 ```swift
 import AppKit
@@ -26,21 +37,45 @@ func togglingPinChangesItsAccessibleState() throws {
 }
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 The locator reads a fresh control state each time. A resolved `Element` retains its original identity and the properties captured at lookup. The host rechecks that identity before acting. A replacement button cannot silently inherit a pending press.
 
 ## Use it in a project
 
 Give the test target access to your AppKit view or controller. In a sibling Swift package, add the dependency and link the product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).
 
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
 ```swift
 .package(name: "AppKitTesting", path: "../appkit-testing")
 ```
+
+<!-- SPDX-SnippetEnd -->
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
 
 ```swift
 .product(name: "AppKitTesting", package: "AppKitTesting")
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 Here is a [controller test](Examples/Tags/Tests/TagsTests/TagEditorTests.swift) for the example package's [tag editor](Examples/Tags/Sources/Tags/TagEditor.swift). Run `make examples` to exercise both snippets and the [XCTest example](Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift).
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
 
 ```swift
 import AppKitTesting
@@ -62,6 +97,8 @@ func addingATagUpdatesTheConfirmation() throws {
 }
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
 **Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. It cannot prevent arbitrary app code from opening another window or changing the clipboard.
@@ -80,6 +117,12 @@ Use `name:` for the accessible name, `subrole:` for variants such as `.searchFie
 
 For repeated groups, start with a direct child. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
 
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
 ```swift
 let row = try host.byRole(.group).withChild(.staticText, name: "Ada").get()
 let edit = host.byRole(.button, name: "Edit", within: row)
@@ -87,6 +130,8 @@ let button = try await edit.wait(for: .enabled, timeout: .seconds(2))
 try button.press()
 _ = try await host.findByRole(.staticText, name: "Editing Ada")
 ```
+
+<!-- SPDX-SnippetEnd -->
 
 - `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent.
 - [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editable, focused, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
@@ -115,6 +160,12 @@ Keyboard input always goes to the current content responder. The host checks it 
 
 [This recipe](Tests/VerificationTests/RecipeTests.swift) starts with the [space picker](Tests/VerificationTests/Form/SpacePicker.swift) mounted as `host`. Search for `a`, move to the second Atlas, then narrow to `at`. Check the owner before committing the selection.
 
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
 ```swift
 try host.getByRole(.textField, name: "Filter spaces", subrole: .searchField).focus()
 try host.typeText("a")
@@ -132,6 +183,8 @@ let result = try await spaces.waitForTable { table in
 try host.pressKey(.return)
 _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
 ```
+
+<!-- SPDX-SnippetEnd -->
 
 `tableSnapshot()` reads AX row count and selection separately from native count and selection. It asks AppKit to lay out missing viewport rows after a reload. It neither scrolls nor requests offscreen cells. Mounted row text comes from those row views' accessible descendants. Equal indexes alone cannot tell you which record opened. [The picker](Tests/VerificationTests/HiddenPicker.swift) checks both the selected row and the resulting action.
 
@@ -155,4 +208,10 @@ From this checkout, run `make examples` to try the consumer tests or `make check
 
 See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
 
-[MIT license](LICENSE).
+## License
+
+Copyright (c) 2026 AppKitTesting contributors.
+
+The library, tests, verification tools and documentation are licensed under the Mozilla Public License 2.0 ([MPL-2.0](LICENSE)), with one exception. The [Tags example package](Examples/Tags/Package.swift) and the code examples in this README are licensed under [MIT-0](Examples/Tags/LICENSE). You can copy and adapt those examples without attribution.
+
+You can use the library to test a private or commercial app. If you distribute the library or a modified version, follow the [MPL distribution requirements](https://www.mozilla.org/en-US/MPL/2.0/FAQ/). [REUSE.toml](REUSE.toml) records the license for files without inline notices, including the reference fixtures.

@@ -1,4 +1,7 @@
 // swift-tools-version: 6.2
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
 import PackageDescription
 
 let package = Package(

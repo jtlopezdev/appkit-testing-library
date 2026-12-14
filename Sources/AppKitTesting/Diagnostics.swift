@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
 import AppKit
 
 /// A match or nearby alternative from the same traversal that failed. No

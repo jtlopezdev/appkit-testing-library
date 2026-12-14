@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
 import AppKit
 
 /// A read-only comparison of table accessibility and native selection. A mismatch

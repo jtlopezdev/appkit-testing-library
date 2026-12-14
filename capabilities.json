@@ -2,6 +2,12 @@
   "schema": 2,
   "package": "AppKitTesting",
   "product": "AppKitTesting",
+  "license": "MPL-2.0",
+  "copyableExamples": {
+    "license": "MIT-0",
+    "directory": "Examples/Tags",
+    "includesReadmeSnippets": true
+  },
   "platform": "macOS 15+",
   "tools": "Swift 6.2+",
   "execution": "MainActor, in-process AppKit with a Mac windowing session. One hidden content tree per host.",

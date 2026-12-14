@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
 SWIFT_TEST = ./Verification/test.sh
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
 import AppKit
 
 /// Semantic AXValue of a checkbox, switch or radio button. Unavailable values stay nil.

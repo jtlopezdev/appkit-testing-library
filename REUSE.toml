@@ -1,0 +1,21 @@
+version = 1
+
+# Keep the reference sources and evidence byte-identical to the recorded run.
+# These annotations also cover files that have no comment syntax.
+[[annotations]]
+path = [
+    ".gitignore",
+    ".swift-format",
+    "Tests/**",
+    "Verification/**",
+    "capabilities.json",
+]
+SPDX-FileCopyrightText = "2026 AppKitTesting contributors"
+SPDX-License-Identifier = "MPL-2.0"
+
+# The standalone consumer package is intended for reuse in other projects.
+# README examples carry separate SPDX snippet markers in the Markdown.
+[[annotations]]
+path = "Examples/Tags/**"
+SPDX-FileCopyrightText = "2026 AppKitTesting contributors"
+SPDX-License-Identifier = "MIT-0"
