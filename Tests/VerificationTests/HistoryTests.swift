@@ -125,3 +125,74 @@ extension HistoryTests {
         #expect(throws: Discrepancy.self) { try compare(hidden: hidden, visible: external) }
     }
 }
+
+extension HistoryTests {
+    @Test(arguments: [Lane.hidden, .visible])
+    func aHistoryDiscrepancyIdentifiesTheDriverEditorAndFirstChangedStep(_ lane: Lane) throws {
+        var runs = simulated(lane)
+        let index = try #require(runs.firstIndex { $0.fault == .historyHealthy })
+        let sample = try #require(runs[index].alternateHistories?.last)
+        try #require(sample.mode == .omitRefresh2)
+        var changed = Run(fault: .historyHealthy)
+        changed.mouseDowns = sample.mouseDowns
+        changed.historyRoute = sample.route
+        changed.checks = sample.checks
+        let step = try #require(changed.checks.firstIndex { $0.key == "undo.preview" })
+        let original = try #require(changed.checks[step].value)
+        changed.checks[step] = Check("undo.preview", "Unexpected preview")
+        changed.checks[step + 1] = Check("later", nil)
+        runs[index].alternateHistories?[2] = HistorySample(sample.mode, changed)
+        let error = try #require(throws: Discrepancy.self) { try validate(runs, lane: lane) }
+        #expect(error.description.contains("\(lane) / historyHealthy / omitRefresh2"))
+        #expect(error.description.contains("undo.preview"))
+        #expect(error.description.contains(original))
+        #expect(error.description.contains("Unexpected preview"))
+        #expect(!error.description.contains("later"))
+    }
+
+    @Test(arguments: [Lane.hidden, .visible])
+    func eachAlternateStepAndDeliveryRouteIsRequired(_ lane: Lane) throws {
+        let runs = simulated(lane)
+        try validate(runs, lane: lane)
+        var steps = 0
+        var routes = 0
+        var launches = 0
+        for run in runs {
+            guard let alternates = run.alternateHistories else { continue }
+            for (position, sample) in alternates.enumerated() {
+                var copy = Run(fault: run.fault)
+                copy.checks = sample.checks
+                copy.mouseDowns = sample.mouseDowns
+                copy.historyRoute = sample.route
+                func reject(_ altered: Run, _ diagnostic: String) throws {
+                    var changed = run
+                    changed.alternateHistories?[position] = HistorySample(sample.mode, altered)
+                    let context = "\(lane) / \(run.fault.rawValue)"
+                    let error = try #require(throws: Discrepancy.self) {
+                        try validateHistory(changed, lane: lane, context: context)
+                    }
+                    let prefix = "\(context) / \(sample.mode.rawValue) "
+                    try #require(error.description.hasPrefix(prefix))
+                    try #require(error.description.contains(diagnostic))
+                }
+                for (step, check) in copy.checks.enumerated() {
+                    var changed = copy
+                    changed.checks[step] = Check(check.key, (check.value ?? "") + "?")
+                    try reject(changed, "check \(step + 1) expected \(check.key)")
+                    steps += 1
+                }
+                for (step, check) in try #require(copy.historyRoute).enumerated() {
+                    var changed = copy
+                    changed.historyRoute?[step] = Check(check.key, nil)
+                    try reject(changed, "route \(step + 1) expected \(check.key)")
+                    routes += 1
+                }
+                copy.mouseDowns = nil
+                try reject(copy, "mouse-downs")
+                launches += 1
+            }
+        }
+        #expect(steps == 324 && routes == 66 && launches == 9)
+        try validate(runs, lane: lane)
+    }
+}

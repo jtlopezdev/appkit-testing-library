@@ -93,6 +93,46 @@ func expectedAlternates(_ fault: Fault, _ lane: Lane) -> [HistorySample]? {
     return other
 }
 
+func validateHistory(_ run: Run, lane: Lane, context: String) throws {
+    let expected = expectedAlternates(run.fault, lane)
+    guard run.alternateHistories == expected else {
+        throw historyDiscrepancy(context, expected: expected, actual: run.alternateHistories)
+    }
+}
+
+// An unexpected result in the alternate editors can be a platform change.
+// Pinpoint it without dumping all the other launches into the test log.
+private func historyDiscrepancy(
+    _ context: String, expected: [HistorySample]?, actual: [HistorySample]?
+) -> Discrepancy {
+    guard let expected, let actual, expected.map(\.mode) == actual.map(\.mode) else {
+        let wanted = expected?.map(\.mode.rawValue).joined(separator: ", ") ?? "none"
+        let found = actual?.map(\.mode.rawValue).joined(separator: ", ") ?? "none"
+        return Discrepancy("\(context) expected editor runs [\(wanted)], got [\(found)].")
+    }
+    for (wanted, found) in zip(expected, actual) where wanted != found {
+        let editor = "\(context) / \(wanted.mode.rawValue)"
+        for (kind, left, right) in [
+            ("check", Optional(wanted.checks), Optional(found.checks)),
+            ("route", wanted.route, found.route),
+        ] where left != right {
+            for (index, pair) in zip(left ?? [], right ?? []).enumerated() where pair.0 != pair.1 {
+                let (a, b) = pair
+                return Discrepancy(
+                    "\(editor) \(kind) \(index + 1) expected \(a.key)=\(a.value.debugDescription), got \(b.key)=\(b.value.debugDescription)."
+                )
+            }
+            return Discrepancy(
+                "\(editor) \(kind) count expected \(left?.count.description ?? "none"), got \(right?.count.description ?? "none")."
+            )
+        }
+        return Discrepancy(
+            "\(editor) expected \(wanted.mouseDowns.debugDescription) mouse-downs, got \(found.mouseDowns.debugDescription)."
+        )
+    }
+    return Discrepancy("\(context) unexpected alternate editor history.")
+}
+
 extension Proof {
     /// Count alternate launches separately. The TextKit 2 position and
     /// preview differences must survive both recording and reconstruction.

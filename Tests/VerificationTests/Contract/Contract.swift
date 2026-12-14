@@ -99,9 +99,7 @@ func validate(_ runs: [Run], lane: Lane) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
-        guard actual.alternateHistories == expectedAlternates(actual.fault, lane) else {
-            throw Discrepancy("\(context) unexpected alternate editor history.")
-        }
+        try validateHistory(actual, lane: lane, context: context)
         guard actual.historyRoute == expectedHistoryRoute(actual.fault, lane) else {
             throw Discrepancy("\(context) unexpected history route \(actual.historyRoute.debugDescription).")
         }
