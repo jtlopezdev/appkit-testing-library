@@ -27,10 +27,9 @@ extension Element {
         }
         try node.requireEnabled()
         try requireLocalTarget(control)
-        let reported =
+        return try host.deliver {
             direction == .increment
-            ? item.accessibilityPerformIncrement() : item.accessibilityPerformDecrement()
-        try host.checkIsolation()
-        return reported
+                ? item.accessibilityPerformIncrement() : item.accessibilityPerformDecrement()
+        }
     }
 }

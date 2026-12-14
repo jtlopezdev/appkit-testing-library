@@ -39,9 +39,8 @@ extension AppKitHost {
         let mount = try context()
         let responder = try mount.contentResponder()
         let stroke = Stroke(key, modifiers: modifiers)
-        let handled = try responder.performKeyEquivalent(with: stroke.event(.keyDown, in: mount.window))
-        try checkIsolation()
-        return handled
+        let event = try stroke.event(.keyDown, in: mount.window)
+        return try deliver { responder.performKeyEquivalent(with: event) }
     }
 
     /// Offers a Unicode string once to the focused text input client.
@@ -55,8 +54,9 @@ extension AppKitHost {
         if let editor = responder as? NSTextView, !editor.isEditable {
             throw AppKitTestError(.disabled, "The focused editor is read-only.")
         }
-        client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
-        try checkIsolation()
+        try deliver {
+            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
     }
 
     private func send(_ stroke: Stroke) throws {
@@ -68,12 +68,13 @@ extension AppKitHost {
             if type == .keyUp && window.firstResponder === window { return }
             let responder = try mount.contentResponder()
             let event = try stroke.event(type, in: window)
-            if type == .keyDown {
-                responder.keyDown(with: event)
-            } else {
-                responder.keyUp(with: event)
+            try deliver {
+                if type == .keyDown {
+                    responder.keyDown(with: event)
+                } else {
+                    responder.keyUp(with: event)
+                }
             }
-            try checkIsolation()
         }
     }
 }
@@ -91,8 +92,7 @@ extension AppKitHost.Mount {
         }
         // A field can retain its shared editor after becoming disabled.
         // A standalone text view can be editable with AXEnabled false.
-        let editor = responder as? NSTextView
-        let field = editor?.isFieldEditor == true ? editor?.delegate as? NSTextField : nil
+        let field = focusedField
         if let control = field ?? responder as? NSControl {
             let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
             guard control.isAccessibilitySelectorAllowed(enabled),
@@ -106,6 +106,8 @@ extension AppKitHost.Mount {
                 throw AppKitTestError(.disabled, "The focused control is disabled.")
             }
         }
+        // Search fields can dispatch edits before Return or a focus change.
+        if let field { try checkFieldTarget(field) }
         return responder
     }
 }

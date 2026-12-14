@@ -107,6 +107,15 @@ public final class AppKitHost {
         _ = try context()
     }
 
+    // AppKit can call fixture code while reading permissions or resolving
+    // a target. Check again at delivery, then check what the action did.
+    func deliver<Result>(_ action: () -> Result) throws -> Result {
+        try checkIsolation()
+        let result = action()
+        try checkIsolation()
+        return result
+    }
+
     struct Mount {
         let window: NSWindow
         let root: NSView

@@ -17,8 +17,7 @@ extension Element {
         {
             if requiringCenterHit { try node.requireCenterHit(in: host) }
             try requireLocalTarget(control)
-            control.performClick(nil)
-            try host.checkIsolation()
+            try host.deliver { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
                 throw AppKitTestError(.unsupported, "A virtual button has no native center hit region.")
@@ -62,8 +61,7 @@ extension Element {
     }
 
     private func deliverAccessibilityPress(in host: AppKitHost) throws {
-        let accepted = item.accessibilityPerformPress()
-        try host.checkIsolation()
+        let accepted = try host.deliver { item.accessibilityPerformPress() }
         guard accepted else {
             throw AppKitTestError(.rejected, "The element rejected its accessibility press.")
         }
@@ -77,19 +75,7 @@ extension Element {
             throw AppKitTestError(
                 .unsupported, "Control routing needs an explicit target that handles its action.")
         }
-        // Reject targets tied to a different window without loading a controller
-        // just to inspect its owner. Ordinary model targets have no window.
-        let destination: NSWindow? =
-            switch target {
-            case let view as NSView: view.window
-            case let controller as NSViewController: controller.viewIfLoaded?.window
-            case let controller as NSWindowController where controller.isWindowLoaded: controller.window
-            case let window as NSWindow: window
-            default: nil
-            }
-        if let destination, destination !== control.window {
-            throw AppKitTestError(.isolation, "The control's action targets a different window.")
-        }
+        try requireLocalDestination(target, in: control.window)
     }
 
     /// Asks this window to make a text field or text view its first responder.
@@ -126,9 +112,13 @@ extension Element {
     }
 
     private func makeFirstResponder(_ view: NSView, in host: AppKitHost) throws {
-        let window = try host.context().window
-        let accepted = view.acceptsFirstResponder && window.makeFirstResponder(view)
-        try host.checkIsolation()
+        let mount = try host.context()
+        // Even refocusing the same field can commit its current editor.
+        if let field = mount.focusedField, field.cell?.sendsActionOnEndEditing == true {
+            try mount.checkFieldTarget(field)
+        }
+        let canFocus = view.acceptsFirstResponder
+        let accepted = try host.deliver { canFocus && mount.window.makeFirstResponder(view) }
         guard accepted, try hasFocus() else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }
@@ -175,5 +165,39 @@ extension Node {
             throw AppKitTestError(
                 .disabled, "The \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") is disabled.")
         }
+    }
+}
+
+@MainActor
+extension AppKitHost.Mount {
+    var focusedField: NSTextField? {
+        let responder = window.firstResponder
+        if let editor = responder as? NSTextView, editor.isFieldEditor {
+            return editor.delegate as? NSTextField
+        }
+        return responder as? NSTextField
+    }
+
+    func checkFieldTarget(_ field: NSTextField) throws {
+        guard field.action != nil, let target = field.target else { return }
+        try requireLocalDestination(target, in: window)
+    }
+}
+
+@MainActor
+private func requireLocalDestination(_ target: AnyObject, in window: NSWindow?) throws {
+    // Reject targets tied to a different window without loading a controller
+    // just to inspect its owner. Ordinary model targets have no window.
+    let destination: NSWindow? =
+        switch target {
+        case let view as NSView: view.window
+        case let cell as NSCell: cell.controlView?.window
+        case let controller as NSViewController: controller.viewIfLoaded?.window
+        case let controller as NSWindowController where controller.isWindowLoaded: controller.window
+        case let window as NSWindow: window
+        default: nil
+        }
+    if let destination, destination !== window {
+        throw AppKitTestError(.isolation, "The control's action targets a different window.")
     }
 }
