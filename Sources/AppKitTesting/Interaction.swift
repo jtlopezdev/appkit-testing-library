@@ -1,0 +1,80 @@
+import AppKit
+
+extension Element {
+    /// Activates a native button through `performClick` or a virtual button
+    /// through its accessibility action, exactly once. Always assert the outcome.
+    /// This does not test pointer hit testing, occlusion, or application routing.
+    public func press() throws {
+        let (host, node) = try live()
+        try node.requireEnabled()
+        guard [.button, .checkBox, .radioButton].contains(role),
+              item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityPerformPress))
+        else {
+            throw AppKitTestError(.unsupported, "Press requires an accessible button, checkbox or radio button.")
+        }
+        if let button = node.view as? NSButton, !(button is NSPopUpButton) {
+            try pressNative(button)
+        } else if item is NSAccessibilityElement {
+            guard item.accessibilityPerformPress() else {
+                throw AppKitTestError(.rejected, "The virtual element rejected its accessibility press.")
+            }
+        } else {
+            throw AppKitTestError(.unsupported, "This element needs a visible interaction test.")
+        }
+        try host.checkIsolation()
+    }
+
+    private func pressNative(_ button: NSButton) throws {
+        // An implicit target starts at the application's key window. It can
+        // dispatch to an unrelated responder outside this test's fixture.
+        if let action = button.action {
+            guard let target = button.target, target.responds(to: action) else {
+                throw AppKitTestError(.unsupported, "Button routing needs an explicit target that handles its action.")
+            }
+        }
+        // The AppKit cell's AX press can return false even after delivering
+        // the action. Never retry it or manually invoke a target.
+        button.performClick(nil)
+    }
+
+    /// Asks this window to make a text field or text view its first responder.
+    /// This does not make the window key or synthesize a pointer click.
+    public func focus() throws {
+        let (host, node) = try live()
+        guard let view = node.view, view is NSTextField || view is NSTextView,
+              role == .textField || role == .textArea else {
+            throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
+        }
+        try node.requireEnabled()
+        let window = try host.context().window
+        guard view.acceptsFirstResponder, window.makeFirstResponder(view),
+              try hasFocus() else {
+            throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
+        }
+        try host.checkIsolation()
+    }
+
+    /// Checks actual responder identity, including a text field's shared editor.
+    public func hasFocus() throws -> Bool {
+        let (host, node) = try live()
+        guard let view = node.view, let responder = try host.context().window.firstResponder else {
+            return false
+        }
+        return responder === view || (view as? NSControl)?.currentEditor() === responder
+    }
+
+    private func live() throws -> (AppKitHost, Node) {
+        guard let host else {
+            throw AppKitTestError(.closed, "The host has been released. Retain it for the duration of the test.")
+        }
+        return (host, try resolve(in: host, nodes: host.nodes()))
+    }
+}
+
+extension Node {
+    func requireEnabled() throws {
+        guard enabled, (view as? NSControl)?.isEnabled != false else {
+            throw AppKitTestError(.disabled, "The \(role.rawValue) is disabled.")
+        }
+    }
+}
