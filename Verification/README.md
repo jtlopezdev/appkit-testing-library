@@ -26,6 +26,8 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
 | [Frame gallery](../Tests/VerificationTests) | 46 | 7 | 368 |
 | [Revision editor](../Tests/VerificationTests) | 40 | 6 | 280 |
+| [Shipping label](../Tests/VerificationTests) | 38 | 9 | 380 |
+| [Cost estimate](../Tests/VerificationTests) | 54 | 7 | 432 |
 
 ## What one result would miss
 
@@ -43,4 +45,6 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | Contact search | `contact.open` | 4 | 2 | 0 |
 | Frame gallery | `compare.comparison` | 1 | 6 | 0 |
 | Revision editor | `revision.receipt` | 4 | 2 | 0 |
-| **All** | | **45** | **32** | **5** |
+| Shipping label | `label.receipt` | 7 | 2 | 0 |
+| Cost estimate | `estimate.receipt` | 3 | 4 | 0 |
+| **All** | | **55** | **38** | **5** |

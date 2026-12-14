@@ -33,11 +33,13 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             case .directory: DirectoryPane.size
             case .gallery: GalleryPane.size
             case .revision: RevisionPane.size
+            case .label: LabelPane.size
+            case .estimate: EstimatePane.size
             }
         let frame = NSRect(origin: .zero, size: size)
         let style: NSWindow.StyleMask = [.titled, .closable]
         let window =
-            fault.workflow == .archive || fault.workflow == .gallery
+            [.archive, .gallery, .label].contains(fault.workflow)
             ? PointerWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
             : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
         self.window = window
@@ -59,11 +61,30 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
         case .directory: window.contentViewController = DirectoryPane(fault: fault)
         case .gallery: window.contentViewController = GalleryPane(fault: fault)
         case .revision: window.contentViewController = RevisionPane(fault: fault)
+        case .label:
+            window.contentViewController = LabelPane(fault: fault)
+            installEditMenu()
+        case .estimate:
+            window.contentViewController = EstimatePane(fault: fault)
+            installEditMenu()
         }
         window.setContentSize(size)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    private func installEditMenu() {
+        let main = NSMenu()
+        let application = NSMenuItem()
+        main.addItem(application)
+        application.submenu = NSMenu(title: "Reference")
+        let item = NSMenuItem()
+        main.addItem(item)
+        let edit = NSMenu(title: "Edit")
+        item.submenu = edit
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        NSApp.mainMenu = main
     }
 
     private func installMenu(for draft: DraftPane) {

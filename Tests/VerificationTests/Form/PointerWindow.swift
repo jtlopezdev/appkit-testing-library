@@ -17,6 +17,9 @@ final class PointerWindow: NSWindow {
         if event.type == .leftMouseDown, let gallery = contentViewController as? GalleryPane {
             gallery.recordWindowDown()
         }
+        if event.type == .leftMouseDown, let label = contentViewController as? LabelPane {
+            label.recordWindowDown()
+        }
         super.sendEvent(event)
     }
 }
