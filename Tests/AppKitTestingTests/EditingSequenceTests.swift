@@ -16,15 +16,19 @@ struct EditingSequenceTests {
             seeds.append(contentsOf: navigationSeeds)
         }
         try #require(Set(seeds).count == seeds.count)
+        let modes = extended ? ArrowKeyFlags.allCases : [.functionAndNumericPad]
         var count = 0
-        for kind in EditorKind.allCases {
-            for seed in seeds {
-                try await exercise(kind, seed: seed, withJumps: navigationSeeds.contains(seed), steps: 150)
-                count += 150
+        for flags in modes {
+            for kind in EditorKind.allCases {
+                for seed in seeds {
+                    try await exercise(
+                        kind, flags: flags, seed: seed, withJumps: navigationSeeds.contains(seed), steps: 150)
+                    count += 150
+                }
             }
         }
         let elapsed = start.duration(to: .now)
-        #expect(count == (extended ? 144_000 : 2700))
+        #expect(count == (extended ? 288_000 : 2700))
         print("MEASURE  \(count) verified edits and selections across three editor types in \(elapsed)")
     }
 
@@ -32,7 +36,9 @@ struct EditingSequenceTests {
         case field, search, textView
     }
 
-    private func exercise(_ kind: EditorKind, seed: UInt64, withJumps: Bool, steps: Int) async throws {
+    private func exercise(
+        _ kind: EditorKind, flags: ArrowKeyFlags, seed: UInt64, withJumps: Bool, steps: Int
+    ) async throws {
         let view: NSView =
             switch kind {
             case .field: NSTextField(string: "")
@@ -41,6 +47,7 @@ struct EditingSequenceTests {
             }
         let host = try AppKitHost(view, size: NSSize(width: 1200, height: 100))
         defer { host.close() }
+        host.arrowKeyFlags = flags
         let field = host.byRole(kind == .textView ? .textArea : .textField)
         try field.get().focus()
         let editor = try #require(
@@ -62,7 +69,7 @@ struct EditingSequenceTests {
                 && selection.text.utf8.elementsEqual(model.selected.utf8)
             try #require(
                 matches,
-                "\(kind), seed \(seed), step \(step), \(input), expected \(model.utf16), got \(selection.range)"
+                "\(kind), \(flags), seed \(seed), step \(step), \(input), expected \(model.utf16), got \(selection.range)"
             )
             if step.isMultiple(of: 25) { await Task.yield() }
         }

@@ -26,6 +26,21 @@ func selectingTagsWithTheKeyboard(flags: ArrowKeyFlags) throws {
     #expect(try host.getByRole(.staticText, identifier: "summary").value == "Review, Ready")
 }
 
+@Test @MainActor
+func selectingATagByTypingItsPrefix() throws {
+    let host = try AppKitHost(TagList())
+    defer { host.close() }
+    let table = try host.getByRole(.table, name: "Tags")
+    try table.requestFirstResponder()
+    #expect(try table.hasFocus())
+    try host.typeText("rea")
+    let result = try table.tableSnapshot()
+    #expect(result.axSelectedRowIndexes == [2])
+    #expect(result.nativeSelectedRowIndexes == [2])
+    #expect(result.visibleRows.first { $0.index == 2 }?.staticTexts == ["Ready"])
+    #expect(try host.getByRole(.staticText, identifier: "summary").value == "Ready")
+}
+
 @MainActor
 private final class TagList: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     let tags = ["Draft", "Review", "Ready"]

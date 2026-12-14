@@ -185,7 +185,7 @@ The host leaves the cursor and event queue alone. It does not establish normal w
 
 ## Test a table
 
-For native keyboard navigation, call `try table.requestFirstResponder()` and verify `try table.hasFocus()`. Send arrow keys with `host.pressKey`. The host leaves selection, scrolling and [outline expansion](Tests/AppKitTestingTests/OutlineTests.swift) to AppKit. A table driven by a search field instead needs focus on that field.
+For native keyboard navigation, call `try table.requestFirstResponder()` and verify `try table.hasFocus()`. Send arrow keys with `host.pressKey` or [type a prefix](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) with `host.typeText`. The host leaves selection, scrolling and [outline expansion](Tests/AppKitTestingTests/OutlineTests.swift) to AppKit. A table driven by a search field instead needs focus on that field.
 
 [This recipe](Tests/VerificationTests/RecipeTests.swift) starts with the [space picker](Tests/VerificationTests/Form/SpacePicker.swift) mounted as `host`. Search for `a`, move to the second Atlas, then narrow to `at`. Check the owner before committing the selection.
 
