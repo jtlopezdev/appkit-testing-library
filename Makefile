@@ -5,7 +5,7 @@ SWIFT_TEST = ./Verification/test.sh
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check replay compare
+.PHONY: help capabilities test test-default release examples lint check coverage replay compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -14,6 +14,7 @@ help:
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
 	@echo "make lint          Check Swift formatting and lint"
 	@echo "make check         Run all quiet checks above"
+	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"
@@ -37,6 +38,9 @@ lint:
 	swift format lint --strict --recursive $(SWIFT_FILES)
 
 check: lint test test-default examples release replay
+
+coverage:
+	$(SWIFT_TEST) --coverage
 
 replay:
 	./Verification/replay.sh

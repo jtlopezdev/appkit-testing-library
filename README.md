@@ -5,7 +5,7 @@ SPDX-License-Identifier: MPL-2.0
 
 # AppKit Testing Library
 
-Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in an unordered window. It never launches your app, posts desktop events or asks for Accessibility permission.
+Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in a window that stays hidden. It never launches your app, posts desktop events or asks for Accessibility permission.
 
 This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
@@ -101,7 +101,7 @@ func addingATagUpdatesTheConfirmation() throws {
 
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
-**Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. It cannot prevent arbitrary app code from opening another window or changing the clipboard.
+**Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. The library rejects explicit AppKit action targets it can identify as belonging to another window. It cannot prevent arbitrary app code from opening a window, changing the clipboard or sending its own events.
 
 ## Find controls and wait for changes
 
@@ -136,7 +136,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 - `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent.
 - [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editable, focused, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
 - `waitForCount(0)` can succeed immediately. `waitForRemoval()` first requires exactly one match. Use `host.waitUntil` for a read-only custom predicate. Predicate errors end the wait.
-- `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. Narrow incomplete trees with `within:`.
+- `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. A readable group with zero children is valid. An empty root tree, a cycle or a child exposed by multiple parents prevents a reliable absence claim. Narrow opaque containers with `within:`. The [settings test](Tests/VerificationTests/HiddenSettings.swift) also waits for validation to finish and checks the warning again.
 - Search and combo box accessories, tab items and some table children can be opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
 ## Choose the interaction that matches the claim
@@ -145,7 +145,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 | --- | --- | --- |
 | `element.press()` | Native `performClick` for buttons, checkboxes, switches and radio buttons, or a virtual AX action | Check changed state and feedback. A configured action needs an explicit target. |
 | `element.adjust(.increment)` or `.adjust(.decrement)` | One accessibility adjustment on a native slider | Verify the new `value` and downstream effects. AppKit can return `false` after delivering an action. Never retry based on the flag. |
-| `element.performAccessibilityPress()` | One custom NSView or virtual button accessibility action | A refusal throws even if the handler fired. Never retry automatically. |
+| `element.performAccessibilityPress()` | The standard accessibility Press action on a custom NSView or virtual button | A refusal throws even if the handler fired. Never retry automatically. |
 | `element.geometry()` | Frame and clipped bounds in host points, plus local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focus` for a strict local check. |
 | `element.focus()` and `hasFocus()` | Actual first responder or field editor | A stock text view can be editable with AXEnabled false. A custom text-area view can use `requestFirstResponder()`. |
 | `host.typeText("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
@@ -193,8 +193,7 @@ For remote results, wait for the expected contents. After delivering any outstan
 
 ## Diagnose an accessibility failure
 
-- `try element.customActionNames()` lists the current custom actions on the matched accessibility object, in order and including duplicates. An action may be listed on a disabled control. This read never runs a handler. It excludes standard actions such as Press. A native control may expose a cell with different actions. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
-
+- `try element.customActionNames()` lists named custom actions in order, including duplicates on disabled controls. It returns `[]` for none and throws `.unsupported` if access is denied. The [copyable example](Examples/Tags/Tests/TagsTests/CustomActionTests.swift) shows how to find the exposed cell. This API never invokes a handler. `performAccessibilityPress()` sends the standard Press action. It cannot run a named action. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
 - `try host.requireAccessibleNames(for: .button)` requires at least one button and a nonblank name on every button, including disabled ones. Add `within:` for a narrower scope. Check important wording with exact name queries.
 - `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data.
 - `AppKitTestError.reason` is stable for assertions. `candidates` includes up to five matches or alternatives and their named ancestors. `suggestedQuery` is available only for a verified unique refinement of a duplicate. Inspect the [diagnostics tests](Tests/AppKitTestingTests/DiagnosticTests.swift).
@@ -203,7 +202,7 @@ For remote results, wait for the expected contents. After delivering any outstan
 
 Wrap one operation in `try await host.requireResponsiveness(maximumGap: .milliseconds(250)) { try save.press() }`. Include any wait for the result inside the closure. Assert the effect separately. A slow network response can leave the main actor available throughout, while a synchronous handler can block it even if the final label looks right.
 
-The [sampler](Tests/AppKitTestingTests/ResponsivenessTests.swift) checks scheduling gaps from entry through return and reports `.unresponsive` with the largest gap and the chosen limit. It samples every quarter of the limit, bounded to 1–10 ms. Choose a generous budget and run latency-sensitive tests separately. The [tag editor example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift) observes the UI for longer than the gap limit. Other work on the main actor counts. This check cannot interrupt a hang or measure rendering and input latency.
+The [sampler](Tests/AppKitTestingTests/ResponsivenessTests.swift) checks scheduling gaps from entry through return. If the operation succeeds and a gap exceeded the limit, `.unresponsive` reports the largest gap and the limit. A thrown operation error, including a timeout, takes precedence. Cancellation and isolation checks also run before the timing assertion. It samples every quarter of the limit, bounded to 1–10 ms. Choose a generous budget and run latency-sensitive tests separately. The [tag editor example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift) observes the UI for longer than the gap limit. Other work on the main actor counts. This check cannot interrupt a hang or measure rendering and input latency.
 
 ## Decide which tests to keep visible
 

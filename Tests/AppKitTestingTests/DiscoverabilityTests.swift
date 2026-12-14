@@ -45,7 +45,7 @@ struct DiscoverabilityTests {
                 "waitForTable", "requireAbsence", "waitForRemoval",
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
-        for path in inventory.examples + [
+        for path in inventory.examples + inventory.visibleExamples + [
             inventory.comparison, inventory.readme,
         ] {
             #expect(try !file(path).isEmpty)
@@ -92,6 +92,7 @@ private struct Inventory: Decodable {
     let adjustments: [String]
     let locatorMethods: [String]
     let examples: [String]
+    let visibleExamples: [String]
     let comparison: String
     let readme: String
     let keys: [String]
