@@ -10,6 +10,7 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
     private let task = NSTextField(string: "")
     private let notes = NSTextField(string: "")
     private let pin = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
+    private let pointer = NSTextField(labelWithString: "0")
     private let feedback = NSTextField(labelWithString: "Ready")
     private var edits = 0
     private var submissions = 0
@@ -35,10 +36,21 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
             root.addSubview(field)
         }
         task.delegate = self
-        pin.frame = NSRect(x: 24, y: 98, width: 100, height: 26)
+        pin.sizeToFit()
+        pin.setFrameOrigin(NSPoint(x: 24, y: 101))
+        if fault == .missedCenter {
+            pin.frame = NSRect(x: 24, y: 98, width: 100, height: 26)
+        }
         pin.target = self
         pin.action = #selector(toggle)
         root.addSubview(pin)
+
+        let witness = NSTextField(labelWithString: "Add mouse-downs")
+        witness.frame = NSRect(x: 280, y: 94, width: 140, height: 24)
+        root.addSubview(witness)
+        pointer.setAccessibilityIdentifier("pointer")
+        pointer.frame = NSRect(x: 430, y: 94, width: 26, height: 24)
+        root.addSubview(pointer)
 
         let submit = submitButton(x: 24)
         submit.setAccessibilityIdentifier("submit")
@@ -56,7 +68,8 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
     }
 
     private func submitButton(x: CGFloat) -> NSButton {
-        let button = NSButton(title: "Add", target: self, action: #selector(add))
+        let button = SubmitButton(title: "Add", target: self, action: #selector(add))
+        button.counter = pointer
         button.frame = NSRect(x: x, y: 52, width: 150, height: 34)
         button.setAccessibilityLabel("Add task")
         return button
@@ -64,11 +77,12 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
 
     func controlTextDidChange(_ obj: Notification) {
         edits += 1
-        if fault == .lostEdit && edits == 6 { return }
+        if fault == .staleEditFeedback && edits == 6 { return }
         feedback.stringValue = "Edited \(edits)"
     }
 
     @objc private func toggle() {
+        feedback.stringValue = "Toggled"
         if fault == .resetToggle { pin.state = .off }
     }
 
@@ -83,5 +97,17 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         submissions += 1
         let priority = pin.state == .on ? "pinned" : "plain"
         feedback.stringValue = "Added \(submissions) \(task.stringValue) \(priority)"
+    }
+}
+
+/// A second copy of the hidden run must never be accepted as visible evidence.
+private final class SubmitButton: NSButton {
+    weak var counter: NSTextField?
+    private var mouseDowns = 0
+
+    override func mouseDown(with event: NSEvent) {
+        mouseDowns += 1
+        counter?.stringValue = String(mouseDowns)
+        super.mouseDown(with: event)
     }
 }

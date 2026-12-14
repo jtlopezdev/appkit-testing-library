@@ -24,16 +24,20 @@ final class VisibleDriver: XCTestCase {
         defer { app.terminate() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         let window = app.windows["AppKit Reference"]
-        XCTAssertTrue(window.waitForExistence(timeout: 5), app.debugDescription)
-        let feedback = window.staticTexts["feedback"]
-        XCTAssertTrue(feedback.waitForExistence(timeout: 3), app.debugDescription)
+        XCTAssertTrue(window.exists || window.waitForExistence(timeout: 5), app.debugDescription)
+        let status = window.staticTexts.matching(NSPredicate(format: "identifier == %@", "feedback"))
+        let feedback = status.element
+        XCTAssertTrue(feedback.exists || feedback.waitForExistence(timeout: 3), app.debugDescription)
+        XCTAssertEqual(status.count, 1)
 
         let tasks = window.textFields.matching(NSPredicate(format: "label == %@", "Task"))
         let notes = window.textFields.matching(NSPredicate(format: "label == %@", "Notes"))
         // The checkbox uses its native title. It has no explicit AX label.
         let pins = window.checkBoxes.matching(NSPredicate(format: "title == %@", "Pin"))
-        let primary = window.buttons.matching(identifier: "submit")
-        let roleChanges = window.checkBoxes.matching(identifier: "submit")
+        let identity = NSPredicate(format: "identifier == %@", "submit")
+        let primary = window.buttons.matching(identity)
+        XCTAssertLessThanOrEqual(primary.count, 1)
+        let roleChanges = window.checkBoxes.matching(identity)
         let buttons = window.buttons.matching(NSPredicate(format: "label == %@", "Add task"))
         var run = Run(fault: fault)
         run.record("ready", feedback.value as? String)
@@ -60,11 +64,13 @@ final class VisibleDriver: XCTestCase {
         XCTAssertTrue(pin.isHittable)
         pin.click()
         run.record("pin.after", pin.value.map { String(describing: $0) })
+        run.record("pin.action", feedback.value as? String)
         XCTAssertTrue(task.isHittable)
         task.click()
         XCTAssertEqual(app.state, .runningForeground)
         app.typeText("bookk")
         run.record("task.typed", task.value as? String)
+        run.record("edits.typed", feedback.value as? String)
         app.typeKey(.delete, modifierFlags: [])
         run.record("task.edited", task.value as? String)
         run.record("notes.untouched", note.value as? String)
@@ -72,6 +78,9 @@ final class VisibleDriver: XCTestCase {
         XCTAssertTrue(submit.isHittable)
         submit.click()
         run.record("feedback", feedback.value as? String)
+        let witness = window.staticTexts.matching(NSPredicate(format: "identifier == %@", "pointer"))
+        XCTAssertEqual(witness.count, 1)
+        run.mouseDowns = witness.element.value as? String
         XCTAssertEqual(app.state, .runningForeground)
         app.typeText("zz")
         run.record("task.afterFocus", task.value as? String)

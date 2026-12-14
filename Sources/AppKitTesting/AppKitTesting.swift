@@ -14,7 +14,9 @@ public final class AppKitHost {
     }
 
     /// Loads and mounts a controller as the hidden window's content view controller.
-    public convenience init(_ controller: NSViewController, size: NSSize = NSSize(width: 640, height: 480)) throws {
+    public convenience init(_ controller: NSViewController, size: NSSize = NSSize(width: 640, height: 480))
+        throws
+    {
         _ = NSApplication.shared
         try self.init(view: controller.view, controller: controller, size: size)
     }
@@ -24,11 +26,13 @@ public final class AppKitHost {
             throw AppKitTestError(.invalidHost, "Provide a finite, positive canvas size.")
         }
         guard view.window == nil, view.superview == nil else {
-            throw AppKitTestError(.invalidHost, "The view is attached. Pass a detached root or use AppKitHost(window:).")
+            throw AppKitTestError(
+                .invalidHost, "The view is attached. Pass a detached root or use AppKitHost(window:).")
         }
         _ = NSApplication.shared
-        let window = FixtureWindow(contentRect: NSRect(origin: .zero, size: size),
-                                   styleMask: .titled, backing: .buffered, defer: false)
+        let window = FixtureWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         mount = Mount(window: window, root: view, owned: true)
         if let controller {
@@ -79,8 +83,10 @@ public final class AppKitHost {
         guard let mount else { throw AppKitTestError(.closed, "This host has been closed.") }
         let window = mount.window
         guard !window.isVisible, !window.isKeyWindow, !window.isMainWindow,
-              (window as? FixtureWindow)?.attemptedPresentation != true else {
-            throw AppKitTestError(.isolation, "The fixture tried to present a window. Use a visible integration test.")
+            (window as? FixtureWindow)?.attemptedPresentation != true
+        else {
+            throw AppKitTestError(
+                .isolation, "The fixture tried to present a window. Use a visible integration test.")
         }
         guard window.contentView === mount.root, mount.root.window === window else {
             throw AppKitTestError(.invalidHost, "The fixture's content view has been replaced or detached.")

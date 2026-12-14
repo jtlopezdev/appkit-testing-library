@@ -92,8 +92,9 @@ struct InteractionTests {
 
     @Test func sendsRealLocalEventsPreservingRepetitionAndTheFieldDelegate() throws {
         _ = NSApplication.shared
-        let window = RecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
-                                     styleMask: .titled, backing: .buffered, defer: false)
+        let window = RecordingWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
+            styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let receiver = Receiver()
@@ -110,7 +111,8 @@ struct InteractionTests {
         try host.typeText("aaB!")
         try host.pressKey(.delete)
         #expect(window.codes == [0, 0, 0, 0, 11, 11, 18, 18, 51, 51])
-        #expect(window.types == Array(repeating: [NSEvent.EventType.keyDown, .keyUp], count: 5).flatMap { $0 })
+        #expect(
+            window.types == Array(repeating: [NSEvent.EventType.keyDown, .keyUp], count: 5).flatMap { $0 })
         #expect(window.shift == [false, false, false, false, true, true, true, true, false, false])
         #expect(receiver.changes == ["a", "aa", "aaB", "aaB!", "aaB"])
         #expect(try host.getByRole(.textField, name: "Task").value == "aaB")

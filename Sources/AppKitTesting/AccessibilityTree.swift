@@ -52,8 +52,9 @@ struct Node {
     }
 
     var snapshot: AccessibilitySnapshot {
-        AccessibilitySnapshot(role: role.rawValue, name: name, identifier: identifier,
-                              isEnabled: enabled, children: children.map(\.snapshot))
+        AccessibilitySnapshot(
+            role: role.rawValue, name: name, identifier: identifier,
+            isEnabled: enabled, children: children.map(\.snapshot))
     }
 
     private init(_ item: any NSAccessibilityProtocol, children: [Node]) {
@@ -61,9 +62,11 @@ struct Node {
         self.children = children
         let view = Self.view(for: item)
         role = item.accessibilityRole() ?? .unknown
-        name = Self.first(view?.accessibilityLabel(), item.accessibilityLabel(), item.accessibilityTitle())
+        name =
+            Self.first(view?.accessibilityLabel(), item.accessibilityLabel(), item.accessibilityTitle())
             ?? Self.titleOf(view?.accessibilityTitleUIElement() ?? item.accessibilityTitleUIElement())
-            ?? (role == .staticText && Self.canReadValue(item) ? Self.first(item.accessibilityValue() as? String) : nil)
+            ?? (role == .staticText && Self.canReadValue(item)
+                ? Self.first(item.accessibilityValue() as? String) : nil)
         identifier = Self.first(view?.accessibilityIdentifier(), item.accessibilityIdentifier())
         enabled = item.isAccessibilityEnabled() && (view as? NSControl)?.isEnabled != false
     }
@@ -94,10 +97,12 @@ struct Node {
             var nodes: [Node] = []
             for object in objects {
                 guard let item = object as? any NSAccessibilityProtocol,
-                      seen.insert(ObjectIdentifier(item)).inserted else { continue }
+                    seen.insert(ObjectIdentifier(item)).inserted
+                else { continue }
                 if let view = view(for: item) {
                     guard !view.isHiddenOrHasHiddenAncestor,
-                          view === root || view.isDescendant(of: root) else { continue }
+                        view === root || view.isDescendant(of: root)
+                    else { continue }
                 }
                 let children = try visit(item.accessibilityChildren() ?? [], depth: depth + 1)
                 if item.isAccessibilityElement() {

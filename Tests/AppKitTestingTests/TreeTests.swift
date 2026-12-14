@@ -165,7 +165,8 @@ extension TreeTests {
 private final class ProtectedValue: NSAccessibilityElement {
     var reads = 0
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
-        selector != #selector(NSAccessibilityProtocol.accessibilityValue) && super.isAccessibilitySelectorAllowed(selector)
+        selector != #selector(NSAccessibilityProtocol.accessibilityValue)
+            && super.isAccessibilitySelectorAllowed(selector)
     }
     override func accessibilityValue() -> Any? {
         reads += 1

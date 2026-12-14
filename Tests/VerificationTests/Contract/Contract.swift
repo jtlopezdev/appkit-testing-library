@@ -8,7 +8,7 @@ func expected(_ fault: Fault) -> Run {
     run.record("pin.count", "1")
     run.record("task.initial", "")
     run.record("notes.initial", "")
-    run.record("submit.label", switchLabel(fault))
+    run.record("submit.label", expectedSubmitLabel(fault))
     run.record("submit.checkboxCount", fault == .wrongRole ? "1" : "0")
     switch fault {
     case .renamed, .wrongRole, .hidden:
@@ -23,24 +23,28 @@ func expected(_ fault: Fault) -> Run {
     run.record("submit.enabled", fault == .disabled ? "false" : "true")
     if fault == .disabled { return run }
     run.record("pin.before", "0")
-    run.record("pin.after", fault == .resetToggle ? "0" : "1")
+    let pinned = fault != .missedCenter && fault != .resetToggle
+    run.record("pin.after", pinned ? "1" : "0")
+    run.record("pin.action", fault == .missedCenter ? "Ready" : "Toggled")
     run.record("task.typed", "bookk")
+    run.record("edits.typed", "Edited 5")
     run.record("task.edited", "book")
     run.record("notes.untouched", "")
-    run.record("edits", fault == .lostEdit ? "Edited 5" : "Edited 6")
-    let result = switch fault {
-    case .ignoredSubmit: "Edited 6"
-    case .doubleSubmit: "Added 2 book pinned"
-    case .resetToggle: "Added 1 book plain"
-    default: "Added 1 book pinned"
-    }
+    run.record("edits", fault == .staleEditFeedback ? "Edited 5" : "Edited 6")
+    let result =
+        switch fault {
+        case .ignoredSubmit: "Edited 6"
+        case .doubleSubmit: "Added 2 book pinned"
+        case .resetToggle, .missedCenter: "Added 1 book plain"
+        default: "Added 1 book pinned"
+        }
     run.record("feedback", result)
     run.record("task.afterFocus", fault == .wrongFocus ? "zz" : "book")
     run.record("notes.afterFocus", fault == .wrongFocus ? "" : "zz")
     return run
 }
 
-private func switchLabel(_ fault: Fault) -> String? {
+private func expectedSubmitLabel(_ fault: Fault) -> String? {
     switch fault {
     case .renamed: "Post"
     case .wrongRole, .hidden: nil
@@ -54,7 +58,11 @@ struct Discrepancy: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-func validate(_ runs: [Run], lane: String) throws {
+enum Lane: String {
+    case hidden, visible
+}
+
+func validate(_ runs: [Run], lane: Lane) throws {
     guard runs.map(\.fault) == Fault.allCases else {
         let found = runs.map(\.fault.rawValue).joined(separator: ", ")
         throw Discrepancy("\(lane) has incomplete, repeated or reordered scenarios. Found [\(found)].")
@@ -63,16 +71,27 @@ func validate(_ runs: [Run], lane: String) throws {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
         for (wanted, found) in zip(reference, actual.checks) where wanted != found {
-            throw Discrepancy("\(context) expected \(wanted.key)=\(wanted.value.debugDescription), got \(found.key)=\(found.value.debugDescription).")
+            throw Discrepancy(
+                "\(context) expected \(wanted.key)=\(wanted.value.debugDescription), got \(found.key)=\(found.value.debugDescription)."
+            )
+        }
+        let pressed = reference.contains { $0.key == "feedback" }
+        let expectedMouseDowns: String? = pressed ? (lane == .visible ? "1" : "0") : nil
+        guard actual.mouseDowns == expectedMouseDowns else {
+            throw Discrepancy(
+                "\(context) failed the mouse-down check. Verify the two exports are independent.")
         }
         guard actual.checks.count == reference.count else {
-            throw Discrepancy("\(context) expected \(reference.count) observations, got \(actual.checks.count).")
+            throw Discrepancy(
+                "\(context) expected \(reference.count) observations, got \(actual.checks.count).")
         }
     }
 }
 
 func compare(hidden: [Run], visible: [Run]) throws {
-    try validate(hidden, lane: "Hidden AppKit")
-    try validate(visible, lane: "Visible XCUITest")
-    guard hidden == visible else { throw Discrepancy("The two observation sequences differ.") }
+    try validate(hidden, lane: .hidden)
+    try validate(visible, lane: .visible)
+    guard hidden.map(\.checks) == visible.map(\.checks) else {
+        throw Discrepancy("The two observation sequences differ.")
+    }
 }

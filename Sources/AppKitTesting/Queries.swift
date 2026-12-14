@@ -34,11 +34,16 @@ public final class Element {
         let roots = try query.scope?.resolve(in: host, nodes: nodes).children ?? nodes
         let candidates = roots.flattened.filter(query.accepts)
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
-              node.role == role, node.name == name, node.identifier == identifier else {
-            throw AppKitTestError(.stale, "\(query.description) changed, moved, or belongs to another host. Query again.")
+            node.role == role, node.name == name, node.identifier == identifier
+        else {
+            throw AppKitTestError(
+                .stale, "\(query.description) changed, moved, or belongs to another host. Query again.")
         }
         if requiresUnique && candidates.count > 1 {
-            throw AppKitTestError(.ambiguous, "\(query.description) now has \(candidates.count) matches. Query again with a narrower scope.")
+            throw AppKitTestError(
+                .ambiguous,
+                "\(query.description) now has \(candidates.count) matches. Query again with a narrower scope."
+            )
         }
         return node
     }
@@ -94,7 +99,9 @@ extension AppKitHost {
             throw AppKitTestError(.missing, "No match for \(query.description).\n\(roots.descriptionTree)")
         }
         if found.count > 1 && (count == .optional || count == .one) {
-            throw AppKitTestError(.ambiguous, """
+            throw AppKitTestError(
+                .ambiguous,
+                """
                 Found \(found.count) matches for \(query.description). Use within or an identifier.
                 \(roots.descriptionTree)
                 """)
@@ -108,7 +115,7 @@ extension AppKitHost {
 }
 
 @MainActor
-fileprivate struct Query {
+private struct Query {
     let role: NSAccessibility.Role
     let name: String?
     let identifier: String?
@@ -179,6 +186,7 @@ extension AppKitHost {
             try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(10))))
         }
         try Task.checkCancellation()
-        throw AppKitTestError(.timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try debugTree())")
+        throw AppKitTestError(
+            .timedOut, "Timed out after \(timeout) waiting for \(description).\n\(try debugTree())")
     }
 }

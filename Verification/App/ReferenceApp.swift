@@ -19,8 +19,9 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: TaskForm.size),
-                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: TaskForm.size),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
         self.window = window
         window.isReleasedWhenClosed = false
         window.title = "AppKit Reference"

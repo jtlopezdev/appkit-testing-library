@@ -2,14 +2,14 @@
 enum Fault: String, CaseIterable, Codable, Sendable {
     case healthy
     case renamed, wrongRole, hidden, duplicate, disabled
-    case resetToggle, lostEdit, ignoredSubmit, doubleSubmit, wrongFocus
+    case missedCenter, resetToggle, staleEditFeedback, ignoredSubmit, doubleSubmit, wrongFocus
 }
 
 struct Check: Equatable, Codable, Sendable {
     let key: String
-    let value: String
+    let value: String?
 
-    init(_ key: String, _ value: String) {
+    init(_ key: String, _ value: String?) {
         self.key = key
         self.value = value
     }
@@ -18,8 +18,9 @@ struct Check: Equatable, Codable, Sendable {
 struct Run: Equatable, Codable, Sendable {
     let fault: Fault
     var checks: [Check] = []
+    var mouseDowns: String?
 
     mutating func record(_ key: String, _ value: String?) {
-        checks.append(Check(key, value ?? "<absent>"))
+        checks.append(Check(key, value))
     }
 }

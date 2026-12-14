@@ -23,17 +23,22 @@ extension AppKitHost {
         let mount = try context()
         let window = mount.window
         guard let responder = window.firstResponder as? NSView, responder.window === window,
-              !responder.isHiddenOrHasHiddenAncestor,
-              responder === mount.root || responder.isDescendant(of: mount.root) else {
-            throw AppKitTestError(.noFocus, "No view has focus. Call focus() or verify the action that should focus it.")
+            !responder.isHiddenOrHasHiddenAncestor,
+            responder === mount.root || responder.isDescendant(of: mount.root)
+        else {
+            throw AppKitTestError(
+                .noFocus, "No view has focus. Call focus() or verify the action that should focus it.")
         }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
-            guard let event = NSEvent.keyEvent(
-                with: type, location: .zero, modifierFlags: stroke.flags,
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, characters: stroke.characters, charactersIgnoringModifiers: stroke.characters,
-                isARepeat: false, keyCode: stroke.code
-            ) else {
+            guard
+                let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: stroke.flags,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, characters: stroke.characters,
+                    charactersIgnoringModifiers: stroke.characters,
+                    isARepeat: false, keyCode: stroke.code
+                )
+            else {
                 throw AppKitTestError(.rejected, "AppKit declined to construct a keyboard event.")
             }
             window.sendEvent(event)
@@ -60,7 +65,10 @@ private struct Stroke {
 
     init(character: Character) throws {
         guard character.isASCII, let entry = Self.ansi[character] else {
-            throw AppKitTestError(.unsupported, "typeText supports printable US ASCII. Use pressKey for editing keys, or a real input source for composition.")
+            throw AppKitTestError(
+                .unsupported,
+                "typeText supports printable US ASCII. Use pressKey for editing keys, or a real input source for composition."
+            )
         }
         characters = String(character)
         code = entry.0
@@ -70,10 +78,10 @@ private struct Stroke {
     // Hardware key codes for a US ANSI keyboard, grouped by physical row.
     private static let ansi: [Character: (UInt16, NSEvent.ModifierFlags)] = {
         let rows: [(String, String, [UInt16])] = [
-            ("`1234567890-=", "~!@#$%^&*()_+", [50,18,19,20,21,23,22,26,28,25,29,27,24]),
-            ("qwertyuiop[]\\", "QWERTYUIOP{}|", [12,13,14,15,17,16,32,34,31,35,33,30,42]),
-            ("asdfghjkl;'", "ASDFGHJKL:\"", [0,1,2,3,5,4,38,40,37,41,39]),
-            ("zxcvbnm,./", "ZXCVBNM<>?", [6,7,8,9,11,45,46,43,47,44]),
+            ("`1234567890-=", "~!@#$%^&*()_+", [50, 18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24]),
+            ("qwertyuiop[]\\", "QWERTYUIOP{}|", [12, 13, 14, 15, 17, 16, 32, 34, 31, 35, 33, 30, 42]),
+            ("asdfghjkl;'", "ASDFGHJKL:\"", [0, 1, 2, 3, 5, 4, 38, 40, 37, 41, 39]),
+            ("zxcvbnm,./", "ZXCVBNM<>?", [6, 7, 8, 9, 11, 45, 46, 43, 47, 44]),
         ]
         var keys: [Character: (UInt16, NSEvent.ModifierFlags)] = [" ": (49, [])]
         for (plain, shifted, codes) in rows {

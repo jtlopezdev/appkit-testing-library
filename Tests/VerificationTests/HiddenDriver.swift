@@ -13,7 +13,7 @@ struct HiddenDriver {
             runs.append(try exercise(fault, monitor: monitor))
             try monitor.check()
         }
-        try validate(runs, lane: "Hidden AppKit")
+        try validate(runs, lane: .hidden)
         if let path = ProcessInfo.processInfo.environment["APPKIT_TESTING_EXPORT"] {
             try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)
         }
@@ -38,7 +38,8 @@ struct HiddenDriver {
         run.record("task.initial", try value("Task"))
         run.record("notes.initial", try value("Notes"))
         run.record("submit.label", try host.queryByRole(.button, identifier: "submit")?.name)
-        run.record("submit.checkboxCount", String(try host.queryAllByRole(.checkBox, identifier: "submit").count))
+        run.record(
+            "submit.checkboxCount", String(try host.queryAllByRole(.checkBox, identifier: "submit").count))
         let buttons = try host.queryAllByRole(.button, name: "Add task")
         run.record("submit.count", String(buttons.count))
         guard buttons.count == 1 else { return run }
@@ -48,18 +49,26 @@ struct HiddenDriver {
 
         let pin = try host.getByRole(.checkBox, name: "Pin")
         run.record("pin.before", pin.value)
-        try pin.press()
+        do {
+            try pin.press(requiringCenterHit: true)
+        } catch let error as AppKitTestError where error.reason == .notHittable {
+            // Compare the unchanged state of a missed click. The independent
+            // contract will reject this for every other geometry.
+        }
         run.record("pin.after", try host.getByRole(.checkBox, name: "Pin").value)
+        run.record("pin.action", try feedback())
         try monitor.check()
         try host.getByRole(.textField, name: "Task").focus()
         try host.typeText("bookk")
         run.record("task.typed", try value("Task"))
+        run.record("edits.typed", try feedback())
         try host.pressKey(.delete)
         run.record("task.edited", try value("Task"))
         run.record("notes.untouched", try value("Notes"))
         run.record("edits", try feedback())
         try monitor.check()
-        try submit.press()
+        try submit.press(requiringCenterHit: true)
+        run.mouseDowns = try host.getByRole(.staticText, identifier: "pointer").value
         run.record("feedback", try feedback())
         try host.typeText("zz")
         run.record("task.afterFocus", try value("Task"))

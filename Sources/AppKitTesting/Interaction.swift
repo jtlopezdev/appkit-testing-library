@@ -10,12 +10,14 @@ extension Element {
         let (host, node) = try live()
         try node.requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),
-              item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityPerformPress))
+            item.isAccessibilitySelectorAllowed(#selector(NSAccessibilityProtocol.accessibilityPerformPress))
         else {
-            throw AppKitTestError(.unsupported, "Press requires an accessible button, checkbox or radio button.")
+            throw AppKitTestError(
+                .unsupported, "Press requires an accessible button, checkbox or radio button.")
         }
         if let button = node.view as? NSButton, !(button is NSPopUpButton),
-           item === button || item === button.cell {
+            item === button || item === button.cell
+        {
             if requiringCenterHit {
                 try checkCenter(of: button, in: host.context())
             }
@@ -28,7 +30,10 @@ extension Element {
                 throw AppKitTestError(.rejected, "The virtual element rejected its accessibility press.")
             }
         } else {
-            throw AppKitTestError(.unsupported, "Press currently supports native NSButton controls and virtual NSAccessibilityElement buttons.")
+            throw AppKitTestError(
+                .unsupported,
+                "Press currently supports native NSButton controls and virtual NSAccessibilityElement buttons."
+            )
         }
         try host.checkIsolation()
     }
@@ -38,16 +43,19 @@ extension Element {
         let location = button.convert(center, to: nil)
         let point = button.convert(center, to: mount.root.superview)
         guard button.visibleRect.contains(center),
-              mount.root.hitTest(point) === button,
-              let event = NSEvent.mouseEvent(
+            mount.root.hitTest(point) === button,
+            let event = NSEvent.mouseEvent(
                 with: .leftMouseDown, location: location, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-              ),
-              let cell = button.cell,
-              cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
+            ),
+            let cell = button.cell,
+            cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
         else {
-            throw AppKitTestError(.notHittable, "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit the button's tracking area.")
+            throw AppKitTestError(
+                .notHittable,
+                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit the button's tracking area."
+            )
         }
     }
 
@@ -56,7 +64,8 @@ extension Element {
         // dispatch to an unrelated responder outside this test's fixture.
         if let action = button.action {
             guard let target = button.target, target.responds(to: action) else {
-                throw AppKitTestError(.unsupported, "Button routing needs an explicit target that handles its action.")
+                throw AppKitTestError(
+                    .unsupported, "Button routing needs an explicit target that handles its action.")
             }
         }
         // The AppKit cell's AX press can return false even after delivering
@@ -69,13 +78,15 @@ extension Element {
     public func focus() throws {
         let (host, node) = try live()
         guard let view = node.view, view is NSTextField || view is NSTextView,
-              role == .textField || role == .textArea else {
+            role == .textField || role == .textArea
+        else {
             throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
         }
         try node.requireEnabled()
         let window = try host.context().window
         guard view.acceptsFirstResponder, window.makeFirstResponder(view),
-              try hasFocus() else {
+            try hasFocus()
+        else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }
         try host.checkIsolation()
@@ -92,7 +103,8 @@ extension Element {
 
     private func live() throws -> (AppKitHost, Node) {
         guard let host else {
-            throw AppKitTestError(.closed, "The host has been released. Retain it for the duration of the test.")
+            throw AppKitTestError(
+                .closed, "The host has been released. Retain it for the duration of the test.")
         }
         return (host, try resolve(in: host, nodes: host.nodes()))
     }
