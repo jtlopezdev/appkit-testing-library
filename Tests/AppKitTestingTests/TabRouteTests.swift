@@ -65,6 +65,42 @@ struct TabRouteTests {
         }
     }
 
+    @Test(arguments: Direction.allCases, [true, false])
+    func anOpenKeyViewChainMustBeCheckedInTheRequestedDirection(
+        _ direction: Direction, foreignAhead: Bool
+    ) throws {
+        let form = try TabForm(.text)
+        defer { form.close() }
+        // An ordinary cycle reaches the same views in either direction. Leave
+        // both ends open so traversing the wrong way changes the decision.
+        for field in [form.source, form.destination, form.skip, form.foreign] {
+            field.nextKeyView = nil
+        }
+        let foreignIsNext = (direction == .forward) == foreignAhead
+        let previous = foreignIsNext ? form.destination : form.foreign
+        let next = foreignIsNext ? form.foreign : form.destination
+        previous.nextKeyView = form.source
+        form.source.nextKeyView = next
+        try #require(form.source.previousKeyView === previous && form.source.nextKeyView === next)
+        // AppKit can insert subviews before a field. The ends need only
+        // stay separate, regardless of those implementation views.
+        try #require(previous.previousKeyView !== next && next.nextKeyView !== previous)
+        if foreignAhead {
+            expectFailure(.isolation) { try direction.send(to: form.host) }
+            try form.checkPendingEdit()
+        } else {
+            try direction.send(to: form.host)
+            #expect(form.foreign.consulted == 0)
+            #expect(form.receiver.commits == 1)
+            #expect(form.destination.currentEditor() === form.source.window?.firstResponder)
+            try form.host.typeText("3")
+            #expect(form.destination.currentEditor()?.string == "3")
+            #expect(form.foreign.window?.firstResponder === form.originalResponder)
+            try form.host.checkIsolation()
+            try form.other.checkIsolation()
+        }
+    }
+
     @Test func typingAndOptionTabLeaveTheKeyLoopAlone() throws {
         let form = try TabForm(.text)
         defer { form.close() }

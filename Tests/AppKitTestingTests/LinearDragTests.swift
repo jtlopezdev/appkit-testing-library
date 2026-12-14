@@ -92,6 +92,38 @@ struct LinearDragTests {
         try host.checkIsolation()
     }
 
+    @Test(arguments: [false, true], [CGFloat(0.5), 1, 1.5, 3])
+    func fractionalEndpointsUseTheWindowPositionEvenAtAClippingEdge(
+        flipped: Bool, scale: CGFloat
+    ) throws {
+        let root = DragSurface()
+        root.flipsCoordinates = flipped
+        let button = MouseButton(frame: NSRect(x: 32, y: 24, width: 96, height: 35))
+        root.addSubview(button)
+        let size = NSSize(width: 640, height: 380)
+        let host = try AppKitHost(root, size: size)
+        defer { host.close() }
+        root.setBoundsSize(NSSize(width: size.width / scale, height: size.height / scale))
+        let source = try host.getByRole(.button)
+        for end in [
+            NSPoint(x: 0.1, y: 1.3), NSPoint(x: 120.1, y: 0.3),
+            NSPoint(x: root.bounds.maxX.nextDown, y: root.bounds.maxY.nextDown),
+        ] {
+            // Recomputing the endpoint from the delta can change a fractional
+            // coordinate. Compare with the requested point converted once.
+            let expected = root.convert(end, to: nil)
+            button.events.removeAll()
+            try source.sendLinearDrag(to: end, steps: 4)
+            try #require(button.events.count == 6)
+            let tail = button.events.suffix(2)
+            #expect(tail.map(\.type) == [.leftMouseDragged, .leftMouseUp])
+            for event in tail {
+                #expect(event.locationInWindow == expected)
+            }
+            try host.checkIsolation()
+        }
+    }
+
     @Test func aLayoutChangeDuringMotionStopsBeforeTheNextPoint() throws {
         let root = NSView()
         let view = MouseButton(frame: NSRect(x: 20, y: 20, width: 100, height: 40))
