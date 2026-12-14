@@ -27,7 +27,7 @@
     "host.waitUntil(_:timeout:_:)"
   ],
   "text": "Printable US ASCII sent to the current content responder",
-  "keys": ["tab", "shiftTab", "delete", "escape", "return"],
+  "keys": ["tab", "shiftTab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
   "diagnostics": ["host.debugTree()", "host.snapshot()", "host.checkIsolation()", "AppKitTestError.reason"],
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",

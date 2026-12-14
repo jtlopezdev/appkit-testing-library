@@ -1,0 +1,306 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+@Suite(.serialized)
+struct EditingTests {
+    @Test func selectionReplacementUsesTheSharedEditorAndPreservesUnicode() throws {
+        let field = NSTextField(string: "")
+        field.setAccessibilityLabel("Tag")
+        let observer = EditingObserver()
+        field.delegate = observer
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let tag = try host.getByRole(.textField, name: "Tag")
+        try tag.focus()
+        try host.insertText("冬🌙")
+        #expect(observer.values == ["冬🌙"])
+        let caret = try tag.textSelection()
+        #expect(caret.range == NSRange(location: 3, length: 0))
+        #expect(caret.text.isEmpty)
+        try host.pressKey(.leftArrow, modifiers: .shift)
+        let selected = try tag.textSelection()
+        #expect(selected.range == NSRange(location: 1, length: 2))
+        #expect(selected.text == "🌙")
+        try host.insertText("é")
+        #expect(observer.values == ["冬🌙", "冬é"])
+        #expect(try host.getByRole(.textField).value == "冬é")
+        #expect(try tag.textSelection().range == NSRange(location: 2, length: 0))
+        #expect(selected.text == "🌙")
+        try host.checkIsolation()
+    }
+
+    @Test func editingKeysActOnTheSelectionWithoutSettingTheText() throws {
+        let view = NSTextView()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let editor = try host.getByRole(.textArea)
+        try editor.focus()
+        try host.typeText("abc")
+        try host.pressKey(.leftArrow)
+        try host.pressKey(.forwardDelete)
+        #expect(view.string == "ab")
+        try host.pressKey(.leftArrow, modifiers: .shift)
+        let selected = try editor.textSelection()
+        #expect(selected.range == NSRange(location: 1, length: 1))
+        #expect(selected.text == "b")
+        try host.insertText("界")
+        #expect(view.string == "a界")
+        #expect(try editor.textSelection().range == NSRange(location: 2, length: 0))
+    }
+
+    @Test func keyCodesAndSpecialCharactersReachOnlyTheFocusedView() throws {
+        let recorder = KeyRecorder()
+        let host = try AppKitHost(recorder)
+        defer { host.close() }
+        let window = try #require(recorder.window)
+        try #require(window.makeFirstResponder(recorder))
+        let cases: [(AppKitTesting.Key, UInt16, NSEvent.SpecialKey, NSEvent.ModifierFlags)] = [
+            (.leftArrow, 123, .leftArrow, [.numericPad, .function]),
+            (.rightArrow, 124, .rightArrow, [.numericPad, .function]),
+            (.upArrow, 126, .upArrow, [.numericPad, .function]),
+            (.downArrow, 125, .downArrow, [.numericPad, .function]),
+            (.home, 115, .home, .function), (.end, 119, .end, .function),
+            (.forwardDelete, 117, .deleteForward, .function),
+        ]
+        for (key, code, special, metadata) in cases {
+            recorder.keys.removeAll()
+            try host.pressKey(key, modifiers: [.shift, .option])
+            #expect(recorder.keys.map(\.type) == [.keyDown, .keyUp])
+            for event in recorder.keys {
+                #expect(event.keyCode == code)
+                #expect(event.characters == String(special.unicodeScalar))
+                #expect(event.charactersIgnoringModifiers == event.characters)
+                #expect(event.modifierFlags == metadata.union([.shift, .option]))
+                #expect(event.windowNumber == window.windowNumber)
+            }
+        }
+        #expect(recorder.equivalents.isEmpty)
+    }
+
+    @Test func equivalentIsProbedOnceWithNoKeyReplayEvenIfDeclined() throws {
+        let recorder = KeyRecorder()
+        recorder.setAccessibilityElement(true)
+        recorder.setAccessibilityRole(.textArea)
+        let host = try AppKitHost(recorder)
+        defer { host.close() }
+        expectFailure(.noFocus) { _ = try host.performKeyEquivalent(.upArrow) }
+        try host.getByRole(.textArea).requestFirstResponder()
+        expectFailure(.unsupported) { try host.pressKey(.upArrow, modifiers: .command) }
+        expectFailure(.unsupported) { try host.pressKey(.home, modifiers: .capsLock) }
+        expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.upArrow, modifiers: .function) }
+        #expect(recorder.equivalents.isEmpty)
+        #expect(try !host.performKeyEquivalent(.upArrow, modifiers: .command))
+        #expect(recorder.equivalents.count == 1)
+        let event = try #require(recorder.equivalents.first)
+        #expect(event.keyCode == 126)
+        #expect(event.type == .keyDown)
+        #expect(event.modifierFlags == [.command, .function, .numericPad])
+        recorder.handles = true
+        #expect(try host.performKeyEquivalent(.downArrow))
+        #expect(recorder.equivalents.count == 2)
+        #expect(recorder.keys.isEmpty)
+    }
+
+    @Test func borrowedTitleBarEditorReceivesNeitherCommitsNorKeyEquivalents() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let accessory = NSTitlebarAccessoryViewController()
+        let editor = DecliningTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 30))
+        accessory.view = editor
+        window.addTitlebarAccessoryViewController(accessory)
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        try #require(window.makeFirstResponder(editor))
+        expectFailure(.noFocus) { try host.insertText("入力") }
+        expectFailure(.noFocus) { _ = try host.performKeyEquivalent(.leftArrow) }
+        #expect(editor.deliveries.isEmpty)
+        #expect(editor.equivalents == 0)
+    }
+
+    @Test func editingChecksTheFieldOwnerAgainAfterFocus() throws {
+        let field = RestrictedField(string: "")
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let element = try host.getByRole(.textField)
+        try element.focus()
+        field.enabledForTesting = false
+        #expect(try !host.getByRole(.textField).isEnabled)
+        #expect(try element.hasFocus())
+        expectFailure(.disabled) { try host.insertText("入力") }
+        expectFailure(.disabled) { try host.typeText("a") }
+        expectFailure(.disabled) { try host.pressKey(.leftArrow) }
+        expectFailure(.disabled) { _ = try host.performKeyEquivalent(.leftArrow) }
+        #expect(field.currentEditor()?.string.isEmpty == true)
+        field.enabledForTesting = true
+        field.denied = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
+        expectFailure(.unsupported) { try host.insertText("入力") }
+        #expect(field.currentEditor()?.string.isEmpty == true)
+    }
+
+    @Test func secureAndRestrictedSelectionAccessFailsClosed() throws {
+        let secret = NSSecureTextField(string: "sensitive")
+        let restricted = RestrictedField(string: "confidential")
+        let host = try AppKitHost(NSStackView(views: [secret, restricted]))
+        defer { host.close() }
+        let secure = try host.getByRole(.textField, subrole: .secureTextField)
+        let error = expectFailure(.unsupported) { _ = try secure.textSelection() }
+        #expect(!error.contains("sensitive"))
+        restricted.setAccessibilityLabel("Restricted")
+        let guarded = try host.getByRole(.textField, name: "Restricted")
+        try guarded.focus()
+        for selector in [
+            #selector(NSAccessibilityProtocol.accessibilitySelectedText),
+            #selector(NSAccessibilityProtocol.accessibilitySelectedTextRange),
+            #selector(NSAccessibilityProtocol.accessibilityValue),
+        ] {
+            restricted.denied = selector
+            let error = expectFailure(.unsupported) { _ = try guarded.textSelection() }
+            #expect(!error.contains("confidential"))
+        }
+        restricted.removeFromSuperview()
+        expectFailure(.stale) { _ = try guarded.textSelection() }
+        host.close()
+        expectFailure(.closed) { _ = try secure.textSelection() }
+    }
+
+    @Test func fieldEditorFollowsFocusAndNeverExposesASecureSelection() throws {
+        let regular = NSTextField(string: "")
+        regular.setAccessibilityLabel("First")
+        let secure = NSSecureTextField(string: "")
+        let host = try AppKitHost(NSStackView(views: [regular, secure]))
+        defer { host.close() }
+        let first = try host.getByRole(.textField, name: "First")
+        let second = try host.getByRole(.textField, subrole: .secureTextField)
+        try first.focus()
+        try host.insertText("Visible")
+        try second.focus()
+        try host.insertText("Private")
+        try host.pressKey(.leftArrow, modifiers: .shift)
+        #expect(try second.hasFocus())
+        #expect(secure.currentEditor()?.string == "Private")
+        #expect(regular.stringValue == "Visible")
+        expectFailure(.unsupported) { _ = try second.textSelection() }
+        expectFailure(.unsupported) { _ = try first.textSelection() }
+        try host.pressKey(.tab, modifiers: .shift)
+        #expect(try first.hasFocus())
+        #expect(try first.textSelection().text == "Visible")
+    }
+
+    @Test func respectsCellRestrictionsAndDeclinesInvalidSelectionRanges() throws {
+        let field = NSTextField(string: "")
+        let cell = SelectionCell(textCell: "confidential")
+        field.cell = cell
+        field.isEditable = true
+        field.isBezeled = true
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let element = try host.getByRole(.textField)
+        cell.denied = #selector(NSAccessibilityProtocol.accessibilitySelectedText)
+        expectFailure(.unsupported) { _ = try element.textSelection() }
+        #expect(cell.reads == 0)
+        cell.denied = nil
+        for range in [
+            NSRange(location: NSNotFound, length: 0), NSRange(location: -1, length: 0),
+            NSRange(location: 1, length: -1), NSRange(location: Int.max - 1, length: 2),
+        ] {
+            cell.range = range
+            expectFailure(.unsupported) { _ = try element.textSelection() }
+        }
+        #expect(cell.reads == 0)
+        cell.range = NSRange(location: 1, length: 2)
+        expectFailure(.unsupported) { _ = try element.textSelection() }
+        #expect(cell.reads == 1)
+    }
+
+    @Test func aClientMayDeclineCommittedInputWithoutRetriesOrAssignment() throws {
+        let editor = DecliningTextView()
+        let host = try AppKitHost(editor)
+        defer { host.close() }
+        try host.getByRole(.textArea).focus()
+        try host.insertText("🌙冬")
+        #expect(editor.deliveries == ["🌙冬"])
+        #expect(editor.ranges == [NSRange(location: NSNotFound, length: 0)])
+        #expect(editor.string.isEmpty)
+    }
+
+    @Test func committedInputRequiresAnEditableContentResponder() throws {
+        let receiver = KeyRecorder()
+        let host = try AppKitHost(receiver)
+        defer { host.close() }
+        expectFailure(.noFocus) { try host.insertText("雪") }
+        try #require(receiver.window?.makeFirstResponder(receiver) == true)
+        expectFailure(.unsupported) { try host.insertText("雪") }
+        #expect(receiver.keys.isEmpty)
+        let view = NSTextView()
+        view.isEditable = false
+        view.isSelectable = true
+        let other = try AppKitHost(view)
+        defer { other.close() }
+        try #require(view.window?.makeFirstResponder(view) == true)
+        expectFailure(.disabled) { try other.insertText("雪") }
+        #expect(view.string.isEmpty)
+    }
+}
+
+@MainActor
+private final class EditingObserver: NSObject, NSTextFieldDelegate {
+    var values = [String]()
+
+    func controlTextDidChange(_ notification: Notification) {
+        if let editor = (notification.object as? NSControl)?.currentEditor() {
+            values.append(editor.string)
+        }
+    }
+}
+
+private final class KeyRecorder: NSView {
+    var keys: [NSEvent] = []
+    var equivalents: [NSEvent] = []
+    var handles = false
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) { keys.append(event) }
+    override func keyUp(with event: NSEvent) { keys.append(event) }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        equivalents.append(event)
+        return handles
+    }
+}
+
+private final class RestrictedField: NSTextField {
+    var denied: Selector?
+    var enabledForTesting = true
+    override func isAccessibilityEnabled() -> Bool { enabledForTesting }
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != denied && super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
+private final class SelectionCell: NSTextFieldCell {
+    var denied: Selector?
+    var reads = 0
+    var range = NSRange(location: 0, length: 0)
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != denied && super.isAccessibilitySelectorAllowed(selector)
+    }
+    override func accessibilitySelectedTextRange() -> NSRange { range }
+    override func accessibilitySelectedText() -> String? {
+        reads += 1
+        return "not the reported length"
+    }
+}
+
+private final class DecliningTextView: NSTextView {
+    var equivalents = 0
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        equivalents += 1
+        return true
+    }
+    var deliveries: [String] = []
+    var ranges: [NSRange] = []
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        if let text = string as? String { deliveries.append(text) }
+        ranges.append(replacementRange)
+    }
+}

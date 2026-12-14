@@ -3,6 +3,7 @@ import AppKit
 /// Navigation and editing keys sent directly to the window's current responder.
 public enum Key: String, CaseIterable, Sendable {
     case tab, shiftTab, delete, escape, `return`
+    case leftArrow, rightArrow, upArrow, downArrow, home, end, forwardDelete
 }
 
 extension AppKitHost {
@@ -15,9 +16,44 @@ extension AppKitHost {
         for stroke in strokes { try send(stroke) }
     }
 
-    /// Sends one editing key to the current responder without changing focus first.
-    public func pressKey(_ key: Key) throws {
-        try send(Stroke(key))
+    /// Sends one key down and up to the current content responder. Only Shift
+    /// and Option are supported. No menu or key-equivalent lookup is performed.
+    public func pressKey(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws {
+        guard modifiers.isSubset(of: [.shift, .option]) else {
+            throw AppKitTestError(.unsupported, "Editing keys support Shift and Option only.")
+        }
+        try send(Stroke(key, modifiers: modifiers))
+    }
+
+    /// Asks the focused content responder once whether it handles this key
+    /// equivalent. Returns that responder's answer. No key is replayed on
+    /// refusal, and the host never searches windows or the application menu.
+    /// A custom responder may still run its own handlers.
+    public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
+        guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
+            throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
+        }
+        let mount = try context()
+        let responder = try mount.contentResponder()
+        let stroke = Stroke(key, modifiers: modifiers)
+        let handled = try responder.performKeyEquivalent(with: stroke.event(.keyDown, in: mount.window))
+        try checkIsolation()
+        return handled
+    }
+
+    /// Offers a Unicode string once to the focused text input client.
+    /// The client can transform or decline the edit. Assert the resulting state.
+    /// This does not synthesize keystrokes or exercise an input method.
+    public func insertText(_ text: String) throws {
+        let responder = try context().contentResponder()
+        guard let client = responder as? any NSTextInputClient else {
+            throw AppKitTestError(.unsupported, "The focused view does not accept text input.")
+        }
+        if let editor = responder as? NSTextView, !editor.isEditable {
+            throw AppKitTestError(.disabled, "The focused editor is read-only.")
+        }
+        client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        try checkIsolation()
     }
 
     private func send(_ stroke: Stroke) throws {
@@ -27,25 +63,8 @@ extension AppKitHost {
             // Editing may end, transfer focus to another field, or leave the
             // content entirely during keyDown. Recheck before every delivery.
             if type == .keyUp && window.firstResponder === window { return }
-            guard let responder = window.firstResponder as? NSView, responder.window === window,
-                !responder.isHiddenOrHasHiddenAncestor,
-                responder === mount.root || responder.isDescendant(of: mount.root)
-            else {
-                throw AppKitTestError(
-                    .noFocus,
-                    "No content view has focus. Call focus() or verify the action that should focus it.")
-            }
-            guard
-                let event = NSEvent.keyEvent(
-                    with: type, location: .zero, modifierFlags: stroke.flags,
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                    context: nil, characters: stroke.characters,
-                    charactersIgnoringModifiers: stroke.characters,
-                    isARepeat: false, keyCode: stroke.code
-                )
-            else {
-                throw AppKitTestError(.rejected, "AppKit declined to construct a keyboard event.")
-            }
+            let responder = try mount.contentResponder()
+            let event = try stroke.event(type, in: window)
             if type == .keyDown {
                 responder.keyDown(with: event)
             } else {
@@ -56,27 +75,85 @@ extension AppKitHost {
     }
 }
 
+extension AppKitHost.Mount {
+    @MainActor
+    fileprivate func contentResponder() throws -> NSView {
+        guard let responder = window.firstResponder as? NSView, responder.window === window,
+            !responder.isHiddenOrHasHiddenAncestor,
+            responder === root || responder.isDescendant(of: root)
+        else {
+            throw AppKitTestError(
+                .noFocus,
+                "No content view has focus. Call focus() or verify the action that should focus it.")
+        }
+        // A field can retain its shared editor after becoming disabled.
+        // A standalone text view can be editable with AXEnabled false.
+        let editor = responder as? NSTextView
+        let field = editor?.isFieldEditor == true ? editor?.delegate as? NSTextField : nil
+        if let control = field ?? responder as? NSControl {
+            let enabled = #selector(NSAccessibilityProtocol.isAccessibilityEnabled)
+            guard control.isAccessibilitySelectorAllowed(enabled),
+                control.cell?.isAccessibilitySelectorAllowed(enabled) != false
+            else {
+                throw AppKitTestError(.unsupported, "The focused control denied an enabled-state check.")
+            }
+            guard control.isEnabled, control.isAccessibilityEnabled(),
+                control.cell?.isAccessibilityEnabled() != false
+            else {
+                throw AppKitTestError(.disabled, "The focused control is disabled.")
+            }
+        }
+        return responder
+    }
+}
+
 private struct Stroke {
     let characters: String
     let code: UInt16
     let flags: NSEvent.ModifierFlags
 
-    init(_ key: Key) {
-        flags = key == .shiftTab ? .shift : []
-        switch key {
-        case .tab: (characters, code) = ("\t", 48)
-        case .shiftTab: (characters, code) = ("\u{19}", 48)
-        case .delete: (characters, code) = ("\u{7F}", 51)
-        case .escape: (characters, code) = ("\u{1B}", 53)
-        case .return: (characters, code) = ("\r", 36)
+    @MainActor
+    func event(_ type: NSEvent.EventType, in window: NSWindow) throws -> NSEvent {
+        guard
+            let event = NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                isARepeat: false, keyCode: code
+            )
+        else {
+            throw AppKitTestError(.rejected, "AppKit declined to construct a keyboard event.")
         }
+        return event
+    }
+
+    init(_ key: Key, modifiers: NSEvent.ModifierFlags) {
+        func string(_ special: NSEvent.SpecialKey) -> String { String(special.unicodeScalar) }
+        let arrow: NSEvent.ModifierFlags = [.function, .numericPad]
+        let metadata: NSEvent.ModifierFlags
+        switch key {
+        case .tab, .shiftTab:
+            let back = key == .shiftTab || modifiers.contains(.shift)
+            (characters, code, metadata) = (back ? "\u{19}" : "\t", 48, back ? .shift : [])
+        case .delete: (characters, code, metadata) = ("\u{7F}", 51, [])
+        case .escape: (characters, code, metadata) = ("\u{1B}", 53, [])
+        case .return: (characters, code, metadata) = ("\r", 36, [])
+        case .leftArrow: (characters, code, metadata) = (string(.leftArrow), 123, arrow)
+        case .rightArrow: (characters, code, metadata) = (string(.rightArrow), 124, arrow)
+        case .upArrow: (characters, code, metadata) = (string(.upArrow), 126, arrow)
+        case .downArrow: (characters, code, metadata) = (string(.downArrow), 125, arrow)
+        case .home: (characters, code, metadata) = (string(.home), 115, .function)
+        case .end: (characters, code, metadata) = (string(.end), 119, .function)
+        case .forwardDelete: (characters, code, metadata) = (string(.deleteForward), 117, .function)
+        }
+        flags = modifiers.union(metadata)
     }
 
     init(character: Character) throws {
         guard character.isASCII, let entry = Self.ansi[character] else {
             throw AppKitTestError(
                 .unsupported,
-                "typeText supports printable US ASCII. Use pressKey for editing keys, or a real input source for composition."
+                "typeText supports printable US ASCII. Use insertText for committed Unicode or pressKey for editing keys."
             )
         }
         characters = String(character)
