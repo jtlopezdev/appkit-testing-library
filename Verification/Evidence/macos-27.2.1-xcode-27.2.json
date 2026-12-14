@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-14T01:42:47Z",
+  "date" : "2026-12-14T03:12:18Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -274,9 +274,102 @@
           }
         ],
         "workflow" : "picker"
+      },
+      {
+        "checks" : [
+          {
+            "key" : "settings.ready",
+            "value" : "No preview"
+          },
+          {
+            "key" : "alerts.count",
+            "value" : "1"
+          },
+          {
+            "key" : "level.count",
+            "value" : "1"
+          },
+          {
+            "key" : "preview.count",
+            "value" : "1"
+          },
+          {
+            "key" : "alerts.initial",
+            "value" : "0"
+          },
+          {
+            "key" : "level.initial",
+            "value" : "5"
+          },
+          {
+            "key" : "changes.initial",
+            "value" : "Unchanged"
+          },
+          {
+            "key" : "alerts.after",
+            "value" : "1"
+          },
+          {
+            "key" : "alerts.effect",
+            "value" : "Alerts on, change 1"
+          },
+          {
+            "key" : "level.increased",
+            "value" : "6"
+          },
+          {
+            "key" : "level.effect",
+            "value" : "Level 6, change 2"
+          },
+          {
+            "key" : "level.restored",
+            "value" : "5"
+          },
+          {
+            "key" : "level.lastEffect",
+            "value" : "Level 5, change 3"
+          },
+          {
+            "key" : "preview.before",
+            "value" : "No preview"
+          },
+          {
+            "key" : "validation.initial",
+            "value" : "Unchecked"
+          },
+          {
+            "key" : "warning.initial",
+            "value" : "0"
+          },
+          {
+            "key" : "route.initial",
+            "value" : "Press 0, double 0"
+          },
+          {
+            "key" : "preview.outcome",
+            "value" : "Played 1 at 5"
+          },
+          {
+            "key" : "warning.observed",
+            "value" : "false"
+          },
+          {
+            "key" : "validation.finished",
+            "value" : "Checked"
+          },
+          {
+            "key" : "warning.finalCount",
+            "value" : "0"
+          },
+          {
+            "key" : "preview.final",
+            "value" : "Played 1 at 5"
+          }
+        ],
+        "workflow" : "settings"
       }
     ],
-    "observationsPerDriver" : 537,
+    "observationsPerDriver" : 647,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -695,10 +788,92 @@
         "hiddenMouseDowns" : "0",
         "visibleMouseDowns" : "1",
         "workflow" : "picker"
+      },
+      {
+        "compared" : 22,
+        "differences" : [
+
+        ],
+        "fault" : "settingsHealthy",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 22,
+        "differences" : [
+          {
+            "key" : "alerts.after",
+            "value" : "0"
+          },
+          {
+            "key" : "alerts.effect",
+            "value" : "Alerts off, change 1"
+          },
+          {
+            "key" : "preview.outcome",
+            "value" : "Muted 1"
+          },
+          {
+            "key" : "preview.final",
+            "value" : "Muted 1"
+          }
+        ],
+        "fault" : "revertedSwitch",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 22,
+        "differences" : [
+          {
+            "key" : "level.lastEffect",
+            "value" : "Level 6, change 2"
+          }
+        ],
+        "fault" : "staleLevel",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 22,
+        "differences" : [
+          {
+            "key" : "preview.outcome",
+            "value" : "Played 2 at 5"
+          },
+          {
+            "key" : "preview.final",
+            "value" : "Played 2 at 5"
+          }
+        ],
+        "fault" : "duplicatePreview",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
+      },
+      {
+        "compared" : 22,
+        "differences" : [
+          {
+            "key" : "warning.observed",
+            "value" : "true"
+          },
+          {
+            "key" : "warning.finalCount",
+            "value" : "1"
+          }
+        ],
+        "fault" : "lateWarning",
+        "hiddenPreviewRoute" : "Press 1, double 0",
+        "visiblePreviewRoute" : "Press 0, double 1",
+        "workflow" : "settings"
       }
     ]
   },
-  "revision" : "ae27fe2e2a4f89271b003a022fdb30dd2d4e16b9",
+  "revision" : "d0b126b5d9c18c093ef38d4e2b0b75d819415f78",
   "schema" : 2,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "xcode" : "Xcode 27.2\nBuild version 27B52"

@@ -71,7 +71,7 @@
   ],
   "requiresVisibleSession": [
     "Application startup and activation", "Global key equivalents and window event interception",
-    "Pointer tracking and occlusion", "Segmented control and stepper activation", "System menus and sheets", "Input methods and keyboard layouts",
+    "Pointer tracking, gesture recognition and occlusion", "Segmented control and stepper activation", "System menus and sheets", "Input methods and keyboard layouts",
     "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
   ],
   "examples": [
@@ -86,9 +86,12 @@
     "Tests/AppKitTestingTests/ResponsivenessTests.swift",
     "Tests/AppKitTestingTests/CustomActionTests.swift",
     "Tests/VerificationTests/RecipeTests.swift",
-    "Tests/VerificationTests/HiddenPicker.swift"
+    "Tests/VerificationTests/HiddenPicker.swift",
+    "Tests/VerificationTests/HiddenSettings.swift"
   ],
   "comparison": "Verification/README.md",
+  "pairedWorkflows": ["Task form", "Space picker", "Notification settings"],
+  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "UTF-16 selection ranges", "Unicode commits", "Key-equivalent probes", "Virtual controls", "Resizing"],
   "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }

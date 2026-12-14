@@ -16,3 +16,4 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | --- | --- | --- | --- |
 | Task form | 29 | 11 | 249 |
 | Space picker | 36 | 7 | 288 |
+| Notification settings | 22 | 4 | 110 |

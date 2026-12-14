@@ -45,7 +45,9 @@ struct DiscoverabilityTests {
                 "waitForTable", "requireAbsence", "waitForRemoval",
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
-        for path in inventory.examples + [inventory.comparison, inventory.readme] {
+        for path in inventory.examples + [
+            inventory.comparison, inventory.readme,
+        ] {
             #expect(try !file(path).isEmpty)
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
