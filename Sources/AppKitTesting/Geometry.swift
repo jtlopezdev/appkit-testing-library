@@ -16,8 +16,9 @@ public struct ElementGeometry: Equatable, Sendable {
     public enum CenterHit: String, Sendable { case target, descendant, missed }
     public let centerHit: CenterHit
 
-    /// Whether the center hits this view or its active field editor. Native buttons
-    /// also require their cell's tracking area to contain the center.
+    /// Whether the window accepts mouse input and the center hits this view
+    /// or its active field editor. Native buttons also require their cell's
+    /// tracking area to contain the center.
     public var isCenterHittable: Bool { centerHit == .target }
 }
 
@@ -68,8 +69,13 @@ extension Node {
             clip.isEmpty ? .zero : view.convert(clip, to: mount.root).intersection(mount.root.bounds)
         let center = NSPoint(x: bounds.midX, y: bounds.midY)
         let inside = clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
-        let hit = inside ? centerHit(view, center: center, in: mount) : .missed
+        let hit =
+            inside && !mount.window.ignoresMouseEvents
+            ? centerHit(view, center: center, in: mount) : .missed
         func checkPosition() throws {
+            if hit != .missed, mount.window.ignoresMouseEvents {
+                throw AppKitTestError(.notHittable, "The window stopped accepting mouse events.")
+            }
             guard view.window === mount.window, view.bounds == bounds,
                 view.convert(bounds, to: mount.root) == frame,
                 view.visibleRect.intersection(bounds) == clip

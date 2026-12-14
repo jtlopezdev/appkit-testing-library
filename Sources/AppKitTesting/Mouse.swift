@@ -17,8 +17,9 @@ extension Element {
     /// The original view retains the sequence, even outside its bounds.
     /// A drag point that leaves the host or moves in window coordinates
     /// during validation or delivery stops the sequence with a stale error.
-    /// Each event rechecks the original scope and enabled state around
-    /// gesture inspection. Validation cost grows with the tree and path.
+    /// Each event requires a window that accepts mouse events and rechecks
+    /// scope and enabled state around gesture inspection. Validation cost
+    /// grows with the tree and path.
     ///
     /// This never posts events, changes focus, calls an accessibility action,
     /// or drives a gesture recognizer. Use a visible test for event routing,
@@ -113,7 +114,7 @@ extension Element {
             else {
                 throw AppKitTestError(.rejected, "Could not construct a mouse event for the hosted window.")
             }
-            try host.deliver { handler(event) }
+            try host.deliver(requiringMouseInput: true) { handler(event) }
         }
         try send(.leftMouseDown, at: start, count: 1, to: view.mouseDown)
         for (point, position) in zip(points, path) {

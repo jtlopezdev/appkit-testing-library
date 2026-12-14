@@ -12,9 +12,9 @@ extension Element {
     /// Give a virtual target a native parent or a hosted accessibility
     /// window. A nested virtual action needs a verifiable native parent.
     /// Rechecks permission and enabled state after inspecting the tree.
-    /// With `requiringCenterHit`, first check the window's content view and the
-    /// native button cell at its midpoint. No mouse event is dispatched. Use a
-    /// visible test for pointer tracking, occlusion by other windows, and routing.
+    /// With `requiringCenterHit`, check that the window accepts mouse events and
+    /// that the content view and native button cell accept the midpoint. No
+    /// mouse event is dispatched. Use a visible test for tracking and routing.
     public func press(requiringCenterHit: Bool = false) throws {
         let (host, node) = try pressTarget()
         if let control = node.view as? NSControl,
@@ -28,7 +28,7 @@ extension Element {
                 try node.requirePress()
                 try revalidatePress()
             }
-            try host.deliver { control.performClick(nil) }
+            try host.deliver(requiringMouseInput: requiringCenterHit) { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
                 throw AppKitTestError(.unsupported, "A virtual button has no native center hit region.")
@@ -155,7 +155,9 @@ extension Element {
         } else {
             try validateDestination()
         }
-        let accepted = try host.deliver { canFocus && mount.window.makeFirstResponder(view) }
+        let accepted = try host.deliver(requiringMouseInput: requiringCenterHit) {
+            canFocus && mount.window.makeFirstResponder(view)
+        }
         guard accepted, try hasFocus() else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }

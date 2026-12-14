@@ -218,6 +218,7 @@ struct MouseValidationTests {
         try host.checkIsolation()
     }
 }
+
 extension MouseValidationTests {
     enum LayoutChange: CaseIterable { case shrink, scroll, scale }
     enum Before: CaseIterable { case down, drag, release }
@@ -273,6 +274,7 @@ extension MouseValidationTests {
         try host.checkIsolation()
     }
 }
+
 extension MouseValidationTests {
     @Test func movingTheReceiverDoesNotRetargetTheDragOrTheWindowPoint() throws {
         let root = NSView()
@@ -292,6 +294,47 @@ extension MouseValidationTests {
         #expect(button.events.map(\.type) == [.leftMouseDown, .leftMouseDragged, .leftMouseUp])
         #expect(button.events.suffix(2).allSatisfy { root.convert($0.locationInWindow, from: nil) == point })
         #expect(button.actions == 1)
+        try host.checkIsolation()
+    }
+}
+
+extension MouseValidationTests {
+    enum OptOut: CaseIterable { case duringGestureCheck, onDown, onDrag }
+
+    @Test(arguments: OptOut.allCases)
+    func aWindowCanStopAcceptingMouseInputDuringADrag(_ phase: OptOut) throws {
+        let view = MouseButton()
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let window = try #require(view.window)
+        let clear = try host.getByRole(.button, name: "Clear")
+        if phase == .duringGestureCheck {
+            view.onHit = { [weak view] in
+                view?.onGestureRead = { window.ignoresMouseEvents = true }
+            }
+        } else {
+            view.didReceive = { event in
+                if event == (phase == .onDown ? .leftMouseDown : .leftMouseDragged) {
+                    window.ignoresMouseEvents = true
+                }
+            }
+        }
+        defer {
+            view.onHit = nil
+            view.onGestureRead = nil
+            view.didReceive = nil
+        }
+        expectFailure(.notHittable) {
+            try clear.sendMouseSequence(draggingThrough: [NSPoint(x: 92, y: 76)])
+        }
+        let expected: [NSEvent.EventType] =
+            switch phase {
+            case .duringGestureCheck: []
+            case .onDown: [.leftMouseDown]
+            case .onDrag: [.leftMouseDown, .leftMouseDragged]
+            }
+        #expect(view.events.map(\.type) == expected)
+        #expect(window.ignoresMouseEvents && view.actions == 0)
         try host.checkIsolation()
     }
 }

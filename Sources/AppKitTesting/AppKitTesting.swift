@@ -136,7 +136,12 @@ public final class AppKitHost {
 
     // AppKit can call fixture code while reading permissions or resolving
     // a target. Check again at delivery, then check what the action did.
-    func deliver<Result>(_ action: () -> Result) throws -> Result {
+    func deliver<Result>(requiringMouseInput: Bool = false, _ action: () -> Result) throws -> Result {
+        // Window policy can change during validation or between drag events.
+        // A keyboard or accessibility action does not require a pointer route.
+        if requiringMouseInput, try context().window.ignoresMouseEvents {
+            throw AppKitTestError(.notHittable, "The hosted window ignores mouse events.")
+        }
         try checkIsolation()
         let result = action()
         try checkIsolation()

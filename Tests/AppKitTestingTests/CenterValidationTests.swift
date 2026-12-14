@@ -234,3 +234,87 @@ private final class CenterHitButton: NSView, LocalMouseEventTarget {
         update?()
     }
 }
+
+extension CenterValidationTests {
+    enum MousePolicyChange: CaseIterable { case beforeInput, firstHit, confirmation }
+
+    @Test(arguments: MousePolicyChange.allCases)
+    func aWindowIgnoringMouseEventsMustBlockAStrictPress(_ change: MousePolicyChange) throws {
+        let panel = Panel()
+        let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+        box.sizeToFit()
+        panel.addSubview(box)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        let window = try #require(panel.window)
+        let share = try host.getByRole(.checkBox, name: "Share")
+        try #require(try share.geometry().isCenterHittable)
+        panel.hits = 0
+        let ignoreMouse = { window.ignoresMouseEvents = true }
+        switch change {
+        case .beforeInput: ignoreMouse()
+        case .firstHit: panel.onHit = ignoreMouse
+        case .confirmation: panel.onHit = { [unowned panel] in panel.onHit = ignoreMouse }
+        }
+        defer { panel.onHit = nil }
+        expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
+        #expect(window.ignoresMouseEvents)
+        #expect(panel.commits == 0 && box.state == .off)
+        #expect(try share.geometry().centerHit == .missed)
+        try host.checkIsolation()
+    }
+
+    @Test func mousePolicyDoesNotDisableSemanticOrKeyboardOperations() throws {
+        let panel = Panel()
+        let field = NSTextField(frame: NSRect(x: 20, y: 90, width: 160, height: 24))
+        field.setAccessibilityLabel("Title")
+        field.stringValue = "Draft"
+        panel.addSubview(field)
+        let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
+        box.sizeToFit()
+        panel.addSubview(box)
+        let host = try AppKitHost(panel)
+        defer { host.close() }
+        let title = try host.getByRole(.textField, name: "Title")
+        let share = try host.getByRole(.checkBox, name: "Share")
+        let window = try #require(panel.window)
+        window.ignoresMouseEvents = true
+        expectFailure(.notHittable) { try title.focus(requiringCenterHit: true) }
+        #expect(try !title.hasFocus())
+        try share.press()
+        #expect(panel.commits == 1 && box.state == .on)
+        try title.focus()
+        let editor = try #require(field.currentEditor())
+        let before = editor.selectedRange
+        expectFailure(.notHittable) { try title.placeCaretAtCenter() }
+        #expect(editor.selectedRange == before)
+        try title.selectAllText()
+        try host.typeText("New")
+        #expect(editor.string == "New")
+        #expect(window.ignoresMouseEvents && window.firstResponder === editor)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [false, true])
+    func changingMousePolicyStopsTheRemainingEvents(afterUp: Bool) throws {
+        let view = CenterHitButton()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.button)
+        view.setAccessibilityLabel("Open")
+        view.setAccessibilityEnabled(true)
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let window = try #require(view.window)
+        let open = try host.getByRole(.button, name: "Open")
+        if afterUp {
+            view.onRelease = { window.ignoresMouseEvents = true }
+        } else {
+            window.ignoresMouseEvents = true
+        }
+        defer { view.onRelease = nil }
+        expectFailure(.notHittable) { try open.sendDoubleClick() }
+        #expect(view.counts == (afterUp ? [1, 1] : []))
+        #expect(window.ignoresMouseEvents)
+        try host.checkIsolation()
+    }
+}

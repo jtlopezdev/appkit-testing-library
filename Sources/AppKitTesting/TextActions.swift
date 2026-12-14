@@ -93,7 +93,9 @@ extension Element {
             throw AppKitTestError(.notHittable, "Text layout changed under the center point.")
         }
         try confirmEditor(beforeDelivery: true)
-        try host.deliver { editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false) }
+        try host.deliver(requiringMouseInput: true) {
+            editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false)
+        }
         guard try textSelection().range == range, editor.selectedRange() == range,
             editor.string.utf16.elementsEqual(original.utf16), node.focused,
             try host.context().window.firstResponder === editor
