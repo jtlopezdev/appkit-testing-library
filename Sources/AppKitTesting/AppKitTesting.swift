@@ -95,10 +95,28 @@ public final class AppKitHost {
     }
 
     /// Detaches the fixture and closes owned windows. Repeated calls have no effect.
+    /// Asks an active text field in an owned window to abort editing before
+    /// teardown. Commit explicitly and verify the effect before closing.
+    /// The field's action is suspended during cancellation and detachment.
+    /// Continuous binding updates and earlier callbacks are not undone.
+    /// Borrowed windows keep their editors.
     public func close() {
         guard let mount else { return }
         self.mount = nil
         guard mount.owned else { return }
+        // Detaching can commit the editor. Even abortEditing can send the
+        // restored text of an incremental search, independently of the
+        // sendsActionOnEndEditing flag. Suspend the action before both steps.
+        let field = mount.activeTextField
+        let cell = field?.cell
+        let action = field?.action
+        if action != nil { field?.action = nil }
+        defer {
+            if let action, let field, field.cell === cell, field.action == nil {
+                field.action = action
+            }
+        }
+        _ = field?.abortEditing()
         mount.window.contentViewController = nil
         mount.window.contentView = nil
         mount.window.close()
@@ -133,6 +151,13 @@ public final class AppKitHost {
         let window: NSWindow
         let root: NSView
         let owned: Bool
+
+        @MainActor var activeTextField: NSTextField? {
+            guard let field = focusedField, field.window === window,
+                let editor = field.currentEditor(), editor === window.firstResponder
+            else { return nil }
+            return field
+        }
     }
 
     func context() throws -> Mount {

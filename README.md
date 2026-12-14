@@ -103,6 +103,8 @@ func addingATagUpdatesTheConfirmation() throws {
 
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
+**Commit before cleanup.** If leaving a field should save an edit, send Tab or move focus and verify the result. On [teardown](Tests/AppKitTestingTests/EditorTeardownTests.swift) an owned host suspends the active field's action while cancelling the pending edit and detaching the fixture. It restores the action on the same cell unless the fixture installed another one. Earlier callbacks and continuous binding updates can persist. A custom field that refuses cancellation may still update a binding or notify its delegate during detachment. Borrowed windows keep their editing session.
+
 **Your callbacks still run.** Keep application launch, real I/O and presentation behind controlled collaborators. The host blocks presentation of its own window and checks for loss of isolation. Configured control actions need an explicit target. The library rejects `NSApplication` and known targets in other windows. The host [checks for changes to the action or target](Tests/AppKitTestingTests/ActionRouteTests.swift) during native press, shortcut, keyboard and slider validation. A focus transfer can commit the previous field. Pending end-edit actions get the same checks. It cannot prevent arbitrary app code from opening a window, changing the clipboard or sending its own events.
 
 ## Find controls and wait for changes

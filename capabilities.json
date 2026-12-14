@@ -24,7 +24,7 @@
     { "command": "make coverage", "usesDesktop": false, "purpose": "Verify all tests in a fresh instrumented build and measure the library with LLVM" },
     { "command": "make sanitize", "usesDesktop": false, "purpose": "Run quiet tests in separate fresh Address Sanitizer and Thread Sanitizer builds, checking runtime linkage, diagnostics and completion" },
     { "command": "make measure", "usesDesktop": false, "purpose": "Run verified Release measurements for 2,700 edits and 21 warm snapshots each at 100, 1,000 and 10,000 rows" },
-    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Use both arrow flag combinations. Require rejection of 49,146 altered comparisons on simulated traces." },
+    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Require rejection of 49,146 altered comparisons on simulated traces." },
     { "command": "make check", "usesDesktop": false, "purpose": "Lint, serial and default Debug scheduling, consumer, Release and replay checks" },
     { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer." }
   ],
@@ -32,6 +32,7 @@
   "completion": "Repository checks validate Swift Testing events and XCTest logs against discovery. Consumers can opt in with Verification/test.sh --package-path PATH --filter PATTERN. Only run suites known to be quiet.",
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
   "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
+  "teardown": "Commit and verify field edits before closing. Owned hosts suspend the active field's action during cancellation and detachment, restoring it on the original cell unless the fixture replaced it. Continuous binding updates, delegate effects and earlier callbacks may persist. Borrowed windows retain their editors.",
   "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole"],
   "filters": ["name", "subrole", "identifier", "within"],
   "locatorMethods": ["withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount", "waitForRemoval", "waitForTable", "requireAbsence"],
