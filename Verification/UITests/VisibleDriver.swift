@@ -5,6 +5,7 @@ final class VisibleDriver: XCTestCase {
     @MainActor
     func testVisibleObservations() throws {
         continueAfterFailure = false
+        rejectUIInterruptions()
         var runs: [Run] = []
         for fault in Fault.allCases {
             var run = try exercise(fault)
@@ -23,7 +24,15 @@ final class VisibleDriver: XCTestCase {
     @MainActor
     func testDesktopInput() throws {
         continueAfterFailure = false
+        rejectUIInterruptions()
         try attach([exercise(.healthy)])
+    }
+
+    private func rejectUIInterruptions() {
+        addUIInterruptionMonitor(withDescription: "Require an uninterrupted input sequence") { _ in
+            XCTFail("Unexpected UI blocked a reference interaction. Discard this run.")
+            return false
+        }
     }
 
     private func attach(_ runs: [Run]) throws {

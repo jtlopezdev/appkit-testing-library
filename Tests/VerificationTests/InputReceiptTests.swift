@@ -80,6 +80,92 @@ struct InputReceiptTests {
         }
     }
 
+    @Test(arguments: [true, false]) @MainActor
+    func aLocalOverlayCanBlockAddWithoutDisablingItsAction(checkCenter: Bool) throws {
+        // A sibling in the same content view is visible to hitTest. A separate
+        // system window can obstruct the same click only in the visible run.
+        let form = TaskForm(fault: .healthy)
+        let host = try AppKitHost(form, size: TaskForm.size)
+        defer { host.close() }
+        let field = host.byRole(.textField, name: "Task")
+        let notes = host.byRole(.textField, name: "Notes")
+        let add = try host.getByRole(.button, name: "Add task")
+        let feedback = host.byRole(.staticText, identifier: "feedback")
+        let before = try add.geometry()
+        try #require(before.isCenterHittable)
+        try field.get().focus(requiringCenterHit: true)
+        try host.typeText("bookk")
+        try host.pressKey(.delete)
+        #expect(try feedback.get().value == "Edited 6")
+        #expect(try field.get().value == "book")
+        #expect(try field.get().hasFocus())
+
+        form.view.addSubview(NSView(frame: NSRect(x: 17, y: 18, width: 332, height: 265)))
+        let covered = try add.geometry()
+        #expect(covered.visibleRect == before.visibleRect)
+        #expect(covered.centerHit == .missed)
+        #expect(try host.getByRole(.button, name: "Add task").isEnabled)
+        if checkCenter {
+            let error = #expect(throws: AppKitTestError.self) { try add.press(requiringCenterHit: true) }
+            #expect(error?.reason == .notHittable)
+            #expect(try feedback.get().value == "Edited 6")
+            #expect(try field.get().hasFocus())
+        } else {
+            try add.press()
+            #expect(try feedback.get().value == "Added 1 book plain")
+            #expect(try notes.get().hasFocus())
+        }
+        #expect(try host.getByRole(.staticText, identifier: "pointer").value == "0")
+        #expect(try field.get().value == "book")
+        #expect(try notes.get().value == "")
+        try host.checkIsolation()
+    }
+
+    @Test @MainActor func editingBeforeAndAfterAddUsesFieldsWithoutAutomaticCompletion() throws {
+        let form = TaskForm(fault: .resetToggle)
+        let host = try AppKitHost(form, size: TaskForm.size)
+        defer { host.close() }
+        let fields = form.view.subviews.flatMap(\.subviews).compactMap { $0 as? NSTextField }
+        let task = host.byRole(.textField, name: "Task")
+        let notes = host.byRole(.textField, name: "Notes")
+        let feedback = host.byRole(.staticText, identifier: "feedback")
+        let pointer = host.byRole(.staticText, identifier: "pointer")
+
+        func checkEditor(_ label: String) throws {
+            let field = try #require(fields.first { $0.accessibilityLabel() == label })
+            let editor = try #require(field.currentEditor() as? NSTextView)
+            #expect(!field.isAutomaticTextCompletionEnabled)
+            #expect(!editor.isAutomaticTextCompletionEnabled)
+            #expect(field.window?.firstResponder === editor)
+            #expect(try host.getByRole(.textField, name: label).isEnabled)
+            #expect(try host.getByRole(.textField, name: label).hasFocus())
+        }
+
+        let pin = host.byRole(.checkBox, name: "Pin")
+        try pin.get().press(requiringCenterHit: true)
+        #expect(try pin.get().value == "0")
+        #expect(try feedback.get().value == "Toggled")
+        try task.get().focus(requiringCenterHit: true)
+        try host.typeText("bookk")
+        #expect(try task.get().value == "bookk")
+        try host.pressKey(.delete)
+        try checkEditor("Task")
+        #expect(try task.get().value == "book")
+        #expect(try feedback.get().value == "Edited 6")
+        #expect(try notes.get().value == "")
+
+        let add = try host.getByRole(.button, name: "Add task")
+        #expect(add.isEnabled)
+        try add.press(requiringCenterHit: true)
+        #expect(try feedback.get().value == "Added 1 book plain")
+        #expect(try pointer.get().value == "0")
+        try checkEditor("Notes")
+        try host.typeText("zz")
+        #expect(try task.get().value == "book")
+        #expect(try notes.get().value == "zz")
+        try host.checkIsolation()
+    }
+
     @Test @MainActor func headingCommandsReachAnEditorWithoutAutomaticCompletion() throws {
         let pane = RevisionPane(fault: .publishedOldHeading)
         let host = try AppKitHost(pane, size: RevisionPane.size)

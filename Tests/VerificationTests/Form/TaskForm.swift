@@ -42,6 +42,9 @@ final class TaskForm: NSViewController, NSTextFieldDelegate {
         for (field, label, y) in [(task, "Task", 178), (notes, "Notes", 138)] {
             field.frame = NSRect(x: 24, y: y, width: 432, height: 28)
             field.placeholderString = "Enter \(label.lowercased())"
+            // This sequence measures edits followed by a click below the field.
+            // A system completion window can receive that click instead of Add.
+            field.isAutomaticTextCompletionEnabled = false
             field.setAccessibilityLabel(label)
             root.addSubview(field)
         }
