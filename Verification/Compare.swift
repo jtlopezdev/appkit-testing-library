@@ -32,6 +32,7 @@ enum Compare {
             schema: 2, date: Date(), revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof
         )
+        try report.requireProvenance()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
