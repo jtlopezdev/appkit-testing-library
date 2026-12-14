@@ -13,6 +13,8 @@ extension AppKitHost {
     /// Types printable US ASCII using local key-down and key-up events.
     /// Each event goes to the content's current first responder. App-level
     /// shortcuts and custom window event routing require a visible test.
+    /// Configured control actions need explicit targets. Steppers and
+    /// segmented controls cannot receive local keyboard input.
     public func typeText(_ text: String) throws {
         try checkIsolation()
         let strokes = try text.map(Stroke.init(character:))
@@ -81,14 +83,20 @@ extension AppKitHost {
 
 extension AppKitHost.Mount {
     @MainActor
+    private func contains(_ view: NSView) -> Bool {
+        view.window === window && !view.isHiddenOrHasHiddenAncestor
+            && (view === root || view.isDescendant(of: root))
+    }
+
+    @MainActor
     fileprivate func contentResponder() throws -> NSView {
-        guard let responder = window.firstResponder as? NSView, responder.window === window,
-            !responder.isHiddenOrHasHiddenAncestor,
-            responder === root || responder.isDescendant(of: root)
-        else {
+        guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
                 "No content view has focus. Call focus() or verify the action that should focus it.")
+        }
+        guard !Node.hasReadOnlyOwner(responder) else {
+            throw AppKitTestError(.unsupported, "Use a visible test for segment or stepper keyboard input.")
         }
         // A field can retain its shared editor after becoming disabled.
         // A standalone text view can be editable with AXEnabled false.
@@ -105,9 +113,22 @@ extension AppKitHost.Mount {
             else {
                 throw AppKitTestError(.disabled, "The focused control is disabled.")
             }
+            // Search fields can dispatch edits before Return or a focus change.
+            try requireLocalTarget(control)
+            if field?.isEditable == false {
+                throw AppKitTestError(.disabled, "The focused field is read-only.")
+            }
         }
-        // Search fields can dispatch edits before Return or a focus change.
-        if let field { try checkFieldTarget(field) }
+        // The same field editor can change clients while a selector or
+        // target is being inspected. Object identity alone misses this.
+        guard window.firstResponder === responder, focusedField === field, contains(responder) else {
+            throw AppKitTestError(.noFocus, "Keyboard focus changed during input validation.")
+        }
+        if let editor = responder as? NSTextView, editor.isFieldEditor {
+            guard let field, field.currentEditor() === editor, contains(field) else {
+                throw AppKitTestError(.noFocus, "The field editor has no active client in this content view.")
+            }
+        }
         return responder
     }
 }

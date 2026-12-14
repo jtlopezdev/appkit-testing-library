@@ -16,7 +16,8 @@ extension Element {
             item === control || item === control.cell
         {
             if requiringCenterHit { try node.requireCenterHit(in: host) }
-            try requireLocalTarget(control)
+            try host.context().requireLocalTarget(control)
+            try revalidateActivation()
             try host.deliver { control.performClick(nil) }
         } else if item is NSAccessibilityElement {
             guard !requiringCenterHit else {
@@ -60,22 +61,18 @@ extension Element {
         return current
     }
 
+    // Hit tests, selector permissions and target resolution all run fixture
+    // code. Re-resolve the original identity and scope after those callbacks.
+    func revalidateActivation() throws {
+        try activationTarget().1.requireEnabled()
+    }
+
     private func deliverAccessibilityPress(in host: AppKitHost) throws {
+        try revalidateActivation()
         let accepted = try host.deliver { item.accessibilityPerformPress() }
         guard accepted else {
             throw AppKitTestError(.rejected, "The element rejected its accessibility press.")
         }
-    }
-
-    func requireLocalTarget(_ control: NSControl) throws {
-        // An implicit target starts at the application's key window. It can
-        // dispatch to an unrelated responder outside this test's fixture.
-        guard let action = control.action else { return }
-        guard let target = control.target, target.responds(to: action) else {
-            throw AppKitTestError(
-                .unsupported, "Control routing needs an explicit target that handles its action.")
-        }
-        try requireLocalDestination(target, in: control.window)
     }
 
     /// Asks this window to make a text field or text view its first responder.
@@ -83,17 +80,9 @@ extension Element {
     /// This does not make the window key or synthesize a pointer click.
     public func focus(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
-        guard let view = node.view, let editable = node.editable else {
-            throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
-        }
-        // A stock NSTextView can be editable while reporting AXEnabled false.
-        // Its editing policy belongs to NSTextView, which is not an NSControl.
-        if view is NSControl { try node.requireEnabled() }
-        guard editable else {
-            throw AppKitTestError(.disabled, "The text control is read-only.")
-        }
+        let view = try node.editableView()
         if requiringCenterHit { try node.requireCenterHit(in: host) }
-        try makeFirstResponder(view, in: host)
+        try makeFirstResponder(view, in: host, requiresEditing: true)
     }
 
     /// Requests keyboard focus for a custom NSView with the text-area role.
@@ -108,16 +97,18 @@ extension Element {
             throw AppKitTestError(
                 .unsupported, "Request a custom text area or use focus() for a text control.")
         }
-        try makeFirstResponder(view, in: host)
+        try makeFirstResponder(view, in: host, requiresEditing: false)
     }
 
-    private func makeFirstResponder(_ view: NSView, in host: AppKitHost) throws {
+    private func makeFirstResponder(_ view: NSView, in host: AppKitHost, requiresEditing: Bool) throws {
         let mount = try host.context()
+        let canFocus = view.acceptsFirstResponder
+        let (_, current) = try live()
+        if requiresEditing { _ = try current.editableView() }
         // Even refocusing the same field can commit its current editor.
         if let field = mount.focusedField, field.cell?.sendsActionOnEndEditing == true {
-            try mount.checkFieldTarget(field)
+            try mount.requireLocalTarget(field)
         }
-        let canFocus = view.acceptsFirstResponder
         let accepted = try host.deliver { canFocus && mount.window.makeFirstResponder(view) }
         guard accepted, try hasFocus() else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
@@ -139,6 +130,16 @@ extension Element {
 }
 
 extension Node {
+    fileprivate func editableView() throws -> NSView {
+        guard let view, let editable else {
+            throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
+        }
+        // A stock NSTextView can be editable while reporting AXEnabled false.
+        if view is NSControl { try requireEnabled() }
+        guard editable else { throw AppKitTestError(.disabled, "The text control is read-only.") }
+        return view
+    }
+
     fileprivate func requirePress() throws {
         try requireEnabled()
         guard [.button, .checkBox, .radioButton].contains(role),
@@ -178,8 +179,16 @@ extension AppKitHost.Mount {
         return responder as? NSTextField
     }
 
-    func checkFieldTarget(_ field: NSTextField) throws {
-        guard field.action != nil, let target = field.target else { return }
+    func requireLocalTarget(_ control: NSControl) throws {
+        guard control.window === window else {
+            throw AppKitTestError(.stale, "The control left the hosted window.")
+        }
+        // An implicit target can dispatch to the application's key window.
+        guard let action = control.action else { return }
+        guard let target = control.target, target.responds(to: action) else {
+            throw AppKitTestError(
+                .unsupported, "Control routing needs an explicit target that handles its action.")
+        }
         try requireLocalDestination(target, in: window)
     }
 }

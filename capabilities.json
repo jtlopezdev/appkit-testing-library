@@ -62,6 +62,7 @@
   ],
   "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
   "text": "typeText sends printable US ASCII to the current responder. insertText offers one Unicode commit. Selection uses UTF-16. Neither API changes focus first.",
+  "delivery": "Checks original scope and enabled state after activation preflight, and the focused field as well as its shared editor before keyboard delivery. Configured control actions require explicit local targets. Stepper and segment owners also exclude keyboard input.",
   "keys": ["tab", "shiftTab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
   "diagnostics": [
     "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
@@ -85,6 +86,8 @@
     "Tests/AppKitTestingTests/LocatorWaitingTests.swift",
     "Tests/AppKitTestingTests/TableTests.swift",
     "Tests/AppKitTestingTests/SettingsTests.swift",
+    "Tests/AppKitTestingTests/DeliveryTests.swift",
+    "Tests/AppKitTestingTests/KeyboardBoundaryTests.swift",
     "Tests/AppKitTestingTests/AbsenceTests.swift",
     "Tests/AppKitTestingTests/ResponsivenessTests.swift",
     "Tests/AppKitTestingTests/CustomActionTests.swift",

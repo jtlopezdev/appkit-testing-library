@@ -181,11 +181,22 @@ struct Node {
         return first(cell.accessibilityValue() as? String)
     }
 
+    // The AX hierarchy can skip native parents. Check the actual view chain
+    // too, including when a descendant receives keyboard input directly.
+    static func hasReadOnlyOwner(_ view: NSView) -> Bool {
+        var current: NSView? = view
+        while let ancestor = current {
+            if ancestor is NSSegmentedControl || ancestor is NSStepper { return true }
+            current = ancestor.superview
+        }
+        return false
+    }
+
     private enum Owner {
         case local, readOnly
 
-        init(_ view: NSView) {
-            self = view is NSSegmentedControl || view is NSStepper ? .readOnly : .local
+        @MainActor init(_ view: NSView) {
+            self = Node.hasReadOnlyOwner(view) ? .readOnly : .local
         }
     }
 

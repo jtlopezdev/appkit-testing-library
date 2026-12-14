@@ -155,7 +155,7 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 
 For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. Read `checkState` again after pressing it. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
 
-Keyboard input always goes to the current content responder. The host checks it again before key-up. Input never refocuses the intended field for you. See [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
+Keyboard input goes to the current content responder. The host checks it again before key-up. A field editor can change clients without changing identity. If focus moves during input validation, the host stops. It never refocuses the intended field. A control with a configured action needs an explicit local target, including a field that can dispatch an edit. Steppers, segments and their subviews cannot receive keyboard input through the host. See [delivery checks](Tests/AppKitTestingTests/DeliveryTests.swift), [editing regressions](Tests/AppKitTestingTests/EditingTests.swift) and [geometry and custom controls](Tests/AppKitTestingTests/ControlTests.swift).
 
 ## Test a table
 
