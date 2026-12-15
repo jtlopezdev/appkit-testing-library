@@ -1,7 +1,7 @@
 {
   "architecture" : "arm64",
   "cleanCheckout" : true,
-  "date" : "2026-12-15T03:38:57Z",
+  "date" : "2026-12-15T05:28:41Z",
   "operatingSystem" : "macOS 27.2.1 (26B131)",
   "proof" : {
     "baselines" : [
@@ -656,6 +656,10 @@
             "value" : "8"
           },
           {
+            "key" : "windows.editor",
+            "value" : "26 matched, 0 missing, 0 different"
+          },
+          {
             "key" : "review.before",
             "value" : "No review"
           },
@@ -672,6 +676,10 @@
             "value" : "AB tag"
           },
           {
+            "key" : "windows.review",
+            "value" : "27 matched, 0 missing, 0 different"
+          },
+          {
             "key" : "save.before",
             "value" : "Unsaved"
           },
@@ -682,6 +690,10 @@
           {
             "key" : "draft.afterSave",
             "value" : "AB tag"
+          },
+          {
+            "key" : "windows.declined",
+            "value" : "28 matched, 0 missing, 0 different"
           },
           {
             "key" : "keys.tab",
@@ -1142,6 +1154,10 @@
           {
             "key" : "ascii.126",
             "value" : "115 D50/2/126/126 U50/2/126/126"
+          },
+          {
+            "key" : "windows.sample",
+            "value" : "258 matched, 0 missing, 0 different"
           }
         ],
         "workflow" : "draft"
@@ -1736,6 +1752,10 @@
             "value" : "Flagged 1 memo"
           },
           {
+            "key" : "windows.shortcuts",
+            "value" : "5 matched, 0 missing, 0 different"
+          },
+          {
             "key" : "click.before",
             "value" : "Saved 1 memo"
           },
@@ -2084,6 +2104,10 @@
           {
             "key" : "compare.counts",
             "value" : "8 down, 8 up, 0 AX"
+          },
+          {
+            "key" : "windows.mouse",
+            "value" : "16 matched, 0 missing, 0 different"
           }
         ],
         "workflow" : "gallery"
@@ -3174,7 +3198,7 @@
         }
       ]
     },
-    "observationsPerDriver" : 5130,
+    "observationsPerDriver" : 5165,
     "pointerOnlyFault" : {
       "afterAccessibilityPress" : "none",
       "afterMouseClick" : "0",
@@ -4082,7 +4106,7 @@
         "workflow" : "archive"
       },
       {
-        "compared" : 153,
+        "compared" : 157,
         "differences" : [
 
         ],
@@ -4095,7 +4119,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "mark.selection",
@@ -4171,7 +4195,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "replace.text",
@@ -4259,7 +4283,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "delete.text",
@@ -4319,7 +4343,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "word.selection",
@@ -4359,7 +4383,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "draft.saved",
@@ -4375,7 +4399,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "review.result",
@@ -4391,7 +4415,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "review.result",
@@ -4407,7 +4431,7 @@
         "workflow" : "draft"
       },
       {
-        "compared" : 38,
+        "compared" : 40,
         "differences" : [
           {
             "key" : "review.result",
@@ -5021,7 +5045,7 @@
         "workflow" : "order"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
 
         ],
@@ -5085,7 +5109,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "review.event",
@@ -5094,6 +5118,10 @@
           {
             "key" : "review.effect",
             "value" : "No review"
+          },
+          {
+            "key" : "windows.shortcuts",
+            "value" : "4 matched, 0 missing, 0 different"
           }
         ],
         "fault" : "missingReviewKey",
@@ -5154,7 +5182,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "save.event",
@@ -5167,6 +5195,10 @@
           {
             "key" : "copy.original",
             "value" : "Not saved"
+          },
+          {
+            "key" : "windows.shortcuts",
+            "value" : "4 matched, 0 missing, 0 different"
           },
           {
             "key" : "click.before",
@@ -5235,7 +5267,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "copy.event",
@@ -5244,6 +5276,10 @@
           {
             "key" : "copy.effect",
             "value" : "No copy"
+          },
+          {
+            "key" : "windows.shortcuts",
+            "value" : "4 matched, 0 missing, 0 different"
           }
         ],
         "fault" : "missingCopyKey",
@@ -5304,7 +5340,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "save.effect",
@@ -5381,7 +5417,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "copy.effect",
@@ -5446,7 +5482,7 @@
         "workflow" : "shortcuts"
       },
       {
-        "compared" : 28,
+        "compared" : 29,
         "differences" : [
           {
             "key" : "escape.effect",
@@ -5615,7 +5651,7 @@
         "workflow" : "directory"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
 
         ],
@@ -5625,7 +5661,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "range.selection",
@@ -5646,7 +5682,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "toggle.selection",
@@ -5663,7 +5699,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "option.selection",
@@ -5676,7 +5712,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "double.open",
@@ -5693,7 +5729,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "double.open",
@@ -5710,7 +5746,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "double.open",
@@ -5727,7 +5763,7 @@
         "workflow" : "gallery"
       },
       {
-        "compared" : 46,
+        "compared" : 47,
         "differences" : [
           {
             "key" : "compare.comparison",
@@ -10930,7 +10966,7 @@
       }
     }
   },
-  "revision" : "40d0e5b19d79d4dbe9101cf49dbd47014c73969f",
+  "revision" : "21bd32739bdde3b7f027e293f62c54ade5530e7f",
   "runtimeWarningCount" : 1,
   "schema" : 3,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
