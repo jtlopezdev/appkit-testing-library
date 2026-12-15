@@ -181,7 +181,15 @@ struct EditorTeardownTests {
         // Its action proves native delivery was possible in this run.
         try second.getByRole(.textField, name: "Title").focus()
         try second.typeText("z")
-        try await second.waitUntil("control search", timeout: .seconds(30)) { other.actions.contains("z") }
+        // This control checks delivery independently of latency. All four cases timed out at 30 s
+        // under default scheduling on Swift 6.2, even with focus intact. Surface
+        // late observations and allow the native action to arrive without retyping.
+        let started = ContinuousClock.now
+        try await second.waitUntil("control search", timeout: .seconds(120)) { other.actions.contains("z") }
+        let elapsed = ContinuousClock.now - started
+        if elapsed > .seconds(30) {
+            print("MEASURE  Control search observed after \(elapsed) under this schedule.")
+        }
         #expect(other.actions == ["z"])
         #expect(root.actions.isEmpty)
         try second.checkIsolation()

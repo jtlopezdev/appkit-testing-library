@@ -65,6 +65,10 @@ The script checks Xcode's completion counts, the ordered checkpoints and exactly
 | `staleWrite` | The window shows owner `lee` but the disk and fresh process both return `kim`. |
 | `stalePaint` | Saved text and disk are correct but the sampled indicator stays red until relaunch. |
 
-The launch script creates a private card for each case and removes its own files on exit. Use the script to run these tests. The UI test process has read-only access to the cards. Only Notebook saves the edits. Title and Owner have explicit accessibility labels. The native push buttons expose titles. On macOS 27.0.1 each of Add tag, Save and Cancel matched once by title and zero times by explicit label. A title lookup cannot establish what VoiceOver speaks.
+The launch script creates a private card for each case and removes its own files on exit. Use the script to run these tests. The UI test process has read-only access to the cards. Only Notebook saves the edits. Title and Owner have explicit accessibility labels. The native push buttons expose titles. On each of the three tested systems, Add tag, Save and Cancel each matched once by title and zero times by explicit label. A title lookup cannot establish what VoiceOver speaks.
 
 Each test starts with a private, synthetic card. The test reads the file independently of the app's decoder. A 5 × 5 patch inside the indicator checks the rendered color. It cannot establish the entire window's layout or contrast. The printed records contain synthetic values. Xcode may retain screenshots and logs in the ignored `.build/integration` directory. Keep these results private. Automated completion does not verify speech, input-method composition or any of the hands-on checks above.
+
+## Recorded results
+
+At `9cfcc30`, all five journeys passed on [macOS 15.8.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49665022855/job/152973646657) and [26.7.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49665033831/job/152973681831) with Xcode 26.3, and on [27.0.1](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49663789178/job/152969259519) with Xcode 27.2. Each Apple Silicon job recorded the same 41 ordered checkpoints across nine launches, including four relaunches. The Xcode 27.2 summary reported one runtime warning. Both 26.3 summaries omitted the count.

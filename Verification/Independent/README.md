@@ -35,3 +35,9 @@ Add one of the following options before the source path. If using `--visible`, p
 | `--fault prefix` | Open remains enabled for an incomplete address ending in `https://`. |
 | `--fault restored` | Rename remains enabled after the original name is restored. |
 | `--fault stale` | The field reads `report` while the model receives `notes`. All 108 field and button readings still match. |
+
+## Hosted controller results
+
+The controller steps at `7b38efb` passed on [macOS 15.8.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655769676/job/152940608225) and [26.7.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655757723/job/152940566997) with Xcode 26.3 and on [27.0.1](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655746438/job/152940524048) with Xcode 27.2. The jobs as a whole failed during a separate [Notebook](../Integration/README.md#recorded-results) experiment. Inspect the four `TRANSMISSION PASS` lines in each job.
+
+Each runner checked the unchanged inputs and all three faults with both drivers. Across 72 foreground launches, each driver recorded 1,296 field and button readings and 48 rename requests. Both caught the wrong filename in the stale case on every system. Only the visible app submitted the 24 addresses to its in-memory model. The four Xcode 27.2 results each reported one runtime warning. Xcode 26.3 omitted warning counts.

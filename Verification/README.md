@@ -14,7 +14,7 @@ This runs lint, the library and example tests, a Release build of the tests and 
 
 ### Check multiple macOS versions
 
-The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, completed tests and replay result. Replay uses the same saved foreground recording on all three systems.
+The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, completed tests and replay result. Each system replays the same six saved foreground recordings.
 
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
@@ -30,7 +30,7 @@ Check for `VERIFIED` and the expected number of completed tests. AppKit can stop
 
 ### Replay without using the desktop
 
-`make replay` checks fresh quiet observations against two independent XCUITest recordings. It verifies the [first report](Evidence/macos-27.0.1-xcode-27.2-a.json) and [repeat](Evidence/macos-27.0.1-xcode-27.2-b.json) with their original SHA-256 manifests and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
+`make replay` checks fresh quiet observations against [six XCUITest recordings](Evidence/), two from each tested system. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
 
 To check repeatability with the tested commit in the local Git history, run the following command.
 
@@ -115,6 +115,16 @@ These checks run quietly. Supply the original manifests alongside the reports an
   second-os/run1/report.json second-os/run2/report.json
 ```
 
+For example, run the following check on the four recordings made with Xcode 26.3. It should fail at the missing macOS 15 warning counts. Read the [measured differences](#scope-of-the-evidence) before interpreting a passing individual replay.
+
+```sh
+./Verification/replay.sh --across-os \
+  Verification/Evidence/macos-15.8.3-xcode-26.3-a.json \
+  Verification/Evidence/macos-15.8.3-xcode-26.3-b.json \
+  Verification/Evidence/macos-26.7.3-xcode-26.3-a.json \
+  Verification/Evidence/macos-26.7.3-xcode-26.3-b.json
+```
+
 Each pair must reproduce on its own OS. The two pairs must come from different macOS major versions. Compare the complete audit alongside the ordered observations and separate probes. A platform-specific result can pass its own specification and still fail strict equality.
 
 An explicit Xcode summary list establishes the warning count, including zero. With Xcode 26.3 (17C529), [the secondary reader](runtime_warnings.py) can recover a positive count when the list is absent. It checks the same completed test and compares the test tree, details and action issues in the original result bundle. The three views describe one run. Contradictions invalidate the evidence. No positive record and no summary list means the count is unknown. A missing count prevents strict pair review.
@@ -123,7 +133,19 @@ On the collecting Mac, `python3 -B Verification/warning_stack.py PATH_TO_COMPARI
 
 ## Scope of the evidence
 
-[Run one](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655456698/job/152939463560) and [run two](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655490427/job/152939592269) at `32336a8` covered 17 workflows and 121 injected faults on arm64 macOS 27.0.1 (26A434) with Xcode 27.2 (27B52). Each run launched the app 149 times, including nine additional editing histories and two audit controls. Each reported one priority-inversion warning. In each stack 65 of 71 frames resolved, including pending text checking and a responder change. The warning remains open. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
+Six independent Apple Silicon runs at `32336a8` used English (US), left-to-right layout and US keyboard input. Each full comparison launched the reference app 149 times, including nine extra editing histories and two audit controls. The separate desktop probe preceded each comparison.
+
+In every run, both drivers matched **5,165 ordered observations** across 17 workflows, including repeated checks. All 121 injected defects changed at least one reading. These counts describe the same cases repeated on each runner. The [saved reports](Evidence/) preserve separate probes and audit controls as well.
+
+| macOS and build | Xcode and Swift | Full runs | Runtime warnings per run | Strict pair review |
+| --- | --- | --- | --- | --- |
+| 15.8.3 (24H241) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655431431/job/152976875573), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655467036/job/152985776423) | Unknown | Blocked by missing counts |
+| 26.7.3 (25G342) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655444453/job/152966814064), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655480436/job/152968660610) | 1 from the result bundle | Passed |
+| 27.0.1 (26A434) | 27.2 (27B52), 6.4.2 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655456698/job/152939463560), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655490427/job/152939592269) | 1 from the summary | Passed |
+
+**No pair of systems passed strict cross-version review.** Within each OS the two reports had identical observations and audit records. Across 15 and 26 the only difference in the proof was the [stepper parent hit test](#schedule). Across 26 and 27 the proofs matched but the toolchains and [blank-window findings](#invoice-archive) differed. The separate Touch Bar finding appeared on 15 and 26 and was absent on 27. [Regression tests](../Tests/VerificationTests/RecordedRuntimeTests.swift) check these distinctions. Quiet replay cannot establish how a new runtime handles a click.
+
+The four positive warnings shared a priority-inversion message. Symbol lookup on each collecting Mac resolved 60 of 68 frames on 26 and 65 of 71 on 27, including pending text checking and `resignFirstResponder`. The stack establishes neither cause nor impact.
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
 | --- | ---: | ---: | ---: |
@@ -178,6 +200,8 @@ Of the 116 faults that reached a sampled result message, 48 left it unchanged. F
 
 Check the label, role and enabled state before pressing Add. Verify exactly one submission and the destination of the next keystroke.
 
+The Pin test requests the checkbox midpoint. It checks mouse-down count, control state and action feedback. It does not record where the click landed. A default click can target a different point.
+
 ### Space picker
 
 Compare accessible and native selection, then check which record opens. A working accessibility press can hide a broken mouse handler.
@@ -224,7 +248,7 @@ A button can receive Return while a field is still editing. In the reference app
 
 When an older reply arrives last, check the ID of the opened record. A stale ID can survive a correct preview and selection.
 
-The [contact study](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49628029176/job/152841143788) on the same image found that Search kept focus after a default click outside both data columns. An extra 350 ms delay left the same failure. The reference driver clicks the row midpoint inside the second column. All 12 midpoint trials correctly distinguished a healthy contact, a wrong preview and a stale ID. Check the actual column geometry before choosing an input point in another table.
+The [contact study](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49628029176/job/152841143788) on macOS 27.0.1 found that Search kept focus after a default click outside both data columns. An extra 350 ms delay left the same failure. The reference driver clicks the row midpoint inside the second column. All 12 midpoint trials correctly distinguished a healthy contact, a wrong preview and a stale ID. Check the actual column geometry before choosing an input point in another table.
 
 ### Frame gallery
 
@@ -260,4 +284,4 @@ Home and End can scroll while preserving selection. Check the settled viewport, 
 
 ### Shift roster
 
-Check the preview during a drag and the resulting assignment on release. A locked shift should remain unchanged. The driver now anchors the nominal points to the window. The Pin checkbox uses its explicit midpoint. These tests compare exact positions, mouse counts and application effects. A default click or a drag between accessibility frames can land elsewhere.
+Check the preview during a drag and the resulting assignment on release. A locked shift should remain unchanged. The driver anchors the nominal points to the window. Compare the exact motion and release positions, mouse counts and application effects. A drag between accessibility frames can land elsewhere.

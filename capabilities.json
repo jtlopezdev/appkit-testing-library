@@ -284,12 +284,38 @@
   "pairedEvidence": {
     "report": "Verification/Evidence/macos-27.0.1-xcode-27.2-a.json",
     "repeatReport": "Verification/Evidence/macos-27.0.1-xcode-27.2-b.json",
+    "additionalRecordings": [
+      {
+        "operatingSystem": "macOS 15.8.3 (24H241)",
+        "xcode": "Xcode 26.3 (17C529)",
+        "swift": "6.2.4",
+        "report": "Verification/Evidence/macos-15.8.3-xcode-26.3-a.json",
+        "repeatReport": "Verification/Evidence/macos-15.8.3-xcode-26.3-b.json",
+        "warningSource": "unavailable",
+        "strictPair": false,
+        "stepperParentHittable": true
+      },
+      {
+        "operatingSystem": "macOS 26.7.3 (25G342)",
+        "xcode": "Xcode 26.3 (17C529)",
+        "swift": "6.2.4",
+        "report": "Verification/Evidence/macos-26.7.3-xcode-26.3-a.json",
+        "repeatReport": "Verification/Evidence/macos-26.7.3-xcode-26.3-b.json",
+        "warningSource": "testResults",
+        "strictPair": true,
+        "stepperParentHittable": false
+      }
+    ],
+    "warningSource": "summary",
+    "strictPair": true,
+    "stepperParentHittable": false,
+    "strictAcrossOS": false,
     "previousReport": "Verification/Evidence/Previous/macos-27.2.1-xcode-27.2.json",
     "operatingSystem": "macOS 27.0.1 (26A434)",
     "architecture": "arm64",
     "xcode": "Xcode 27.2 (27B52)",
     "swift": "6.4.2",
-    "status": "Two clean hosted runs matched all ordered observations and separate probes. The folder, contact and Pin clicks use explicit midpoints. Roster drags use window coordinates. Default clicks on those rows missed the data columns on this configuration.",
+    "status": "All six hosted runs matched the ordered observations. The stepper parent hit test differed on 15. The supplementary Touch Bar appeared only on 15 and 26. Missing warning counts prevent strict review on 15. The folder, contact and Pin clicks use explicit midpoints. Roster drags use window coordinates. Default clicks on those rows missed the data columns on this configuration.",
     "testedRevision": "32336a8a072022621f17b7bacc2054a7eeaa40f3",
     "scenarios": 138,
     "visibleLaunches": 149,
@@ -307,7 +333,7 @@
     "xcodeSummaryRuntimeWarnings": 1,
     "faultsReachingSampledResult": 116,
     "faultsLeavingSampledResultUnchanged": 48,
-    "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. On macOS 26 or later the visible test apps limit one-time code AutoFill to explicitly annotated fields. The library does not control suggestions in other apps. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
+    "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. On macOS 26 or later the visible test apps limit one-time code AutoFill to explicitly annotated fields. The library does not control suggestions in other apps. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. No two macOS majors passed strict comparison."
   },
   "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo grouping schedules", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Virtual controls", "Resizing"],
   "evidenceDirectory": "Verification/Evidence"

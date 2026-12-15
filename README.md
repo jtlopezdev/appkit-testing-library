@@ -11,6 +11,8 @@ Use **XCUITest** for end-to-end journeys through the running app. For example, t
 
 This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
+[Six hosted comparisons](Verification/README.md#scope-of-the-evidence) on macOS 15, 26 and 27 matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects in each run. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
+
 ## A first test
 
 [This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. Paste it into a test target that imports the package. All README code examples are [free to copy without attribution](#license).
