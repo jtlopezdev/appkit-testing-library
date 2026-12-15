@@ -65,8 +65,15 @@ plutil -insert CFBundleIdentifier -string local.appkittesting.hiddenstudy "$bund
 plutil -insert CFBundleExecutable -string Hidden "$bundle/Info.plist"
 plutil -insert CFBundlePackageType -string APPL "$bundle/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$bundle/Info.plist"
+# Only the hidden build creates the backing window immediately. A deferred
+# nib window can accept edits without the events identifying that window.
+# The visible app still compiles the original form.
+mkdir HiddenForms
 for file in "$form"/*.xib; do
-    xcrun ibtool --compile "$bundle/Resources/$(basename "$file" .xib).nib" "$file"
+    copy="HiddenForms/$(basename "$file")"
+    sed 's/<window title=/<window deferred="NO" title=/' "$file" > "$copy"
+    [[ "$(grep -c '<window deferred="NO"' "$copy")" == 1 ]]
+    xcrun ibtool --compile "$bundle/Resources/$(basename "$copy" .xib).nib" "$copy"
 done
 for file in "$form"/*.mm "$here/Quiet/Capture.mm"; do
     "${clang[@]}" -c "$file" -o "$(basename "$file" .mm).o"

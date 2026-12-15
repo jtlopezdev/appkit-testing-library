@@ -3,7 +3,7 @@
 #import "Capture.h"
 
 @implementation Capture
-// The controller creates its own window from the upstream nib. Borrow it
+// The controller creates its own window from the hidden nib. Borrow it
 // before presentation. Keep the completion alive just as a real parent does.
 - (void)beginSheet:(NSWindow *)sheet completionHandler:(void (^)(NSModalResponse))handler
 {

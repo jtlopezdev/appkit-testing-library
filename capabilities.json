@@ -234,7 +234,7 @@
     "quiet": "./Verification/Independent/check.sh PATH_TO_TRANSMISSION_SOURCE",
     "usesDesktopWithVisibleFlag": true,
     "faults": ["prefix", "restored", "stale"],
-    "scope": "Two original AppKit sheet controllers and their nibs. Uses in-memory models. No upstream download or build scripts. Only --visible presents sheets and submits the address."
+    "scope": "Two original AppKit sheet controllers and their Interface Builder connections with in-memory models. Only the hidden copies of the two forms set deferred=NO on the window. No upstream download or build scripts. Only --visible presents sheets and submits the address."
   },
   "pairedWorkflows": [
     "Task form", "Space picker", "Notification settings", "Invoice archive", "Draft editor",

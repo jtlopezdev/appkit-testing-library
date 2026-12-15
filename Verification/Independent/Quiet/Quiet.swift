@@ -24,6 +24,13 @@ private final class Observer: NSObject {
         self.content = content
     }
 
+    func checkSheet(_ sheet: NSWindow) throws {
+        guard sheet === borrowed, let controller, controller.isWindowLoaded, controller.window === sheet,
+            let content, sheet.contentView === content, content.window === sheet,
+            sheet.windowNumber > 0
+        else { throw Failure("Expected the original hidden sheet, controller, content and a window number") }
+    }
+
     func checkRelease() throws {
         guard parent == nil, borrowed == nil, controller == nil, content == nil else {
             throw Failure("The study retained a window, sheet controller or content after the run")
@@ -97,6 +104,7 @@ struct QuietDriver {
         study.start(in: owner)
         guard let sheet = owner.requestedSheet else { throw Failure("No sheet requested") }
         try observer.track(parent: owner, sheet: sheet)
+        try observer.checkSheet(sheet)
         let host = try AppKitHost(window: sheet)
         defer {
             host.close()
@@ -110,6 +118,7 @@ struct QuietDriver {
         let cancel = host.byRole(.button, name: "Cancel")
 
         func read(_ step: String) throws {
+            try observer.checkSheet(sheet)
             let input = try field.get()
             if step != "start", try !input.hasFocus() { throw Failure("Lost focus at \(step)") }
             guard let text = input.value, input.isEnabled,
@@ -156,6 +165,7 @@ struct QuietDriver {
         }
         guard let request = study.receipt else { throw Failure("No receipt") }
         result.request = request
+        try observer.checkSheet(sheet)
         try host.checkIsolation()
         return result
     }

@@ -12,6 +12,10 @@ Use a local checkout or source archive of [Transmission at the pinned revision](
 
 [The script](check.sh) copies six source and interface files and their MIT license into a temporary build directory. It checks the [SHA-256 digests](Inputs.sha256) before compiling. It never modifies the supplied checkout or runs upstream build scripts. The [validator](Validate.swift) checks field text, button states and rename requests independently of the drivers.
 
+### A hidden sheet needs a window number
+
+The [quiet driver](Quiet/Quiet.swift) captures the sheet before presentation and borrows its window. For keyboard input, the event must identify that window. The script sets `deferred="NO"` in hidden-only copies of the two XIBs to create the backing windows immediately. The visible app uses the original forms.
+
 ## Compare with visible input
 
 **The probe and the visible check take over the keyboard and pointer.** Use only an authorized, exclusive, unlocked session with XCUITest enabled and a US keyboard layout. Run `make desktop-probe` first. After it passes, run the comparison in that session.
