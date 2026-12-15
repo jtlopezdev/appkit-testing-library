@@ -218,6 +218,10 @@ A missed navigation key can change only an intermediate selection. Assert the ra
 
 A successful XCUITest can still export an unexpected selection, a missed click or an unchanged field. Suggestions and completion windows can affect delivery. Check the comparison result as well as the test result.
 
+If the comparison rejects the driver observations, look for `DIAGNOSTIC` before the first failure message. Each driver is checked against the specification. The summary counts changed positions and affected scenarios. A missing or reordered step can shift later positions. Inspect the structure first when a trace is marked `malformed`. The `native` count covers the separate stepper and segmented control checks.
+
+An `indistinguishable` fault has the same ordered readings as the corresponding prefix of that driver's healthy run. A trace with an absent, duplicated or malformed counterpart is `unassessed`. The diagnostic summary covers only these checks. It cannot certify the other probes or replace a passing report.
+
 ### Shipping label
 
 Check the caret position, resulting edit and exact stored text. Two visually identical labels can contain different Unicode sequences.

@@ -98,7 +98,17 @@ enum Compare {
             return
         }
         let hidden: [Run] = try read("hidden.json")
-        let proof = try Proof(hidden: hidden, visible: visible)
+        let proof: Proof
+        do {
+            proof = try Proof(hidden: hidden, visible: visible)
+        } catch {
+            for line in comparisonDiagnostics(hidden, lane: .hidden)
+                + comparisonDiagnostics(visible, lane: .visible)
+            {
+                print(line)
+            }
+            throw error
+        }
         let center: Run = try read("center-order.json")
         try proof.verifyCenterOrder(center)
         let report = Report(
