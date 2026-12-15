@@ -9,14 +9,17 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     defer { host.close() }
     let field = host.byRole(.textField, name: "Tag")
     let add = host.byRole(.button, name: "Add tag")
-    #expect(try field.get().value == "")
+    let initialText = try field.get().value
+    #expect(initialText == "")
     #expect(try host.getByRole(.staticText, name: "No tags yet").value == "No tags yet")
 
     try add.get().press(requiringCenterHit: true)
     #expect(try host.getByRole(.staticText, name: "Enter a tag").value == "Enter a tag")
-    #expect(try field.get().value == "")
+    let rejectedText = try field.get().value
+    #expect(rejectedText == "")
     // Refocusing here could hide a validation error.
-    try #require(try field.get().hasFocus())
+    let focused = try field.get().hasFocus()
+    try #require(focused == true)
     try host.typeText(" goldx")
     #expect(try field.get().value == " goldx")
     try host.pressKey(.leftArrow, modifiers: .shift)
@@ -32,6 +35,7 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
         try add.get().press(requiringCenterHit: true)
     }
     #expect(try host.getByRole(.staticText, name: "Added gold").value == "Added gold")
-    #expect(try field.get().value == "")
+    let remainingText = try field.get().value
+    #expect(remainingText == "")
     try host.checkIsolation()
 }

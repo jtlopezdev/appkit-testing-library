@@ -282,19 +282,24 @@ struct SettingsTests {
 
     @Test func comboAndTabProxiesDoNotPoisonOtherControlsOrClaimCompleteness() throws {
         let root = NSView()
-        let combo = NSComboBox()
+        let combo = NSComboBox(frame: NSRect(x: 20, y: 280, width: 240, height: 30))
         combo.setAccessibilityLabel("Server")
-        let tabs = NSTabView()
+        let tabs = NSTabView(frame: NSRect(x: 20, y: 72, width: 400, height: 180))
         tabs.setAccessibilityLabel("Sections")
         let first = NSTabViewItem(identifier: "general")
         first.label = "General"
         first.view = NSTextField(labelWithString: "Welcome")
         tabs.addTabViewItem(first)
         let button = NSButton(title: "Save", target: nil, action: nil)
+        button.frame = NSRect(x: 20, y: 18, width: 112, height: 34)
         for item in [button, tabs, combo] { root.addSubview(item) }
         let host = try AppKitHost(root)
         defer { host.close() }
         _ = try host.getByRole(.button, name: "Save")
+        for control in [button, tabs, combo] {
+            #expect(!control.frame.isEmpty && root.bounds.contains(control.frame))
+        }
+        #expect(!tabs.contentRect.isEmpty)
         _ = try host.getByRole(.comboBox, name: "Server")
         _ = try host.getByRole(.tabGroup, name: "Sections")
         if try host.snapshot().contains(where: { $0.omittedChildren > 0 }) {

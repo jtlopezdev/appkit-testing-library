@@ -19,7 +19,8 @@ func revisingATagUsesTheSelectedText() throws {
 
     try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
     #expect(try host.getByRole(.staticText, name: "Added appkit").value == "Added appkit")
-    #expect(try field.get().value == "")
+    let remainingText = try field.get().value
+    #expect(remainingText == "")
 }
 
 @Test @MainActor
@@ -43,8 +44,10 @@ func replacingAnEmojiPreservesTheAccentedTag() throws {
     #expect(try edited.textSelection().range.length == 0)
     try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
     #expect(try host.getByRole(.staticText, name: "Added café☕").value == "Added café☕")
-    #expect(try tag.get().value == "")
+    let remainingText = try tag.get().value
+    #expect(remainingText == "")
 }
+
 @Test @MainActor
 func appendingAndReplacingATagUseDifferentSelections() throws {
     let host = try AppKitHost(TagEditor())
@@ -66,5 +69,6 @@ func appendingAndReplacingATagUseDifferentSelections() throws {
     #expect(try tag.get().value == "AppKit")
     try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
     #expect(try host.getByRole(.staticText, name: "Added AppKit").value == "Added AppKit")
-    #expect(try tag.get().value == "")
+    let remainingText = try tag.get().value
+    #expect(remainingText == "")
 }

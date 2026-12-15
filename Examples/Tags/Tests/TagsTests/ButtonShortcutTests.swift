@@ -15,6 +15,7 @@ func returnAddsTheCurrentTagThroughTheDefaultButton() throws {
     let add = try host.getByRole(.button, name: "Add tag")
     let handled = try add.performKeyEquivalent(.return)
     #expect(handled)
-    #expect(try field.get().value == "")
+    let remainingText = try field.get().value
+    #expect(remainingText == "")
     #expect(try host.getByRole(.staticText, name: "Added appkit").value == "Added appkit")
 }
