@@ -9,6 +9,12 @@ enum SearchTiming: CaseIterable {
 @Test(arguments: SearchTiming.allCases)
 @MainActor
 func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) async throws {
+    if timing == .afterIncrementalSearch {
+        // Let queued main-thread work finish before starting the timed search.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
     let lookup = TagLookup()
     let search = NSSearchField()
     search.setAccessibilityLabel("Find tags")
