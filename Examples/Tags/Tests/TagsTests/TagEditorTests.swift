@@ -13,5 +13,6 @@ func addingATagUpdatesTheConfirmation() throws {
 
     let confirmation = try host.getByRole(.staticText, name: "Added swift")
     #expect(confirmation.value == "Added swift")
-    #expect(try host.getByRole(.textField, name: "Tag").value == "")
+    let remainingText = try host.getByRole(.textField, name: "Tag").value
+    #expect(remainingText == "")
 }

@@ -34,9 +34,11 @@ func togglingPinChangesItsAccessibleState() throws {
     defer { host.close() }
 
     let pin = host.byRole(.checkBox, name: "Pin")
-    #expect(try pin.get().checkState == .off)
-    try pin.get().press(requiringCenterHit: true)
-    #expect(try pin.get().checkState == .on)
+    let before = try pin.get()
+    try #require(before.checkState == .off)
+    try before.press(requiringCenterHit: true)
+    let after = try pin.get()
+    #expect(after.checkState == .on)
 }
 ```
 
@@ -100,7 +102,8 @@ func addingATagUpdatesTheConfirmation() throws {
 
     let confirmation = try host.getByRole(.staticText, name: "Added swift")
     #expect(confirmation.value == "Added swift")
-    #expect(try host.getByRole(.textField, name: "Tag").value == "")
+    let remainingText = try host.getByRole(.textField, name: "Tag").value
+    #expect(remainingText == "")
 }
 ```
 
@@ -112,7 +115,7 @@ The [validation test](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swif
 
 From this checkout, run `swift test --package-path Examples/Tags --filter addingATagUpdatesTheConfirmation`. For XCTest use `swift test --package-path Examples/Tags --filter testEmptyTagShowsAnError`. In your project, run the test in your usual test target or Xcode’s test navigator.
 
-To see which assertion matters, omit the last line of [`addTag()`](Examples/Tags/Sources/Tags/TagEditor.swift) in a disposable copy. The confirmation still reads “Added swift”. The second assertion catches the uncleared field. Restore the line and run the same test again.
+To see which assertion matters, omit the last line of [`addTag()`](Examples/Tags/Sources/Tags/TagEditor.swift) in a disposable copy. The confirmation still reads “Added swift”. The second assertion catches the uncleared field and shows the text left behind. Restore the line and run the same test again.
 
 You can run your component tests without writing a matching visible test for each one.
 
