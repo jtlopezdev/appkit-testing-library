@@ -92,7 +92,10 @@ extension VisibleDriver {
         try observe("contract")
         let parent = outline.outlineRows.element(boundBy: 0)
         XCTAssertTrue(parent.isHittable)
-        parent.click()
+        // Aim inside the single data column. A row can be hittable while
+        // its default click lands outside every column and leaves the
+        // document table receiving the subsequent arrows.
+        parent.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         try destination("initial")
         app.typeKey(.rightArrow, modifierFlags: [])
         try destination("expanded")

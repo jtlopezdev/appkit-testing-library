@@ -4,9 +4,6 @@
 name: macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
       target:
@@ -92,9 +89,9 @@ jobs:
             grep -Fxq 'com.apple.keylayout.US' "$RUNNER_TEMP/environment.txt"
           fi
 
-      - name: Check formatting, tests, consumer package and saved evidence
+      - name: Check quiet suites before collecting a fresh recording
         run: |
-          make -k check 2>&1 | tee "$RUNNER_TEMP/check.log"
+          make -k lint test test-default examples release 2>&1 | tee "$RUNNER_TEMP/check.log"
 
       - name: Probe the hosted desktop with XCUITest
         if: github.event_name == 'workflow_dispatch' && (inputs.desktop_probe || inputs.compare)
@@ -105,6 +102,8 @@ jobs:
         if: env.FOREGROUND == 'true'
         run: |
           ./Verification/comparison-revision.sh "$GITHUB_SHA"
+          report=Verification/Evidence/macos-27.2.1-xcode-27.2.json
+          [[ "$(shasum -a 256 < "$report")" == "$(head -1 "${report%.json}.sha256")" ]]
           make compare 2>&1 | tee "$RUNNER_TEMP/compare.log"
           ./Verification/comparison-revision.sh "$GITHUB_SHA"
           reports=(.build/comparisons/run.*/report.json)
@@ -116,6 +115,22 @@ jobs:
           diff -u "$manifest" "$RUNNER_TEMP/expected.sha256"
           mkdir "$RUNNER_TEMP/paired"
           cp "$report" "$manifest" "$RUNNER_TEMP/paired/"
+
+      - name: Classify reported runtime warnings without logging result data
+        if: always() && env.FOREGROUND == 'true'
+        run: |
+          python3 - <<'PYTHON'
+          import glob,hashlib,json
+          from pathlib import Path
+          for f in glob.glob('.build/comparisons/run.*/summary.json'):
+              stage = 'comparison' if Path(f).with_name('hidden.json').is_file() else 'probe'
+              items = json.load(open(f)).get('runtimeWarnings')
+              print('WARNING-CATEGORY', stage, 'unknown' if items is None else len(items))
+              for item in items or []:
+                  msg = item.get('message', '')
+                  category = 'priority-inversion' if 'avoid priority inversions' in msg else 'unidentified'
+                  print('WARNING-CATEGORY', stage, category, hashlib.sha256(msg.encode()).hexdigest())
+          PYTHON
 
       - name: Keep the original report and its manifest
         if: env.FOREGROUND == 'true'

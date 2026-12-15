@@ -107,6 +107,48 @@ enum Compare {
             {
                 print(line)
             }
+            // The original exception remains authoritative. Never produce a
+            // paired proof on this path or substitute anything into either export.
+            do {
+                let saved = URL(fileURLWithPath: "Verification/Evidence/macos-27.2.1-xcode-27.2.json")
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                let archived = try decoder.decode(Report.self, from: Data(contentsOf: saved)).proof
+                try archived.replay(hidden: hidden)
+                try archived.verifyCenterOrder(read("center-order.json"))
+                let prior = try archived.visibleRuns()
+                guard prior.map(\.fault) == visible.map(\.fault) else {
+                    throw Discrepancy("Inconsistent case order.")
+                }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                func fields(_ run: Run) throws -> [String: Data] {
+                    let value = try JSONSerialization.jsonObject(with: encoder.encode(run))
+                    guard let map = value as? [String: Any] else { throw Discrepancy("Invalid export.") }
+                    return try map.filter { $0.key != "fault" && $0.key != "checks" }
+                        .mapValues {
+                            try JSONSerialization.data(
+                                withJSONObject: $0, options: [.sortedKeys, .fragmentsAllowed])
+                        }
+                }
+                var mismatches = 0
+                var affected = 0
+                for (old, new) in zip(prior, visible) {
+                    let a = try fields(old)
+                    let b = try fields(new)
+                    let keys = Set(a.keys).union(b.keys).filter { a[$0] != b[$0] }.sorted()
+                    if !keys.isEmpty {
+                        print("EXTRA  \(old.fault.rawValue) \(keys.joined(separator: ","))")
+                        mismatches += keys.count
+                        affected += 1
+                    }
+                }
+                print(
+                    "EXTRA  Archived visible reference fields changed=\(mismatches) across=\(affected) of=\(visible.count)"
+                )
+            } catch {
+                print("EXTRA  Incomplete review.")
+            }
             throw error
         }
         let center: Run = try read("center-order.json")
