@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      desktop_probe:
+        description: Use the hosted Mac’s keyboard and pointer for a short XCUITest after quiet checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: macOS ${{ matrix.os }} · Xcode ${{ matrix.xcode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, os: '15', xcode: '26.3', build: 17C529 }
+          - { runner: macos-26, os: '26', xcode: '26.3', build: 17C529 }
+          - { runner: xcode-27, os: '27', xcode: '27.2', build: 27B52 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify runtime and toolchain
+        run: |
+          {
+            echo '### Hosted Mac'
+            echo '~~~'
+            git rev-parse HEAD
+            echo "Runner image ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            sw_vers
+            uname -m
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+            xcrun --sdk macosx --show-sdk-build-version
+            swift --version
+            swift -e 'import AppKit; print(Locale.current.identifier, NSApplication.shared.userInterfaceLayoutDirection == .leftToRight ? "LTR" : "RTL")'
+            defaults read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID 2>/dev/null || echo "Input source unavailable"
+            echo '~~~'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(uname -m)" == arm64 ]]
+          [[ "$(sw_vers -productVersion)" == ${{ matrix.os }}.* ]]
+          [[ "$(xcodebuild -version)" == $'Xcode ${{ matrix.xcode }}\nBuild version ${{ matrix.build }}' ]]
+
+      - name: Check formatting, tests, consumer package and saved evidence
+        run: |
+          make -k check 2>&1 | tee "$RUNNER_TEMP/check.log"
+
+      - name: Probe the hosted desktop with XCUITest
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_probe
+        run: |
+          make desktop-probe 2>&1 | tee "$RUNNER_TEMP/probe.log"
+
+      - name: Summarize completed checks
+        if: always()
+        run: |
+          {
+            echo '### Completed checks'
+            echo '~~~'
+            for log in "$RUNNER_TEMP/check.log" "$RUNNER_TEMP/probe.log"; do
+              if [[ -f "$log" ]]; then
+                grep -E '^(VERIFIED  |REPLAY  |Recorded on |DESKTOP  |Xcode runtime warnings:)' "$log" || true
+              fi
+            done
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -12,6 +12,12 @@ make check
 
 This runs lint, the library and example tests, a Release build of the tests and a replay. To check just the hidden workflows, run `./Verification/test.sh --filter HiddenDriver`. The [Transmission controller tests](Independent/README.md) are optional and run separately.
 
+### Check multiple macOS versions
+
+The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, completed tests and replay result. Replay uses the same saved foreground recording on all three systems.
+
+For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
+
 ### Verify that tests finished
 
 Check for `VERIFIED` and the expected number of completed tests. AppKit can stop a test process before its final assertions even when the exit code is zero. [The test script](test.sh) compares discovery with completion records, including parameterized cases and XCTest results. A missing, skipped or unfinished test fails the check.
