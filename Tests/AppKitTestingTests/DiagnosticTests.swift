@@ -65,6 +65,81 @@ struct DiagnosticTests {
         #expect(!json.contains("PRIVATE"))
     }
 
+    @Test func suggestionsNeverDependOnAnUnusableGroupScope() throws {
+        let root = NSView()
+        let first = NSView()
+        let second = NSView()
+        let primary = NSButton(title: "Share", target: nil, action: nil)
+        let other = NSButton(title: "Share", target: nil, action: nil)
+        for (group, name, button) in [(first, "Reader", primary), (second, "Editor", other)] {
+            group.setAccessibilityElement(true)
+            group.setAccessibilityRole(.group)
+            group.setAccessibilityLabel(name)
+            group.addSubview(button)
+            root.addSubview(group)
+        }
+        let a = try #require(primary.cell)
+        let b = try #require(other.cell)
+        root.setAccessibilityChildren([first, second])
+        first.setAccessibilityChildren([a])
+        second.setAccessibilityChildren([a, b])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let reader = try host.getByRole(.group, name: "Reader")
+        let error = try failure { try host.getByRole(.button, name: "Share") }
+        try #require(error.reason == .ambiguous && error.candidates.count == 2)
+        expectFailure(.unsupported) {
+            _ = try host.getByRole(.button, name: "Share", within: reader)
+        }
+        #expect(error.candidates.allSatisfy { $0.suggestedQuery == nil })
+        #expect(error.candidates.allSatisfy { $0.path.isEmpty })
+
+        // The flat identifier can still be verified without group membership.
+        other.setAccessibilityIdentifier("other")
+        let flat = try failure { try host.getByRole(.button, name: "Share") }
+        let byID = try #require(flat.candidates.first { $0.identifier == "other" })
+        #expect(byID.suggestedQuery == #"try host.getByRole(.button, name: "Share", identifier: "other")"#)
+        #expect(try host.getByRole(.button, name: "Share", identifier: "other").isEnabled)
+        other.setAccessibilityIdentifier(nil)
+
+        // Reusing a child twice in its own group still has a single parent.
+        second.setAccessibilityChildren([b, b])
+        try host.requireCompleteTree()
+        let repaired = try failure { try host.getByRole(.button, name: "Share") }
+        #expect(repaired.candidates.count == 2)
+        #expect(repaired.candidates.allSatisfy { $0.suggestedQuery?.contains("within:") == true })
+        #expect(try host.getByRole(.button, name: "Share", within: reader).isEnabled)
+        try host.checkIsolation()
+    }
+
+    @Test func suggestAUniqueSwitchSubroleBeforeAnIdentifier() throws {
+        let root = NSView()
+        let button = NSButton(title: "Updates", target: nil, action: nil)
+        let toggle = NSSwitch()
+        toggle.setAccessibilityLabel("Updates")
+        toggle.setAccessibilityIdentifier("pref")
+        root.addSubview(button)
+        root.addSubview(toggle)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let resolved = try host.getByRole(.button, name: "Updates", subrole: .switch)
+        let duplicates = try failure { try host.getByRole(.button, name: "Updates") }
+        let item = try #require(duplicates.candidates.first { $0.checkState == .off })
+        #expect(item.suggestedQuery == #"try host.getByRole(.button, name: "Updates", subrole: .switch)"#)
+        try resolved.press()
+        #expect(toggle.state == .on && button.state == .off)
+
+        let second = NSSwitch()
+        second.setAccessibilityLabel("Updates")
+        root.addSubview(second)
+        let sameKind = try failure { try host.getByRole(.button, name: "Updates") }
+        let pref = try #require(sameKind.candidates.first { $0.identifier == "pref" })
+        #expect(pref.suggestedQuery == #"try host.getByRole(.button, name: "Updates", identifier: "pref")"#)
+        expectFailure(.ambiguous) { try resolved.press() }
+        #expect(toggle.state == .on && second.state == .off)
+        try host.checkIsolation()
+    }
+
     private func failure(_ query: () throws -> Element) throws -> AppKitTestError {
         do {
             _ = try query()

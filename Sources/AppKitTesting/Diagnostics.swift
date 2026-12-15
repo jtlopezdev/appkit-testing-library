@@ -7,6 +7,7 @@ import AppKit
 /// editable values, object addresses, selection text or live handles are stored.
 public struct QueryCandidate: Equatable, Codable, Sendable {
     /// Nearest named or identified ancestors in outer-to-inner order.
+    /// Empty when the hierarchy has cycles or conflicting parent links.
     public let path: [String]
     /// The raw accessibility role, such as `AXButton`.
     public let role: String
@@ -24,8 +25,10 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
     public let isFocused: Bool
     /// The reported state of a checkbox, switch or radio button, if available.
     public let checkState: CheckState?
-    /// A verified unique refinement for a duplicate. No code is proposed for a
-    /// missing control, an indistinguishable duplicate, or an unverified scope.
+    /// A unique refinement for a duplicate, checked against the same traversal.
+    /// A distinguishing subrole takes precedence over a new identifier.
+    /// No code is proposed for a missing control, an indistinguishable
+    /// duplicate or an unverified scope.
     public let suggestedQuery: String?
 
     fileprivate var line: String {
@@ -43,24 +46,28 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
 }
 
 extension Query {
-    func unexpected(_ nodes: [Node], tree: [Node]) throws -> AppKitTestError {
+    func unexpected(_ nodes: [Node], tree: Node.Traversal) throws -> AppKitTestError {
         let candidates = try candidates(for: nodes, tree: tree, suggesting: false)
         let heading = "Expected no matches for \(description), found \(nodes.count)."
         let lines = [heading] + candidates.map(\.line)
         return AppKitTestError(.unexpectedMatch, lines.joined(separator: "\n"), candidates: candidates)
     }
 
-    func unnamed(_ nodes: [Node], tree: [Node]) throws -> AppKitTestError {
+    func unnamed(_ nodes: [Node], tree: Node.Traversal) throws -> AppKitTestError {
         let candidates = try candidates(for: nodes, tree: tree, suggesting: false)
         let heading = "Missing accessible names on \(nodes.count) matches for \(description)."
         let lines = [heading] + candidates.map(\.line)
         return AppKitTestError(.unlabeled, lines.joined(separator: "\n"), candidates: candidates)
     }
 
-    private func candidates(for nodes: [Node], tree: [Node], suggesting: Bool) throws -> [QueryCandidate] {
-        let all = tree.flattened
+    private func candidates(for nodes: [Node], tree: Node.Traversal, suggesting: Bool) throws
+        -> [QueryCandidate]
+    {
+        let all = tree.nodes.flattened
         return try nodes.prefix(5).map { node in
-            let parents = tree.ancestors(of: node) ?? []
+            // A flat lookup can still identify a control when more than one
+            // group claims it. A scoped lookup requires an actual tree.
+            let parents = tree.hasConflictingParents ? [] : (tree.nodes.ancestors(of: node) ?? [])
             let path = parents.filter { $0.name != nil || $0.identifier != nil }.suffix(3).map {
                 Pattern(role: $0.role, subrole: $0.subrole, name: $0.name, identifier: $0.identifier)
                     .description
@@ -74,7 +81,7 @@ extension Query {
         }
     }
 
-    func failure(_ found: [Node], within roots: [Node], tree: [Node]) throws -> AppKitTestError {
+    func failure(_ found: [Node], within roots: [Node], tree: Node.Traversal) throws -> AppKitTestError {
         let missing = found.isEmpty
         let nodes = missing ? alternatives(roots.flattened) : found
         let candidates = try candidates(for: nodes, tree: tree, suggesting: !missing)
@@ -110,6 +117,11 @@ extension Query {
         let byName = Pattern(
             role: node.role, subrole: pattern.subrole, name: node.name, identifier: pattern.identifier)
         if all.filter(byName.accepts).count == 1 { return "try " + byName.source() }
+        if pattern.subrole == nil, let subrole = node.subrole {
+            let refined = Pattern(
+                role: node.role, subrole: subrole, name: node.name, identifier: pattern.identifier)
+            if all.filter(refined.accepts).count == 1 { return "try " + refined.source() }
+        }
         if let id = node.identifier {
             let refined = Pattern(role: node.role, subrole: pattern.subrole, name: node.name, identifier: id)
             if all.filter(refined.accepts).count == 1 { return "try " + refined.source() }
@@ -143,7 +155,11 @@ extension Pattern {
             }
         var arguments = [symbol]
         if let name { arguments.append("name: " + name.debugDescription) }
-        if let subrole { arguments.append("subrole: .init(rawValue: \(subrole.rawValue.debugDescription))") }
+        if subrole == .switch {
+            arguments.append("subrole: .switch")
+        } else if let subrole {
+            arguments.append("subrole: .init(rawValue: \(subrole.rawValue.debugDescription))")
+        }
         if let identifier { arguments.append("identifier: " + identifier.debugDescription) }
         if let group { arguments.append("within: " + group) }
         return "host.getByRole(" + arguments.joined(separator: ", ") + ")"

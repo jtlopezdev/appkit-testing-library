@@ -114,6 +114,7 @@
     "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
     "AppKitTestError.reason", "AppKitTestError.candidates", "QueryCandidate.suggestedQuery"
   ],
+  "querySuggestions": "Choose a unique role and name, then a distinguishing subrole such as .switch. A verified identifier or group can also disambiguate a match. Cycles or multiple parents suppress ancestor paths and scoped suggestions. Suggestions describe only the observed hierarchy.",
   "errorReasons": [
     "invalidHost", "closed", "isolation", "missing", "ambiguous", "unsupported",
     "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled", "unexpectedMatch", "unresponsive"

@@ -163,7 +163,7 @@ extension AppKitHost {
 
     func unexpectedMatch(_ query: Query) throws -> AppKitTestError? {
         let (tree, roots) = try completeScope(within: query.scope)
-        guard !tree.isEmpty else {
+        guard !tree.nodes.isEmpty else {
             throw AppKitTestError(
                 .unsupported,
                 "Cannot establish absence of \(query.description) in an empty accessibility tree.")
@@ -172,13 +172,13 @@ extension AppKitHost {
         return found.isEmpty ? nil : try checkedObservation { try query.unexpected(found, tree: tree) }
     }
 
-    private func completeScope(within scope: Element?) throws -> (tree: [Node], roots: [Node]) {
+    private func completeScope(within scope: Element?) throws -> (tree: Node.Traversal, roots: [Node]) {
         let result = try traversal()
         try result.requireTree()
         let tree = result.nodes
         let parent = try scope?.resolve(in: self, traversal: result)
         try requireComplete(parent.map { [$0] } ?? tree)
-        return (tree, parent?.children ?? tree)
+        return (result, parent?.children ?? tree)
     }
 
     private func requireComplete(_ tree: [Node]) throws {
@@ -194,7 +194,6 @@ extension AppKitHost {
 
     func matches(_ query: Query, count: Count, retryAbsence: Bool = false) throws -> [Element] {
         let result = try traversal()
-        let tree = result.nodes
         let (roots, nodes, found) = try query.selection(in: self, traversal: result)
         if found.isEmpty, !retryAbsence, count == .any || count == .optional {
             try result.requireTree()
@@ -208,7 +207,7 @@ extension AppKitHost {
         if (found.isEmpty && (count == .one || count == .some))
             || (found.count > 1 && (count == .optional || count == .one))
         {
-            throw try checkedObservation { try query.failure(found, within: roots, tree: tree) }
+            throw try checkedObservation { try query.failure(found, within: roots, tree: result) }
         }
         return try checkedObservation {
             try found.map {
