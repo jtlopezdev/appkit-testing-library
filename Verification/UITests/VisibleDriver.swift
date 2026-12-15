@@ -2,13 +2,20 @@ import XCTest
 
 /// External process only. All observations are made through XCUIAutomation.
 final class VisibleDriver: XCTestCase {
+    @MainActor var archiveAudit = ArchiveAudit(blank: [], anonymous: [])
+
     @MainActor
     func testVisibleObservations() throws {
         continueAfterFailure = false
         rejectUIInterruptions()
+        let baseline = try measureWindow("plain")
+        let anonymous = try measureWindow("anonymous")
+        archiveAudit = ArchiveAudit(blank: baseline, anonymous: anonymous)
+        try archiveAudit.checkControls()
+        print("AUDIT  Blank window issues=\(baseline.count), unnamed button detected once.")
         var runs: [Run] = []
         for fault in Fault.allCases {
-            var run = try exercise(fault)
+            var run = try exercise(fault, plain: baseline)
             if fault.workflow == .history {
                 var modes = [HistoryMode.textKit2]
                 if fault == .historyHealthy { modes += [.omitRefresh1, .omitRefresh2] }
@@ -18,7 +25,7 @@ final class VisibleDriver: XCTestCase {
             }
             runs.append(run)
         }
-        try attach(runs)
+        try attach(VisibleExport(runs: runs, audit: archiveAudit))
     }
 
     @MainActor
@@ -58,7 +65,7 @@ final class VisibleDriver: XCTestCase {
         }
     }
 
-    private func attach<Record: Encodable>(_ runs: [Record]) throws {
+    private func attach<Record: Encodable>(_ runs: Record) throws {
         let data = try JSONEncoder().encode(runs)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "visible-observations"
@@ -67,7 +74,9 @@ final class VisibleDriver: XCTestCase {
     }
 
     @MainActor
-    private func exercise(_ fault: Fault, mode: HistoryMode = .textKit1) throws -> Run {
+    private func exercise(_ fault: Fault, mode: HistoryMode = .textKit1, plain: [AuditObservation]? = nil)
+        throws -> Run
+    {
         let app = XCUIApplication()
         var arguments = ["REFERENCE_FAULT": fault.rawValue]
         if fault.workflow == .history { arguments["REFERENCE_HISTORY"] = mode.rawValue }
@@ -78,7 +87,7 @@ final class VisibleDriver: XCTestCase {
         let window = app.windows["AppKit Reference"]
         XCTAssertTrue(window.exists || window.waitForExistence(timeout: 5), app.debugDescription)
         switch fault.workflow {
-        case .archive: return try exerciseArchive(fault, in: window, app: app)
+        case .archive: return try exerciseArchive(fault, in: window, app: app, plain: XCTUnwrap(plain))
         case .draft: return try exerciseDraft(fault, in: window, app: app)
         case .transfer: return try exerciseTransfer(fault, in: window, app: app)
         case .schedule: return try exerciseSchedule(fault, in: window, app: app)
@@ -134,7 +143,8 @@ final class VisibleDriver: XCTestCase {
         run.record("pin.before", pin.value.map { String(describing: $0) })
         XCTAssertTrue(pin.isHittable)
         XCTAssertEqual(app.state, .runningForeground)
-        pin.click()
+        // Exercise center tracking even when the system default prefers the indicator.
+        pin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         run.record("pin.after", pin.value.map { String(describing: $0) })
         run.record("pin.action", feedback.value as? String)
         let down = window.staticTexts.matching(NSPredicate(format: "identifier == %@", "pinPointer"))

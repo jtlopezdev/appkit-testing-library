@@ -38,16 +38,23 @@ extension VisibleDriver {
         run.record("roster.before", label("receipt"))
         observe("initial")
 
+        // Fixed XCUICoordinates in the 470pt flipped roster, relative to the window.
+        // Keep all discovery, hittability, event counts and raw coordinate checks.
+        let outer = window.frame
+        let anchor = window.coordinate(withNormalizedOffset: .zero)
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            anchor.withOffset(CGVector(dx: x, dy: outer.height - 470 + y))
+        }
         XCTAssertTrue(ari.element.isHittable && wednesday.element.isHittable)
         XCUIElement.perform(withKeyModifiers: .option) {
-            ari.element.click(forDuration: 0.25, thenDragTo: wednesday.element)
+            point(96, 72).click(forDuration: 0.25, thenDragTo: point(544, 72))
         }
         observe("add")
         XCTAssertTrue(bo.element.isHittable && thursday.element.isHittable)
-        bo.element.click(forDuration: 0.25, thenDragTo: thursday.element)
+        point(96, 200).click(forDuration: 0.25, thenDragTo: point(320, 200))
         observe("locked")
         XCTAssertTrue(bo.element.isHittable && tuesday.element.isHittable)
-        bo.element.click(forDuration: 0.25, thenDragTo: tuesday.element)
+        point(96, 200).click(forDuration: 0.25, thenDragTo: point(320, 72))
         observe("assign")
         XCTAssertTrue(submit.element.isHittable)
         submit.element.click()

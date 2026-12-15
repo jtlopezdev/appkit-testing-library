@@ -17,8 +17,10 @@ private typealias Object = [String: Any]
 /// Exercise the same validator used for collection. Walk the encoded records
 /// to include optional fields and ordered entries without writing test files.
 /// A change must still decode. A JSON error is never a successful rejection.
-func challengeProbes(hidden: [Run], visible: [Run], center: Run, exhaustive: Bool) throws -> ProbeCounts {
-    let proof = try Proof(hidden: hidden, visible: visible)
+func challengeProbes(
+    hidden: [Run], visible: [Run], center: Run, exhaustive: Bool, stepper: StepperContract = .original
+) throws -> ProbeCounts {
+    let proof = try Proof(hidden: hidden, visible: visible, stepper: stepper)
     try proof.verifyCenterOrder(center)
     let encoder = JSONEncoder()
     let decoder = JSONDecoder()
@@ -76,7 +78,7 @@ func challengeProbes(hidden: [Run], visible: [Run], center: Run, exhaustive: Boo
                     ) { replacement in
                         changed[index] = replacement
                         defer { changed[index] = original }
-                        try validate(changed, lane: lane)
+                        try validate(changed, lane: lane, stepper: stepper)
                     }
                 }
                 if let supplied = record[field] {
@@ -87,7 +89,7 @@ func challengeProbes(hidden: [Run], visible: [Run], center: Run, exhaustive: Boo
                 }
             }
         }
-        try validate(changed, lane: lane)
+        try validate(changed, lane: lane, stepper: stepper)
         if lane == .hidden { counts.hidden = rejected } else { counts.visible = rejected }
     }
 
@@ -100,7 +102,7 @@ func challengeProbes(hidden: [Run], visible: [Run], center: Run, exhaustive: Boo
             counts.center += rejected
         }
     }
-    guard try Proof(hidden: hidden, visible: visible) == proof else {
+    guard try Proof(hidden: hidden, visible: visible, stepper: stepper) == proof else {
         throw Discrepancy("The probe challenge changed its input.")
     }
     try proof.verifyCenterOrder(center)

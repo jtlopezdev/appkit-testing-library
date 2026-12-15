@@ -1,6 +1,6 @@
 /// Only after Proof rejects the exports. Bound output by the specification.
 /// Never echo the driver's values or keys, even when its shape is invalid.
-func comparisonDiagnostics(_ runs: [Run], lane: Lane) -> [String] {
+func comparisonDiagnostics(_ runs: [Run], lane: Lane, stepper: StepperContract = .original) -> [String] {
     let prefix = "DIAGNOSTIC  \(lane.rawValue)"
     let groups = Dictionary(grouping: runs, by: \.fault)
     var lines: [String] = []
@@ -36,7 +36,9 @@ func comparisonDiagnostics(_ runs: [Run], lane: Lane) -> [String] {
         if result.count > 0 { scenarios += 1 }
         if result.malformed { malformed += 1 } else { complete[fault] = run.checks }
         if fault == .scheduleHealthy {
-            native += inspect("native", run.nativeControls ?? [], expectedNativeControls(lane)).count
+            native +=
+                inspect("native", run.nativeControls ?? [], expectedNativeControls(lane, stepper: stepper))
+                .count
         } else if run.nativeControls != nil {
             lines.append("\(prefix) \(fault.rawValue) unexpected native probe")
             native += 1

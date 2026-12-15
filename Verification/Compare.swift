@@ -45,7 +45,7 @@ enum Compare {
         case 5 where args[2] == "--carets": test = .caretStudy
         case 5 where args[2] == "--checkboxes": test = .checkboxStudy
         case 5 where args[2] == "--fitted": test = .fittedStudy
-        case 8: test = .comparison
+        case 9: test = .comparison
         default:
             throw Discrepancy(
                 "Use make compare, make desktop-probe, make caret-study, make checkbox-study or make fitted-study."
@@ -89,21 +89,25 @@ enum Compare {
             print("This separate study creates no paired report.")
             return
         }
-        let visible: [Run] = try read("attachments/" + attachment)
         if test == .desktopProbe {
+            let visible: [Run] = try read("attachments/" + attachment)
             try validateDesktopProbe(visible)
             print("DESKTOP  Clicks, typing, Delete, Tab, Shift-Tab and Return matched the task form.")
             print("Xcode runtime warnings: \(summary.runtimeWarnings.map { String($0.count) } ?? "unknown").")
             print("This checks the runner only. No paired report was created.")
             return
         }
+        let export: VisibleExport = try read("attachments/" + attachment)
+        let visible = export.runs
         let hidden: [Run] = try read("hidden.json")
+        let stepper = StepperContract(
+            operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7])
         let proof: Proof
         do {
-            proof = try Proof(hidden: hidden, visible: visible)
+            proof = try Proof(hidden: hidden, visible: visible, stepper: stepper)
         } catch {
             for line in comparisonDiagnostics(hidden, lane: .hidden)
-                + comparisonDiagnostics(visible, lane: .visible)
+                + comparisonDiagnostics(visible, lane: .visible, stepper: stepper)
             {
                 print(line)
             }
@@ -111,19 +115,25 @@ enum Compare {
         }
         let center: Run = try read("center-order.json")
         try proof.verifyCenterOrder(center)
+        let evidence = try WarningEvidence(
+            summaryCount: summary.runtimeWarnings?.count, corroborated: args[8], xcode: args[6])
         let report = Report(
-            schema: 3, date: finish, revision: args[2], cleanCheckout: args[3] == "clean",
+            schema: 4, date: finish, revision: args[2], cleanCheckout: args[3] == "clean",
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7], proof: proof,
-            runtimeWarningCount: summary.runtimeWarnings?.count
+            runtimeWarningCount: evidence.count, warningSource: evidence.source, audit: export.audit
         )
         try report.requireProvenance()
-        let rejected = try challengeComparison(hidden: hidden, visible: visible, exhaustive: true)
+        print("AUDIT  Verified both controls and \(export.audit.readings.count) application audits.")
+        print("WARNINGS  Source=\(evidence.source.rawValue)")
+        let rejected = try challengeComparison(
+            hidden: hidden, visible: visible, exhaustive: true, stepper: stepper)
         let faults = proof.scenarios.count - proof.baselines.count
         guard rejected == 3 * (5 * proof.observationsPerDriver + faults),
-            try Proof(hidden: hidden, visible: visible) == proof
+            try Proof(hidden: hidden, visible: visible, stepper: stepper) == proof
         else { throw Discrepancy("Incomplete comparison challenge or changed input.") }
         print("CHALLENGE  Rejected \(rejected) alterations to the raw exports.")
-        let probes = try challengeProbes(hidden: hidden, visible: visible, center: center, exhaustive: true)
+        let probes = try challengeProbes(
+            hidden: hidden, visible: visible, center: center, exhaustive: true, stepper: stepper)
         guard probes == ProbeCounts(fields: 21, hidden: 6488, visible: 6382, center: 251, unchangedSwaps: 23)
         else { throw Discrepancy("Incomplete probe challenge. \(probes)") }
         print("PROBES  Rejected \(probes.rejected) changes. \(probes.unchangedSwaps) swaps had no effect.")

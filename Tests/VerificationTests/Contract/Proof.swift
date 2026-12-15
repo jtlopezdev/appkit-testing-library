@@ -72,8 +72,8 @@ struct Proof: Codable, Equatable {
     let nativeControls: NativeControls
     let scenarios: [Scenario]
 
-    init(hidden: [Run], visible: [Run]) throws {
-        try compare(hidden: hidden, visible: visible)
+    init(hidden: [Run], visible: [Run], stepper: StepperContract = .original) throws {
+        try compare(hidden: hidden, visible: visible, stepper: stepper)
         let localProbe = hidden.first { $0.fault == .pickerHealthy }
         let visibleProbe = visible.first { $0.fault == .pickerHealthy }
         guard let local = localProbe?.boundarySelection, let external = visibleProbe?.boundarySelection,

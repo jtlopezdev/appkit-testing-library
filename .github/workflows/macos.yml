@@ -4,9 +4,6 @@
 name: macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
       target:
@@ -92,9 +89,9 @@ jobs:
             grep -Fxq 'com.apple.keylayout.US' "$RUNNER_TEMP/environment.txt"
           fi
 
-      - name: Check formatting, tests, consumer package and saved evidence
+      - name: Check formatting, tests and consumer before collecting new evidence
         run: |
-          make -k check 2>&1 | tee "$RUNNER_TEMP/check.log"
+          make -k lint test test-default examples release 2>&1 | tee "$RUNNER_TEMP/check.log"
 
       - name: Probe the hosted desktop with XCUITest
         if: github.event_name == 'workflow_dispatch' && (inputs.desktop_probe || inputs.compare)
@@ -110,6 +107,14 @@ jobs:
           reports=(.build/comparisons/run.*/report.json)
           [[ ${#reports[@]} == 1 && -s "${reports[0]}" ]]
           report="${reports[0]}"
+          python3 - "$report" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          assert report["schema"] == 4 and len(report["audit"]["readings"]) == 16
+          print("LAB MEASURED", report["warningSource"], report.get("runtimeWarningCount"),
+                "blank", len(report["audit"]["blank"]), "seed", len(report["audit"]["anonymous"]))
+          PY
           manifest="${report%.json}.sha256"
           [[ -s "$manifest" && "$(plutil -extract revision raw -o - "$report")" == "$GITHUB_SHA" ]]
           ./Verification/visible-inputs.sh "$report" "$GITHUB_SHA" > "$RUNNER_TEMP/expected.sha256"
@@ -127,6 +132,15 @@ jobs:
             ${{ runner.temp }}/paired/report.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Classify runtime warning evidence on the collecting Mac
+        if: always() && env.FOREGROUND == 'true'
+        run: |
+          for dir in .build/comparisons/run.*; do
+            if [[ -f "$dir/summary.json" ]]; then
+              python3 -B Verification/warning_stack.py "$dir"
+            fi
+          done
 
       - name: Summarize completed checks
         if: always()

@@ -51,6 +51,7 @@ examples:
 
 lint:
 	swift format lint --strict --recursive $(SWIFT_FILES)
+	python3 -B Verification/test_runtime_warnings.py
 
 check: lint test test-default examples release replay
 

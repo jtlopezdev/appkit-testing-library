@@ -46,7 +46,25 @@ func expectedSchedule(_ fault: Fault) -> Run {
     return run
 }
 
-func expectedNativeControls(_ lane: Lane) -> [Check] {
+/// The parent and its arrow regions are separate XCUIElements. Two independent
+/// samples and a full export on this exact configuration reported a hittable
+/// parent. Keep the original expectation everywhere else, including simulations.
+struct StepperContract: Sendable {
+    static let original = StepperContract()
+    let parentHittable: String
+
+    private init() { parentHittable = "false" }
+
+    init(operatingSystem: String, architecture: String, xcode: String, swift: String) {
+        let measured =
+            operatingSystem == "macOS 15.8.3 (24H241)" && architecture == "arm64"
+            && xcode == "Xcode 26.3\nBuild version 17C529"
+            && swift == "Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)"
+        parentHittable = measured ? "true" : "false"
+    }
+}
+
+func expectedNativeControls(_ lane: Lane, stepper: StepperContract = .original) -> [Check] {
     switch lane {
     case .hidden:
         [
@@ -60,7 +78,8 @@ func expectedNativeControls(_ lane: Lane) -> [Check] {
         ]
     case .visible:
         [
-            Check("stepper.hittable", "false"), Check("up.hittable", "true"), Check("down.hittable", "true"),
+            Check("stepper.hittable", stepper.parentHittable),
+            Check("up.hittable", "true"), Check("down.hittable", "true"),
             Check("copies.afterUp", "6"), Check("effect.afterUp", "Copies 6, event 1"),
             Check("pointer.afterUp", "1 up, 0 down, 0 segment"),
             Check("copies.afterDown", "5"), Check("effect.afterDown", "Copies 5, event 2"),

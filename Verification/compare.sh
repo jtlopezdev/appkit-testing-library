@@ -89,9 +89,10 @@ if ! xcodebuild -project Verification/Reference.xcodeproj -scheme Reference \
     -destination "platform=macOS,arch=$arch" -parallel-testing-enabled NO \
     -derivedDataPath "$PWD/.build/Reference" -resultBundlePath "$out/visible.xcresult" \
     "-only-testing:AppKitReferenceUITests/VisibleDriver/$test_name" test >"$out/xcodebuild.log" 2>&1; then
-    tail -n 60 "$out/xcodebuild.log" >&2
+    grep -E "^SCOPE  |^AUDIT  |error: |TEST FAILED" "$out/xcodebuild.log" >&2 || true
     exit 1
 fi
+grep -E "^SCOPE  |^AUDIT  " "$out/xcodebuild.log" || true
 printf 'The visible test finished. The desktop is free while the raw exports are checked.\n'
 check_toolchain
 if [[ -n "$revision" ]]; then ./Verification/comparison-revision.sh "$revision"; fi
@@ -104,9 +105,13 @@ if [[ -z "$revision" ]]; then
     exec "$out/compare" "$out" "$1" "$os" "$arch"
 fi
 ./Verification/comparison-revision.sh "$revision"
+corroborated=""
+if [[ "$xcode" == $'Xcode 26.3\nBuild version 17C529' ]]; then
+    corroborated="$(python3 -B Verification/runtime_warnings.py "$out")"
+fi
 "$out/compare" "$out" "$revision" clean \
     "$os" "$arch" \
-    "$xcode" "$swift"
+    "$xcode" "$swift" "$corroborated"
 check_toolchain
 ./Verification/comparison-revision.sh "$revision"
 ./Verification/visible-inputs.sh "$out/report.json" > "$out/report.sha256"

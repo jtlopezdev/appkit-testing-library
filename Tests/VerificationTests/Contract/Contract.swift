@@ -86,12 +86,12 @@ enum Lane: String {
     case hidden, visible
 }
 
-func validate(_ runs: [Run], lane: Lane) throws {
+func validate(_ runs: [Run], lane: Lane, stepper: StepperContract = .original) throws {
     guard runs.map(\.fault) == Fault.allCases else {
         let found = runs.map(\.fault.rawValue).joined(separator: ", ")
         throw Discrepancy("\(lane) has incomplete, repeated or reordered scenarios. Found [\(found)].")
     }
-    try validateObservations(runs, lane: lane)
+    try validateObservations(runs, lane: lane, stepper: stepper)
 }
 
 /// A runner check must prove that input arrived. It can never replace the full run.
@@ -99,10 +99,10 @@ func validateDesktopProbe(_ runs: [Run]) throws {
     guard runs.map(\.fault) == [.healthy] else {
         throw Discrepancy("Expected exactly one healthy task form in the desktop probe.")
     }
-    try validateObservations(runs, lane: .visible)
+    try validateObservations(runs, lane: .visible, stepper: .original)
 }
 
-private func validateObservations(_ runs: [Run], lane: Lane) throws {
+private func validateObservations(_ runs: [Run], lane: Lane, stepper: StepperContract) throws {
     for actual in runs {
         let reference = expected(actual.fault).checks
         let context = "\(lane) / \(actual.fault.rawValue)"
@@ -132,7 +132,8 @@ private func validateObservations(_ runs: [Run], lane: Lane) throws {
             throw Discrepancy(
                 "\(context) unexpected prefilled field edits \(actual.prefilledField.debugDescription).")
         }
-        let nativeControls = actual.fault == .scheduleHealthy ? expectedNativeControls(lane) : nil
+        let nativeControls =
+            actual.fault == .scheduleHealthy ? expectedNativeControls(lane, stepper: stepper) : nil
         guard actual.nativeControls == nativeControls else {
             throw Discrepancy(
                 "\(context) unexpected stepper or segment effects \(actual.nativeControls.debugDescription).")
@@ -257,9 +258,9 @@ private func validateObservations(_ runs: [Run], lane: Lane) throws {
     }
 }
 
-func compare(hidden: [Run], visible: [Run]) throws {
+func compare(hidden: [Run], visible: [Run], stepper: StepperContract = .original) throws {
     try validate(hidden, lane: .hidden)
-    try validate(visible, lane: .visible)
+    try validate(visible, lane: .visible, stepper: stepper)
     guard hidden.map(\.checks) == visible.map(\.checks) else {
         throw Discrepancy("The two observation sequences differ.")
     }

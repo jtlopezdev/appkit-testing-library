@@ -2,19 +2,40 @@ import AppKit
 import XCTest
 
 extension VisibleDriver {
-    /// Capture only the identifiers implicated by Apple's description audit.
-    /// Unexpected issues fail XCTest or the independent ordered contract.
     @MainActor
-    private func missingDescriptions(in app: XCUIApplication) throws -> String {
-        var identifiers: [String] = []
+    private func audit(_ app: XCUIApplication) throws -> [AuditObservation] {
+        var observations: [AuditObservation] = []
         try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
-            guard issue.auditType == .sufficientElementDescription,
-                let id = issue.element?.identifier, !id.isEmpty
-            else { return false }
-            identifiers.append(id)
+            guard issue.auditType == .sufficientElementDescription, let el = issue.element else {
+                return false
+            }
+            let kind: AuditObservation.Kind
+            switch el.elementType {
+            case .touchBar: kind = .touchBar
+            case .button: kind = .button
+            default: return false
+            }
+            let scope = app.windows["AppKit Reference"]
+            observations.append(
+                AuditObservation(
+                    kind: kind, identifier: el.identifier, emptyLabel: el.label.isEmpty,
+                    hit: el.isHittable, descendants: el.descendants(matching: .any).count,
+                    applicationBars: app.descendants(matching: .touchBar).count,
+                    windowBars: scope.descendants(matching: .touchBar).count))
             return true
         }
-        return identifiers.sorted().joined(separator: ",")
+        return observations
+    }
+
+    @MainActor
+    func measureWindow(_ sample: String) throws -> [AuditObservation] {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["PLAIN_WINDOW": sample]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(app.windows["AppKit Reference"].waitForExistence(timeout: 5))
+        return try audit(app)
     }
 
     /// Inspect only a 5×5 patch inside a reference control. Avoid its border,
@@ -43,7 +64,20 @@ extension VisibleDriver {
     }
 
     @MainActor
-    func exerciseArchive(_ fault: Fault, in window: XCUIElement, app: XCUIApplication) throws -> Run {
+    func exerciseArchive(
+        _ fault: Fault, in window: XCUIElement, app: XCUIApplication,
+        plain: [AuditObservation]
+    ) throws -> Run {
+        func missingDescriptions(in app: XCUIApplication) throws -> String {
+            let observed = try audit(app)
+            archiveAudit.record(fault, observed)
+            let buttons = try WindowAudit(observed).buttons(comparedWith: plain)
+            print(
+                "SCOPE  \(fault.rawValue) verified \(plain.count) separate containers, missing Archive label=\(buttons == "archiveAction")."
+            )
+            return buttons
+        }
+
         let archives = window.buttons.matching(NSPredicate(format: "label == %@", "Archive invoice"))
         let identified = window.buttons.matching(NSPredicate(format: "identifier == %@", "archiveAction"))
         let undos = window.buttons.matching(NSPredicate(format: "label == %@", "Undo archive"))

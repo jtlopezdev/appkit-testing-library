@@ -1,7 +1,9 @@
 // Keep every route probe intact. Only ordered checkpoints change, and
 // each comparison starts from the same two known-good inputs.
-func challengeComparison(hidden: [Run], visible: [Run], exhaustive: Bool) throws -> Int {
-    try compare(hidden: hidden, visible: visible)
+func challengeComparison(
+    hidden: [Run], visible: [Run], exhaustive: Bool, stepper: StepperContract = .original
+) throws -> Int {
+    try compare(hidden: hidden, visible: visible, stepper: stepper)
     var count = 0
     for (index, run) in hidden.enumerated() {
         let fault = run.fault
@@ -15,7 +17,7 @@ func challengeComparison(hidden: [Run], visible: [Run], exhaustive: Bool) throws
 
             func requireRejection(_ a: [Run], _ b: [Run], lane: Lane) throws {
                 do {
-                    try compare(hidden: a, visible: b)
+                    try compare(hidden: a, visible: b, stepper: stepper)
                 } catch let error as Discrepancy {
                     guard error.description.hasPrefix("\(lane) / \(fault.rawValue) ") else {
                         throw Discrepancy("The change to \(fault) failed for another reason. \(error)")
@@ -54,6 +56,6 @@ func challengeComparison(hidden: [Run], visible: [Run], exhaustive: Bool) throws
             try challenge(changed, "a repeated \(check.key)")
         }
     }
-    try compare(hidden: hidden, visible: visible)
+    try compare(hidden: hidden, visible: visible, stepper: stepper)
     return count
 }

@@ -13,6 +13,8 @@ struct Report: Codable {
     let proof: Proof
     /// Earlier schema 3 reports have no warning count. Only an empty list establishes zero.
     var runtimeWarningCount: Int?
+    var warningSource: WarningEvidence.Source?
+    var audit: ArchiveAudit?
 
     var warningNotice: String {
         guard let count = runtimeWarningCount else {
@@ -41,7 +43,7 @@ struct Report: Codable {
         guard runtimeWarningCount != nil, earlier.runtimeWarningCount != nil else {
             throw Discrepancy("Review requires both Xcode runtime warning counts.")
         }
-        guard proof == earlier.proof else {
+        guard schema == earlier.schema, audit == earlier.audit, proof == earlier.proof else {
             throw Discrepancy("The paired observations or separate probes changed between runs.")
         }
     }
@@ -63,7 +65,7 @@ struct Report: Codable {
         else {
             throw Discrepancy("Keep revision, architecture, Xcode and Swift constant across macOS versions.")
         }
-        guard first.proof == second.proof else {
+        guard first.schema == second.schema, first.audit == second.audit, first.proof == second.proof else {
             throw Discrepancy("The paired observations or separate probes changed across macOS versions.")
         }
     }
@@ -77,15 +79,42 @@ struct Report: Codable {
         return major
     }
 
+    private var stepper: StepperContract {
+        StepperContract(
+            operatingSystem: operatingSystem, architecture: architecture, xcode: xcode, swift: swift)
+    }
+
+    func replay(hidden: [Run]) throws {
+        try requireProvenance()
+        try proof.replay(hidden: hidden, stepper: stepper)
+    }
+
     func requireProvenance() throws {
         if let runtimeWarningCount, runtimeWarningCount < 0 {
             throw Discrepancy("Invalid Xcode runtime warning count.")
         }
-        guard schema == 3, cleanCheckout, revision.utf8.count == 40,
+        guard schema == 3 || schema == 4, cleanCheckout, revision.utf8.count == 40,
             revision.allSatisfy({ $0.isASCII && $0.isHexDigit }),
             [operatingSystem, architecture, xcode, swift].allSatisfy({ !$0.isEmpty })
         else {
-            throw Discrepancy("Replay requires a version 3 report from a clean, recorded revision.")
+            throw Discrepancy("Replay requires a version 3 or 4 report from a clean, recorded revision.")
+        }
+        if schema == 4 {
+            guard let audit, let warningSource else {
+                throw Discrepancy("Missing collection controls.")
+            }
+            switch (warningSource, runtimeWarningCount) {
+            case (.summary, .some), (.unavailable, nil): break
+            case (.testResults, let n?) where n > 0 && xcode == "Xcode 26.3\nBuild version 17C529":
+                break
+            default: throw Discrepancy("Inconsistent source of the Xcode runtime warning count.")
+            }
+            try audit.validate(proof.visibleRuns())
+        } else if audit != nil || warningSource != nil {
+            throw Discrepancy("Unexpected collection controls in a historical report.")
+        }
+        guard proof.nativeControls.visible == expectedNativeControls(.visible, stepper: stepper) else {
+            throw Discrepancy("Visible native controls disagree with the recorded environment.")
         }
     }
 }
@@ -130,10 +159,10 @@ extension Proof {
         }
     }
 
-    func replay(hidden: [Run]) throws {
+    func replay(hidden: [Run], stepper: StepperContract = .original) throws {
         // Rebuild and compare the complete proof, including route counters.
         // Redundant, duplicated or unknown deltas must never disappear silently.
-        let rebuilt = try Proof(hidden: hidden, visible: visibleRuns())
+        let rebuilt = try Proof(hidden: hidden, visible: visibleRuns(), stepper: stepper)
         guard rebuilt == self else {
             throw Discrepancy("The recorded proof does not match its reconstructed observations.")
         }

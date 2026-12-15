@@ -14,6 +14,23 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let sample = ProcessInfo.processInfo.environment["PLAIN_WINDOW"] {
+            let plain = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable],
+                backing: .buffered, defer: false)
+            window = plain
+            plain.title = "AppKit Reference"
+            if sample == "anonymous" {
+                let button = NSButton(title: "", target: nil, action: nil)
+                button.frame = NSRect(x: 40, y: 50, width: 160, height: 30)
+                button.setAccessibilityLabel("")
+                plain.contentView?.addSubview(button)
+            }
+            plain.center()
+            plain.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
         if let id = ProcessInfo.processInfo.environment["REFERENCE_FITTED"] {
             guard let group = FittedGroup.all.first(where: { $0.id == id }) else {
                 NSApp.terminate(nil)
