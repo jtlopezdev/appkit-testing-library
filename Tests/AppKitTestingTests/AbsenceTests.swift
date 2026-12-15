@@ -30,10 +30,11 @@ struct AbsenceTests {
         let retry = host.byRole(.button, name: "Retry")
         group.reads = 0
         group.childrenAtRead = { $0 == 3 ? [cell] : [] }
-        // The exposure lasts for one read. Leave enough time for three
-        // samples even when other suites occupy the main actor under TSan.
+        // The match must end sampling on read three. With default scheduling
+        // the hosted Intel Mac took over 30 seconds to reach read two.
+        // This interval bounds the fixture, not the expected response time.
         let failure = await #expect(throws: AppKitTestError.self) {
-            try await retry.requireAbsence(for: .seconds(30))
+            try await retry.requireAbsence(for: .seconds(120))
         }
         #expect(failure?.reason == .unexpectedMatch)
         #expect(failure?.description.contains("Retry") == true)

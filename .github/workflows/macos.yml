@@ -40,7 +40,7 @@ jobs:
             build: 17C529
           - { runner: xcode-27, os: '27', arch: arm64, xcode: '27.2', build: 27B52 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.arch == 'x86_64' && 40 || 20 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
     defaults:
