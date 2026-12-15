@@ -11,19 +11,11 @@ func selectingTagsWithTheKeyboard(flags: ArrowKeyFlags) throws {
     host.arrowKeyFlags = flags
     let table = try host.getByRole(.table, name: "Tags")
     try table.requestFirstResponder()
-    #expect(try table.hasFocus())
+    try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
     try host.pressKey(.downArrow)
-    let one = try table.tableSnapshot()
-    #expect(one.axSelectedRowIndexes == [1])
-    #expect(one.nativeSelectedRowIndexes == [1])
+    try checkSelection(in: table, host: host, rows: [1], titles: ["Review"])
     try host.pressKey(.downArrow, modifiers: .shift)
-    let two = try table.tableSnapshot()
-    #expect(two.axSelectedRowIndexes == [1, 2])
-    #expect(two.nativeSelectedRowIndexes == [1, 2])
-    #expect(
-        two.visibleRows.filter { two.axSelectedRowIndexes.contains($0.index) }
-            .flatMap(\.staticTexts) == ["Review", "Ready"])
-    #expect(try host.getByRole(.staticText, identifier: "summary").value == "Review, Ready")
+    try checkSelection(in: table, host: host, rows: [1, 2], titles: ["Review", "Ready"])
 }
 
 @Test @MainActor
@@ -32,13 +24,33 @@ func selectingATagByTypingItsPrefix() throws {
     defer { host.close() }
     let table = try host.getByRole(.table, name: "Tags")
     try table.requestFirstResponder()
-    #expect(try table.hasFocus())
+    try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
     try host.typeText("rea")
-    let result = try table.tableSnapshot()
-    #expect(result.axSelectedRowIndexes == [2])
-    #expect(result.nativeSelectedRowIndexes == [2])
-    #expect(result.visibleRows.first { $0.index == 2 }?.staticTexts == ["Ready"])
-    #expect(try host.getByRole(.staticText, identifier: "summary").value == "Ready")
+    try checkSelection(in: table, host: host, rows: [2], titles: ["Ready"])
+}
+
+// The next key can hide a stale summary or a mistake in the initial selection.
+@MainActor
+private func checkSelection(
+    in table: Element, host: AppKitHost, rows: [Int], titles: [String],
+    sourceLocation: SourceLocation = #_sourceLocation
+) throws {
+    let snapshot = try table.tableSnapshot()
+    let accessible = Array(snapshot.axSelectedRowIndexes)
+    let native = Array(snapshot.nativeSelectedRowIndexes)
+    #expect(accessible == rows, sourceLocation: sourceLocation)
+    #expect(native == rows, sourceLocation: sourceLocation)
+
+    let visible = snapshot.visibleRows.filter { rows.contains($0.index) }
+    let indexes = visible.map(\.index)
+    let labels = visible.map(\.staticTexts)
+    #expect(indexes == rows, sourceLocation: sourceLocation)
+    #expect(labels == titles.map { [$0] }, sourceLocation: sourceLocation)
+    let summary = try host.getByRole(.staticText, identifier: "summary").value
+    #expect(summary == titles.joined(separator: ", "), sourceLocation: sourceLocation)
+    let focused = try table.hasFocus()
+    try #require(focused == true, sourceLocation: sourceLocation)
+    try host.checkIsolation()
 }
 
 @MainActor
