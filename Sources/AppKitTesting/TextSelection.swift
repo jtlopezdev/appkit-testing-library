@@ -11,6 +11,21 @@ public struct TextSelection: Equatable, Sendable {
     public let text: String
 }
 
+@MainActor
+struct SelectionRequest {
+    let editor: NSTextView
+    let range: NSRange
+    let text: String
+
+    // A collapsed caret can be part of marked text. The next commit can
+    // then replace several characters even when both ranges agree.
+    func checkEditor() throws {
+        guard !editor.hasMarkedText(), editor.selectedRanges.count == 1,
+            editor.selectedRange() == range, editor.string.utf16.elementsEqual(text.utf16)
+        else { throw AppKitTestError(.rejected, "The editor did not retain the requested text selection.") }
+    }
+}
+
 extension Element {
     func requireSelectionAccess(to node: Node, in host: AppKitHost) throws {
         let attributes = AccessibilityAttributes(node.item)
@@ -31,17 +46,18 @@ extension Element {
     /// client. A changed element, focus, range or value can throw `.stale`.
     /// A new second match can throw `.ambiguous`. This is a sampled observation.
     public func textSelection() throws -> TextSelection {
-        try readTextSelection().selection
+        try readTextSelection()
     }
 
-    // A caret is an empty substring of every document. Retain the checked
-    // value so selection actions can confirm which text it belongs to.
-    func readTextSelection() throws -> (selection: TextSelection, value: String) {
+    func readTextSelection(verifying request: SelectionRequest? = nil) throws -> TextSelection {
         let (host, node) = try live()
         let focused = node.focused
         let responder = try host.context().window.firstResponder
         func checkFocus() throws {
             let window = try host.context().window
+            if let request, !node.focused || window.firstResponder !== request.editor {
+                throw AppKitTestError(.rejected, "The editor lost focus during selection.")
+            }
             guard node.focused == focused, !focused || window.firstResponder === responder else {
                 throw AppKitTestError(.stale, "Focus changed while reading the selection.")
             }
@@ -80,8 +96,13 @@ extension Element {
         try requireAccess()
         let afterValue = item.accessibilitySelectedTextRange()
         try checkFocus()
-        // Either getter can rename a field, introduce a duplicate or
-        // withdraw access. Resolve the original query after both callbacks.
+        // Confirm a requested native selection on both sides of the last
+        // lookup. Reading the editor can change the scope, and resolving
+        // the original query can move the selection or withdraw access.
+        if let request {
+            try requireAccess()
+            try request.checkEditor()
+        }
         _ = try live()
         try requireAccess()
         guard range == beforeValue, range == afterValue,
@@ -89,6 +110,14 @@ extension Element {
         else {
             throw AppKitTestError(.stale, "The editor or its selection changed during the read.")
         }
-        return (TextSelection(range: range, text: text), current)
+        if let request {
+            // A caret is an empty substring of every document.
+            guard range == request.range, current.utf16.elementsEqual(request.text.utf16) else {
+                throw AppKitTestError(.rejected, "AppKit reported a different selection or value.")
+            }
+            try request.checkEditor()
+            try checkFocus()
+        }
+        return TextSelection(range: range, text: text)
     }
 }

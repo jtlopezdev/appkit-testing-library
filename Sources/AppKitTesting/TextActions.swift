@@ -6,7 +6,7 @@ import AppKit
 extension Element {
     /// Sends Select All once to this editable control's focused text editor.
     /// Checks the full selection and unchanged native and accessible text
-    /// in UTF-16. A partial selection or a new marked range can throw after
+    /// in UTF-16 across the final query. A partial selection or a new mark can throw after
     /// the command. This method does not request focus.
     /// Use a visible test to check Command-A, menu validation or dispatch.
     public func selectAllText() throws {
@@ -24,7 +24,8 @@ extension Element {
     /// its live NSTextView for the insertion index at the hit-tested center,
     /// then requests one collapsed selection if the accessible and native
     /// contents still match in UTF-16. Does not send a mouse event.
-    /// Verifies a single caret without marked text in the same document.
+    /// Verifies a single caret without marked text in the same document before
+    /// and after resolving the final query.
     /// On failure the editor may already have committed an earlier edit
     /// or received the selection request.
     /// Check textSelection() and the effect of subsequent input. Use visible
@@ -179,17 +180,7 @@ extension Element {
     }
 
     private func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {
-        let reported = try readTextSelection()
-        // Marked text can replace several characters on the next commit,
-        // even if the editor and accessibility agree on a collapsed caret.
-        guard reported.selection.range == range, reported.value.utf16.elementsEqual(text.utf16),
-            !editor.hasMarkedText(), editor.selectedRanges.count == 1, editor.selectedRange() == range,
-            editor.string.utf16.elementsEqual(text.utf16)
-        else { throw AppKitTestError(.rejected, "The editor did not retain the requested text selection.") }
-        let (host, current) = try live()
-        guard current.focused, try host.context().window.firstResponder === editor else {
-            throw AppKitTestError(.rejected, "The editor lost focus during selection.")
-        }
+        _ = try readTextSelection(verifying: SelectionRequest(editor: editor, range: range, text: text))
     }
 
     private func requirePlainText(_ view: NSView, editor: NSTextView? = nil) throws {
