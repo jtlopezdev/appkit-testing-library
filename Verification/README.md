@@ -30,7 +30,17 @@ Check for `VERIFIED` and the expected number of completed tests. AppKit can stop
 
 ### Replay without using the desktop
 
-`make replay` compares fresh hidden observations with the [recorded XCUITest run](Evidence/macos-27.2.1-xcode-27.2.json). It checks the report and reference inputs against their [manifest](Evidence/macos-27.2.1-xcode-27.2.sha256). It also verifies the recorded Git revision when available. For the bundled report, the original commit predates this history. A fresh clone verifies the manifest and compares the observations without verifying Git provenance. A mismatch requires a new comparison. Never regenerate a checksum to accept changed inputs.
+`make replay` checks fresh quiet observations against two independent XCUITest recordings. It verifies the [first report](Evidence/macos-27.0.1-xcode-27.2-a.json) and [repeat](Evidence/macos-27.0.1-xcode-27.2-b.json) with their original SHA-256 manifests and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
+
+To check repeatability with the tested commit in the local Git history, run the following command.
+
+```sh
+./Verification/replay.sh --pair \
+    Verification/Evidence/macos-27.0.1-xcode-27.2-a.json \
+    Verification/Evidence/macos-27.0.1-xcode-27.2-b.json
+```
+
+The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay uses the two reports collected with the current reference inputs.
 
 ### Check appearance and teardown
 
@@ -107,7 +117,7 @@ Each pair must reproduce on its own OS. The two pairs must come from different m
 
 ## Scope of the evidence
 
-The bundled report covers 17 workflows and 121 injected faults on arm64 macOS 27.2.1 with Xcode 27.2. Xcode reported one runtime warning during text checking. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
+[Run one](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49627591318/job/152839573551) and [run two](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49627605116/job/152839622701) at `03fbcdd` covered 17 workflows and 121 injected faults on arm64 macOS 27.0.1 (26A434) with Xcode 27.2 (27B52). Both reported one priority-inversion warning. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
 | --- | ---: | ---: | ---: |
@@ -182,6 +192,8 @@ Check the UTF-16 selection before replacing an emoji or a decomposed accent. Ver
 
 Two folders can have the same name. Check the complete path and the IDs of the queued documents.
 
+On the hosted macOS 27.0.1 image, a hittable row could receive its default click outside every column. In [the focus study](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49621839423/job/152818978670), the document table kept focus. Down changed the selected documents. All 12 default trials and all 12 trials with an extra 350 ms delay queued E5 to Work. All 12 explicit row-midpoint trials preserved the document selection and matched the expected result for the healthy, blocked and wrong-folder cases. The reference driver now targets the midpoint of this row. It makes no claim about default click targeting.
+
 ### Schedule
 
 Verify the mixed checkbox state, radio choice and resulting receipt. Only use a visible test to activate a stepper or segmented control.
@@ -201,6 +213,8 @@ A button can receive Return while a field is still editing. In the reference app
 ### Contact search
 
 When an older reply arrives last, check the ID of the opened record. A stale ID can survive a correct preview and selection.
+
+The [contact study](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49628029176/job/152841143788) on the same image found that Search kept focus after a default click outside both data columns. An extra 350 ms delay left the same failure. The reference driver clicks the row midpoint inside the second column. All 12 midpoint trials correctly distinguished a healthy contact, a wrong preview and a stale ID. Check the actual column geometry before choosing an input point in another table.
 
 ### Frame gallery
 

@@ -7,7 +7,7 @@ struct ComparisonDiagnosticsTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let file = root.appendingPathComponent("Verification/Evidence/macos-27.2.1-xcode-27.2.json")
+        let file = root.appendingPathComponent("Verification/Evidence/Previous/macos-27.2.1-xcode-27.2.json")
         let recorded = try decoder.decode(Report.self, from: Data(contentsOf: file)).proof.visibleRuns()
         for lane in [Lane.hidden, .visible] {
             let lines = comparisonDiagnostics(simulated(lane), lane: lane)
@@ -17,6 +17,22 @@ struct ComparisonDiagnosticsTests {
                 ])
             if lane == .visible { #expect(comparisonDiagnostics(recorded, lane: lane) == lines) }
         }
+    }
+
+    @Test func rowTargetRecordingsRepeatTheCompleteEarlierProof() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        func read(_ name: String) throws -> Report {
+            let file = root.appendingPathComponent("Verification/Evidence/\(name).json")
+            return try decoder.decode(Report.self, from: Data(contentsOf: file))
+        }
+        let first = try read("macos-27.0.1-xcode-27.2-a")
+        let second = try read("macos-27.0.1-xcode-27.2-b")
+        try second.requireRepeat(of: first)
+        let previous = try read("Previous/macos-27.2.1-xcode-27.2")
+        #expect(first.proof == previous.proof)
     }
 
     @Test func listsEveryDifferentStepAndComparesTheActualHealthyPrefix() throws {
