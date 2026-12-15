@@ -1,3 +1,4 @@
+import AppKit
 import AppKitTesting
 import Tags
 import Testing
@@ -49,22 +50,33 @@ func replacingAnEmojiPreservesTheAccentedTag() throws {
 }
 
 @Test @MainActor
-func appendingAndReplacingATagUseDifferentSelections() throws {
-    let host = try AppKitHost(TagEditor())
+func insertingAndReplacingATagUseDifferentSelections() throws {
+    let editor = TagEditor()
+    let host = try AppKitHost(editor)
     defer { host.close() }
     let tag = host.byRole(.textField, name: "Tag")
     try tag.get().focus()
     try host.typeText("mac")
     #expect(try tag.get().value == "mac")
 
+    // This field uses natural alignment. Its center is in the empty space
+    // after the word in a left-to-right layout and before it in a mirrored one.
+    let mirrored = editor.view.userInterfaceLayoutDirection == .rightToLeft
+    let offset = mirrored ? 0 : 3
+    let expected = mirrored ? "OSmac" : "macOS"
     try tag.get().placeCaretAtCenterIfStable()
     let caret = try tag.get().textSelection()
-    #expect(caret.range.location == 3 && caret.range.length == 0)
+    #expect(caret.range == NSRange(location: offset, length: 0))
     try host.typeText("OS")
-    #expect(try tag.get().value == "macOS")
+    let inserted = try tag.get()
+    #expect(inserted.value == expected)
+    let afterInsertion = try inserted.textSelection()
+    #expect(afterInsertion.range == NSRange(location: offset + 2, length: 0))
 
     try tag.get().selectAllText()
-    #expect(try tag.get().textSelection().text == "macOS")
+    let selected = try tag.get().textSelection()
+    #expect(selected.range == NSRange(location: 0, length: 5))
+    #expect(selected.text == expected)
     try host.typeText("AppKit")
     #expect(try tag.get().value == "AppKit")
     try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)

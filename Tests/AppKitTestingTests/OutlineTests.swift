@@ -4,8 +4,11 @@ import Testing
 
 @MainActor
 struct OutlineTests {
-    @Test func expansionMovesToAChildAndBackThroughTheNativeResponder() throws {
+    @Test(arguments: [false, true])
+    func expansionMovesToAChildAndBackThroughTheNativeResponder(rightToLeft: Bool) throws {
         let tree = FolderTree()
+        // Changing direction after loading the rows can clear the selection.
+        tree.outline.userInterfaceLayoutDirection = rightToLeft ? .rightToLeft : .leftToRight
         let host = try AppKitHost(tree)
         defer { host.close() }
         let list = try host.getByRole(.outline, name: "Folders")
@@ -23,13 +26,14 @@ struct OutlineTests {
             #expect(try list.hasFocus())
         }
         try check(false, 0, tree.rows[0])
-        try host.pressKey(.rightArrow)
+        let collapse: Key = rightToLeft ? .rightArrow : .leftArrow
+        try host.pressKey(rightToLeft ? .leftArrow : .rightArrow)
         try check(true, 0, tree.rows[0])
         try host.pressKey(.downArrow)
         try check(true, 1, tree.rows[1])
-        try host.pressKey(.leftArrow)
+        try host.pressKey(collapse)
         try check(true, 0, tree.rows[0])
-        try host.pressKey(.leftArrow)
+        try host.pressKey(collapse)
         try check(false, 0, tree.rows[0])
         try host.pressKey(.downArrow)
         try check(false, 1, tree.rows[3])

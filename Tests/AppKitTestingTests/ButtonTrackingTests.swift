@@ -21,6 +21,8 @@ struct ButtonTrackingTests {
             }
         let panel = TrackingPanel()
         let box = NSButton(checkboxWithTitle: title, target: panel, action: #selector(TrackingPanel.changed))
+        // The measured clicks rounded up at the right edge of a left-to-right checkbox.
+        box.userInterfaceLayoutDirection = .leftToRight
         if small {
             box.controlSize = .small
             box.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
@@ -167,6 +169,8 @@ struct ButtonTrackingTests {
             } else {
                 box = NSButton(checkboxWithTitle: title, target: panel, action: action)
             }
+            // These offsets cover the neighbor to the left of a measured right edge.
+            box.userInterfaceLayoutDirection = .leftToRight
             if small {
                 box.controlSize = .small
                 box.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))

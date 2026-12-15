@@ -68,7 +68,7 @@ func measuringFreshComponents() async throws {
         ("table prefix", { try selectingATagByTypingItsPrefix() }),
         ("replace draft", { try revisingATagUsesTheSelectedText() }),
         ("replace emoji", { try replacingAnEmojiPreservesTheAccentedTag() }),
-        ("caret and select all", { try appendingAndReplacingATagUseDifferentSelections() }),
+        ("caret and select all", { try insertingAndReplacingATagUseDifferentSelections() }),
     ]
 
     let monitor = Windows()

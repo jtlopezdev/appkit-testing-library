@@ -30,6 +30,8 @@ struct CaretLayoutTests {
 
     private func exercise(_ input: Input, width: Int, fontSize: CGFloat, half: String) throws {
         let original = half + half
+        // Give neutral samples like a pair of moons a fixed paragraph direction.
+        let direction: NSWritingDirection = ["אב", "با"].contains(half) ? .rightToLeft : .leftToRight
         let panel = FlippedPanel(frame: NSRect(x: 32, y: 58, width: width + 40, height: 90))
         let frame = NSRect(x: 15, y: 18, width: width, height: input == .field ? 32 : 24)
         let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
@@ -40,6 +42,7 @@ struct CaretLayoutTests {
             let control = NSTextField(string: original)
             control.frame = frame
             control.font = font
+            control.baseWritingDirection = direction
             control.alignment = .center
             panel.addSubview(control)
             field = control
@@ -51,6 +54,7 @@ struct CaretLayoutTests {
             text.textContainer?.widthTracksTextView = true
             text.font = font
             text.string = original
+            text.baseWritingDirection = direction
             text.alignment = .center
             text.frame = frame
             panel.addSubview(text)

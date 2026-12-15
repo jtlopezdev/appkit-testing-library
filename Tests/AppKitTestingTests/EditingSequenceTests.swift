@@ -45,6 +45,10 @@ struct EditingSequenceTests {
             case .search: NSSearchField(string: "")
             case .textView: NSTextView()
             }
+        // The model moves left toward the beginning, even on a line containing
+        // only a digit or an emoji. Set the direction before the field editor loads.
+        (view as? NSTextField)?.baseWritingDirection = .leftToRight
+        (view as? NSTextView)?.baseWritingDirection = .leftToRight
         let host = try AppKitHost(view, size: NSSize(width: 1200, height: 100))
         defer { host.close() }
         host.arrowKeyFlags = flags

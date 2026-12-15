@@ -156,6 +156,8 @@ extension ButtonTrackingTests {
         let panel = TrackingPanel()
         let button = TrackingButton(
             checkboxWithTitle: "Pin", target: panel, action: #selector(TrackingPanel.changed))
+        // These widths straddle the right edge of a left-to-right cell.
+        button.userInterfaceLayoutDirection = .leftToRight
         button.frame = NSRect(x: 14, y: 16, width: width, height: 16)
         button.reportedShift = NSPoint(x: 1, y: 0)
         panel.addSubview(button)

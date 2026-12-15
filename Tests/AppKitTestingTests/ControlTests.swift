@@ -98,7 +98,9 @@ struct ControlTests {
         let scroll = NSScrollView(frame: NSRect(x: 16, y: 20, width: 200, height: 80))
         let document = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 80))
         let field = NSTextField(string: "")
-        field.frame = NSRect(x: 320, y: 25, width: 120, height: 26)
+        // The default viewport starts at the leading edge of the document.
+        let mirrored = NSApplication.shared.userInterfaceLayoutDirection == .rightToLeft
+        field.frame = NSRect(x: mirrored ? 60 : 320, y: 25, width: 120, height: 26)
         document.addSubview(field)
         scroll.documentView = document
         root.addSubview(scroll)
@@ -109,8 +111,8 @@ struct ControlTests {
         #expect(before.visibleRect == .zero)
         #expect(!before.isCenterHittable)
         expectFailure(.notHittable) { try item.focus(requiringCenterHit: true) }
-        #expect(scroll.contentView.bounds.origin == .zero)
-        scroll.contentView.scroll(to: NSPoint(x: 280, y: 0))
+        #expect(scroll.contentView.bounds.origin == NSPoint(x: mirrored ? 300 : 0, y: 0))
+        scroll.contentView.scroll(to: NSPoint(x: mirrored ? 20 : 280, y: 0))
         let after = try item.geometry()
         #expect(after.frame == NSRect(x: 56, y: 45, width: 120, height: 26))
         #expect(after.visibleRect == after.frame)

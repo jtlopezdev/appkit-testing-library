@@ -278,3 +278,31 @@ struct StableCaretTests {
         try host.checkIsolation()
     }
 }
+
+extension StableCaretTests {
+    @Test(arguments: [false, true], [false, true])
+    func neutralEmojiCanPutTheCenterBetweenSurrogates(textView: Bool, stable: Bool) throws {
+        let value = "🌙🌙"
+        let font = NSFont.monospacedSystemFont(ofSize: 16, weight: .regular)
+        let input: NSView
+        if textView {
+            let text = NSTextView(usingTextLayoutManager: true)
+            text.isRichText = false
+            text.isVerticallyResizable = false
+            text.textContainer?.widthTracksTextView = true
+            text.font = font
+            text.string = value
+            text.baseWritingDirection = .rightToLeft
+            text.alignment = .center
+            input = text
+        } else {
+            let field = NSTextField(string: value)
+            field.font = font
+            field.baseWritingDirection = .rightToLeft
+            field.alignment = .center
+            input = field
+        }
+        input.frame = NSRect(x: 47, y: 40, width: 242, height: textView ? 24 : 32)
+        try checkInvalidIndex(in: input, value: value, offset: 3, stable: stable)
+    }
+}

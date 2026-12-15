@@ -108,4 +108,30 @@ struct LocatorWaitingTests {
             #expect(error.reason == .stale)
         }
     }
+
+    @Test(arguments: [false, true])
+    func waitingForAFormattedCountChecksTheDisplayedDigits(arabic: Bool) async throws {
+        let label = NSTextField(labelWithString: "0")
+        label.setAccessibilityIdentifier("completed")
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: arabic ? "ar_EG@numbers=arab" : "en_US@numbers=latn")
+        formatter.numberStyle = .decimal
+        label.formatter = formatter
+        let host = try AppKitHost(label)
+        defer { host.close() }
+        let count = host.byRole(.staticText, identifier: "completed")
+        label.integerValue = 1
+        let expected = arabic ? "١" : "1"
+        try #require(label.stringValue == expected)
+        let shown = try await count.wait(for: .value(expected), timeout: .zero)
+        #expect(shown.value == expected)
+        do {
+            _ = try await count.wait(for: .value(arabic ? "1" : "١"), timeout: .zero)
+            Issue.record("Matched a number displayed with different digits")
+        } catch let error as AppKitTestError {
+            #expect(error.reason == .timedOut)
+        }
+        #expect(label.stringValue == expected)
+        try host.checkIsolation()
+    }
 }
