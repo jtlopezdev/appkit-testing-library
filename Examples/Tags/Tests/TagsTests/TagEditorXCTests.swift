@@ -4,7 +4,7 @@ import XCTest
 
 final class TagEditorXCTests: XCTestCase {
     @MainActor
-    func testEmptyTagShowsAnError() {
+    func testEmptyTagShowsAnError() async {
         do {
             let host = try AppKitHost(TagEditor())
             defer { host.close() }

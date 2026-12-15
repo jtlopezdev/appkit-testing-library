@@ -50,6 +50,33 @@ struct TableTests {
         expectFailure(.unsupported) { try host.requireCompleteTree() }
     }
 
+    @Test func aSpaceReservingScrollerLeavesTheFirstRowFullyVisible() throws {
+        let list = ListFixture()
+        list.scrollerStyle = .legacy
+        let host = try AppKitHost(list)
+        defer { host.close() }
+        let table = try host.getByRole(.table, name: "People")
+        let state = try table.tableSnapshot()
+        let scroll = try #require(list.table.enclosingScrollView)
+        try #require(scroll.contentSize.width < scroll.bounds.width)
+        let row = list.table.rect(ofRow: 0)
+        let viewport = list.table.visibleRect
+        #expect(viewport.contains(row))
+        #expect(state.visibleRows.first?.isFullyVisible == true)
+
+        // A row may fit vertically while part of its content is clipped horizontally.
+        let column = try #require(list.table.tableColumns.first)
+        column.width = scroll.bounds.width * 2
+        let clipped = try table.tableSnapshot()
+        let wideRow = list.table.rect(ofRow: 0)
+        let clip = list.table.visibleRect
+        try #require(wideRow.minY >= clip.minY && wideRow.maxY <= clip.maxY)
+        try #require(wideRow.width > clip.width)
+        #expect(clipped.visibleRows.first?.isFullyVisible == false)
+        #expect(state.visibleRows.first?.isFullyVisible == true)
+        try host.checkIsolation()
+    }
+
     @Test func reloadWithNoViewportSizeChangeReflectsTheVisibleCells() throws {
         let list = ListFixture()
         list.count = 4
@@ -296,6 +323,7 @@ private final class ChangingRowLabel: NSTextField {
 @MainActor
 private final class ListFixture: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     let table = ResultsTable()
+    var scrollerStyle: NSScroller.Style?
     var count = 1000
     private var prefix = "Person"
 
@@ -313,10 +341,13 @@ private final class ListFixture: NSViewController, NSTableViewDataSource, NSTabl
         search.setAccessibilityLabel("Filter")
         view.addSubview(search)
         let scroll = NSScrollView(frame: NSRect(x: 16, y: 16, width: 370, height: 166))
+        if let scrollerStyle { scroll.scrollerStyle = scrollerStyle }
         scroll.hasVerticalScroller = true
-        table.frame = scroll.bounds
+        // Leave room for both a legacy vertical scroller and AppKit's row insets.
+        table.frame = NSRect(origin: .zero, size: scroll.contentSize)
+        table.autoresizingMask = [.width]
         let column = NSTableColumn(identifier: .init("person"))
-        column.width = 340
+        column.width = 300
         table.addTableColumn(column)
         table.setAccessibilityLabel("People")
         table.rowHeight = 28

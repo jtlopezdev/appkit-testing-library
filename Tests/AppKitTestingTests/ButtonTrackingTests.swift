@@ -28,8 +28,9 @@ struct ButtonTrackingTests {
             box.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
         }
         box.sizeToFit()
-        let narrower = small && box.frame.height == 16
-        if small { try #require(narrower || box.frame.height == 14) }
+        let previous = box.frame.height == (small ? 16 : 18)
+        try #require(previous || box.frame.height == (small ? 14 : 16))
+        let narrower = small && previous
         box.frame.origin = NSPoint(x: shifted ? 14.5 : 14, y: 16)
         if shifted { box.frame.size.height = 30 }
         panel.addSubview(box)
@@ -38,12 +39,27 @@ struct ButtonTrackingTests {
 
         // In the previous design a small checkbox tracks one point less.
         // Keep the original width and straddle that earlier edge as well.
-        for span in narrower ? [width, width - 2] : [width] {
+        let window = try #require(panel.window)
+        let fractionalEdge = shifted && previous && window.backingScaleFactor == 1
+        let edge = width - (narrower ? 2 : 0)
+        var spans = narrower ? [width, edge] : [width]
+        // On the 1x macOS 15 runner, the half-point origin puts the center
+        // outside the cell. Also check a center just inside the tracking area.
+        if fractionalEdge {
+            // Save tracked x = 65.0625 and missed x = 65.125.
+            spans.append(title == "Save" ? 101.125 : edge.rounded(.down) - 0.5)
+        }
+        for span in spans {
             box.frame.size.width = span
             let item = try host.getByRole(.checkBox, name: title)
             let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
             let received = NSPoint(x: center.x.rounded(.up), y: center.y)
-            try #require(try tracks(box, at: center) == (!narrower || span < width))
+            let left = NSPoint(x: center.x.rounded(.down), y: center.y)
+            if fractionalEdge { try #require(try tracks(box, at: left) == (span <= edge)) }
+            if fractionalEdge && title == "Save" && span < edge {
+                try #require(try !tracks(box, at: NSPoint(x: 65.125, y: center.y)))
+            }
+            try #require(try tracks(box, at: center) == (fractionalEdge ? span < edge : span == edge))
             try #require(try !tracks(box, at: received))
             #expect(try item.geometry().centerHit == .missed)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
@@ -189,6 +205,22 @@ struct ButtonTrackingTests {
             if hasCover { panel.addSubview(cover) }
             let host = try AppKitHost(panel)
             defer { host.close() }
+            let window = try #require(panel.window)
+            // At 1x, compare the tall checkbox with its short counterpart.
+            // Keep every stock width. Move the aligned fixture's center back
+            // one point where the original tall fixture ran past the edge.
+            let beyondEdge =
+                previous && window.backingScaleFactor == 1 && tall && widths[index] > widths[index - 6]
+            if alignCenters && beyondEdge {
+                let outside = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
+                try #require(try !tracks(box, at: outside))
+                let original = try host.getByRole(.checkBox, name: title)
+                #expect(try !original.geometry().isCenterHittable)
+                expectFailure(.notHittable) { try original.press(requiringCenterHit: true) }
+                #expect(panel.actions == 0 && box.state == .off)
+                box.frame.size.width -= 2
+                cover.frame.origin.x -= 1
+            }
             let item = try host.getByRole(.checkBox, name: title)
             let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
             let nearest = NSPoint(x: center.x - 0.25, y: center.y)
@@ -198,11 +230,10 @@ struct ButtonTrackingTests {
             try #require(panel.hitTest(parent.convert(center, from: nil)) === box)
             try #require(panel.hitTest(parent.convert(nearest, from: nil)) === (hasCover ? cover : box))
             try #require(panel.hitTest(parent.convert(adjacent, from: nil)) === box)
-            let tracksNative = alignCenters || !previous || !small
+            let tracksNative = alignCenters || !previous || (!small && !beyondEdge)
             try #require(try tracks(box, at: center) == tracksNative)
             try #require(try tracks(box, at: nearest) == tracksNative)
             try #require(try !tracks(box, at: adjacent))
-            let window = try #require(panel.window)
             let rect = window.convertFromScreen(box.accessibilityFrame())
             let shifted = previous && !alignCenters
             try #require(rect.midX - center.x == (shifted ? (small ? 0.5 : 1) : 0))
@@ -299,7 +330,10 @@ struct ButtonTrackingTests {
                     let window = try #require(panel.window)
                     let rect = window.convertFromScreen(button.accessibilityFrame())
                     let shift = NSPoint(x: rect.midX - center.x, y: rect.midY - center.y)
-                    let prior = kind == .push ? NSPoint(x: 0, y: 1) : NSPoint(x: 1, y: 0)
+                    // At a vertical quarter point on the 1x macOS 15 runner,
+                    // the checkbox and radio accessibility frames also move up.
+                    let offsetY = !horizontal && fraction == 0.25 && window.backingScaleFactor == 1
+                    let prior = kind == .push ? NSPoint(x: 0, y: 1) : NSPoint(x: 1, y: offsetY ? 1 : 0)
                     try #require(shift == .zero || shift == prior)
                     covered = shift == prior && horizontal == (kind != .push) && fraction >= 0.5
                     let reported = NSPoint(x: rect.midX, y: rect.midY)
