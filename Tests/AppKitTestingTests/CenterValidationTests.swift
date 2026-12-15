@@ -28,6 +28,101 @@ struct CenterValidationTests {
         try host.checkIsolation()
     }
 
+    @Test(arguments: Change.allCases, [1, 2])
+    func aViewCoveredByTheLastCellProbeCannotActivate(_ change: Change, probe: Int) throws {
+        let panel = Panel()
+        let box = TrackingButton(frame: NSRect(x: 14, y: 16, width: 120, height: 34))
+        let cell = TrackingCell(textCell: "Apply")
+        box.cell = cell
+        box.reportedShift = .zero
+        box.activation = .zero
+        cell.activation = .zero
+        box.target = panel
+        box.action = #selector(Panel.toggle)
+        let cover = NSView(frame: box.frame)
+        cover.isHidden = true
+        let status = Status(frame: NSRect(x: 20, y: 100, width: 160, height: 24))
+        for item in [box, cover, status] { panel.addSubview(item) }
+        let host = try AppKitHost(panel)
+        defer {
+            cell.test = nil
+            host.close()
+        }
+        let apply = try host.getByRole(.button, name: "Apply")
+        cell.test = { _ in
+            if cell.points.count == probe {
+                switch change {
+                case .layout:
+                    panel.nextLayout = { cover.isHidden = false }
+                    panel.needsLayout = true
+                case .sibling:
+                    status.onRead = { cover.isHidden = false }
+                }
+            }
+            return true
+        }
+        expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
+        #expect(cell.points.count == probe)
+        #expect(!cover.isHidden && panel.commits == 0)
+        #expect(try apply.geometry().centerHit == .missed)
+        try host.checkIsolation()
+    }
+
+    enum FinalHit: CaseIterable { case rename, duplicate, disable, changeTarget }
+
+    @Test(arguments: FinalHit.allCases)
+    func theLastViewHitCannotAuthorizeADifferentPress(_ change: FinalHit) throws {
+        let panel = Panel()
+        let other = Panel()
+        let box = TrackingButton(frame: NSRect(x: 14, y: 16, width: 120, height: 34))
+        let cell = TrackingCell(textCell: "Apply")
+        box.cell = cell
+        box.reportedShift = .zero
+        box.activation = .zero
+        cell.activation = .zero
+        box.target = panel
+        box.action = #selector(Panel.toggle)
+        panel.addSubview(box)
+        let host = try AppKitHost(panel)
+        defer {
+            cell.test = nil
+            panel.onHit = nil
+            host.close()
+        }
+        let apply = try host.getByRole(.button, name: "Apply")
+        var changed = false
+        cell.test = { _ in
+            if cell.points.count == 2 {
+                panel.onHit = {
+                    changed = true
+                    switch change {
+                    case .rename:
+                        box.title = "Remove"
+                    case .duplicate:
+                        let extra = NSButton(title: "Apply", target: nil, action: nil)
+                        extra.frame = NSRect(x: 200, y: 16, width: 120, height: 34)
+                        panel.addSubview(extra)
+                    case .disable:
+                        box.isEnabled = false
+                    case .changeTarget:
+                        box.target = other
+                    }
+                }
+            }
+            return true
+        }
+        let reason: AppKitTestError.Reason =
+            switch change {
+            case .duplicate: .ambiguous
+            case .disable: .disabled
+            case .rename, .changeTarget: .stale
+            }
+        expectFailure(reason) { try apply.press(requiringCenterHit: true) }
+        #expect(changed)
+        #expect(panel.commits == 0 && other.commits == 0)
+        try host.checkIsolation()
+    }
+
     @Test func pendingLayoutCannotMoveAPressToAnotherHittablePosition() throws {
         let panel = Panel()
         let box = NSButton(checkboxWithTitle: "Share", target: panel, action: #selector(Panel.toggle))
@@ -161,7 +256,8 @@ private final class Panel: NSView {
                 }
             }
         }
-        return expected
+        // Confirm each original location after all cell tracking callbacks.
+        return expected + locations
     }
 
     @objc func toggle(_ sender: NSButton) { commits += 1 }

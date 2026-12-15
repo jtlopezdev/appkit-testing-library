@@ -34,7 +34,9 @@ public struct ElementGeometry: Equatable, Sendable {
     /// the point and all nearest whole points in window coordinates.
     /// If all the nearest points miss the view, at least one other corner
     /// of the enclosing one-point rectangle must reach the button.
-    /// The cell must track every such corner that reaches it.
+    /// The cell must track every such corner that reaches it. Its test
+    /// event must identify the hosted window. The original view locations
+    /// are checked again after tracking and the last tree update.
     public var isCenterHittable: Bool { centerHit == .target }
 }
 
@@ -197,7 +199,7 @@ extension Node {
             }
         }
 
-        func centerHit() throws -> ElementGeometry.CenterHit {
+        func centerHit(confirming: Bool = false) throws -> ElementGeometry.CenterHit {
             let point = view.convert(center, to: mount.root.superview)
             guard let hit = mount.root.hitTest(point) else { return .missed }
             if hit !== view {
@@ -219,14 +221,10 @@ extension Node {
             func tracks(_ location: NSPoint) throws -> Bool {
                 // View and cell hit tests can replace the cell or move its
                 // owner. Check the receiver before each local probe.
-                try checkPosition()
-                guard
-                    let event = NSEvent.mouseEvent(
-                        with: .leftMouseDown, location: location, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime,
-                        windowNumber: mount.window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                try checkLayout()
+                guard let event = mount.mouseEvent(.leftMouseDown, at: location, modifiers: [], count: 1)
                 else { return false }
+                try checkPosition()
                 return cell.hitTest(for: event, in: bounds, of: button).contains(.trackableArea)
             }
             // The first view hit can move the control into another window.
@@ -240,6 +238,16 @@ extension Node {
                 guard try tracksCenter(point, reachesButton: reachesButton, tracks: tracks)
                 else { return .missed }
             }
+            // A cell can schedule layout or change the next accessibility
+            // read. Apply that update before the final view hits. Never
+            // re-probe a missed location.
+            if confirming {
+                try checkPosition()
+                try revalidate()
+            }
+            for point in points {
+                guard try reachesButton(point) else { return .missed }
+            }
             return .target
         }
 
@@ -249,7 +257,7 @@ extension Node {
         if hit == .target {
             try revalidate()
             try checkPosition()
-            guard try centerHit() == hit else {
+            guard try centerHit(confirming: true) == hit else {
                 throw AppKitTestError(.notHittable, "The control lost its center hit during hit testing.")
             }
             try checkPosition()

@@ -234,6 +234,183 @@ struct WindowEventTests {
         #expect(button.actions == 0)
         try host.checkIsolation()
     }
+
+    enum PointerPath: CaseIterable {
+        case drag, double
+
+        var phases: [NSEvent.EventType] {
+            switch self {
+            case .drag: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
+            case .double: [.leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp]
+            }
+        }
+    }
+
+    @Test(arguments: PointerPath.allCases, [false, true])
+    func eachMouseEventMustBelongToTheOriginalWindow(_ path: PointerPath, missing: Bool) throws {
+        for delivered in 0...path.phases.count {
+            let root = NSView(frame: NSRect(origin: .zero, size: size))
+            let button = MouseButton(frame: NSRect(x: 20, y: 30, width: 140, height: 60))
+            root.addSubview(button)
+            let w = window(root)
+            let other = window(NSView())
+            let host = try AppKitHost(window: w)
+            let second = try AppKitHost(window: other)
+            defer {
+                button.didReceive = nil
+                w.substitute = nil
+                host.close()
+                second.close()
+                w.close()
+                other.close()
+            }
+            let clear = try host.getByRole(.button, name: "Clear")
+            let number = missing ? 0 : other.windowNumber
+            let original = w.windowNumber
+            if delivered == 0 { w.substitute = number }
+            button.didReceive = { _ in
+                if button.events.count == delivered { w.substitute = number }
+            }
+            func send() throws {
+                switch path {
+                case .drag:
+                    try clear.sendMouseSequence(draggingThrough: [NSPoint(x: 75, y: 60)])
+                case .double:
+                    try clear.sendDoubleClick()
+                }
+            }
+            if delivered == path.phases.count {
+                try send()
+            } else {
+                expectFailure(.rejected) { try send() }
+            }
+            let received = button.events.map(\.type)
+            #expect(received == Array(path.phases.prefix(delivered)))
+            #expect(button.events.allSatisfy { $0.window === w && $0.windowNumber == original })
+            #expect(button.actions == path.phases.prefix(delivered).filter { $0 == .leftMouseUp }.count)
+            #expect(button.doubleActions == (path == .double && delivered == 4 ? 1 : 0))
+            #expect(button.presses == 0)
+            try host.checkIsolation()
+            try second.checkIsolation()
+        }
+    }
+
+    enum TestWindow: CaseIterable { case same, deferred, foreign, missing }
+
+    @Test(arguments: TestWindow.allCases, [false, true])
+    func nativeButtonTrackingNeedsTheHostedWindow(_ kind: TestWindow, customCell: Bool) throws {
+        let root = NSView(frame: NSRect(origin: .zero, size: size))
+        let target = ShortcutDestination()
+        let box = NSButton(title: "Apply", target: nil, action: nil)
+        let cell = TrackingCell(textCell: "Apply")
+        if customCell {
+            cell.test = { _ in true }
+            box.cell = cell
+        }
+        box.target = target
+        box.action = #selector(ShortcutDestination.record)
+        box.frame = NSRect(x: 14.5, y: 16.5, width: 120, height: 34)
+        root.addSubview(box)
+        let w = window(root, deferred: kind == .deferred)
+        let other = window(NSView())
+        defer {
+            w.substitute = nil
+            other.close()
+            w.close()
+        }
+        let host = try AppKitHost(window: w)
+        defer { host.close() }
+        let apply = try host.getByRole(.button, name: "Apply")
+        let available = (kind == .same || kind == .deferred) && w.windowNumber > 0
+        if kind == .foreign { w.substitute = other.windowNumber }
+        if kind == .missing { w.substitute = 0 }
+        let hit = try apply.geometry().isCenterHittable
+        #expect(hit == available)
+        if available {
+            try apply.press(requiringCenterHit: true)
+            #expect(target.count == 1)
+            if customCell { #expect(!cell.points.isEmpty) }
+        } else {
+            expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
+            #expect(target.count == 0)
+            #expect(cell.points.isEmpty)
+        }
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func changingTheCellInWindowNumberStopsTracking(after accepted: Int) throws {
+        let root = NSView(frame: NSRect(origin: .zero, size: size))
+        let box = NSButton(title: "Apply", target: nil, action: nil)
+        let cell = TrackingCell(textCell: "Apply")
+        box.cell = cell
+        box.frame = NSRect(x: 14.5, y: 16.5, width: 120, height: 34)
+        let target = ShortcutDestination()
+        box.target = target
+        box.action = #selector(ShortcutDestination.record)
+        root.addSubview(box)
+        let replacement = TrackingCell(textCell: "Apply")
+        replacement.test = { _ in true }
+        let w = window(root)
+        let host = try AppKitHost(window: w)
+        defer {
+            cell.test = nil
+            w.onNumber = nil
+            host.close()
+            w.close()
+        }
+        let apply = try host.getByRole(.button, name: "Apply")
+        func arm() { w.onNumber = { box.cell = replacement } }
+        if accepted == 0 { arm() }
+        cell.test = { _ in
+            if cell.points.count == accepted { arm() }
+            return true
+        }
+        expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
+        #expect(box.cell === replacement)
+        #expect(cell.points.count == accepted)
+        #expect(replacement.points.isEmpty)
+        #expect(target.count == 0)
+        try host.checkIsolation()
+    }
+
+    enum Install: CaseIterable { case windowNumber, cellProbe }
+
+    @Test(arguments: Install.allCases, [0, 1])
+    func aCoverDuringTrackingBlocksThePress(_ cause: Install, after accepted: Int) throws {
+        let panel = TrackingPanel(frame: NSRect(origin: .zero, size: size))
+        let cell = TrackingCell(textCell: "Apply")
+        let button = TrackingButton(frame: NSRect(x: 14, y: 16, width: 120, height: 34))
+        button.cell = cell
+        button.reportedShift = .zero
+        button.activation = .zero
+        cell.activation = .zero
+        button.target = panel
+        button.action = #selector(TrackingPanel.changed)
+        panel.addSubview(button)
+        let cover = NSView(frame: button.frame)
+        let w = window(panel)
+        let host = try AppKitHost(window: w)
+        defer {
+            cell.test = nil
+            w.onNumber = nil
+            host.close()
+            w.close()
+        }
+        let apply = try host.getByRole(.button, name: "Apply")
+        func arm() { w.onNumber = { panel.addSubview(cover) } }
+        if cause == .windowNumber && accepted == 0 { arm() }
+        cell.test = { _ in
+            if cause == .cellProbe && cell.points.count == accepted + 1 { panel.addSubview(cover) }
+            if cause == .windowNumber && cell.points.count == accepted { arm() }
+            return true
+        }
+        expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
+        #expect(cover.superview === panel)
+        #expect(panel.actions == 0)
+        #expect(cell.points.count <= accepted + 1)
+        try host.checkIsolation()
+    }
 }
 
 private final class EventWindow: NSWindow {

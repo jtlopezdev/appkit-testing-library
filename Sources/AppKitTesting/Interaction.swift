@@ -17,6 +17,8 @@ extension Element {
     /// track the points described by `ElementGeometry.isCenterHittable`,
     /// including the accessibility frame's center, applicable activation
     /// points and nearby points where an overlay may displace a click.
+    /// The cell's tracking test needs an event for the hosted window.
+    /// The view must still receive each original hit after tracking.
     /// A refusal can include a working click. No mouse event is dispatched.
     /// Use a visible test for tracking and routing.
     public func press(requiringCenterHit: Bool = false) throws {

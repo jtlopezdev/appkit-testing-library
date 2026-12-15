@@ -87,7 +87,8 @@ public final class AppKitHost {
     /// Borrows the content of a caller-owned hidden window. The caller retains
     /// responsibility for presentation, the lifetime of its controller, and cleanup.
     /// Use `defer: false` when constructing a window for keyboard or mouse
-    /// events. Without a window number AppKit cannot associate the input with it.
+    /// events and NSButton tracking checks. Without a window number AppKit
+    /// cannot associate an event with the receiving window.
     public init(window: NSWindow) throws {
         guard let root = window.contentView else {
             throw AppKitTestError(.invalidHost, "The borrowed window needs a content view.")

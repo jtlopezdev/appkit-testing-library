@@ -10,6 +10,26 @@ import AppKit
 @MainActor
 public protocol LocalMouseEventTarget: NSView {}
 
+extension AppKitHost.Mount {
+    // Cell tracking and direct handlers must see the same window association.
+    // Reading the window number can run fixture code. Check the receiver after
+    // constructing the event, even if the window itself stayed the same.
+    @MainActor
+    func mouseEvent(
+        _ type: NSEvent.EventType, at position: NSPoint, modifiers: NSEvent.ModifierFlags, count: Int
+    ) -> NSEvent? {
+        let number = window.windowNumber
+        guard number > 0,
+            let event = NSEvent.mouseEvent(
+                with: type, location: position, modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number,
+                context: nil, eventNumber: 0, clickCount: count, pressure: type == .leftMouseUp ? 0 : 1),
+            event.window === window
+        else { return nil }
+        return event
+    }
+}
+
 extension Element {
     /// Calls an opted-in custom button's left mouse handlers directly.
     /// Starts at the hit-tested center. Each point in host content coordinates
@@ -131,13 +151,7 @@ extension Element {
         ) throws {
             // Reading a borrowed window's number can change the receiver or
             // cover the click. Construct the event before checking delivery.
-            guard
-                let event = NSEvent.mouseEvent(
-                    with: type, location: position, modifierFlags: modifiers,
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
-                    context: nil, eventNumber: 0, clickCount: count, pressure: type == .leftMouseUp ? 0 : 1),
-                event.window === mount.window
-            else {
+            guard let event = mount.mouseEvent(type, at: position, modifiers: modifiers, count: count) else {
                 throw AppKitTestError(.rejected, "Could not construct a mouse event for the hosted window.")
             }
             // Inspecting gestures can cover the next click. Conversely a hit
