@@ -69,6 +69,8 @@ enum Replay {
                     "RUNTIMES  Both pairs agree across two recorded macOS majors with the same build tools.")
             }
         } catch {
+            // Preserve print order when a build log combines stdout and stderr.
+            fflush(nil)
             FileHandle.standardError.write(Data("Offline comparison failed. \(error)\n".utf8))
             exit(1)
         }

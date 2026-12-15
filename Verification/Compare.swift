@@ -6,6 +6,8 @@ enum Compare {
         do {
             try run()
         } catch {
+            // Preserve print order when a build log combines stdout and stderr.
+            fflush(nil)
             FileHandle.standardError.write(Data("Comparison failed. \(error)\n".utf8))
             exit(1)
         }

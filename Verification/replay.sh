@@ -50,6 +50,17 @@ xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Replay.swift -o "$out/replay"
 
+# A duplicate should fail after two successful individual replays. Exercise
+# the merged output a CI log sees, including the last line and exit status.
+check_duplicate() {
+    local report="${reports[0]}" log="$out/duplicate.log" code=0
+    "$out/replay" --pair "$out/hidden.json" "$out/hidden-order.json" "$report" "$report" > "$log" 2>&1 || code=$?
+    if [[ "$code" != 1 || "$(tail -n 1 "$log")" != "Offline comparison failed. Supply two different reports in chronological order." ]]; then
+        echo "Duplicate comparison must fail with an intact final diagnostic. Inspect $log" >&2
+        exit 1
+    fi
+}
+
 replay() {
     local appearance="$1" result="$2"
     shift 2
@@ -79,6 +90,7 @@ replay() {
 
 if [[ $# -eq 0 || "$mode" == --pair || "$mode" == --across-os ]]; then
     replay "" hidden
+    if [[ -z "$mode" ]]; then check_duplicate; fi
 else
     for appearance in aqua darkAqua vibrantLight vibrantDark; do
         replay "$appearance" "$appearance" -c release
