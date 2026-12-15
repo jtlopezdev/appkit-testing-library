@@ -5,7 +5,9 @@ SPDX-License-Identifier: MPL-2.0
 
 # AppKit Testing Library
 
-Run AppKit component tests with `swift test` while you use your Mac. Find controls by accessible role and name, press native buttons, send keys to the real field editor and check the result. The library mounts your view in a window that stays hidden. It never launches your app, posts desktop events or asks for Accessibility permission.
+Use **AppKit Testing Library** with Swift Testing or XCTest to test a view or view controller in isolation. Mount it in a hidden window, find controls by accessible role and name, interact with real AppKit controls and check what changed. You can keep using your Mac while the tests run. The library never launches your app, posts desktop events or asks for Accessibility permission.
+
+Use **XCUITest** for end-to-end journeys through the running app. For example, test validation, focus and the submitted value of a tag editor here. In a visible test, open the editor from the app menu, save a tag, reopen the document and check the result. One journey can complement many component tests.
 
 This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
@@ -105,6 +107,16 @@ func addingATagUpdatesTheConfirmation() throws {
 <!-- SPDX-SnippetEnd -->
 
 The [validation test](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) submits an empty tag and starts typing without moving focus. It checks both the button and Return. Keep a visible test for window-level input routing.
+
+### Run one component test
+
+From this checkout, run `swift test --package-path Examples/Tags --filter addingATagUpdatesTheConfirmation`. For XCTest use `swift test --package-path Examples/Tags --filter testEmptyTagShowsAnError`. In your project, run the test in your usual test target or Xcode’s test navigator.
+
+To see which assertion matters, omit the last line of [`addTag()`](Examples/Tags/Sources/Tags/TagEditor.swift) in a disposable copy. The confirmation still reads “Added swift”. The second assertion catches the uncleared field. Restore the line and run the same test again.
+
+You can run your component tests without writing a matching visible test for each one.
+
+### Set up and close the host
 
 Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 

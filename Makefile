@@ -10,7 +10,7 @@ SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift 
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
-	@echo "make test-default  Verify the suite using swift test’s default scheduling"
+	@echo "make test-default  Check library and examples using swift test’s default scheduling"
 	@echo "make release       Run the quiet suite with optimization"
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
 	@echo "make lint          Check Swift formatting and lint"
@@ -39,6 +39,7 @@ test:
 
 test-default:
 	$(SWIFT_TEST) --default-scheduling
+	$(SWIFT_TEST) --package-path $(EXAMPLE) --default-scheduling
 
 release:
 	$(SWIFT_TEST) -c release

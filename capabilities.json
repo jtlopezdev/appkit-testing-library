@@ -12,10 +12,16 @@
   },
   "platform": "macOS 15+",
   "tools": "Swift 6.2+",
+  "scope": "An interaction library for isolated AppKit components in Swift Testing or XCTest. Use XCUITest for end-to-end journeys in the running app. Paired comparisons measure the library's interaction claims. Applications do not need to duplicate each component test in a visible suite.",
+  "componentTests": {
+    "guide": "README.md",
+    "swiftTesting": "swift test --package-path Examples/Tags --filter addingATagUpdatesTheConfirmation",
+    "xctest": "swift test --package-path Examples/Tags --filter testEmptyTagShowsAnError"
+  },
   "execution": "MainActor, in-process AppKit with a Mac windowing session. One hidden content tree per host.",
   "commands": [
     { "command": "make test", "usesDesktop": false, "purpose": "Serial unit tests and local reference traces with independent completion checks" },
-    { "command": "make test-default", "usesDesktop": false, "purpose": "Test with SwiftPM default scheduling and verify completion against discovery" },
+    { "command": "make test-default", "usesDesktop": false, "purpose": "Test the library and the consumer with SwiftPM default scheduling and verify completion against discovery" },
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
