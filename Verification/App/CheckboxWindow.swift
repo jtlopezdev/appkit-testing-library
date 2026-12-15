@@ -2,24 +2,31 @@ import AppKit
 
 /// Observe window delivery independently of target actions. The fixture does
 /// not implement tracking and all events continue through ordinary dispatch.
-final class CheckboxWindow: NSWindow {
-    private let pane: CheckboxPane
+final class ButtonWindow<State: Codable>: NSWindow {
+    private let pane: NSView
+    private let read: (NSPoint) -> State?
     private var downs = 0
     private var ups = 0
     private var down: NSPoint?
     private var single = false
-    private(set) var receipt: CheckboxReceipt?
+    private var receipt: ButtonReceipt<State>?
 
-    init(_ group: CheckboxGroup) {
-        pane = CheckboxPane(group)
+    private init(
+        _ pane: NSView, title: String, witness: String, read: @escaping (NSPoint) -> State?
+    ) {
+        self.pane = pane
+        self.read = read
         super.init(contentRect: pane.frame, styleMask: [.titled], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
-        title = "Checkboxes"
+        self.title = title
         contentView = pane
-        let status = CheckboxStatus(labelWithString: "Click readings")
-        status.source = self
-        status.frame = NSRect(x: 12, y: 496, width: 390, height: 20)
-        status.setAccessibilityIdentifier("checkboxReceipt")
+        let status = ButtonStatus(labelWithString: "Click readings")
+        status.frame = NSRect(x: 12, y: pane.bounds.height - 28, width: 390, height: 20)
+        status.setAccessibilityIdentifier(witness)
+        status.read = { [weak self] in
+            guard let receipt = self?.receipt else { return nil }
+            return try? JSONEncoder().encode(receipt).base64EncodedString()
+        }
         pane.addSubview(status)
     }
 
@@ -38,17 +45,35 @@ final class CheckboxWindow: NSWindow {
         guard event.type == .leftMouseUp else { return }
         ups += 1
         let point = pane.convert(event.locationInWindow, from: nil)
-        guard let down, let row = pane.buttons.firstIndex(where: { $0.frame.contains(point) }) else { return }
-        receipt = CheckboxReceipt(
-            button: pane.reading(row), down: down, up: point, downs: downs, ups: ups,
+        guard let down, let result = read(point) else { return }
+        receipt = ButtonReceipt(
+            button: result, down: down, up: point, downs: downs, ups: ups,
             singleClick: single && event.clickCount == 1, ready: ready)
     }
 }
 
-private final class CheckboxStatus: NSTextField {
-    weak var source: CheckboxWindow?
-    override func accessibilityValue() -> String? {
-        guard let receipt = source?.receipt else { return nil }
-        return try? JSONEncoder().encode(receipt).base64EncodedString()
+extension ButtonWindow where State == CheckboxReading {
+    convenience init(_ group: CheckboxGroup) {
+        let pane = CheckboxPane(group)
+        self.init(pane, title: "Checkboxes", witness: "checkboxReceipt") { point in
+            let row = pane.buttons.firstIndex { $0.frame.contains(point) }
+            return row.map(pane.reading)
+        }
     }
+}
+
+extension ButtonWindow where State == FittedResult {
+    convenience init(_ group: FittedGroup) {
+        let pane = FittedPane(group)
+        self.init(pane, title: "Fitted", witness: "fittedReceipt") { point in
+            let row = pane.controls.firstIndex { NSMouseInRect(point, $0.frame, pane.isFlipped) }
+            let result = pane.result
+            return row == result.recipient ? result : nil
+        }
+    }
+}
+
+private final class ButtonStatus: NSTextField {
+    var read: (() -> String?)?
+    override func accessibilityValue() -> String? { read?() }
 }

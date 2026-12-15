@@ -2,6 +2,17 @@ import XCTest
 
 extension VisibleDriver {
     @MainActor
+    func paneFrame(of target: XCUIElement, in window: XCUIElement) -> CGRect {
+        // XCUITest measures down from the top of the screen. The pane
+        // fills the window's content and measures up from its bottom.
+        let screen = target.frame
+        let outer = window.frame
+        return CGRect(
+            x: screen.minX - outer.minX, y: outer.maxY - screen.maxY,
+            width: screen.width, height: screen.height)
+    }
+
+    @MainActor
     func exerciseCheckboxes(_ group: CheckboxGroup) throws -> [VisibleCheckbox] {
         let app = XCUIApplication()
         app.launchEnvironment = ["REFERENCE_CHECKBOXES": group.id]
@@ -19,7 +30,7 @@ extension VisibleDriver {
             XCTAssertEqual(box.count, 1)
             let target = box.element
             let title = target.title
-            let size = target.frame.size
+            let frame = paneFrame(of: target, in: window)
             let before = target.value.map { String(describing: $0) }
             XCTAssertTrue(target.isEnabled && target.isHittable)
             XCTAssertEqual(app.state, .runningForeground)
@@ -30,7 +41,7 @@ extension VisibleDriver {
             let receipt = try JSONDecoder().decode(CheckboxReceipt.self, from: data)
             clicks.append(
                 VisibleCheckbox(
-                    id: id, title: title, size: size, before: before, after: after, receipt: receipt))
+                    id: id, title: title, frame: frame, before: before, after: after, receipt: receipt))
         }
         return clicks
     }

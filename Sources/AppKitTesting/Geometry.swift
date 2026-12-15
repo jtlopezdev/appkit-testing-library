@@ -22,24 +22,30 @@ public struct ElementGeometry: Equatable, Sendable {
         /// The midpoint failed local clipping, window, view or button tracking checks.
         case missed
     }
-    /// The local hit-test result at the center of the full view bounds.
+    /// The local result at the midpoint of the full view bounds, including
+    /// button tracking checks when applicable.
     public let centerHit: CenterHit
 
     /// Whether the window accepts mouse input and the center hits this view
-    /// or its active field editor. An `NSButton` also requires its cell's
-    /// tracking area to contain the center and all nearest whole points
-    /// in window coordinates. If all those whole points miss the view,
-    /// at least one of the other surrounding whole points must hit the
-    /// button and the cell must track each that does.
+    /// or its active field editor. For an `NSButton`, the view must also
+    /// receive the center of its accessibility frame, its nonzero activation
+    /// point and any nonzero cell activation point inside the button.
+    /// At each location, including the native center, the cell must track
+    /// the point and all nearest whole points in window coordinates.
+    /// If all the nearest points miss the view, at least one other corner
+    /// of the enclosing one-point rectangle must reach the button.
+    /// The cell must track every such corner that reaches it.
     public var isCenterHittable: Bool { centerHit == .target }
 }
 
 extension Element {
     /// Measures a native view or its primary cell after laying out the current tree.
-    /// Virtual elements have no backing view. This does not test screen occlusion,
-    /// pointer tracking, or whether a control is enabled. An unstable center
-    /// hit or a change in the view's geometry throws `.notHittable`. Rechecks
-    /// layout, identity and scope between a positive hit and its confirmation.
+    /// A button can deny accessibility position inspection, which throws
+    /// `.unsupported`. Virtual elements have no backing view.
+    /// This does not test screen occlusion, pointer tracking or whether
+    /// a control is enabled. An unstable center hit or a change in the view's
+    /// geometry throws `.notHittable`. Rechecks layout, identity and scope
+    /// between a positive hit and its confirmation.
     public func geometry() throws -> ElementGeometry {
         let (host, node) = try live()
         return try measure(node, in: host, forActivation: false)
@@ -72,6 +78,76 @@ extension Element {
     }
 }
 
+// Keep the reported coordinates in screen space for the stability check.
+// A fixture can replace its button cell while answering any of these reads.
+@MainActor
+private struct ButtonPositions: Equatable {
+    let frame: NSRect
+    let activation: NSPoint
+    let cellActivation: NSPoint
+    let windowOrigin: NSPoint
+
+    init(_ button: NSButton, cell: NSCell, in window: NSWindow) throws {
+        func requireOwner() throws {
+            guard button.window === window, button.cell === cell, cell.controlView === button,
+                !window.ignoresMouseEvents
+            else {
+                throw AppKitTestError(.notHittable, "The button lost its cell or window.")
+            }
+        }
+        func requireAccess(_ selector: Selector) throws {
+            try requireOwner()
+            let permitted = button.isAccessibilitySelectorAllowed(selector)
+            try requireOwner()
+            guard permitted, cell.isAccessibilitySelectorAllowed(selector) else {
+                throw AppKitTestError(.unsupported, "A button denied accessibility position inspection.")
+            }
+            try requireOwner()
+        }
+        let frameSelector = #selector(
+            NSAccessibilityProtocol.accessibilityFrame as (any NSAccessibilityProtocol) -> () -> NSRect)
+        let pointSelector = #selector(NSAccessibilityProtocol.accessibilityActivationPoint)
+        windowOrigin = window.frame.origin
+        try requireAccess(frameSelector)
+        frame = button.accessibilityFrame()
+        try requireAccess(pointSelector)
+        activation = button.accessibilityActivationPoint()
+        try requireAccess(pointSelector)
+        cellActivation = cell.accessibilityActivationPoint()
+        try requireAccess(frameSelector)
+        try requireAccess(pointSelector)
+    }
+
+    func locations(
+        from center: NSPoint, of button: NSButton, in window: NSWindow
+    ) -> [NSPoint]? {
+        guard frame.size.width > 0, frame.size.height > 0,
+            frame.midX.isFinite, frame.midY.isFinite,
+            activation.x.isFinite, activation.y.isFinite,
+            cellActivation.x.isFinite, cellActivation.y.isFinite
+        else { return nil }
+
+        var points = [center]
+        func include(_ point: NSPoint) {
+            if !points.contains(point) { points.append(point) }
+        }
+        // A frame can have the same size as the view yet shift the
+        // click just beyond the edge of the cell's tracking area.
+        let rect = window.convertFromScreen(frame)
+        include(NSPoint(x: rect.midX, y: rect.midY))
+        if activation != .zero {
+            include(window.convertPoint(fromScreen: activation))
+        }
+        // Some stock cells return an image-relative point even when the
+        // window moves. Only use a cell's screen point inside its button.
+        if cellActivation != .zero {
+            let point = window.convertPoint(fromScreen: cellActivation)
+            if button.bounds.contains(button.convert(point, from: nil)) { include(point) }
+        }
+        return points
+    }
+}
+
 extension Node {
     fileprivate func geometry(in mount: AppKitHost.Mount, revalidate: () throws -> Void) throws
         -> ElementGeometry
@@ -90,7 +166,9 @@ extension Node {
         let button = view as? NSButton
         let cell = button?.cell
         let windowCenter = button?.convert(center, to: nil)
-        func checkPosition(requireMouse: Bool = true) throws {
+        let canHit = inside && !mount.window.ignoresMouseEvents
+
+        func checkLayout(requireMouse: Bool = true) throws {
             if requireMouse, mount.window.ignoresMouseEvents {
                 throw AppKitTestError(.notHittable, "The window stopped accepting mouse events.")
             }
@@ -101,6 +179,21 @@ extension Node {
             else {
                 throw AppKitTestError(
                     .notHittable, "The control, cell or clipping changed during hit testing.")
+            }
+        }
+
+        func positions() throws -> ButtonPositions? {
+            guard canHit, let button, let cell else { return nil }
+            let result = try ButtonPositions(button, cell: cell, in: mount.window)
+            try checkLayout()
+            return result
+        }
+        let reported = try positions()
+
+        func checkPosition(requireMouse: Bool = true) throws {
+            try checkLayout(requireMouse: requireMouse)
+            if let reported, try positions() != reported {
+                throw AppKitTestError(.notHittable, "The button's reported click locations changed.")
             }
         }
 
@@ -123,7 +216,7 @@ extension Node {
                 }
                 return mount.root.hitTest(button.convert(local, to: mount.root.superview)) === button
             }
-            let tracks = try tracksCenter(windowCenter, reachesButton: reachesButton) { location in
+            func tracks(_ location: NSPoint) throws -> Bool {
                 // View and cell hit tests can replace the cell or move its
                 // owner. Check the receiver before each local probe.
                 try checkPosition()
@@ -136,10 +229,21 @@ extension Node {
                 else { return false }
                 return cell.hitTest(for: event, in: bounds, of: button).contains(.trackableArea)
             }
-            return tracks ? .target : .missed
+            // The first view hit can move the control into another window.
+            // Check ownership before converting even a single cell point.
+            try checkLayout()
+            guard let points = reported?.locations(from: windowCenter, of: button, in: mount.window)
+            else { return .missed }
+            for point in points {
+                guard point.x.isFinite, point.y.isFinite else { return .missed }
+                if point != windowCenter, try !reachesButton(point) { return .missed }
+                guard try tracksCenter(point, reachesButton: reachesButton, tracks: tracks)
+                else { return .missed }
+            }
+            return .target
         }
 
-        let hit = inside && !mount.window.ignoresMouseEvents ? try centerHit() : .missed
+        let hit = canHit ? try centerHit() : .missed
         try checkPosition(requireMouse: hit != .missed)
         // Confirm a positive hit after the tree update. Never retry a miss.
         if hit == .target {

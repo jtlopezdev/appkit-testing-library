@@ -47,10 +47,13 @@ extension CheckboxGroup {
     func validate(_ local: LocalCheckbox, row: Int) throws {
         let plain = local.ordinary
         let checked = local.strict
+        let accessible = plain.accessibilityFrame
         let id = identifier(row)
         guard plain.id == id, checked.id == id, plain.frame == frame(row), checked.frame == plain.frame,
-            plain.accessibilitySize.width > 0, plain.accessibilitySize.height > 0,
-            checked.accessibilitySize == plain.accessibilitySize,
+            accessible.size.width > 0, accessible.size.height > 0,
+            accessible.origin.x.isFinite, accessible.origin.y.isFinite,
+            accessible.size.width.isFinite, accessible.size.height.isFinite,
+            checked.accessibilityFrame == accessible,
             matchesOverlay(plain, row: row), matchesOverlay(checked, row: row),
             plain.state == 1, plain.actions == 1,
             local.centerHit == local.accepted, checked.state == (local.accepted ? 1 : 0),
@@ -76,9 +79,10 @@ func compareCheckboxes(_ hidden: [LocalCheckbox], _ visible: [VisibleCheckbox]) 
             let box = input.button
             let frame = group.frame(row)
             guard external.id == id, box.id == id, external.title == group.title,
-                box.frame == frame, box.accessibilitySize == external.size,
+                box.frame == frame, box.accessibilityFrame == external.frame,
                 group.matchesOverlay(box, row: row),
-                external.size == local.strict.accessibilitySize,
+                external.frame == local.strict.accessibilityFrame,
+                external.frame.contains(input.down),
                 input.downs == row + 1, input.ups == row + 1, input.singleClick, input.ready,
                 input.up == input.down, group.matchesClick(input.down, row: row),
                 external.before == "0", external.after == String(box.state),

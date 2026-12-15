@@ -26,41 +26,61 @@ struct ButtonTrackingTests {
             box.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
         }
         box.sizeToFit()
+        let narrower = small && box.frame.height == 16
+        if small { try #require(narrower || box.frame.height == 14) }
         box.frame.origin = NSPoint(x: shifted ? 14.5 : 14, y: 16)
-        box.frame.size.width = width
         if shifted { box.frame.size.height = 30 }
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.checkBox, name: title)
-        let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
-        let received = NSPoint(x: center.x.rounded(.up), y: center.y)
-        try #require(try tracks(box, at: center))
-        try #require(try !tracks(box, at: received))
-        #expect(try item.geometry().centerHit == .missed)
-        expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
-        #expect(box.state == .off)
-        #expect(panel.actions == 0)
-        #expect(try host.getByRole(.checkBox, name: title).checkState == .off)
-        try host.checkIsolation()
+
+        // In the previous design a small checkbox tracks one point less.
+        // Keep the original width and straddle that earlier edge as well.
+        for span in narrower ? [width, width - 2] : [width] {
+            box.frame.size.width = span
+            let item = try host.getByRole(.checkBox, name: title)
+            let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
+            let received = NSPoint(x: center.x.rounded(.up), y: center.y)
+            try #require(try tracks(box, at: center) == (!narrower || span < width))
+            try #require(try !tracks(box, at: received))
+            #expect(try item.geometry().centerHit == .missed)
+            expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
+            #expect(box.state == .off)
+            #expect(panel.actions == 0)
+            #expect(try host.getByRole(.checkBox, name: title).checkState == .off)
+            try host.checkIsolation()
+        }
     }
 
-    @Test(arguments: [false, true])
-    func anUnambiguousCenterStillSendsOneAction(fitted: Bool) throws {
+    @Test(arguments: [nil, 78.5, 80.5] as [CGFloat?])
+    func anUnambiguousCenterStillSendsOneAction(width: CGFloat?) throws {
         let panel = TrackingPanel()
         let box = NSButton(checkboxWithTitle: "Pin", target: panel, action: #selector(TrackingPanel.changed))
         box.sizeToFit()
+        let shifted = box.frame.height == 18
+        try #require(shifted || box.frame.height == 16)
         box.frame.origin = NSPoint(x: 14, y: 16)
-        if !fitted { box.frame.size.width = 80.5 }
+        if let width { box.frame.size.width = width }
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
         let pin = host.byRole(.checkBox, name: "Pin")
-        #expect(try pin.get().geometry().isCenterHittable)
-        try pin.get().press(requiringCenterHit: true)
-        #expect(box.state == .on)
-        #expect(panel.actions == 1)
-        #expect(try pin.get().checkState == .on)
+        let window = try #require(panel.window)
+        let reported = window.convertFromScreen(box.accessibilityFrame())
+        let native = box.convert(box.bounds, to: nil)
+        try #require(reported.midX - native.midX == (shifted ? 1 : 0))
+        try #require(try tracks(box, at: NSPoint(x: native.midX, y: native.midY)))
+        let expected = !shifted || width != 80.5
+        try #require(try tracks(box, at: NSPoint(x: reported.midX, y: reported.midY)) == expected)
+        #expect(try pin.get().geometry().isCenterHittable == expected)
+        if expected {
+            try pin.get().press(requiringCenterHit: true)
+        } else {
+            expectFailure(.notHittable) { try pin.get().press(requiringCenterHit: true) }
+        }
+        #expect(box.state == (expected ? .on : .off))
+        #expect(panel.actions == (expected ? 1 : 0))
+        #expect(try pin.get().checkState == (expected ? .on : .off))
         try host.checkIsolation()
     }
 
@@ -128,8 +148,8 @@ struct ButtonTrackingTests {
         try host.checkIsolation()
     }
 
-    @Test(arguments: 0..<12)
-    func anOverlayCanRedirectAClickPastTheTrackingArea(_ index: Int) throws {
+    @Test(arguments: 0..<12, [false, true])
+    func anOverlayCanRedirectAClickPastTheTrackingArea(_ index: Int, alignCenters: Bool) throws {
         let widths: [CGFloat] = [
             80.5, 114.5, 178.5, 68.5, 96.5, 152.5, 81.5, 113.5, 179.5, 67.5, 97.5, 153.5,
         ]
@@ -138,14 +158,27 @@ struct ButtonTrackingTests {
         let tall = index >= 6
         for hasCover in [false, true] {
             let panel = TrackingPanel()
-            let box = NSButton(
-                checkboxWithTitle: title, target: panel, action: #selector(TrackingPanel.changed))
+            let action = #selector(TrackingPanel.changed)
+            let box: NSButton
+            if alignCenters {
+                let aligned = TrackingButton(checkboxWithTitle: title, target: panel, action: action)
+                aligned.reportedShift = .zero
+                box = aligned
+            } else {
+                box = NSButton(checkboxWithTitle: title, target: panel, action: action)
+            }
             if small {
                 box.controlSize = .small
                 box.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
             }
+            box.sizeToFit()
+            let previous = box.frame.height == (small ? 16 : 18)
+            try #require(previous || box.frame.height == (small ? 14 : 16))
+            // Preserve every stock input. In the aligned fixture, move the
+            // midpoint back by one point to reach the earlier small-cell edge.
+            let width = widths[index] - (alignCenters && previous && small ? 2 : 0)
             box.frame = NSRect(
-                x: tall ? 14.5 : 14, y: 16, width: widths[index], height: tall ? 30 : small ? 14 : 16)
+                x: tall ? 14.5 : 14, y: 16, width: width, height: tall ? 30 : small ? 14 : 16)
             panel.addSubview(box)
             let cover = NSView(
                 frame: NSRect(x: box.frame.midX - 85.125, y: 16, width: 85, height: box.frame.height))
@@ -161,24 +194,30 @@ struct ButtonTrackingTests {
             try #require(panel.hitTest(parent.convert(center, from: nil)) === box)
             try #require(panel.hitTest(parent.convert(nearest, from: nil)) === (hasCover ? cover : box))
             try #require(panel.hitTest(parent.convert(adjacent, from: nil)) === box)
-            try #require(try tracks(box, at: center))
-            try #require(try tracks(box, at: nearest))
+            let tracksNative = alignCenters || !previous || !small
+            try #require(try tracks(box, at: center) == tracksNative)
+            try #require(try tracks(box, at: nearest) == tracksNative)
             try #require(try !tracks(box, at: adjacent))
-            #expect(try item.geometry().isCenterHittable == !hasCover)
-            if hasCover {
-                expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
-            } else {
+            let window = try #require(panel.window)
+            let rect = window.convertFromScreen(box.accessibilityFrame())
+            let shifted = previous && !alignCenters
+            try #require(rect.midX - center.x == (shifted ? (small ? 0.5 : 1) : 0))
+            let expected = !hasCover && !shifted
+            #expect(try item.geometry().isCenterHittable == expected)
+            if expected {
                 try item.press(requiringCenterHit: true)
+            } else {
+                expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             }
-            #expect(panel.actions == (hasCover ? 0 : 1))
-            #expect(box.state == (hasCover ? .off : .on))
+            #expect(panel.actions == (expected ? 1 : 0))
+            #expect(box.state == (expected ? .on : .off))
             let after = try host.getByRole(.checkBox, name: title)
-            #expect(after.checkState == (hasCover ? .off : .on))
+            #expect(after.checkState == (expected ? .on : .off))
             try host.checkIsolation()
         }
     }
 
-    private func tracks(_ box: NSButton, at point: NSPoint) throws -> Bool {
+    func tracks(_ box: NSButton, at point: NSPoint) throws -> Bool {
         let window = try #require(box.window)
         let cell = try #require(box.cell)
         let event = try #require(
@@ -249,12 +288,31 @@ struct ButtonTrackingTests {
                     x: nearest.x + (horizontal ? (fraction < 0.5 ? 1 : -1) : 0),
                     y: nearest.y + (horizontal ? 0 : (fraction < 0.5 ? 1 : -1)))
                 try #require(panel.hitTest(panel.convert(adjacent, to: panel.superview)) === box)
-                #expect(try item.geometry().isCenterHittable)
-                try item.press(requiringCenterHit: true)
-                #expect(panel.actions == 1)
+                // In the previous design the reported center can be under
+                // the cover even when both of the native points are clear.
+                var covered = false
+                if let button = box as? NSButton {
+                    let window = try #require(panel.window)
+                    let rect = window.convertFromScreen(button.accessibilityFrame())
+                    let shift = NSPoint(x: rect.midX - center.x, y: rect.midY - center.y)
+                    let prior = kind == .push ? NSPoint(x: 0, y: 1) : NSPoint(x: 1, y: 0)
+                    try #require(shift == .zero || shift == prior)
+                    covered = shift == prior && horizontal == (kind != .push) && fraction >= 0.5
+                    let reported = NSPoint(x: rect.midX, y: rect.midY)
+                    let parent = try #require(panel.superview)
+                    try #require(
+                        panel.hitTest(parent.convert(reported, from: nil)) === (covered ? cover : box))
+                }
+                #expect(try item.geometry().isCenterHittable == !covered)
+                if covered {
+                    expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
+                } else {
+                    try item.press(requiringCenterHit: true)
+                }
+                #expect(panel.actions == (covered ? 0 : 1))
                 if kind != .push {
                     let current = try host.getByRole(role, name: "Running")
-                    #expect(current.checkState == .on)
+                    #expect(current.checkState == (covered ? .off : .on))
                 }
                 try host.checkIsolation()
             }
@@ -297,8 +355,8 @@ struct ButtonTrackingTests {
         case changeWindow, ignoreMouse, changeBounds, changeOrigin, changeClip, changeCell, shiftRoot
     }
 
-    @Test(arguments: Interruption.allCases, [false, true])
-    func aLostHitStopsFurtherCellProbes(change: Interruption, duringCellCheck: Bool) throws {
+    @Test(arguments: Interruption.allCases, [0, 1, 2])
+    func aLostHitStopsFurtherCellProbes(change: Interruption, afterProbes: Int) throws {
         let panel = TrackingPanel()
         let cell = TrackingCell(textCell: "Apply")
         let box = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14.5, y: 16.5))
@@ -316,6 +374,8 @@ struct ButtonTrackingTests {
         defer { unrelated.close() }
         let item = try host.getByRole(.button, name: "Apply")
         box.originalRoot = panel
+        // A custom frame can stay fixed while its window location changes.
+        if change == .shiftRoot { box.fixedFrame = box.accessibilityFrame() }
         let interrupt = {
             switch change {
             case .changeWindow: other.addSubview(box)
@@ -329,9 +389,9 @@ struct ButtonTrackingTests {
             case .shiftRoot: panel.setBoundsOrigin(NSPoint(x: 4, y: 1))
             }
         }
-        if !duringCellCheck { panel.onHit = interrupt }
+        if afterProbes == 0 { panel.onHit = interrupt }
         cell.test = { _ in
-            if duringCellCheck && cell.points.count == 2 { interrupt() }
+            if cell.points.count == afterProbes { interrupt() }
             return true
         }
         defer {
@@ -340,8 +400,7 @@ struct ButtonTrackingTests {
         }
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
         if change == .changeClip { #expect(box.visibleRect.width < box.bounds.width) }
-        let expectedCount = duringCellCheck ? 2 : 0
-        #expect(cell.points.count == expectedCount)
+        #expect(cell.points.count == afterProbes)
         #expect(replacement.points.isEmpty)
         #expect(!box.convertedFromAnotherWindow)
         #expect(panel.actions == 0 && box.state == .off)
@@ -349,9 +408,13 @@ struct ButtonTrackingTests {
         try unrelated.checkIsolation()
     }
 
-    private func makeButton(in panel: TrackingPanel, cell: TrackingCell, origin: NSPoint) -> TrackingButton {
+    func makeButton(in panel: TrackingPanel, cell: TrackingCell, origin: NSPoint) -> TrackingButton {
         let box = TrackingButton(frame: NSRect(origin: origin, size: NSSize(width: 100, height: 24)))
         box.cell = cell
+        // Isolate the native midpoint unless a test supplies a second location.
+        box.reportedShift = .zero
+        box.activation = .zero
+        cell.activation = .zero
         box.title = "Apply"
         box.target = panel
         box.action = #selector(TrackingPanel.changed)
@@ -360,7 +423,7 @@ struct ButtonTrackingTests {
     }
 }
 
-private final class TrackingPanel: NSView {
+final class TrackingPanel: NSView {
     var onHit: (() -> Void)?
     override func hitTest(_ point: NSPoint) -> NSView? {
         let result = super.hitTest(point)
@@ -374,13 +437,53 @@ private final class TrackingPanel: NSView {
     @objc func changed() { actions += 1 }
 }
 
-private func cellCount(_ points: [NSPoint], at sample: NSPoint) -> Int {
+func cellCount(_ points: [NSPoint], at sample: NSPoint) -> Int {
     points.filter { $0 == sample }.count
 }
 
-private final class TrackingButton: NSButton {
+final class TrackingButton: NSButton {
+    var denied: Selector?
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != denied && super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    var activation: NSPoint?
+    var onActivation: (() -> Void)?
+
+    override func accessibilityActivationPoint() -> NSPoint {
+        let update = onActivation
+        onActivation = nil
+        update?()
+        return activation ?? super.accessibilityActivationPoint()
+    }
+
+    var fixedFrame: NSRect?
+    var reportedShift: NSPoint?
+    var onRead: (() -> Void)?
+
+    override func accessibilityFrame() -> NSRect {
+        let update = onRead
+        onRead = nil
+        update?()
+        if let fixedFrame { return fixedFrame }
+        guard let window, let reportedShift else { return super.accessibilityFrame() }
+        return window.convertToScreen(convert(bounds, to: nil))
+            .offsetBy(dx: reportedShift.x, dy: reportedShift.y)
+    }
+
     weak var originalRoot: NSView?
     var convertedFromAnotherWindow = false
+    var watchedPoint: NSPoint?
+    var convertedWatchedPoint = false
+
+    override func convert(_ point: NSPoint, from view: NSView?) -> NSPoint {
+        if view == nil, point == watchedPoint { convertedWatchedPoint = true }
+        if let root = originalRoot, view == nil, root.window !== window {
+            convertedFromAnotherWindow = true
+        }
+        return super.convert(point, from: view)
+    }
 
     override func convert(_ rect: NSRect, to view: NSView?) -> NSRect {
         if let root = originalRoot, view === root, root.window !== window {
@@ -390,7 +493,23 @@ private final class TrackingButton: NSButton {
     }
 }
 
-private final class TrackingCell: NSButtonCell {
+final class TrackingCell: NSButtonCell {
+    var denied: Selector?
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector != denied && super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    var activation: NSPoint?
+    var onActivation: (() -> Void)?
+
+    override func accessibilityActivationPoint() -> NSPoint {
+        let update = onActivation
+        onActivation = nil
+        update?()
+        return activation ?? super.accessibilityActivationPoint()
+    }
+
     var points = [NSPoint]()
     var test: ((NSPoint) -> Bool)?
     override func hitTest(for event: NSEvent, in cellFrame: NSRect, of controlView: NSView)

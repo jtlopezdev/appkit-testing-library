@@ -154,9 +154,10 @@ struct CheckboxValidationTests {
         let (local, visible) = controls()
         let errors: [(inout VisibleCheckbox) -> Void] = [
             { $0.id = "other" }, { $0.title = "Changed" }, { $0.before = nil }, { $0.after = "0" },
-            { $0.size.height += 1 }, { $0.receipt.button.id = "other" }, { $0.receipt.button.state = 0 },
+            { $0.frame.size.height += 1 }, { $0.receipt.button.id = "other" },
+            { $0.receipt.button.state = 0 },
             { $0.receipt.button.actions = 2 }, { $0.receipt.button.frame.origin.y -= 1 },
-            { $0.receipt.button.accessibilitySize.width -= 1 }, { $0.receipt.down.x += 1 },
+            { $0.receipt.button.accessibilityFrame.size.width -= 1 }, { $0.receipt.down.x += 1 },
             { $0.receipt.up.x -= 1 }, { $0.receipt.downs += 1 }, { $0.receipt.ups -= 1 },
             { $0.receipt.singleClick = false }, { $0.receipt.ready = false },
         ]
@@ -168,13 +169,32 @@ struct CheckboxValidationTests {
         let changes: [(inout LocalCheckbox) -> Void] = [
             { $0.ordinary.id = "other" }, { $0.ordinary.state = 0 }, { $0.ordinary.actions = 0 },
             { $0.strict.id = "other" }, { $0.strict.actions = 2 }, { $0.strict.frame.size.height += 1 },
-            { $0.strict.accessibilitySize.width += 1 }, { $0.centerHit = false }, { $0.accepted = false },
+            { $0.strict.accessibilityFrame.size.width += 1 }, { $0.centerHit = false },
+            { $0.accepted = false },
         ]
         for change in changes {
             var sample = local
             change(&sample[8])
             #expect(throws: Discrepancy.self) { try compareCheckboxes(sample, visible) }
         }
+    }
+
+    @Test func aFrameShiftCannotHideBehindAnUnchangedSize() throws {
+        let (local, foreground) = controls()
+        var changed = foreground
+        changed[0].frame.origin.x += 1
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(local, changed) }
+        changed[0].receipt.button.accessibilityFrame.origin.x += 1
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(local, changed) }
+        changed[0].frame.origin.x -= 1
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(local, changed) }
+        var quiet = local
+        quiet[0].strict.accessibilityFrame.origin.y -= 0.5
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(quiet, foreground) }
+        quiet[0].ordinary.accessibilityFrame.origin.y -= 0.5
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(quiet, foreground) }
+        quiet[0].strict.accessibilityFrame.origin.y += 0.5
+        #expect(throws: Discrepancy.self) { try compareCheckboxes(quiet, foreground) }
     }
 
     private func controls() -> ([LocalCheckbox], [VisibleCheckbox]) {
@@ -190,7 +210,7 @@ struct CheckboxValidationTests {
                 }
                 let on = row != 13 && !(group.paired && row == 6)
                 let ordinary = CheckboxReading(
-                    id: group.identifier(row), frame: frame, accessibilitySize: frame.size,
+                    id: group.identifier(row), frame: frame, accessibilityFrame: frame,
                     state: 1, actions: 1, overlay: group.overlay(row))
                 var checked = ordinary
                 if !on {
@@ -203,7 +223,7 @@ struct CheckboxValidationTests {
                     singleClick: true, ready: true)
                 visible.append(
                     VisibleCheckbox(
-                        id: ordinary.id, title: group.title, size: frame.size, before: "0",
+                        id: ordinary.id, title: group.title, frame: frame, before: "0",
                         after: on ? "1" : "0", receipt: input))
             }
         }

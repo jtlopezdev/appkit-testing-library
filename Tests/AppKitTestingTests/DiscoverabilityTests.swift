@@ -74,7 +74,11 @@ struct DiscoverabilityTests {
                 "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole",
             ])
         let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
-        #expect(visible == ["make desktop-probe", "make caret-study", "make checkbox-study", "make compare"])
+        #expect(
+            visible == [
+                "make desktop-probe", "make caret-study", "make checkbox-study", "make fitted-study",
+                "make compare",
+            ])
         let makefile = try file("Makefile")
         for entry in inventory.commands {
             let name = entry.command.split(separator: " ").last.map(String.init) ?? ""

@@ -37,9 +37,10 @@ final class CheckboxPane: NSView {
     func reading(_ row: Int) -> CheckboxReading {
         let box = buttons[row]
         let overlay = overlays[row]
+        let accessible = window.map { convert($0.convertFromScreen(box.accessibilityFrame()), from: nil) }
         return CheckboxReading(
             id: box.accessibilityIdentifier(), frame: box.frame,
-            accessibilitySize: box.accessibilityFrame().size, state: box.state.rawValue,
+            accessibilityFrame: accessible ?? .zero, state: box.state.rawValue,
             actions: actions[row], overlay: overlay?.frame, overlayDowns: overlay?.downs ?? 0,
             overlayUps: overlay?.ups ?? 0)
     }

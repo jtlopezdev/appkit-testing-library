@@ -43,6 +43,14 @@ final class VisibleDriver: XCTestCase {
         try attach(clicks)
     }
 
+    @MainActor
+    func testFittedControls() throws {
+        continueAfterFailure = false
+        rejectUIInterruptions()
+        let clicks = try FittedGroup.all.flatMap { try exerciseFittedControls($0) }
+        try attach(clicks)
+    }
+
     private func rejectUIInterruptions() {
         addUIInterruptionMonitor(withDescription: "Require an uninterrupted input sequence") { _ in
             XCTFail("Unexpected UI blocked a reference interaction. Discard this run.")

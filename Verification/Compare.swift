@@ -42,10 +42,12 @@ enum Compare {
         case 5 where args[2] == "--probe": test = .desktopProbe
         case 5 where args[2] == "--carets": test = .caretStudy
         case 5 where args[2] == "--checkboxes": test = .checkboxStudy
+        case 5 where args[2] == "--fitted": test = .fittedStudy
         case 8: test = .comparison
         default:
             throw Discrepancy(
-                "Use make compare, make desktop-probe, make caret-study or make checkbox-study.")
+                "Use make compare, make desktop-probe, make caret-study, make checkbox-study or make fitted-study."
+            )
         }
         let directory = URL(fileURLWithPath: args[1], isDirectory: true)
         func read<T: Decodable>(_ path: String) throws -> T {
@@ -58,6 +60,16 @@ enum Compare {
             architecture: args[test == .comparison ? 5 : 4])
         let manifest: [UIManifest] = try read("attachments/manifest.json")
         let attachment = try UIManifest.file(from: manifest, for: test)
+        if test == .fittedStudy {
+            let hidden: [LocalFitted] = try read("fitted.json")
+            try compareFittedButtons(hidden, read("attachments/" + attachment))
+            print("Xcode runtime warnings: \(summary.runtimeWarnings.map { String($0.count) } ?? "unknown").")
+            print(
+                "FITTED  \(FittedGroup.all.count) panels and \(hidden.count) clicks matched, "
+                    + "including all actions and states during and after delivery.")
+            print("This separate study creates no paired report.")
+            return
+        }
         if test == .checkboxStudy {
             let counts = try compareCheckboxes(
                 read("checkboxes.json"), read("attachments/" + attachment))

@@ -54,7 +54,9 @@ struct InputReceiptTests {
         let full = UIManifest(testIdentifier: "VisibleDriver/testVisibleObservations()", attachments: [file])
         let study = UIManifest(testIdentifier: "VisibleDriver/testCaretPlacements()", attachments: [file])
         let boxes = UIManifest(testIdentifier: "VisibleDriver/testCheckboxCenters()", attachments: [file])
+        let fitted = UIManifest(testIdentifier: "VisibleDriver/testFittedControls()", attachments: [file])
         let choices: [(UIManifest, UIManifest.Test)] = [
+            (fitted, .fittedStudy),
             (probe, .desktopProbe), (full, .comparison), (study, .caretStudy), (boxes, .checkboxStudy),
         ]
         for (entry, expected) in choices {

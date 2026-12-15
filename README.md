@@ -40,7 +40,7 @@ func togglingPinChangesItsAccessibleState() throws {
 
 <!-- SPDX-SnippetEnd -->
 
-A checkbox stretched to fill the host can have a center outside its clickable area. This example fits the host to the checkbox. `requiringCenterHit` checks the midpoint and, for an `NSButton`, nearby points where a click can land. It can refuse a working click. A successful press calls `performClick` and sends no mouse event.
+A checkbox stretched to fill the host can have a center outside its clickable area. This example fits the host to the checkbox. `requiringCenterHit` checks the midpoint. For an `NSButton`, it also checks the center of the accessibility frame, activation points and nearby positions where a click can land. It can refuse a working click. A successful press calls `performClick` and sends no mouse event.
 
 The locator reads a fresh control state each time. A resolved `Element` retains its original identity and the properties captured at lookup. The host rechecks that identity before acting. A replacement button cannot silently inherit a pending press.
 

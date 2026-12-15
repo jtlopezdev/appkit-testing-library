@@ -18,7 +18,7 @@ struct CenterValidationTests {
         defer { host.close() }
         let share = try host.getByRole(.checkBox, name: "Share")
         panel.hits.removeAll(keepingCapacity: true)
-        let pass = panel.unobstructedPass(for: box)
+        let pass = try panel.unobstructedPass(for: box)
         panel.onHit = { cover.isHidden = true }
         expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
         #expect(panel.hits == [pass[0]] && cover.isHidden)
@@ -134,15 +134,31 @@ private final class Panel: NSView {
     var commits = 0
     var hits: [NSPoint] = []
 
-    /// One midpoint and every distinct integer point within half a point
-    /// on each axis. The benchmark has no obstructed neighboring points.
-    func unobstructedPass(for box: NSButton) -> [NSPoint] {
-        let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
-        var expected = [center]
-        for x in Int(ceil(center.x - 0.5))...Int(floor(center.x + 0.5)) {
-            for y in Int(ceil(center.y - 0.5))...Int(floor(center.y + 0.5)) {
-                let point = NSPoint(x: x, y: y)
-                if point != center { expected.append(point) }
+    /// Use a half-point interval around each distinct location to build
+    /// the expected complete hit list for this unobstructed checkbox.
+    func unobstructedPass(for box: NSButton) throws -> [NSPoint] {
+        let window = try #require(box.window)
+        let cell = try #require(box.cell)
+        let frame = box.convert(box.bounds, to: nil)
+        let accessible = window.convertFromScreen(box.accessibilityFrame())
+        let center = NSPoint(x: frame.midX, y: frame.midY)
+        let reported = NSPoint(x: accessible.midX, y: accessible.midY)
+        var locations = [center]
+        if reported != center { locations.append(reported) }
+        try #require(box.accessibilityActivationPoint() == .zero)
+        let indicator = cell.accessibilityActivationPoint()
+        let point = window.convertFromScreen(NSRect(origin: indicator, size: .zero)).origin
+        if indicator != .zero, frame.contains(point), !locations.contains(point) {
+            locations.append(point)
+        }
+        var expected = [NSPoint]()
+        for location in locations {
+            expected.append(location)
+            for x in Int(ceil(location.x - 0.5))...Int(floor(location.x + 0.5)) {
+                for y in Int(ceil(location.y - 0.5))...Int(floor(location.y + 0.5)) {
+                    let whole = NSPoint(x: x, y: y)
+                    if whole != location { expected.append(whole) }
+                }
             }
         }
         return expected
@@ -189,7 +205,7 @@ extension CenterValidationTests {
             let share = host.byRole(.checkBox, name: "Share")
             let retained = try share.get()
             try #require(try retained.geometry().isCenterHittable)
-            let pass = panel.unobstructedPass(for: box)
+            let pass = try panel.unobstructedPass(for: box)
             var times: [Bool: [Duration]] = [:]
             for round in 0...(extended ? 21 : 2) {
                 for strict in [round.isMultiple(of: 2), !round.isMultiple(of: 2)] {
@@ -266,7 +282,7 @@ extension CenterValidationTests {
         let share = try host.getByRole(.checkBox, name: "Share")
         try #require(try share.geometry().isCenterHittable)
         panel.hits.removeAll(keepingCapacity: true)
-        let pass = panel.unobstructedPass(for: box)
+        let pass = try panel.unobstructedPass(for: box)
         let ignoreMouse = { window.ignoresMouseEvents = true }
         switch change {
         case .beforeInput: ignoreMouse()

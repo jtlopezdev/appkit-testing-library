@@ -82,7 +82,8 @@ struct CheckboxGroup: Sendable {
 struct CheckboxReading: Codable, Equatable {
     var id: String
     var frame: CGRect
-    var accessibilitySize: CGSize
+    /// The accessible rectangle in the pane, independent of the native frame.
+    var accessibilityFrame: CGRect
     var state: Int
     var actions: Int
     var overlay: CGRect?
@@ -97,8 +98,10 @@ struct LocalCheckbox: Codable {
     var accepted: Bool
 }
 
-struct CheckboxReceipt: Codable {
-    var button: CheckboxReading
+typealias CheckboxReceipt = ButtonReceipt<CheckboxReading>
+
+struct ButtonReceipt<State: Codable>: Codable {
+    var button: State
     var down: CGPoint
     var up: CGPoint
     var downs: Int
@@ -110,7 +113,8 @@ struct CheckboxReceipt: Codable {
 struct VisibleCheckbox: Codable {
     var id: String
     var title: String
-    var size: CGSize
+    /// XCUITest's screen rectangle converted to the pane's coordinates.
+    var frame: CGRect
     var before: String?
     var after: String?
     var receipt: CheckboxReceipt

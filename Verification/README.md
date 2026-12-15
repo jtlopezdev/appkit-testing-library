@@ -18,6 +18,10 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 
 `make checkbox-study` also requires permission to use the desktop.
 
+### Compare fitted controls
+
+`make fitted-study` also requires permission to use the desktop.
+
 ## Workflow checks
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |

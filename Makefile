@@ -6,7 +6,7 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure sampling stress replay appearances drawing desktop-probe caret-study checkbox-study compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure sampling stress replay appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -28,6 +28,7 @@ help:
 	@echo "make desktop-probe VISIBLE. Check clicks and typing on one task form before a comparison"
 	@echo "make caret-study   VISIBLE. Compare 193 center clicks and edits with both local caret modes"
 	@echo "make checkbox-study VISIBLE. Compare 504 checkbox clicks near tracking edges and overlays"
+	@echo "make fitted-study  VISIBLE. Compare 512 clicks on fitted buttons and switches"
 	@echo "make compare       VISIBLE. XCUITest uses the desktop and checks paired results"
 
 capabilities:
@@ -87,6 +88,9 @@ caret-study:
 
 checkbox-study:
 	./Verification/compare.sh --checkboxes
+
+fitted-study:
+	./Verification/compare.sh --fitted
 
 compare:
 	./Verification/compare.sh

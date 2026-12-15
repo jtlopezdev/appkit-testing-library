@@ -14,12 +14,24 @@ final class ReferenceApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let id = ProcessInfo.processInfo.environment["REFERENCE_FITTED"] {
+            guard let group = FittedGroup.all.first(where: { $0.id == id }) else {
+                NSApp.terminate(nil)
+                return
+            }
+            let trial = ButtonWindow(group)
+            window = trial
+            trial.center()
+            trial.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
         if let id = ProcessInfo.processInfo.environment["REFERENCE_CHECKBOXES"] {
             guard let group = CheckboxGroup.all.first(where: { $0.id == id }) else {
                 NSApp.terminate(nil)
                 return
             }
-            let trial = CheckboxWindow(group)
+            let trial = ButtonWindow(group)
             window = trial
             trial.center()
             trial.makeKeyAndOrderFront(nil)

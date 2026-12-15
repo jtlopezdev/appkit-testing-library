@@ -15,7 +15,8 @@ extension Element {
     /// With `requiringCenterHit`, check that the window accepts mouse events and
     /// that the content view accepts the midpoint. An `NSButton` cell must
     /// track the points described by `ElementGeometry.isCenterHittable`,
-    /// including nearby points where an overlay may displace a click.
+    /// including the accessibility frame's center, applicable activation
+    /// points and nearby points where an overlay may displace a click.
     /// A refusal can include a working click. No mouse event is dispatched.
     /// Use a visible test for tracking and routing.
     public func press(requiringCenterHit: Bool = false) throws {
