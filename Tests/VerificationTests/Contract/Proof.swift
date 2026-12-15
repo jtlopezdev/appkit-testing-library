@@ -155,6 +155,7 @@ struct UIManifest: Decodable {
         case comparison = "VisibleDriver/testVisibleObservations()"
         case desktopProbe = "VisibleDriver/testDesktopInput()"
         case caretStudy = "VisibleDriver/testCaretPlacements()"
+        case checkboxStudy = "VisibleDriver/testCheckboxCenters()"
     }
 
     static func file(from entries: [Self], for test: Test = .comparison) throws -> String {

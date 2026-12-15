@@ -13,8 +13,11 @@ extension Element {
     /// window. A nested virtual action needs a verifiable native parent.
     /// Rechecks permission and enabled state after inspecting the tree.
     /// With `requiringCenterHit`, check that the window accepts mouse events and
-    /// that the content view and native button cell accept the midpoint. No
-    /// mouse event is dispatched. Use a visible test for tracking and routing.
+    /// that the content view accepts the midpoint. An `NSButton` cell must
+    /// track the points described by `ElementGeometry.isCenterHittable`,
+    /// including nearby points where an overlay may displace a click.
+    /// A refusal can include a working click. No mouse event is dispatched.
+    /// Use a visible test for tracking and routing.
     public func press(requiringCenterHit: Bool = false) throws {
         let (host, node) = try pressTarget()
         if let control = node.view as? NSControl,

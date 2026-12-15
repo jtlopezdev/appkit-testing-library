@@ -10,8 +10,11 @@ elif [[ $# -eq 1 && "$1" == --probe ]]; then
 elif [[ $# -eq 1 && "$1" == --carets ]]; then
     revision=""
     test_name=testCaretPlacements
+elif [[ $# -eq 1 && "$1" == --checkboxes ]]; then
+    revision=""
+    test_name=testCheckboxCenters
 else
-    printf 'Usage: compare.sh [--probe|--carets]\n' >&2
+    printf 'Usage: compare.sh [--probe|--carets|--checkboxes]\n' >&2
     exit 2
 fi
 
@@ -32,6 +35,9 @@ if [[ -n "$revision" ]]; then
 elif [[ "$test_name" == testCaretPlacements ]]; then
     APPKIT_TESTING_CARET_EXPORT="$out/placements.json" ./Verification/test.sh --filter HiddenCaretTests
     test -s "$out/placements.json"
+elif [[ "$test_name" == testCheckboxCenters ]]; then
+    APPKIT_TESTING_CHECKBOX_EXPORT="$out/checkboxes.json" ./Verification/test.sh --filter HiddenCheckboxTests
+    test -s "$out/checkboxes.json"
 fi
 printf 'Starting the visible reference app. XCUITest will use the keyboard and pointer.\n'
 arch="$(uname -m)"

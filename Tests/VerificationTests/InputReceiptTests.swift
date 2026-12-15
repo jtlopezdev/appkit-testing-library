@@ -53,8 +53,9 @@ struct InputReceiptTests {
         let probe = UIManifest(testIdentifier: "VisibleDriver/testDesktopInput()", attachments: [file])
         let full = UIManifest(testIdentifier: "VisibleDriver/testVisibleObservations()", attachments: [file])
         let study = UIManifest(testIdentifier: "VisibleDriver/testCaretPlacements()", attachments: [file])
+        let boxes = UIManifest(testIdentifier: "VisibleDriver/testCheckboxCenters()", attachments: [file])
         let choices: [(UIManifest, UIManifest.Test)] = [
-            (probe, .desktopProbe), (full, .comparison), (study, .caretStudy),
+            (probe, .desktopProbe), (full, .comparison), (study, .caretStudy), (boxes, .checkboxStudy),
         ]
         for (entry, expected) in choices {
             #expect(try UIManifest.file(from: [entry], for: expected) == "file.json")

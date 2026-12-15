@@ -14,6 +14,10 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 
 `make caret-study` also requires permission to use the desktop.
 
+### Measure checkbox tracking
+
+`make checkbox-study` also requires permission to use the desktop.
+
 ## Workflow checks
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |

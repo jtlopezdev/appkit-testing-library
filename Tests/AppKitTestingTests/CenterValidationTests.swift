@@ -17,13 +17,14 @@ struct CenterValidationTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let share = try host.getByRole(.checkBox, name: "Share")
-        panel.hits = 0
+        panel.hits.removeAll(keepingCapacity: true)
+        let pass = panel.unobstructedPass(for: box)
         panel.onHit = { cover.isHidden = true }
         expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
-        #expect(panel.hits == 1 && cover.isHidden)
+        #expect(panel.hits == [pass[0]] && cover.isHidden)
         #expect(panel.commits == 0 && box.state == .off)
         #expect(try share.geometry().isCenterHittable)
-        #expect(panel.hits == 3)
+        #expect(panel.hits == [pass[0]] + pass + pass)
         try host.checkIsolation()
     }
 
@@ -131,13 +132,27 @@ private final class Panel: NSView {
     var onHit: (() -> Void)?
     var nextLayout: (() -> Void)?
     var commits = 0
-    var hits = 0
+    var hits: [NSPoint] = []
+
+    /// One midpoint and every distinct integer point within half a point
+    /// on each axis. The benchmark has no obstructed neighboring points.
+    func unobstructedPass(for box: NSButton) -> [NSPoint] {
+        let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
+        var expected = [center]
+        for x in Int(ceil(center.x - 0.5))...Int(floor(center.x + 0.5)) {
+            for y in Int(ceil(center.y - 0.5))...Int(floor(center.y + 0.5)) {
+                let point = NSPoint(x: x, y: y)
+                if point != center { expected.append(point) }
+            }
+        }
+        return expected
+    }
 
     @objc func toggle(_ sender: NSButton) { commits += 1 }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let result = super.hitTest(point)
-        hits += 1
+        hits.append(superview?.convert(point, to: nil) ?? point)
         let update = onHit
         onHit = nil
         update?()
@@ -174,17 +189,18 @@ extension CenterValidationTests {
             let share = host.byRole(.checkBox, name: "Share")
             let retained = try share.get()
             try #require(try retained.geometry().isCenterHittable)
+            let pass = panel.unobstructedPass(for: box)
             var times: [Bool: [Duration]] = [:]
             for round in 0...(extended ? 21 : 2) {
                 for strict in [round.isMultiple(of: 2), !round.isMultiple(of: 2)] {
-                    panel.hits = 0
+                    panel.hits.removeAll(keepingCapacity: true)
                     let expected = panel.commits + 1
                     let start = ContinuousClock.now
                     try retained.press(requiringCenterHit: strict)
                     let elapsed = start.duration(to: .now)
                     if round > 0 { times[strict, default: []].append(elapsed) }
                     try #require(panel.commits == expected)
-                    try #require(panel.hits == (strict ? 2 : 0))
+                    try #require(panel.hits == (strict ? pass + pass : []))
                     let checked = !expected.isMultiple(of: 2)
                     try #require(box.state == (checked ? .on : .off))
                     try #require(try share.get().checkState == (checked ? .on : .off))
@@ -249,16 +265,30 @@ extension CenterValidationTests {
         let window = try #require(panel.window)
         let share = try host.getByRole(.checkBox, name: "Share")
         try #require(try share.geometry().isCenterHittable)
-        panel.hits = 0
+        panel.hits.removeAll(keepingCapacity: true)
+        let pass = panel.unobstructedPass(for: box)
         let ignoreMouse = { window.ignoresMouseEvents = true }
         switch change {
         case .beforeInput: ignoreMouse()
         case .firstHit: panel.onHit = ignoreMouse
-        case .confirmation: panel.onHit = { [unowned panel] in panel.onHit = ignoreMouse }
+        case .confirmation:
+            func waitForSecondCenter() {
+                if panel.hits.count == pass.count + 1 {
+                    ignoreMouse()
+                } else {
+                    panel.onHit = waitForSecondCenter
+                }
+            }
+            panel.onHit = waitForSecondCenter
         }
         defer { panel.onHit = nil }
         expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
         #expect(window.ignoresMouseEvents)
+        switch change {
+        case .beforeInput: #expect(panel.hits.isEmpty)
+        case .firstHit: #expect(panel.hits == [pass[0]])
+        case .confirmation: #expect(panel.hits == pass + [pass[0]])
+        }
         #expect(panel.commits == 0 && box.state == .off)
         #expect(try share.geometry().centerHit == .missed)
         try host.checkIsolation()

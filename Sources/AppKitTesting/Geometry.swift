@@ -14,7 +14,8 @@ public struct ElementGeometry: Equatable, Sendable {
     /// A descendant can be AppKit's implementation view or an intercepting
     /// overlay. Treat it as inconclusive until a visible pointer test.
     public enum CenterHit: String, Sendable {
-        /// The view or its active editor received the hit. Button cells must allow tracking.
+        /// The view or its active editor received the hit. Button cells must allow tracking
+        /// at the locations described by `isCenterHittable`.
         case target
         /// A subview received the hit. A strict action cannot assume it forwards the event.
         case descendant
@@ -25,8 +26,11 @@ public struct ElementGeometry: Equatable, Sendable {
     public let centerHit: CenterHit
 
     /// Whether the window accepts mouse input and the center hits this view
-    /// or its active field editor. Native buttons also require their cell's
-    /// tracking area to contain the center.
+    /// or its active field editor. An `NSButton` also requires its cell's
+    /// tracking area to contain the center and all nearest whole points
+    /// in window coordinates. If all those whole points miss the view,
+    /// at least one of the other surrounding whole points must hit the
+    /// button and the cell must track each that does.
     public var isCenterHittable: Bool { centerHit == .target }
 }
 
@@ -83,27 +87,65 @@ extension Node {
             clip.isEmpty ? .zero : view.convert(clip, to: mount.root).intersection(mount.root.bounds)
         let center = NSPoint(x: bounds.midX, y: bounds.midY)
         let inside = clip.contains(center) && visible.contains(view.convert(center, to: mount.root))
-        let hit =
-            inside && !mount.window.ignoresMouseEvents
-            ? centerHit(view, center: center, in: mount) : .missed
-        func checkPosition() throws {
-            if hit != .missed, mount.window.ignoresMouseEvents {
+        let button = view as? NSButton
+        let cell = button?.cell
+        let windowCenter = button?.convert(center, to: nil)
+        func checkPosition(requireMouse: Bool = true) throws {
+            if requireMouse, mount.window.ignoresMouseEvents {
                 throw AppKitTestError(.notHittable, "The window stopped accepting mouse events.")
             }
             guard view.window === mount.window, view.bounds == bounds,
                 view.convert(bounds, to: mount.root) == frame,
-                view.visibleRect.intersection(bounds) == clip
+                view.visibleRect.intersection(bounds) == clip,
+                button?.cell === cell, button?.convert(center, to: nil) == windowCenter
             else {
                 throw AppKitTestError(
-                    .notHittable, "The control moved or its clipping changed during hit testing.")
+                    .notHittable, "The control, cell or clipping changed during hit testing.")
             }
         }
-        try checkPosition()
+
+        func centerHit() throws -> ElementGeometry.CenterHit {
+            let point = view.convert(center, to: mount.root.superview)
+            guard let hit = mount.root.hitTest(point) else { return .missed }
+            if hit !== view {
+                if (view as? NSControl)?.currentEditor() === hit { return .target }
+                return hit.isDescendant(of: view) ? .descendant : .missed
+            }
+            guard let button else { return .target }
+            guard let cell, let windowCenter, windowCenter.x.isFinite, windowCenter.y.isFinite else {
+                return .missed
+            }
+            func reachesButton(_ location: NSPoint) throws -> Bool {
+                try checkPosition()
+                let local = button.convert(location, from: nil)
+                guard clip.contains(local), visible.contains(button.convert(local, to: mount.root)) else {
+                    return false
+                }
+                return mount.root.hitTest(button.convert(local, to: mount.root.superview)) === button
+            }
+            let tracks = try tracksCenter(windowCenter, reachesButton: reachesButton) { location in
+                // View and cell hit tests can replace the cell or move its
+                // owner. Check the receiver before each local probe.
+                try checkPosition()
+                guard
+                    let event = NSEvent.mouseEvent(
+                        with: .leftMouseDown, location: location, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: mount.window.windowNumber,
+                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                else { return false }
+                return cell.hitTest(for: event, in: bounds, of: button).contains(.trackableArea)
+            }
+            return tracks ? .target : .missed
+        }
+
+        let hit = inside && !mount.window.ignoresMouseEvents ? try centerHit() : .missed
+        try checkPosition(requireMouse: hit != .missed)
         // Confirm a positive hit after the tree update. Never retry a miss.
         if hit == .target {
             try revalidate()
             try checkPosition()
-            guard centerHit(view, center: center, in: mount) == hit else {
+            guard try centerHit() == hit else {
                 throw AppKitTestError(.notHittable, "The control lost its center hit during hit testing.")
             }
             try checkPosition()
@@ -112,24 +154,46 @@ extension Node {
             frame: frame, visibleRect: visible.isEmpty ? .zero : visible, centerHit: hit)
     }
 
-    private func centerHit(_ view: NSView, center: NSPoint, in mount: AppKitHost.Mount)
-        -> ElementGeometry.CenterHit
-    {
-        let point = view.convert(center, to: mount.root.superview)
-        guard let hit = mount.root.hitTest(point) else { return .missed }
-        if hit !== view {
-            if (view as? NSControl)?.currentEditor() === hit { return .target }
-            return hit.isDescendant(of: view) ? .descendant : .missed
+    private func tracksCenter(
+        _ center: NSPoint, reachesButton: (NSPoint) throws -> Bool, tracks: (NSPoint) throws -> Bool
+    ) rethrows -> Bool {
+        guard try tracks(center) else { return false }
+        if center.x.rounded() == center.x, center.y.rounded() == center.y { return true }
+
+        // An element click can land on either side of a half-point tie.
+        // Round in window coordinates, including any fractional frame origin.
+        func nearest(_ value: CGFloat) -> [CGFloat] {
+            let lower = value.rounded(.down)
+            return value - lower == 0.5 ? [lower, lower + 1] : [value.rounded()]
         }
-        guard let button = view as? NSButton else { return .target }
-        guard let cell = button.cell,
-            let event = NSEvent.mouseEvent(
-                with: .leftMouseDown, location: button.convert(center, to: nil), modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            )
-        else { return .missed }
-        return cell.hitTest(for: event, in: button.bounds, of: button).contains(.trackableArea)
-            ? .target : .missed
+        let xs = nearest(center.x)
+        let ys = nearest(center.y)
+        var reachable = false
+        for x in xs {
+            for y in ys {
+                let point = NSPoint(x: x, y: y)
+                guard try tracks(point) else { return false }
+                if try reachesButton(point) { reachable = true }
+            }
+        }
+        if reachable { return true }
+
+        // A sibling covering the nearest point can displace a click to the
+        // opposite side of the center. Check the remaining corners of this
+        // one-point rectangle. Never search farther or retry a missed click.
+        func enclosing(_ value: CGFloat) -> [CGFloat] {
+            let low = value.rounded(.down)
+            return low == value ? [low] : [low, low + 1]
+        }
+        for x in enclosing(center.x) {
+            for y in enclosing(center.y) where !xs.contains(x) || !ys.contains(y) {
+                let point = NSPoint(x: x, y: y)
+                if try reachesButton(point) {
+                    guard try tracks(point) else { return false }
+                    reachable = true
+                }
+            }
+        }
+        return reachable
     }
 }

@@ -35,6 +35,14 @@ final class VisibleDriver: XCTestCase {
         try attach(CaretLayout.all.map { try exercisePlacement($0) })
     }
 
+    @MainActor
+    func testCheckboxCenters() throws {
+        continueAfterFailure = false
+        rejectUIInterruptions()
+        let clicks = try CheckboxGroup.all.flatMap { try exerciseCheckboxes($0) }
+        try attach(clicks)
+    }
+
     private func rejectUIInterruptions() {
         addUIInterruptionMonitor(withDescription: "Require an uninterrupted input sequence") { _ in
             XCTFail("Unexpected UI blocked a reference interaction. Discard this run.")

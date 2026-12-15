@@ -41,9 +41,11 @@ enum Compare {
         switch args.count {
         case 5 where args[2] == "--probe": test = .desktopProbe
         case 5 where args[2] == "--carets": test = .caretStudy
+        case 5 where args[2] == "--checkboxes": test = .checkboxStudy
         case 8: test = .comparison
         default:
-            throw Discrepancy("Use make compare, make desktop-probe or make caret-study.")
+            throw Discrepancy(
+                "Use make compare, make desktop-probe, make caret-study or make checkbox-study.")
         }
         let directory = URL(fileURLWithPath: args[1], isDirectory: true)
         func read<T: Decodable>(_ path: String) throws -> T {
@@ -56,6 +58,17 @@ enum Compare {
             architecture: args[test == .comparison ? 5 : 4])
         let manifest: [UIManifest] = try read("attachments/manifest.json")
         let attachment = try UIManifest.file(from: manifest, for: test)
+        if test == .checkboxStudy {
+            let counts = try compareCheckboxes(
+                read("checkboxes.json"), read("attachments/" + attachment))
+            print("Xcode runtime warnings: \(summary.runtimeWarnings.map { String($0.count) } ?? "unknown").")
+            print(
+                "CHECKBOXES  \(counts.matches) accepted matches, \(counts.misses) wrong acceptances, "
+                    + "\(counts.prevented) misses caught, \(counts.extraRefusals) matching clicks refused.")
+            try counts.requireEvidence()
+            print("This separate study creates no paired report.")
+            return
+        }
         if test == .caretStudy {
             print("Xcode runtime warnings: \(summary.runtimeWarnings.map { String($0.count) } ?? "unknown").")
             try describeStudy(read("placements.json"), read("attachments/" + attachment))
