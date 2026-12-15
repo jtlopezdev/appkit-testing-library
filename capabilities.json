@@ -296,6 +296,5 @@
     "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. On macOS 26 or later the visible test apps limit one-time code AutoFill to explicitly annotated fields. The library does not control suggestions in other apps. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },
   "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo grouping schedules", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Virtual controls", "Resizing"],
-  "readme": "README.md",
   "evidenceDirectory": "Verification/Evidence"
 }

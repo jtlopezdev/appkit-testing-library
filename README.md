@@ -209,9 +209,9 @@ When an editor has marked text, one `insertText` call can trigger several delega
 
 Both operations refuse nested controls and custom shortcut handlers. A passive text label directly inside a button is allowed if it takes no focus, editing or selection, and neither it nor its cell has a target or action.
 
-**Return can run an action before or after a field commits.** In the [shortcut comparison](Verification/README.md), `button.performKeyEquivalent(.return)` ran Review while the field was still editing. `host.pressKey(.return)` committed the field and selected its text without running Review. The foreground application committed the field first and then ran Review. Test the binding and the commit separately on fresh fixtures. Keep a visible Return test when their order matters.
+**Return can run an action before or after a field commits.** In the [shortcut comparison](Verification/README.md#return-can-reach-the-button-with-a-different-committed-value), `button.performKeyEquivalent(.return)` ran Review while the field was still editing. `host.pressKey(.return)` committed the field and selected its text without running Review. The foreground application committed the field first and then ran Review. Test the binding and the commit separately on fresh fixtures. Keep a visible Return test when their order matters.
 
-For a Command binding, `"s"` means Command-S, `"S"` means Command-Shift-S and `"!"` means Command-Shift-1 on the US layout. In the [visible comparison](Verification/README.md), a parent view consumed Command-K before the button saw it. A direct button test alone would have missed that bug.
+For a Command binding, `"s"` means Command-S, `"S"` means Command-Shift-S and `"!"` means Command-Shift-1 on the US layout. In the [visible comparison](Verification/README.md#button-shortcuts), a parent view consumed Command-K before the button saw it. A direct button test alone would have missed that bug.
 
 **Focus and a click can place the caret differently.** In the [order form](Tests/VerificationTests/HiddenOrder.swift), typing `x` after focusing a field containing `seed` produced `x`. Typing after a center click produced `seedx`. On a fresh order, `placeCaretAtCenter()` also produced `seedx` with zero mouse-downs. An explicit Right Arrow before typing gave `seedx` in both drivers on a second field. Verify the selection or express the navigation you intend before editing existing content. `textSelection()` rechecks the original query, focus, range and full UTF-16 value. If a callback [selects another occurrence of the same word](Tests/AppKitTestingTests/SelectionStabilityTests.swift), the read can throw `.stale`. Check the result of the next edit too.
 
@@ -227,9 +227,9 @@ In the [bound button example](Examples/Tags/Tests/TagsTests/BoundShortcutTests.s
 
 **Give Undo a boundary.** Consecutive calls can share an AppKit undo group. In the [tag correction example](Examples/Tags/Tests/TagsTests/UndoTests.swift), typing `cat` and replacing the last letter immediately made Undo clear the whole tag. With the editor's event-based undo manager, waiting for `groupingLevel == 0` after the initial typing and before the correction let Undo restore `cat` and Redo restore `car`. Test the edited value, selection and history after each action. Use a visible test for the Edit menu and Command-Z.
 
-**Undo can restore the text and leave a different selection.** In the [caption comparison](Verification/README.md), TextKit 1 selected the restored `t` in both windows. TextKit 2 selected it in the focused key window. In the hidden window TextKit 2 left the caret after `cat` and sent no text change notification for Undo. Keep a visible test if the next edit or a preview depends on that behavior.
+**Undo can restore the text and leave a different selection.** In the [caption comparison](Verification/README.md#caption-history), TextKit 1 selected the restored `t` in both windows. TextKit 2 selected it in the focused key window. In the hidden window TextKit 2 left the caret after `cat` and sent no text change notification for Undo. Keep a visible test if the next edit or a preview depends on that behavior.
 
-For line or document boundaries, `pressKey` accepts Command with an arrow and optional Shift in an editable text view or field editor. The editor receives one key-down and no key-up, as observed with XCUITest. This tests the editor's response once the key reaches it. In the [revision editor](Verification/README.md), an inactive view intercepted Command-Left before it reached a heading. The next character appeared at the opposite end of the heading. Keep a visible test for this routing and for [navigation while suggestions are open](Verification/README.md). The comparison heading has automatic text completion disabled. The library does not change this setting.
+For line or document boundaries, `pressKey` accepts Command with an arrow and optional Shift in an editable text view or field editor. The editor receives one key-down and no key-up, as observed with XCUITest. This tests the editor's response once the key reaches it. In the [revision editor](Verification/README.md#revision-editor), an inactive view intercepted Command-Left before it reached a heading. The next character appeared at the opposite end of the heading. Keep a visible test for this routing and for [navigation while suggestions are open](Verification/README.md#when-the-visible-test-passed-and-the-comparison-failed). The comparison heading has automatic text completion disabled. The library does not change this setting.
 
 Down in a combo box or Command-Down in a search field with a menu can present a popup. [The host refuses both](Tests/AppKitTestingTests/CommandNavigationTests.swift), including when offered as key equivalents or forwarded along the responder chain. Use a visible test to open a list, menu or `NSPopUpButton`.
 
@@ -289,7 +289,7 @@ _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
 
 To check for an empty result set, assert both row counts. The [clipping test](Tests/AppKitTestingTests/TableTests.swift) had no visible rows while the table still held 12 records and row 8 remained selected.
 
-In the [parts inventory](Verification/README.md), Home and End scroll without moving the selection. The foreground table kept moving after XCUITest returned from the key. Check the settled viewport and the selected record separately. After shipping, a correct receipt could accompany the wrong stock values.
+In the [parts inventory](Verification/README.md#parts-inventory), Home and End scroll without moving the selection. The foreground table kept moving after XCUITest returned from the key. Check the settled viewport and the selected record separately. After shipping, a correct receipt could accompany the wrong stock values.
 
 After filtering, AppKit may clamp the old scroll position to the new end of the list. The snapshot resolves that position before reading cells. It reads the mounted content twice and rechecks AX rows and selection. Observed changes to a row, selection or viewport can throw `.stale`. A stable disagreement between native and accessible selection remains available to assert. Changes between observations can still go undetected. Wait for the producer to finish and make a new observation. Never repeat the input that started the update.
 
@@ -322,7 +322,7 @@ The [Transmission controller example](Verification/Independent/README.md) shows 
 
 From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite. The suite includes `make replay`, which compares a fresh hidden run with saved observations. It does not operate the desktop.
 
-See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
+Run `make capabilities` to list supported queries, actions and commands. See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
 
 ## License
 

@@ -62,9 +62,11 @@ struct DiscoverabilityTests {
         #expect(inventory.absence.contains("requireAbsence(for:maximumSampleGap:)"))
         #expect(inventory.commands.contains { $0.command == "make sanitize" && !$0.usesDesktop })
         #expect(inventory.commands.contains { $0.command == "make sdk-check" && !$0.usesDesktop })
-        for path in inventory.examples + inventory.visibleExamples + [
-            inventory.comparison, inventory.readme,
-        ] {
+        let guides = [
+            inventory.componentTests.guide, inventory.comparison, inventory.independentControllers.guide,
+        ]
+        #expect(guides == ["README.md", "Verification/README.md", "Verification/Independent/README.md"])
+        for path in inventory.examples + inventory.visibleExamples + guides {
             #expect(try !file(path).isEmpty)
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
@@ -103,6 +105,10 @@ private struct Inventory: Decodable {
         let includesReadmeSnippets: Bool
     }
 
+    struct Guide: Decodable {
+        let guide: String
+    }
+
     let schema: Int
     let license: String
     let copyableExamples: CopyableExamples
@@ -118,7 +124,8 @@ private struct Inventory: Decodable {
     let examples: [String]
     let visibleExamples: [String]
     let comparison: String
-    let readme: String
+    let componentTests: Guide
+    let independentControllers: Guide
     let keys: [String]
     let errorReasons: [String]
 }

@@ -1,50 +1,127 @@
 # Verifying AppKit interactions
 
-Run `make check` from the package root on a Mac with Xcode selected and a windowing session. The quiet tests use hidden AppKit controls. See the [package README](../README.md) for examples.
+The [hidden driver](../Tests/VerificationTests/HiddenDriver.swift) exercises native controls in unordered windows. The [visible driver](UITests/VisibleDriver.swift) uses XCUITest against the reference app. Each driver must satisfy the same [expected behavior](../Tests/VerificationTests/Contract) at each step. The checks include intermediate selections, focus, action counts and changes to the model.
 
-The [recorded result](Evidence/macos-27.2.1-xcode-27.2.json) covers one revision and runtime. Hidden tests cannot establish pointer delivery, system routing or rendering on another Mac.
+## Run without using the desktop
 
-Use `make replay` to compare fresh hidden observations with the saved visible results. A replay collects no new desktop input.
+Run the following command from the package root on a Mac with Xcode selected and a windowing session.
 
-## Visible tests
+```sh
+make check
+```
 
-`make compare` launches a visible app and takes over the pointer and keyboard. Run it only with permission on an exclusive, unlocked Mac with XCUITest enabled and US keyboard input. Keep the raw logs, attachments and screenshots private.
+This runs lint, the library and example tests, a Release build of the tests and a replay. To check just the hidden workflows, run `./Verification/test.sh --filter HiddenDriver`. The [Transmission controller tests](Independent/README.md) are optional and run separately.
+
+### Verify that tests finished
+
+Check for `VERIFIED` and the expected number of completed tests. AppKit can stop a test process before its final assertions even when the exit code is zero. [The test script](test.sh) compares discovery with completion records, including parameterized cases and XCTest results. A missing, skipped or unfinished test fails the check.
+
+### Replay without using the desktop
+
+`make replay` compares fresh hidden observations with the [recorded XCUITest run](Evidence/macos-27.2.1-xcode-27.2.json). It checks the report and reference inputs against their [manifest](Evidence/macos-27.2.1-xcode-27.2.sha256). It also verifies the recorded Git revision when available. For the bundled report, the original commit predates this history. A fresh clone verifies the manifest and compares the observations without verifying Git provenance. A mismatch requires a new comparison. Never regenerate a checksum to accept changed inputs.
+
+### Check appearance and teardown
+
+`make appearances` repeats replay under four light and dark appearances and checks that the hosted windows, views and controllers are released.
+
+### Check an offscreen fill
+
+`make drawing` compares 32 offscreen fill samples per appearance with saved on-screen classifications. Drawing a view on demand can miss a stale display.
+
+### Check memory access and threading
+
+`make sanitize` runs the quiet tests under Address Sanitizer and Thread Sanitizer in separate builds. Use `make coverage` for a fresh coverage report.
+
+### Check a local macOS SDK
+
+`make sdk-check SDK=/path/to/MacOSX.sdk` runs the optimized tests and consumer examples. Selecting an SDK leaves the host's AppKit runtime unchanged.
+
+### Stress the editors and tables
+
+`make stress` exercises editing, navigation, interleaved windows, selections and drag paths in Release. Use `make measure` for timing by form size and `make measure-components` for complete component tests.
+
+### Challenge the comparison
+
+`make stress` also alters simulated traces and requires the comparator to reject each change, including when both drivers report the same wrong result.
+
+### Measure hidden window lifetime
+
+`make measure-windows` compares window retention in plain AppKit and the library. Run it separately from component timing. Check for surviving windows after closure.
+
+### Measure sampled absence
+
+`make sampling` varies how long a warning appears. A warning that comes and goes between two reads can escape detection. If every appearance matters, record the events in the fixture.
+
+## Run with visible input
+
+**These commands use the screen, keyboard and pointer.** Run them only with permission on an exclusive, unlocked Mac configured for XCUITest. Use English (US), left-to-right layout and a US keyboard. Keep private content off screen and leave the keyboard and pointer alone during each run.
+
+1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted.
+2. From a clean, committed checkout in the same session, run `make compare`. A successful comparison writes `report.json` and `report.sha256` under `.build/comparisons/run.*/`. Keep them together. Review Xcode warnings locally and keep screenshots, logs and result bundles private.
+
+The following focused checks also require the same desktop access. Each runs separately from the full comparison.
 
 ### Measure center clicks
 
-`make caret-study` also requires permission to use the desktop.
+`make caret-study` compares visible clicks and edits in 193 text layouts with both local caret placement modes.
 
 ### Measure checkbox tracking
 
-`make checkbox-study` also requires permission to use the desktop.
+`make checkbox-study` compares 504 clicks with ordinary and center-checked checkbox presses. A conservative check can refuse a click that would work.
 
 ### Compare fitted controls
 
-`make fitted-study` also requires permission to use the desktop.
+`make fitted-study` compares 512 clicks on controls sized to fit their titles. It checks their states during the action and after it returns.
 
-## Workflow checks
+## Compare saved reports
+
+These checks run quietly. Supply the original manifests alongside the reports and have the **actual tested Git commit** available locally. Use independent runs in chronological order within each pair. Match the revision, architecture, Xcode build and Swift compiler across runs and the macOS build within each pair.
+
+### Check whether two comparisons agree
+
+```sh
+./Verification/replay.sh --pair first/report.json second/report.json
+```
+
+### Compare two macOS major versions
+
+```sh
+./Verification/replay.sh --across-os \
+  first-os/run1/report.json first-os/run2/report.json \
+  second-os/run1/report.json second-os/run2/report.json
+```
+
+Each pair must reproduce on its own OS. The two pairs must come from different macOS major versions.
+
+## Scope of the evidence
+
+The bundled report covers 17 workflows and 121 injected faults on arm64 macOS 27.2.1 with Xcode 27.2. Xcode reported one runtime warning during text checking. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
 | --- | ---: | ---: | ---: |
-| [Task form](../Tests/VerificationTests) | 29 | 11 | 249 |
-| [Space picker](../Tests/VerificationTests) | 36 | 7 | 288 |
-| [Notification settings](../Tests/VerificationTests) | 34 | 6 | 238 |
-| [Invoice archive](../Tests/VerificationTests) | 27 | 7 | 216 |
-| [Draft editor](../Tests/VerificationTests) | 157 | 8 | 477 |
-| [Document transfer](../Tests/VerificationTests) | 51 | 8 | 459 |
-| [Schedule](../Tests/VerificationTests) | 28 | 5 | 168 |
-| [Order form](../Tests/VerificationTests) | 39 | 7 | 312 |
-| [Button shortcuts](../Tests/VerificationTests) | 29 | 6 | 203 |
-| [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
-| [Frame gallery](../Tests/VerificationTests) | 47 | 7 | 376 |
-| [Revision editor](../Tests/VerificationTests) | 40 | 6 | 280 |
-| [Shipping label](../Tests/VerificationTests) | 38 | 9 | 380 |
-| [Cost estimate](../Tests/VerificationTests) | 54 | 7 | 432 |
-| [Parts inventory](../Tests/VerificationTests) | 39 | 8 | 351 |
-| [Caption history](../Tests/VerificationTests) | 36 | 6 | 252 |
-| [Shift roster](../Tests/VerificationTests) | 29 | 7 | 232 |
+| [Task form](#task-form) | 29 | 11 | 249 |
+| [Space picker](#space-picker) | 36 | 7 | 288 |
+| [Notification settings](#notification-settings) | 34 | 6 | 238 |
+| [Invoice archive](#invoice-archive) | 27 | 7 | 216 |
+| [Draft editor](#draft-editor) | 157 | 8 | 477 |
+| [Document transfer](#document-transfer) | 51 | 8 | 459 |
+| [Schedule](#schedule) | 28 | 5 | 168 |
+| [Order form](#order-form) | 39 | 7 | 312 |
+| [Button shortcuts](#button-shortcuts) | 29 | 6 | 203 |
+| [Contact search](#contact-search) | 36 | 6 | 252 |
+| [Frame gallery](#frame-gallery) | 47 | 7 | 376 |
+| [Revision editor](#revision-editor) | 40 | 6 | 280 |
+| [Shipping label](#shipping-label) | 38 | 9 | 380 |
+| [Cost estimate](#cost-estimate) | 54 | 7 | 432 |
+| [Parts inventory](#parts-inventory) | 39 | 8 | 351 |
+| [Caption history](#caption-history) | 36 | 6 | 252 |
+| [Shift roster](#shift-roster) | 29 | 7 | 232 |
 
-## What one result would miss
+Nine additional editor runs check how focus and text layout affect Undo. The two paths differed on 16 of 288 supplementary TextKit 2 observations. These checks are outside the totals above.
+
+### What one result would miss
+
+Of the 116 faults that reached a sampled result message, 48 left it unchanged. Five more stopped before that message. Test the effect of each action while it is observable.
 
 | Workflow | Sampled key | Changed | Unchanged | Unreached |
 | --- | --- | ---: | ---: | ---: |
@@ -66,3 +143,81 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | Caption history | `history.receipt` | 4 | 2 | 0 |
 | Shift roster | `roster.receipt` | 5 | 2 | 0 |
 | **All** | | **68** | **48** | **5** |
+
+## What to assert in each workflow
+
+### Task form
+
+Check the label, role and enabled state before pressing Add. Verify exactly one submission and the destination of the next keystroke.
+
+### Space picker
+
+Compare accessible and native selection, then check which record opens. A working accessibility press can hide a broken mouse handler.
+
+### Notification settings
+
+The hidden test presses an accessible button. XCUITest double-clicks the preview. Both check the result, but only the visible path exercises the gesture recognizer. For a switch, check both its displayed state and the saved preference.
+
+### Invoice archive
+
+Check the invoice ID and the highlight after releasing inside and outside the button. XCUITest also samples the displayed color.
+
+### Draft editor
+
+Check the UTF-16 selection before replacing an emoji or a decomposed accent. Verify that the review action receives the updated text exactly once.
+
+### Document transfer
+
+Two folders can have the same name. Check the complete path and the IDs of the queued documents.
+
+### Schedule
+
+Verify the mixed checkbox state, radio choice and resulting receipt. Only use a visible test to activate a stepper or segmented control.
+
+### Order form
+
+After an invalid quantity, check the warning and which field receives the next key. Correct the value and verify a single commit on Tab.
+
+### Button shortcuts
+
+A direct key equivalent can reach a button even when a parent view intercepts the shortcut in the app. Check menu and application routing in a visible test.
+
+#### Return can reach the button with a different committed value
+
+A button can receive Return while a field is still editing. In the reference app, the field committed first. Check which value the action actually saved.
+
+### Contact search
+
+When an older reply arrives last, check the ID of the opened record. A stale ID can survive a correct preview and selection.
+
+### Frame gallery
+
+Verify modified clicks, selection and the frame that opened. This view reads click counts from its own mouse handlers.
+
+### Caption history
+
+TextKit 2 can restore the expected text on Undo while leaving a different selection or skipping a notification in a hidden editor. Check the next edit and the preview.
+
+### Revision editor
+
+A missed navigation key can change only an intermediate selection. Assert the range before typing, even if the final published text looks right.
+
+### When the visible test passed and the comparison failed
+
+A successful XCUITest can still export an unexpected selection, a missed click or an unchanged field. Suggestions and completion windows can affect delivery. Check the comparison result as well as the test result.
+
+### Shipping label
+
+Check the caret position, resulting edit and exact stored text. Two visually identical labels can contain different Unicode sequences.
+
+### Cost estimate
+
+Compare the amounts in the model after each keystroke. A correct final total can hide an update that arrived before the field committed.
+
+### Parts inventory
+
+Home and End can scroll while preserving selection. Check the settled viewport, selected record and remaining stock separately from the shipment receipt.
+
+### Shift roster
+
+Check the preview during a drag and the resulting assignment on release. A locked shift should remain unchanged.
