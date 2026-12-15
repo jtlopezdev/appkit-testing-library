@@ -2,8 +2,7 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@MainActor
-struct HiddenFittedTests {
+extension ReferenceStudies.HiddenFittedTests {
     @Test func wholeGroupDuringAndAfterEveryPress() async throws {
         let monitor = DesktopMonitor()
         defer { monitor.stop() }

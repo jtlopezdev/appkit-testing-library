@@ -2,8 +2,7 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@MainActor
-struct HiddenCheckboxTests {
+extension ReferenceStudies.HiddenCheckboxTests {
     @Test func checkOrdinaryAndCenterPressesInSeparatePanes() async throws {
         let monitor = DesktopMonitor()
         defer { monitor.stop() }

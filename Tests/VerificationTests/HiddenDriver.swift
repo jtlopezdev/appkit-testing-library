@@ -2,8 +2,7 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@MainActor
-struct HiddenDriver {
+extension ReferenceStudies.HiddenDriver {
     @Test func checksEveryScenarioWithoutPresentingAWindow() async throws {
         let environment = ProcessInfo.processInfo.environment
         let name = environment["APPKIT_TESTING_APPEARANCE"] ?? ""

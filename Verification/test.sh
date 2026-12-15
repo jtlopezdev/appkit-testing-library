@@ -73,7 +73,8 @@ if [[ -n "$sdk" ]]; then
 fi
 if [[ $serial -eq 1 ]]; then run+=(--no-parallel); fi
 if [[ -n "$filter" ]]; then run+=(--filter "$filter"); fi
-swift test "${run[@]}" --event-stream-output-path "$out/events.jsonl" 2>&1 | tee "$out/console.log"
+/bin/bash "$root/Verification/capture-test.sh" "$out" \
+    swift test "${run[@]}" --event-stream-output-path "$out/events.jsonl"
 swift test "${args[@]}" --skip-build list > "$out/discovery.txt"
 if [[ -n "$sanitizer" ]]; then
     bin="$(swift build "${args[@]}" --show-bin-path)"

@@ -2,8 +2,7 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@MainActor
-struct HiddenCaretTests {
+extension ReferenceStudies.HiddenCaretTests {
     @Test func standaloneNoteExcludesWritingToolsOnBothEngines() throws {
         for id in ["new-44", "new-68"] {
             let layout = try #require(CaretLayout.all.first { $0.id == id })

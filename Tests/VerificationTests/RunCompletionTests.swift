@@ -42,6 +42,58 @@ struct RunCompletionTests {
             filter: filter, buildDescription: buildDescription)
     }
 
+    private func capture(_ script: String) throws -> (Int32, Data, Data, Data) {
+        let runner = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Verification/capture-test.sh")
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: root) }
+
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [runner.path, root.path, "/bin/bash", "-c", script]
+        let output = Pipe()
+        let errors = Pipe()
+        task.standardOutput = output
+        task.standardError = errors
+        try task.run()
+        task.waitUntilExit()
+        return (
+            task.terminationStatus, try Data(contentsOf: root.appendingPathComponent("console.log")),
+            output.fileHandleForReading.readDataToEndOfFile(),
+            errors.fileHandleForReading.readDataToEndOfFile()
+        )
+    }
+
+    @Test func aBuildWarningMustNotSplitAUnicodeTestResult() throws {
+        // SwiftPM wrote its warning between the second and third bytes of ✔.
+        let (code, log, output, errors) = try capture(
+            #"printf '\342\234'; printf 'warning: build\n' >&2; printf '\224 pass\n'"#)
+        #expect(code == 0)
+        #expect(output == Data("✔ pass\n".utf8))
+        #expect(errors == Data("warning: build\n".utf8))
+        #expect(String(data: log, encoding: .utf8) == "✔ pass\n\nwarning: build\n")
+    }
+
+    @Test func keepSanitizerDiagnosticsIntactWhenAResultArrivesBetweenWrites() throws {
+        let (code, log, _, _) = try capture(
+            #"printf 'WARNING: Thread' >&2; printf 'ok'; printf 'Sanitizer: race' >&2"#)
+        #expect(code == 0)
+        let console = try #require(String(data: log, encoding: .utf8))
+        #expect(throws: (any Error).self) {
+            try verify(run(first) + run(second), console: console)
+        }
+    }
+
+    @Test func preserveFailureStatusAndInvalidBytes() throws {
+        let (code, log, _, _) = try capture(#"printf 'fail\n'; printf '\377' >&2; exit 7"#)
+        #expect(code == 7)
+        #expect(log == Data("fail\n\n".utf8) + Data([255]))
+        #expect(String(data: log, encoding: .utf8) == nil)
+    }
+
     @Test func unicodeLineSeparatorsInTestArgumentsBelongToOneJSONRecord() throws {
         for separator in ["\u{85}", "\u{2028}", "\u{2029}"] {
             var rows = run(first) + run(second)
