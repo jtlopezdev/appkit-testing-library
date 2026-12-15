@@ -95,11 +95,20 @@ struct StepperContractTests {
         center.prefilledField = [
             Check("before", "seed"), Check("after", "seedx"), Check("mouseDowns", "0"),
         ]
+        let full = ProcessInfo.processInfo.environment["APPKIT_TESTING_STRESS"] == "1"
+        let positions = full ? hidden.reduce(0) { $0 + $1.checks.count } : Workflow.allCases.count
         let main = try challengeComparison(
-            hidden: hidden, visible: visible, exhaustive: false, stepper: measured)
-        #expect(main == 3 * (5 * Workflow.allCases.count + Fault.allCases.count - Workflow.allCases.count))
+            hidden: hidden, visible: visible, exhaustive: full, stepper: measured)
+        #expect(main == 3 * (5 * positions + Fault.allCases.count - Workflow.allCases.count))
         let probes = try challengeProbes(
-            hidden: hidden, visible: visible, center: center, exhaustive: false, stepper: measured)
-        #expect(probes == ProbeCounts(fields: 21, hidden: 58, visible: 58, center: 251))
+            hidden: hidden, visible: visible, center: center, exhaustive: full, stepper: measured)
+        let expected =
+            full
+            ? ProbeCounts(fields: 21, hidden: 6488, visible: 6382, center: 251, unchangedSwaps: 23)
+            : ProbeCounts(fields: 21, hidden: 58, visible: 58, center: 251)
+        #expect(probes == expected)
+        if full {
+            print("MEASURE  Stepper parent hittable, rejected \(main) edits and \(probes.rejected) probes.")
+        }
     }
 }

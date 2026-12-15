@@ -22,7 +22,7 @@ help:
 	@echo "make measure-windows  Compare hidden window lifetime in plain AppKit and AppKitTesting"
 	@echo "make measure       Measure Release presses, clicks, double-clicks, drags, selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
-	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 altered comparisons"
+	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 alterations per stepper configuration"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
@@ -79,7 +79,7 @@ sampling:
 	APPKIT_TESTING_SAMPLING=1 $(SWIFT_TEST) -c release --filter AbsenceSamplingTests
 
 stress:
-	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|DirectionalEditingTests|CaretLayoutTests|FieldHandoffTests|InterleavedEditorTests|TableSequenceTests|dragSpacingCanSkipTheTuesdayPreview|ComparisonStressTests'
+	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|DirectionalEditingTests|CaretLayoutTests|FieldHandoffTests|InterleavedEditorTests|TableSequenceTests|dragSpacingCanSkipTheTuesdayPreview|ComparisonStressTests|StepperContractTests'
 
 replay:
 	./Verification/replay.sh

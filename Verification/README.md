@@ -40,7 +40,7 @@ To check repeatability with the tested commit in the local Git history, run the 
     Verification/Evidence/macos-27.0.1-xcode-27.2-b.json
 ```
 
-The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay uses the two reports collected with the current reference inputs.
+The [previous row-target pair](Evidence/Previous/) at `03fbcdd` used explicit clicks in the contact table and folder outline. The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay requires a version 4 report with the new audit controls and the source of its warning count. Earlier version 3 reports remain historical inputs for the regression test.
 
 ### Check appearance and teardown
 
@@ -81,6 +81,8 @@ The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.j
 1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted.
 2. From a clean, committed checkout in the same session, run `make compare`. A successful comparison writes `report.json` and `report.sha256` under `.build/comparisons/run.*/`. Keep them together. Review Xcode warnings locally and keep screenshots, logs and result bundles private.
 
+For keyboard, menus, sheets, saved data and a rendered color sample, see the [Notebook journeys and hands-on checklist](Integration/README.md). The offline build does not open a window. Only the opt-in journey command drives the app. Use the separate [Transmission study](Independent/README.md) for two upstream controllers with in-memory models.
+
 The following focused checks also require the same desktop access. Each runs separately from the full comparison.
 
 ### Measure center clicks
@@ -113,11 +115,15 @@ These checks run quietly. Supply the original manifests alongside the reports an
   second-os/run1/report.json second-os/run2/report.json
 ```
 
-Each pair must reproduce on its own OS. The two pairs must come from different macOS major versions.
+Each pair must reproduce on its own OS. The two pairs must come from different macOS major versions. Compare the complete audit alongside the ordered observations and separate probes. A platform-specific result can pass its own specification and still fail strict equality.
+
+An explicit Xcode summary list establishes the warning count, including zero. With Xcode 26.3 (17C529), [the secondary reader](runtime_warnings.py) can recover a positive count when the list is absent. It checks the same completed test and compares the test tree, details and action issues in the original result bundle. The three views describe one run. Contradictions invalidate the evidence. No positive record and no summary list means the count is unknown. A missing count prevents strict pair review.
+
+On the collecting Mac, `python3 -B Verification/warning_stack.py PATH_TO_COMPARISON_DIRECTORY` classifies a warning using the original result bundle. It prints a message hash and selected stack indicators without printing messages, addresses or paths. The same message can have different stacks. Review the original bundle before attributing a cause.
 
 ## Scope of the evidence
 
-[Run one](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49627591318/job/152839573551) and [run two](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49627605116/job/152839622701) at `03fbcdd` covered 17 workflows and 121 injected faults on arm64 macOS 27.0.1 (26A434) with Xcode 27.2 (27B52). Both reported one priority-inversion warning. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
+[Run one](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655456698/job/152939463560) and [run two](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655490427/job/152939592269) at `32336a8` covered 17 workflows and 121 injected faults on arm64 macOS 27.0.1 (26A434) with Xcode 27.2 (27B52). Each run launched the app 149 times, including nine additional editing histories and two audit controls. Each reported one priority-inversion warning. In each stack 65 of 71 frames resolved, including pending text checking and a responder change. The warning remains open. Each driver matched 5,165 ordered observations, including repeated checks. Supplementary checks record differences between the two paths. Replay uses the saved visible results. It cannot establish how a new runtime handles a click.
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
 | --- | ---: | ---: | ---: |
@@ -184,6 +190,8 @@ The hidden test presses an accessible button. XCUITest double-clicks the preview
 
 Check the invoice ID and the highlight after releasing inside and outside the button. XCUITest also samples the displayed color.
 
+The driver audits a blank window and a deliberately unnamed button first. A single empty, hittable, childless Touch Bar outside the window can appear on the blank control. All 16 application audits must match the blank control's exact supplementary finding. A lost Archive label must produce its own button finding after the seeded drag. Duplicate findings, unexpected controls, changes of scope or a missed defect fail verification.
+
 ### Draft editor
 
 Check the UTF-16 selection before replacing an emoji or a decomposed accent. Verify that the review action receives the updated text exactly once.
@@ -197,6 +205,8 @@ On the hosted macOS 27.0.1 image, a hittable row could receive its default click
 ### Schedule
 
 Verify the mixed checkbox state, radio choice and resulting receipt. Only use a visible test to activate a stepper or segmented control.
+
+The parent stepper's hit test is separate from its arrows and their effects. The [macOS 15 control](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49621293352/job/152890897498) found a hittable parent on arm64 macOS 15.8.3 (24H241), Xcode 26.3 (17C529) and Swift 6.2.4. The [contract](../Tests/VerificationTests/Contract/ScheduleContract.swift) requires true on that exact tuple, including the Swift build. Other configurations retain the original false expectation. All child, action and value checks still apply. The strict cross-version check compares the actual Boolean.
 
 ### Order form
 
@@ -250,4 +260,4 @@ Home and End can scroll while preserving selection. Check the settled viewport, 
 
 ### Shift roster
 
-Check the preview during a drag and the resulting assignment on release. A locked shift should remain unchanged.
+Check the preview during a drag and the resulting assignment on release. A locked shift should remain unchanged. The driver now anchors the nominal points to the window. The Pin checkbox uses its explicit midpoint. These tests compare exact positions, mouse counts and application effects. A default click or a drag between accessibility frames can land elsewhere.

@@ -35,7 +35,7 @@ enum Replay {
             for path in paths {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
                 let report = try decoder.decode(Report.self, from: data)
-                try report.replay(hidden: hidden)
+                try report.replayCurrent(hidden: hidden)
                 try report.proof.verifyCenterOrder(order)
                 if pair || acrossOS { compared.append(report) }
                 print("CARET  A fresh order matched the saved Note click with zero mouse-downs.")

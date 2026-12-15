@@ -1,7 +1,129 @@
 {
   "architecture" : "arm64",
+  "audit" : {
+    "anonymous" : [
+      {
+        "applicationBars" : 0,
+        "descendants" : 0,
+        "emptyLabel" : true,
+        "hit" : true,
+        "identifier" : "",
+        "kind" : "button",
+        "windowBars" : 0
+      }
+    ],
+    "blank" : [
+
+    ],
+    "readings" : [
+      {
+        "fault" : "archiveHealthy",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "archiveHealthy",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "archivedOnDown",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "archivedOnDown",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "archivedOutside",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "archivedOutside",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "ignoredRelease",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "ignoredRelease",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "duplicateArchive",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "duplicateArchive",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "wrongArchive",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "wrongArchive",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "stuckHighlight",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "stuckHighlight",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "lostArchiveLabel",
+        "issues" : [
+
+        ]
+      },
+      {
+        "fault" : "lostArchiveLabel",
+        "issues" : [
+          {
+            "applicationBars" : 0,
+            "descendants" : 0,
+            "emptyLabel" : true,
+            "hit" : true,
+            "identifier" : "archiveAction",
+            "kind" : "button",
+            "windowBars" : 0
+          }
+        ]
+      }
+    ]
+  },
   "cleanCheckout" : true,
-  "date" : "2026-12-15T20:07:53Z",
+  "date" : "2026-12-15T22:21:59Z",
   "operatingSystem" : "macOS 27.0.1 (26A434)",
   "proof" : {
     "baselines" : [
@@ -10966,9 +11088,10 @@
       }
     }
   },
-  "revision" : "03fbcdd7980bab4f365a052d16a6458781761dc4",
+  "revision" : "32336a8a072022621f17b7bacc2054a7eeaa40f3",
   "runtimeWarningCount" : 1,
-  "schema" : 3,
+  "schema" : 4,
   "swift" : "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+  "warningSource" : "summary",
   "xcode" : "Xcode 27.2\nBuild version 27B52"
 }

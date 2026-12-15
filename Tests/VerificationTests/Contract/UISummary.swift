@@ -31,6 +31,9 @@ struct UISummary: Decodable {
             throw Discrepancy(
                 "A complete passing XCUITest run is required. Skips and expected failures are inconclusive.")
         }
+        if let runtimeWarnings, runtimeWarnings.contains(where: { $0.issueType != "Runtime Warning" }) {
+            throw Discrepancy("Unexpected issue in the runtime warning list.")
+        }
         guard devicesAndConfigurations.count == 1, let run = devicesAndConfigurations.first,
             run.passedTests == 1, run.failedTests == 0, run.skippedTests == 0, run.expectedFailures == 0
         else {

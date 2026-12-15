@@ -4,6 +4,9 @@
 name: macOS
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       target:
@@ -39,7 +42,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(inputs.target == '15' && '[15]' || inputs.target == '26' && '[26]' || inputs.target == '27' && '[27]' || '[15,26,27]') }}
     runs-on: ${{ matrix.os == 15 && 'macos-15' || matrix.os == 27 && 'xcode-27' || inputs.intel_26 && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: ${{ inputs.compare && 90 || matrix.os == 26 && inputs.intel_26 && 40 || 20 }}
+    timeout-minutes: ${{ inputs.compare && 90 || matrix.os == 26 && inputs.intel_26 && 40 || 30 }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.os == 27 && '27.2' || '26.3' }}.app/Contents/Developer
       EXPECTED_ARCH: ${{ matrix.os == 26 && inputs.intel_26 && 'x86_64' || 'arm64' }}
@@ -89,9 +92,9 @@ jobs:
             grep -Fxq 'com.apple.keylayout.US' "$RUNNER_TEMP/environment.txt"
           fi
 
-      - name: Check formatting, tests and consumer before collecting new evidence
+      - name: Check formatting, tests, consumer package and saved evidence
         run: |
-          make -k lint test test-default examples release 2>&1 | tee "$RUNNER_TEMP/check.log"
+          make -k check 2>&1 | tee "$RUNNER_TEMP/check.log"
 
       - name: Probe the hosted desktop with XCUITest
         if: github.event_name == 'workflow_dispatch' && (inputs.desktop_probe || inputs.compare)
@@ -107,14 +110,6 @@ jobs:
           reports=(.build/comparisons/run.*/report.json)
           [[ ${#reports[@]} == 1 && -s "${reports[0]}" ]]
           report="${reports[0]}"
-          python3 - "$report" <<'PY'
-          import json, sys
-          with open(sys.argv[1]) as f:
-              report = json.load(f)
-          assert report["schema"] == 4 and len(report["audit"]["readings"]) == 16
-          print("LAB MEASURED", report["warningSource"], report.get("runtimeWarningCount"),
-                "blank", len(report["audit"]["blank"]), "seed", len(report["audit"]["anonymous"]))
-          PY
           manifest="${report%.json}.sha256"
           [[ -s "$manifest" && "$(plutil -extract revision raw -o - "$report")" == "$GITHUB_SHA" ]]
           ./Verification/visible-inputs.sh "$report" "$GITHUB_SHA" > "$RUNNER_TEMP/expected.sha256"
@@ -133,7 +128,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Classify runtime warning evidence on the collecting Mac
+      - name: Inspect runtime warnings on the collecting Mac
         if: always() && env.FOREGROUND == 'true'
         run: |
           for dir in .build/comparisons/run.*; do
@@ -150,7 +145,7 @@ jobs:
             echo '~~~'
             for log in "$RUNNER_TEMP/check.log" "$RUNNER_TEMP/probe.log" "$RUNNER_TEMP/compare.log"; do
               if [[ -f "$log" ]]; then
-                grep -E '^(VERIFIED  |REPLAY  |Recorded on |DESKTOP  |Xcode runtime warnings:|CHALLENGE  |PROBES  |Matched |XCODE  )' "$log" || true
+                grep -E '^(VERIFIED  |REPLAY  |Recorded on |DESKTOP  |AUDIT  |WARNINGS  |Xcode runtime warnings:|CHALLENGE  |PROBES  |Matched |XCODE  )' "$log" || true
               fi
             done
             echo '~~~'

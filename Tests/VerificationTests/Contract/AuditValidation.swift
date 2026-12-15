@@ -10,6 +10,15 @@ extension ArchiveAudit {
             let reference = expectedArchive(actual.fault)
             for (step, name) in ["names.initial", "names.after"].enumerated() {
                 let reading = readings[2 * index + step]
+                // Match the seeded button even when the defect has a known identifier.
+                // Keep the separate, measured Touch Bar scope in both records.
+                for issue in reading.issues where issue.kind == .button {
+                    var sample = issue
+                    sample.identifier = ""
+                    guard sample == anonymous.first else {
+                        throw Discrepancy("Unexpected Archive button or window scope.")
+                    }
+                }
                 let ids = try WindowAudit(reading.issues).buttons(comparedWith: blank)
                 let observed = Check(name, ids)
                 guard reading.fault == actual.fault,

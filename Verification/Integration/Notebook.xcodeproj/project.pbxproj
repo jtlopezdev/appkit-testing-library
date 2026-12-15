@@ -1,0 +1,120 @@
+// !$*UTF8*$!
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		BE0000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					BE0000000000000000000012 = { TestTargetID = BE0000000000000000000011; };
+				};
+			};
+			buildConfigurationList = BE0000000000000000000050;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = BE0000000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BE0000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (BE0000000000000000000011, BE0000000000000000000012);
+		};
+		BE0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (BE0000000000000000000004, BE0000000000000000000005, BE0000000000000000000006, BE0000000000000000000003);
+			sourceTree = "<group>";
+		};
+		BE0000000000000000000003 = {
+			isa = PBXGroup;
+			children = (BE0000000000000000000008, BE0000000000000000000009);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BE0000000000000000000004 = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		BE0000000000000000000005 = { isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		BE0000000000000000000006 = { isa = PBXFileSystemSynchronizedRootGroup; path = "../../Examples/Tags/Sources/Tags"; sourceTree = "<group>"; };
+		BE0000000000000000000008 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Notebook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE0000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = NotebookUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BE0000000000000000000011 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE0000000000000000000051;
+			buildPhases = (BE0000000000000000000021);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BE0000000000000000000004, BE0000000000000000000006);
+			name = Notebook;
+			productName = Notebook;
+			productReference = BE0000000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		BE0000000000000000000012 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE0000000000000000000052;
+			buildPhases = (BE0000000000000000000022);
+			buildRules = ();
+			dependencies = (BE0000000000000000000031);
+			fileSystemSynchronizedGroups = (BE0000000000000000000005);
+			name = NotebookUITests;
+			productName = NotebookUITests;
+			productReference = BE0000000000000000000009;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		BE0000000000000000000021 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		BE0000000000000000000022 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		BE0000000000000000000031 = { isa = PBXTargetDependency; target = BE0000000000000000000011; targetProxy = BE0000000000000000000032; };
+		BE0000000000000000000032 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE0000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = BE0000000000000000000011;
+			remoteInfo = Notebook;
+		};
+		BE0000000000000000000050 = { isa = XCConfigurationList; buildConfigurations = (BE0000000000000000000060); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		BE0000000000000000000051 = { isa = XCConfigurationList; buildConfigurations = (BE0000000000000000000061); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		BE0000000000000000000052 = { isa = XCConfigurationList; buildConfigurations = (BE0000000000000000000062); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		BE0000000000000000000060 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				/* Neither target defines any App Intents to extract. */
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		BE0000000000000000000061 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Notebook.xcodeproj/NotebookInfo.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = local.appkittesting.notebook;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+			};
+			name = Debug;
+		};
+		BE0000000000000000000062 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = local.appkittesting.notebook.uitests;
+				TEST_TARGET_NAME = Notebook;
+			};
+			name = Debug;
+		};
+	};
+	rootObject = BE0000000000000000000001;
+}

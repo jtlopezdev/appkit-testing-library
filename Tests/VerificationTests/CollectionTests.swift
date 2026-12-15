@@ -4,6 +4,17 @@ import Testing
 struct CollectionTests {
     private let tools = "Xcode 26.3\nBuild version 17C529"
 
+    @Test func currentInputsRejectAReportDowngradedToAvoidCollectionControls() throws {
+        let hidden = simulated(.hidden)
+        let proof = try Proof(hidden: hidden, visible: simulated(.visible))
+        let stripped = Report(
+            schema: 3, date: Date(), revision: String(repeating: "a", count: 40), cleanCheckout: true,
+            operatingSystem: "macOS 26.7.3 (25G342)", architecture: "arm64", xcode: tools, swift: "Swift",
+            proof: proof, runtimeWarningCount: 1)
+        try stripped.replay(hidden: hidden)
+        #expect(throws: Discrepancy.self) { try stripped.replayCurrent(hidden: hidden) }
+    }
+
     @Test func requireWarningOriginAndExplicitCounts() throws {
         let positive = try WarningEvidence(summaryCount: nil, corroborated: "1", xcode: tools)
         #expect(positive.source == .testResults)
@@ -50,7 +61,7 @@ struct CollectionTests {
         #expect(throws: Discrepancy.self) { try report.replay(hidden: hidden) }
         report.warningSource = .testResults
         let saved = try JSONDecoder().decode(Report.self, from: JSONEncoder().encode(report))
-        try saved.replay(hidden: hidden)
+        try saved.replayCurrent(hidden: hidden)
         report.runtimeWarningCount = 0
         #expect(throws: Discrepancy.self) { try report.replay(hidden: hidden) }
         report = saved

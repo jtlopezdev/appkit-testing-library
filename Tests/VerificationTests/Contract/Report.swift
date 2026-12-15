@@ -84,6 +84,15 @@ struct Report: Codable {
             operatingSystem: operatingSystem, architecture: architecture, xcode: xcode, swift: swift)
     }
 
+    /// replay.sh requires the visible sources to match this checkout. Its
+    /// driver always exports the audit, even if the warning count is unknown.
+    func replayCurrent(hidden: [Run]) throws {
+        guard schema == 4 else {
+            throw Discrepancy("The current reference inputs require a version 4 report.")
+        }
+        try replay(hidden: hidden)
+    }
+
     func replay(hidden: [Run]) throws {
         try requireProvenance()
         try proof.replay(hidden: hidden, stepper: stepper)

@@ -76,6 +76,16 @@ extension ArchiveScopeTests {
             change(&bad)
             #expect(throws: (any Error).self) { try bad.validate(runs) }
         }
+        let index = try #require(receipt.readings.firstIndex { $0.issues.contains(lost) })
+        let alteredButtons: [(inout AuditObservation) -> Void] = [
+            { $0.hit = false }, { $0.descendants = 1 }, { $0.descendants = -1 },
+            { $0.applicationBars = 0 }, { $0.applicationBars = 2 }, { $0.windowBars = 1 },
+        ]
+        for change in alteredButtons {
+            var bad = receipt
+            change(&bad.readings[index].issues[0])
+            #expect(throws: (any Error).self) { try bad.validate(runs) }
+        }
         var missing = receipt
         for index in missing.readings.indices { missing.readings[index].issues = [bar] }
         #expect(throws: (any Error).self) { try missing.validate(runs) }

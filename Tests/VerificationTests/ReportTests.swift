@@ -100,6 +100,9 @@ struct ReportTests {
                 let eventWindowCheckpoints: Int
                 let eventsCheckedForWindowIdentity: Int
                 let visibleLaunches: Int
+                let auditControlLaunches: Int
+                let archiveAudits: Int
+                let reportSchema: Int
                 let additionalEditorRuns: Int
                 let additionalEditorObservationsPerDriver: Int
                 let textKit2HistoryDifferences: Int
@@ -129,7 +132,10 @@ struct ReportTests {
         #expect(summary.eventsCheckedForWindowIdentity == totals.reduce(0, +))
         let hidden = simulated(.hidden).flatMap { $0.alternateHistories ?? [] }
         let visible = simulated(.visible).flatMap { $0.alternateHistories ?? [] }
-        #expect(summary.visibleLaunches == scenarios.count + visible.count)
+        #expect(summary.reportSchema == 4)
+        #expect(summary.auditControlLaunches == 2)
+        #expect(summary.archiveAudits == 2 * scenarios.filter { $0.fault.workflow == .archive }.count)
+        #expect(summary.visibleLaunches == scenarios.count + visible.count + summary.auditControlLaunches)
         #expect(summary.additionalEditorRuns == visible.count)
         #expect(summary.additionalEditorObservationsPerDriver == visible.flatMap(\.checks).count)
         let differences = zip(hidden, visible).reduce(0) { total, pair in
@@ -167,6 +173,15 @@ struct ReportTests {
         let missingType = try summaryData(warnings: [["message": "unrecognized entry"]])
         #expect(throws: DecodingError.self) {
             _ = try JSONDecoder().decode(UISummary.self, from: missingType)
+        }
+    }
+
+    @Test func unrelatedIssuesCannotEstablishRuntimeWarningCounts() throws {
+        let data = try summaryData(warnings: [["issueType": "Build Warning"]])
+        let summary = try JSONDecoder().decode(UISummary.self, from: data)
+        #expect(throws: Discrepancy.self) {
+            _ = try summary.checkedFinish(
+                operatingSystem: TestUIRecord.system, architecture: TestUIRecord.architecture)
         }
     }
 

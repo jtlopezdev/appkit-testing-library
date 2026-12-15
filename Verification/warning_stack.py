@@ -59,6 +59,7 @@ def inspect(directory):
     if case["_type"]["_name"] != "ActionTestSummary" or case["identifier"]["_value"] not in (
             "VisibleDriver/testDesktopInput()", "VisibleDriver/testVisibleObservations()"):
         raise ValueError()
+    test = "probe" if case["identifier"]["_value"].endswith("/testDesktopInput()") else "full"
     counts = list(fields([tests, case], "runtimeWarningCount"))
     dedicated = "unavailable"
     if len(counts) == 1 and counts[0].get("_type", {}).get("_name") == "Int":
@@ -69,7 +70,7 @@ def inspect(directory):
     typed = array.get("_type", {}).get("_name") == "Array"
     values = array.get("_values") if typed else None
     size = len(values) if isinstance(values, list) else "unavailable"
-    print(f"LAB STACK runtime-count={dedicated} typed-case-array={int(typed)} case-entries={size}")
+    print(f"LAB STACK case={test} runtime-count={dedicated} typed-case-array={int(typed)} case-entries={size}")
     if not isinstance(values, list) or not values:
         return
     try:
@@ -91,7 +92,7 @@ def inspect(directory):
                 details = stack(frames)
             except Exception:
                 pass
-        print(f"LAB STACK category={category} sha256={digest} frames={count} {details}")
+        print(f"LAB STACK case={test} category={category} sha256={digest} frames={count} {details}")
 
 
 if __name__ == "__main__":

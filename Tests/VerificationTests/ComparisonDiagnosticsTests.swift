@@ -19,7 +19,7 @@ struct ComparisonDiagnosticsTests {
         }
     }
 
-    @Test func rowTargetRecordingsRepeatTheCompleteEarlierProof() throws {
+    @Test func calibratedRecordingsRepeatTheCompleteEarlierProof() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let decoder = JSONDecoder()
@@ -32,7 +32,17 @@ struct ComparisonDiagnosticsTests {
         let second = try read("macos-27.0.1-xcode-27.2-b")
         try second.requireRepeat(of: first)
         let previous = try read("Previous/macos-27.2.1-xcode-27.2")
-        #expect(first.proof == previous.proof)
+        let rowA = try read("Previous/macos-27.0.1-xcode-27.2-a")
+        let rowB = try read("Previous/macos-27.0.1-xcode-27.2-b")
+        try rowB.requireRepeat(of: rowA)
+        #expect(rowA.proof == previous.proof)
+        #expect(first.proof == rowA.proof)
+        #expect(first.schema == 4)
+        #expect(first.audit?.readings.count == 16)
+        #expect(first.audit?.blank == [])
+        #expect(first.warningSource == .summary)
+        #expect(second.warningSource == .summary)
+        #expect(first.runtimeWarningCount == 1 && second.runtimeWarningCount == 1)
     }
 
     @Test func listsEveryDifferentStepAndComparesTheActualHealthyPrefix() throws {
