@@ -6,7 +6,7 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure measure-components sampling stress replay appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -19,6 +19,7 @@ help:
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
 	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"
 	@echo "make measure-components  Time 16 quiet component checks with fresh fixtures in Debug and Release"
+	@echo "make measure-windows  Compare hidden window lifetime in plain AppKit and AppKitTesting"
 	@echo "make measure       Measure Release presses, clicks, double-clicks, drags, selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
 	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 altered comparisons"
@@ -66,6 +67,9 @@ sdk-check:
 
 measure-components:
 	./Verification/measure-components.sh
+
+measure-windows:
+	./Verification/measure-windows.sh
 
 measure:
 	APPKIT_TESTING_MEASURE=1 $(SWIFT_TEST) -c release --filter 'measurePressesAcrossFormSizes|measureDragsAcrossFormSizes|measureSelectionsAcrossFormSizes|EditingSequenceTests|measureSnapshotsAcrossTableSizes'
