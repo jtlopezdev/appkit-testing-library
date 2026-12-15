@@ -64,6 +64,7 @@ extension HiddenDriver {
         try host.typeText("tag")
         try observe("tag")
         run.draftKeys = try status("keys")
+        run.record("windows.editor", try status("inputWindows"))
         run.record("review.before", try status("review"))
         guard try host.performKeyEquivalent(.return, modifiers: .command) else {
             throw Discrepancy("The draft declined Command-Return.")
@@ -71,6 +72,7 @@ extension HiddenDriver {
         run.record("review.shortcut", try status("shortcut"))
         run.record("review.result", try status("review"))
         run.record("review.text", try editor.get().value)
+        run.record("windows.review", try status("inputWindows"))
         if fault == .draftHealthy {
             let answer = try host.performKeyEquivalent(.return, modifiers: [.shift, .command])
             run.menu = MenuProbe(answer: answer, effect: try status("menuRoute"))
@@ -81,6 +83,7 @@ extension HiddenDriver {
         run.record("draft.afterSave", try editor.get().value)
         run.mouseDowns = try status("pointer")
         if fault == .draftHealthy {
+            run.record("windows.declined", try status("inputWindows"))
             host.arrowKeyFlags = .functionOnly
             try host.getByRole(.textArea, name: "Key sample").requestFirstResponder()
             let samples: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
@@ -103,6 +106,7 @@ extension HiddenDriver {
                 run.record("ascii.\(byte)", try status("keySample"))
                 try monitor.check()
             }
+            run.record("windows.sample", try status("inputWindows"))
         }
         try host.checkIsolation()
         try monitor.check()

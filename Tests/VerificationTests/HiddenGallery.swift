@@ -47,6 +47,7 @@ extension HiddenDriver {
         try b.get().sendDoubleClick(modifiers: [.option, .shift])
         try observe("compare")
         run.windowMouseDowns = try text("windowDowns")
+        run.record("windows.mouse", try text("inputWindows"))
         try host.checkIsolation()
         try monitor.check()
         return run

@@ -372,3 +372,108 @@ extension InputReceiptTests {
         try host.checkIsolation()
     }
 }
+
+extension InputReceiptTests {
+    @Test func theWindowReadingsCannotBeMissingOrEquallyWrongInBothDrivers() throws {
+        let hidden = simulated(.hidden)
+        let visible = simulated(.visible)
+        for (fault, key, count) in [
+            (Fault.draftHealthy, "windows.editor", 26),
+            (.draftHealthy, "windows.review", 27),
+            (.draftHealthy, "windows.declined", 28),
+            (.draftHealthy, "windows.sample", 258),
+            (.shortcutsHealthy, "windows.shortcuts", 5),
+            (.galleryHealthy, "windows.mouse", 16),
+        ] {
+            let i = try #require(hidden.firstIndex { $0.fault == fault })
+            let j = try #require(hidden[i].checks.firstIndex { $0.key == key })
+            #expect(hidden[i].checks[j] == Check(key, "\(count) matched, 0 missing, 0 different"))
+            #expect(visible[i].checks[j] == hidden[i].checks[j])
+            for reading in [
+                "\(count - 1) matched, 1 missing, 0 different",
+                "\(count - 1) matched, 0 missing, 1 different",
+                "\(count - 1) matched, 0 missing, 0 different",
+                "\(count + 1) matched, 0 missing, 0 different",
+            ] {
+                var local = hidden
+                var external = visible
+                local[i].checks[j] = Check(key, reading)
+                external[i].checks[j] = local[i].checks[j]
+                #expect(throws: Discrepancy.self) { try compare(hidden: local, visible: external) }
+            }
+        }
+    }
+
+    enum Recorder: CaseIterable { case key, shortcut, mouse }
+
+    @MainActor
+    @Test(arguments: Recorder.allCases)
+    func theHandlersReportTheActualWindowOfEachEvent(_ recorder: Recorder) throws {
+        let pane: NSViewController
+        let size: NSSize
+        let label: String
+        switch recorder {
+        case .key:
+            pane = DraftPane(fault: .draftHealthy)
+            size = DraftPane.size
+            label = "Key sample"
+        case .shortcut:
+            pane = ShortcutPane(fault: .shortcutsHealthy)
+            size = ShortcutPane.size
+            label = "Save"
+        case .mouse:
+            pane = GalleryPane(fault: .galleryHealthy)
+            size = GalleryPane.size
+            label = "Frame A"
+        }
+        let host = try AppKitHost(pane, size: size)
+        let other = NSView()
+        let second = try AppKitHost(other)
+        defer {
+            host.close()
+            second.close()
+        }
+        let receiver = try #require(pane.view.subviews.first { $0.accessibilityLabel() == label })
+        let local = try #require(receiver.window)
+        let foreign = try #require(other.window)
+        let status = host.byRole(.staticText, identifier: "inputWindows")
+        let text = try status.get().value
+        #expect(text == "0 matched, 0 missing, 0 different")
+        // Deliberately bypass the driver to challenge the observer. Only the
+        // event window changes. All callbacks stay in these two fixtures.
+        for (number, expected) in [
+            (local.windowNumber, "1 matched, 0 missing, 0 different"),
+            (foreign.windowNumber, "1 matched, 0 missing, 1 different"),
+            (0, "1 matched, 1 missing, 1 different"),
+            (local.windowNumber, "2 matched, 1 missing, 1 different"),
+        ] {
+            let time = ProcessInfo.processInfo.systemUptime
+            switch recorder {
+            case .mouse:
+                let button = try #require(receiver as? FrameButton)
+                let event = try #require(
+                    NSEvent.mouseEvent(
+                        with: .leftMouseUp, location: button.convert(.zero, to: nil), modifierFlags: [],
+                        timestamp: time, windowNumber: number, context: nil, eventNumber: 0, clickCount: 1,
+                        pressure: 0))
+                button.mouseUp(with: event)
+            case .key, .shortcut:
+                let event = try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: .command,
+                        timestamp: time, windowNumber: number, context: nil,
+                        characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1))
+                if recorder == .key {
+                    receiver.keyDown(with: event)
+                } else {
+                    let handled = receiver.performKeyEquivalent(with: event)
+                    try #require(handled)
+                }
+            }
+            let actual = try status.get().value
+            #expect(actual == expected)
+        }
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+}

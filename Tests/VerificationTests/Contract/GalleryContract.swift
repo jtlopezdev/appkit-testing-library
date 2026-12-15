@@ -50,5 +50,6 @@ func expectedGallery(_ fault: Fault) -> Run {
         comparison: fault == .ignoredAlternateOpen ? "No comparison" : "Compare B with C",
         events: "B D1/0/10/1.0/60.0/28.0 U1/0/10/0.0/60.0/28.0 D2/0/10/1.0/60.0/28.0 U2/0/10/0.0/60.0/28.0",
         pairs: 8)
+    run.record("windows.mouse", "16 matched, 0 missing, 0 different")
     return run
 }

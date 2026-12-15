@@ -97,6 +97,8 @@ struct ReportTests {
                 let scenarios: Int
                 let injectedFaults: Int
                 let observationsPerDriver: Int
+                let eventWindowCheckpoints: Int
+                let eventsCheckedForWindowIdentity: Int
                 let visibleLaunches: Int
                 let additionalEditorRuns: Int
                 let additionalEditorObservationsPerDriver: Int
@@ -116,6 +118,15 @@ struct ReportTests {
         #expect(summary.scenarios == scenarios.count)
         #expect(summary.injectedFaults == scenarios.count - workflows.count)
         #expect(summary.observationsPerDriver == scenarios.flatMap(\.checks).count)
+        let windows = scenarios.map { $0.checks.filter { $0.key.hasPrefix("windows.") } }
+        #expect(summary.eventWindowCheckpoints == windows.flatMap { $0 }.count)
+        // The draft has four cumulative readings. Count only the final total per fixture.
+        let totals = try windows.compactMap { $0.last }.map { check in
+            try #require(check.value?.split(separator: " ").first.flatMap { Int($0) })
+        }
+        let deliveryCounts = Dictionary(grouping: totals, by: { $0 }).mapValues(\.count)
+        #expect(deliveryCounts == [4: 3, 5: 4, 16: 8, 27: 8, 258: 1])
+        #expect(summary.eventsCheckedForWindowIdentity == totals.reduce(0, +))
         let hidden = simulated(.hidden).flatMap { $0.alternateHistories ?? [] }
         let visible = simulated(.visible).flatMap { $0.alternateHistories ?? [] }
         #expect(summary.visibleLaunches == scenarios.count + visible.count)
@@ -216,7 +227,14 @@ struct ReportTests {
         let all = simulated(.hidden)
         let proof = try Proof(hidden: all, visible: simulated(.visible))
         #expect(proof.scenarios.count == 138)
-        #expect(proof.observationsPerDriver == 5130)
+        // An incorrect action must be observable even without window instrumentation.
+        let faults = proof.scenarios.filter { $0.fault != $0.workflow.baseline }
+        #expect(faults.count == 121)
+        for run in faults {
+            let effects = run.differences.filter { !$0.key.hasPrefix("windows.") }
+            #expect(!effects.isEmpty, "No independent difference for \(run.fault)")
+        }
+        #expect(proof.observationsPerDriver == 5165)
         let label = try #require(proof.scenarios.first { $0.fault.rawValue == "lostArchiveLabel" })
         #expect(
             label.differences == [

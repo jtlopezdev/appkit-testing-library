@@ -50,6 +50,7 @@ extension VisibleDriver {
         XCUIElement.perform(withKeyModifiers: [.option, .shift]) { b.element.doubleClick() }
         observe("compare")
         run.windowMouseDowns = text("windowDowns")
+        run.record("windows.mouse", text("inputWindows"))
         return run
     }
 }

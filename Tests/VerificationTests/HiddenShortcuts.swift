@@ -62,6 +62,7 @@ extension HiddenDriver {
         let flagged = try flag.performKeyEquivalent(command: "!")
         run.record("flag.event", try observedKey("flag", accepted: flagged))
         run.record("flag.effect", try status("flag"))
+        run.record("windows.shortcuts", try status("inputWindows"))
         run.record("click.before", try status("save"))
         try save.get().press(requiringCenterHit: true)
         run.record("click.effect", try status("save"))

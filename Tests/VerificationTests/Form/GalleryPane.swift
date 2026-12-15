@@ -14,6 +14,7 @@ final class GalleryPane: NSViewController {
     private let trace = NSTextField(labelWithString: "Idle")
     private let counts = NSTextField(labelWithString: "0 down, 0 up, 0 AX")
     private let windowDowns = NSTextField(labelWithString: "0")
+    private var inputWindows: InputWindows?
     private var selected = IndexSet()
     private var anchor = 0
     private var downs = 0
@@ -30,6 +31,7 @@ final class GalleryPane: NSViewController {
 
     override func loadView() {
         let root = NSView(frame: NSRect(origin: .zero, size: Self.size))
+        inputWindows = InputWindows(in: root, y: 2)
         for (index, id) in ids.enumerated() {
             let item = FrameButton(frame: NSRect(x: 24 + 160 * index, y: 216, width: 120, height: 56))
             item.setAccessibilityElement(true)
@@ -64,6 +66,7 @@ final class GalleryPane: NSViewController {
     func recordWindowDown() { windowDowns.integerValue += 1 }
 
     private func record(_ event: NSEvent, in item: NSView, at index: Int) {
+        inputWindows?.record(event, at: item)
         let down = event.type == .leftMouseDown
         if down {
             downs += 1

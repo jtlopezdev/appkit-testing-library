@@ -33,13 +33,13 @@
     { "command": "make sdk-check", "usesDesktop": false, "purpose": "Run Release tests and the external consumer with the selected macOS SDK. Pass SDK=/path/to/MacOSX.sdk to choose an installed SDK. Check Swift object and linked bundle versions. The OS runtime stays the same." },
     { "command": "make measure", "usesDesktop": false, "purpose": "Run verified Release measurements for 21 warm checkbox presses per mode, ordinary and stable center caret placements and Select All calls at 40, 160 and 640 labels, 21 warm clicks, double-clicks and 18-event drags at 8, 40 and 160 labels, 2,700 edits and 21 warm snapshots each at 100, 1,000 and 10,000 rows" },
     { "command": "make sampling", "usesDesktop": false, "purpose": "Compare warning lifetimes with actual UI reads across 2,800 Release trials including 400 controls without warnings. Count matches, misses and timing overruns separately." },
-    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Check 64 drag paths against shift bounds. Require rejection of 77,313 main and 13,121 supporting changes on simulated traces." },
+    { "command": "make stress", "usesDesktop": false, "purpose": "Check 288,000 Unicode editing steps and 6,000 table moves against independent models. Compare 408 wrapped-text operations with native commands in TextKit 1 and 2. Check 720 insertions and replacements, line geometry, and fields that change clients before key-up. Use both arrow flag combinations. Interleave 1,280 characters and 256 commits across 16 active editors. Check 64 drag paths against shift bounds. Require rejection of 77,838 main and 13,121 supporting changes on simulated traces." },
     { "command": "make check", "usesDesktop": false, "purpose": "Lint, serial and default Debug scheduling, consumer, Release and replay checks" },
     { "command": "make desktop-probe", "usesDesktop": true, "purpose": "One visible XCUITest launch. Check real mouse-downs and all 29 task form observations including typing, deletion, Tab, Shift-Tab and Return. Produces no comparison report." },
     { "command": "make caret-study", "usesDesktop": true, "purpose": "Compare both hidden caret modes with 193 XCUITest clicks and edits. Count mismatches and unnecessary refusals separately. Uses keyboard, pointer and screen. No paired report." },
     { "command": "make checkbox-study", "usesDesktop": true, "purpose": "Compare native presses and the center check with 504 real checkbox clicks, including 84 pairs with and without an overlay. Count wrong acceptances and working clicks refused. Uses the desktop and creates no paired report." },
     { "command": "make fitted-study", "usesDesktop": true, "purpose": "Compare 512 clicks with checked presses on 32 panels of fitted buttons and switches. Verify the whole group during and after each action. Uses the desktop and creates no paired report." },
-    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of 77,313 main and 13,121 supporting changes on the raw exports." }
+    { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of 77,838 main and 13,121 supporting changes on the raw exports." }
   ],
   "repeatability": "./Verification/replay.sh --pair EARLIER.json LATER.json",
   "runtimeComparison": "./Verification/replay.sh --across-os A1.json A2.json B1.json B2.json",
@@ -280,9 +280,11 @@
     "additionalEditorRuns": 9,
     "additionalEditorObservationsPerDriver": 324,
     "additionalShortcutObservationsPerDriver": 42,
+    "eventWindowCheckpoints": 35,
+    "eventsCheckedForWindowIdentity": 634,
     "textKit2HistoryDifferences": 16,
     "injectedFaults": 121,
-    "observationsPerDriver": 5130,
+    "observationsPerDriver": 5165,
     "xcodeSummaryRuntimeWarnings": 1,
     "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. On macOS 26 or later the visible test apps limit one-time code AutoFill to explicitly annotated fields. The library does not control suggestions in other apps. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. Other toolchains remain unverified."
   },

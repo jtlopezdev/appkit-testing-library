@@ -34,6 +34,9 @@ func expectedShortcuts(_ fault: Fault) -> Run {
     run.record("flag.before", "Not flagged")
     run.record("flag.event", "18/18/49/33")
     run.record("flag.effect", "Flagged 1 memo")
+    // Count only accepted bindings. Three cases each remove one shortcut.
+    let accepted = review && save && copy ? 5 : 4
+    run.record("windows.shortcuts", "\(accepted) matched, 0 missing, 0 different")
     run.record("click.before", saved)
     run.record("click.effect", "Saved \(save ? 2 : 1) " + title)
     run.record("click.title", "memo")

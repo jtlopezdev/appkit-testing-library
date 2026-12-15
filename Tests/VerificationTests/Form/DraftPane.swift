@@ -39,6 +39,8 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
         field.font = .systemFont(ofSize: 17)
         field.string = initial
         field.fault = fault
+        let windows = InputWindows(in: root, y: 2)
+        field.inputWindows = windows
         field.changed = { [weak self] in self?.refresh() }
         field.review = { [weak self] signature in
             guard let self else { return }
@@ -60,6 +62,7 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
         root.addSubview(save)
         if fault == .draftHealthy {
             let receiver = KeyReceiver(frame: NSRect(x: 224, y: 272, width: 292, height: 36))
+            receiver.inputWindows = windows
             receiver.setAccessibilityElement(true)
             receiver.setAccessibilityRole(.textArea)
             receiver.setAccessibilityLabel("Key sample")
@@ -120,6 +123,7 @@ final class DraftPane: NSViewController, NSTextViewDelegate {
 }
 
 private final class DraftView: NSTextView {
+    var inputWindows: InputWindows?
     var fault: Fault?
     var changed: (() -> Void)?
     var review: ((String) -> Void)?
@@ -128,6 +132,7 @@ private final class DraftView: NSTextView {
     private var swallowed = false
 
     override func keyDown(with event: NSEvent) {
+        inputWindows?.record(event, at: self)
         defer { changed?() }
         events.append("D" + keySignature(event))
         if fault == .shortSelection, !swallowed, event.keyCode == 123, event.modifierFlags.contains(.shift) {
@@ -140,6 +145,7 @@ private final class DraftView: NSTextView {
     }
 
     override func keyUp(with event: NSEvent) {
+        inputWindows?.record(event, at: self)
         events.append("U" + keySignature(event))
         super.keyUp(with: event)
         changed?()
@@ -149,12 +155,14 @@ private final class DraftView: NSTextView {
         if event.keyCode == 36 {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if flags == .command {
+                inputWindows?.record(event, at: self)
                 review?(keySignature(event))
                 return true
             }
             if flags == [.command, .shift] {
                 // A deliberate bug. The responder changed state but claims it
                 // did nothing. AppKit may still offer the command to a menu.
+                inputWindows?.record(event, at: self)
                 declined?()
                 return false
             }
@@ -164,6 +172,7 @@ private final class DraftView: NSTextView {
 }
 
 private final class KeyReceiver: NSView {
+    var inputWindows: InputWindows?
     override var acceptsFirstResponder: Bool { true }
     let trace = NSTextField(labelWithString: "Waiting for a key")
     private var count = 0
@@ -183,11 +192,13 @@ private final class KeyReceiver: NSView {
     override func mouseUp(with event: NSEvent) {}
 
     override func keyDown(with event: NSEvent) {
+        inputWindows?.record(event, at: self)
         count += 1
         trace.stringValue = "\(count) D" + keySignature(event)
     }
 
     override func keyUp(with event: NSEvent) {
+        inputWindows?.record(event, at: self)
         trace.stringValue += " U" + keySignature(event)
     }
 }

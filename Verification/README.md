@@ -30,13 +30,13 @@ Use `make replay` to compare fresh hidden observations with the saved visible re
 | [Space picker](../Tests/VerificationTests) | 36 | 7 | 288 |
 | [Notification settings](../Tests/VerificationTests) | 34 | 6 | 238 |
 | [Invoice archive](../Tests/VerificationTests) | 27 | 7 | 216 |
-| [Draft editor](../Tests/VerificationTests) | 153 | 8 | 457 |
+| [Draft editor](../Tests/VerificationTests) | 157 | 8 | 477 |
 | [Document transfer](../Tests/VerificationTests) | 51 | 8 | 459 |
 | [Schedule](../Tests/VerificationTests) | 28 | 5 | 168 |
 | [Order form](../Tests/VerificationTests) | 39 | 7 | 312 |
-| [Button shortcuts](../Tests/VerificationTests) | 28 | 6 | 196 |
+| [Button shortcuts](../Tests/VerificationTests) | 29 | 6 | 203 |
 | [Contact search](../Tests/VerificationTests) | 36 | 6 | 252 |
-| [Frame gallery](../Tests/VerificationTests) | 46 | 7 | 368 |
+| [Frame gallery](../Tests/VerificationTests) | 47 | 7 | 376 |
 | [Revision editor](../Tests/VerificationTests) | 40 | 6 | 280 |
 | [Shipping label](../Tests/VerificationTests) | 38 | 9 | 380 |
 | [Cost estimate](../Tests/VerificationTests) | 54 | 7 | 432 |

@@ -9,6 +9,7 @@ struct GalleryTests {
         for step in ["initial", "single", "range", "toggle", "option", "double", "compare"] {
             keys += ["selection", "preview", "open", "comparison", "events", "counts"].map { step + "." + $0 }
         }
+        keys.append("windows.mouse")
         #expect(runs.allSatisfy { $0.checks.map(\.key) == keys })
         #expect(control.checks.contains(Check("single.selection", "A")))
         #expect(control.checks.contains(Check("range.selection", "A B C")))

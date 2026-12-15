@@ -63,6 +63,7 @@ extension VisibleDriver {
         app.typeKey("1", modifierFlags: [.command, .shift])
         run.record("flag.event", status("flagEvent"))
         run.record("flag.effect", status("flag"))
+        run.record("windows.shortcuts", status("inputWindows"))
 
         run.record("click.before", status("save"))
         XCTAssertEqual(save.count, 1, window.debugDescription)

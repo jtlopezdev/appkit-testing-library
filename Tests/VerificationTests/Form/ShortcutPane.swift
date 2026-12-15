@@ -45,6 +45,7 @@ final class ShortcutPane: NSViewController {
         field.frame = NSRect(x: 24, y: 366, width: 512, height: 28)
         root.addSubview(field)
 
+        let windows = InputWindows(in: root, y: 400)
         func button(
             _ name: String, _ selector: Selector, _ key: String, _ flags: NSEvent.ModifierFlags,
             _ effect: NSTextField, _ id: String, _ y: Int
@@ -63,6 +64,7 @@ final class ShortcutPane: NSViewController {
             event.frame = NSRect(x: 360, y: y + 4, width: 180, height: 24)
             root.addSubview(event)
             button.accepted = event
+            button.inputWindows = windows
             return button
         }
         _ = button(
@@ -177,6 +179,7 @@ private final class ShortcutContainer: NSView {
 private final class ShortcutControl: NSButton {
     weak var pointer: NSTextField?
     weak var accepted: NSTextField?
+    var inputWindows: InputWindows?
 
     override func mouseDown(with event: NSEvent) {
         pointer?.integerValue += 1
@@ -186,6 +189,7 @@ private final class ShortcutControl: NSButton {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let handled = super.performKeyEquivalent(with: event)
         if handled, let accepted {
+            inputWindows?.record(event, at: self)
             let signature = keySignature(event)
             let prior = accepted.stringValue
             accepted.stringValue = prior == "None" ? signature : prior + " " + signature

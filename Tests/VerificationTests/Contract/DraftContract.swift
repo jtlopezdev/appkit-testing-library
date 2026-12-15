@@ -54,6 +54,7 @@ func expectedDraft(_ fault: Fault) -> Run {
         final = missedWord ? "AB cdtag" : "AB tag"
         checkpoint("tag", final, missedWord ? "8+0 []" : "6+0 []", "8")
     }
+    run.record("windows.editor", "26 matched, 0 missing, 0 different")
     run.record("review.before", "No review")
     run.record("review.shortcut", "36/16/13/13")
     let review =
@@ -65,10 +66,12 @@ func expectedDraft(_ fault: Fault) -> Run {
         }
     run.record("review.result", review)
     run.record("review.text", final)
+    run.record("windows.review", "27 matched, 0 missing, 0 different")
     run.record("save.before", "Unsaved")
     run.record("draft.saved", "Saved 1 " + (fault == .savedOldDraft ? original : final))
     run.record("draft.afterSave", final)
     if fault == .draftHealthy {
+        run.record("windows.declined", "28 matched, 0 missing, 0 different")
         // A separate first responder consumes each event without text editing,
         // tab traversal or a command handler changing the keyboard destination.
         let keys = [
@@ -108,6 +111,7 @@ func expectedDraft(_ fault: Fault) -> Run {
             let input = "\(code)/\(shifted)/\(ascii)/\(ascii)"
             run.record("ascii.\(ascii)", "\(keys.count + 1 + i) D\(input) U\(input)")
         }
+        run.record("windows.sample", "258 matched, 0 missing, 0 different")
     }
     return run
 }

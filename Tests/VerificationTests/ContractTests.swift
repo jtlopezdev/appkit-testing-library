@@ -355,15 +355,17 @@ extension ContractTests {
         let runs = Fault.allCases.map(expected)
         #expect(runs.count == 138)
         let shortcuts = runs.filter { $0.fault.workflow == .shortcuts }
-        #expect(shortcuts.flatMap(\.checks).count == 196)
+        #expect(shortcuts.flatMap(\.checks).count == 203)
         #expect(
             shortcuts.first?.checks.map(\.key) == [
                 "shortcuts.title", "review.count", "save.count", "copy.count", "dismiss.count", "typed.title",
                 "review.before", "review.event", "review.effect", "review.title", "save.before", "save.event",
                 "save.effect", "save.title", "copy.before", "copy.event", "copy.effect", "copy.original",
                 "escape.before", "escape.event", "escape.effect", "escape.title", "flag.before",
-                "flag.event", "flag.effect", "click.before", "click.effect", "click.title",
+                "flag.event", "flag.effect", "windows.shortcuts", "click.before", "click.effect",
+                "click.title",
             ])
+        #expect(shortcuts.allSatisfy { $0.checks.map(\.key) == shortcuts.first?.checks.map(\.key) })
         let orders = runs.filter { $0.fault.workflow == .order }
         #expect(orders.flatMap(\.checks).count == 312)
         #expect(
@@ -410,8 +412,8 @@ extension ContractTests {
             ]
         #expect(transfers.first?.checks.map(\.key) == transferKeys)
         let drafts = runs.filter { $0.fault.workflow.rawValue == "draft" }
-        #expect(drafts.flatMap(\.checks).count == 457)
-        #expect(drafts.dropFirst().allSatisfy { $0.checks.count == 38 })
+        #expect(drafts.flatMap(\.checks).count == 477)
+        #expect(drafts.dropFirst().allSatisfy { $0.checks.count == 40 })
         #expect(
             drafts.first?.checks.map(\.key) == [
                 "draft.ready", "draft.count", "save.count", "draft.initial",
@@ -421,13 +423,16 @@ extension ContractTests {
                 "delete.edits",
                 "append.text", "append.selection", "append.edits", "word.text", "word.selection",
                 "word.edits",
-                "tag.text", "tag.selection", "tag.edits", "review.before", "review.shortcut",
-                "review.result", "review.text", "save.before", "draft.saved", "draft.afterSave",
-                "keys.tab", "keys.shiftTab", "keys.delete", "keys.escape", "keys.return", "keys.left",
+                "tag.text", "tag.selection", "tag.edits", "windows.editor", "review.before",
+                "review.shortcut",
+                "review.result", "review.text", "windows.review", "save.before", "draft.saved",
+                "draft.afterSave",
+                "windows.declined", "keys.tab", "keys.shiftTab", "keys.delete", "keys.escape", "keys.return",
+                "keys.left",
                 "keys.right", "keys.up", "keys.down", "keys.home", "keys.end", "keys.forwardDelete",
                 "keys.optionDelete", "keys.optionForwardDelete", "keys.shiftReturn", "keys.optionReturn",
                 "keys.shiftHome", "keys.shiftEnd", "keys.extend", "keys.shiftDelete",
-            ] + (32...126).map { "ascii.\($0)" })
+            ] + (32...126).map { "ascii.\($0)" } + ["windows.sample"])
         let archive = runs.filter { $0.fault.workflow.rawValue == "archive" }
         #expect(archive.flatMap(\.checks).count == 216)
         #expect(

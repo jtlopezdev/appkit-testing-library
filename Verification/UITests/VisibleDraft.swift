@@ -48,12 +48,14 @@ extension VisibleDriver {
         app.typeText("tag")
         observe("tag")
         run.draftKeys = status("keys")
+        run.record("windows.editor", status("inputWindows"))
         run.record("review.before", status("review"))
         XCTAssertEqual(app.state, .runningForeground)
         app.typeKey(.return, modifierFlags: .command)
         run.record("review.shortcut", status("shortcut"))
         run.record("review.result", status("review"))
         run.record("review.text", editor.value as? String)
+        run.record("windows.review", status("inputWindows"))
         if fault == .draftHealthy {
             app.typeKey(.return, modifierFlags: [.shift, .command])
             run.menu = MenuProbe(answer: nil, effect: status("menuRoute"))
@@ -65,6 +67,7 @@ extension VisibleDriver {
         run.record("draft.afterSave", editor.value as? String)
         run.mouseDowns = status("pointer")
         if fault == .draftHealthy {
+            run.record("windows.declined", status("inputWindows"))
             let samples: [(String, XCUIKeyboardKey, XCUIElement.KeyModifierFlags)] = [
                 ("tab", .tab, []), ("shiftTab", .tab, .shift), ("delete", .delete, []),
                 ("escape", .escape, []), ("return", .return, []), ("left", .leftArrow, []),
@@ -95,6 +98,7 @@ extension VisibleDriver {
                 app.typeKey(XCUIKeyboardKey(rawValue: base), modifierFlags: flags)
                 run.record("ascii.\(value)", status("keySample"))
             }
+            run.record("windows.sample", status("inputWindows"))
         }
         XCTAssertEqual(app.state, .runningForeground)
         return run
