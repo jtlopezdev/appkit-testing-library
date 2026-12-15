@@ -339,11 +339,37 @@ struct Node {
         } else {
             result = Owner(in: root, windowChecked: chain.count == 1)
         }
+        func confirmChain() throws {
+            // A window getter can redirect an earlier link or withdraw a
+            // child's permission. Stop before asking AppKit to follow it.
+            for link in chain {
+                guard permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: link.item),
+                    link.item.accessibilityParent() as AnyObject? === link.parent
+                else {
+                    throw AppKitTestError(.stale, "A virtual element's parent changed during inspection.")
+                }
+                guard permits(#selector(NSAccessibilityProtocol.accessibilityWindow), on: link.item) else {
+                    throw AppKitTestError(.unsupported, "Cannot verify a virtual element's window.")
+                }
+            }
+            guard let terminal = parent as? any NSAccessibilityProtocol else { return }
+            try result.confirm(terminal)
+            // A cell can keep its controlView while its accessibility
+            // parent moves outside the host. Recheck the native link too.
+            if terminal is NSCell || terminal is NSWindow {
+                guard try virtualContainer(terminal, in: root) != nil else {
+                    throw AppKitTestError(
+                        .stale, "The native accessibility container changed during inspection.")
+                }
+                try result.confirm(terminal)
+            }
+        }
         for link in chain.reversed() where result.windowChecked || link.parent == nil {
             // A listed ancestor gets its own window read in each traversal
             // pass. Unlisted groups, value reads and actions need the entire
             // path here. Never reuse an answer across passes or calls.
             if link.item !== virtual, listed[ObjectIdentifier(link.item)] != nil { continue }
+            try confirmChain()
             if let reported = link.item.accessibilityWindow() {
                 guard let window = reported as? NSWindow else {
                     throw AppKitTestError(.unsupported, "Cannot identify a virtual element's window.")
@@ -354,15 +380,7 @@ struct Node {
                     .unsupported, "Link a virtual action target to the hosted view or window.")
             }
         }
-        // A child's getter can redirect an ancestor already inspected.
-        for link in chain {
-            guard permits(#selector(NSAccessibilityProtocol.accessibilityParent), on: link.item),
-                link.item.accessibilityParent() as AnyObject? === link.parent
-            else {
-                throw AppKitTestError(.stale, "A virtual element's parent changed during inspection.")
-            }
-        }
-        if let terminal = parent as? any NSAccessibilityProtocol { try result.confirm(terminal) }
+        try confirmChain()
         return result
     }
 

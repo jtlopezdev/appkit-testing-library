@@ -205,6 +205,161 @@ struct VirtualRouteTests {
         withExtendedLifetime(group) {}
     }
 
+    enum CellParent: CaseIterable {
+        case local, foreign, foreignWindow, redirected, duringDeliveryCheck, unknownWindow, denied
+    }
+
+    @Test(arguments: CellParent.allCases)
+    func aNativeCellCanNameADifferentAccessibilityContainer(_ parent: CellParent) throws {
+        let receiver = VirtualReceiver()
+        let source = NSButton(
+            checkboxWithTitle: "Send", target: receiver, action: #selector(VirtualReceiver.record))
+        let local = NSView()
+        let owner = NSButton()
+        let cell = ParentCell(textCell: "Owner")
+        owner.cell = cell
+        local.addSubview(source)
+        local.addSubview(owner)
+        let foreign = NSView()
+        let host = try AppKitHost(local)
+        let second = try AppKitHost(foreign)
+        defer {
+            receiver.setAccessibilityParent(nil)
+            cell.setAccessibilityParent(nil)
+            host.close()
+            second.close()
+        }
+        let item = try host.getByRole(.checkBox, name: "Send")
+        cell.setAccessibilityParent(local)
+        receiver.setAccessibilityParent(cell)
+        let window = try #require(local.window)
+        receiver.setAccessibilityWindow(window)
+        try #require(cell.controlView === owner)
+        try #require(cell.accessibilityParent() as? NSView === local)
+        receiver.inspections = 0
+        switch parent {
+        case .local: break
+        case .foreign: cell.setAccessibilityParent(foreign)
+        case .foreignWindow: cell.setAccessibilityParent(foreign.window)
+        case .redirected:
+            receiver.afterWindow = { cell.setAccessibilityParent(foreign) }
+        case .duringDeliveryCheck:
+            receiver.onInspect = {
+                receiver.afterWindow = {
+                    receiver.afterWindow = { cell.setAccessibilityParent(foreign) }
+                }
+            }
+        case .unknownWindow: receiver.unknownWindow = true
+        case .denied: cell.allowParent = false
+        }
+        switch parent {
+        case .local:
+            try item.press()
+            #expect(receiver.actions == 1 && source.state == .on)
+        case .foreign, .foreignWindow: expectFailure(.isolation) { try item.press() }
+        case .redirected, .duringDeliveryCheck: expectFailure(.stale) { try item.press() }
+        case .unknownWindow, .denied: expectFailure(.unsupported) { try item.press() }
+        }
+        if parent != .local {
+            #expect(receiver.inspections == (parent == .duringDeliveryCheck ? 1 : 0))
+            #expect(receiver.actions == 0)
+            #expect(source.state == .off)
+        }
+        if parent == .redirected || parent == .duringDeliveryCheck {
+            #expect(cell.accessibilityParent() as? NSView === foreign)
+        }
+        #expect(receiver.afterWindow == nil)
+        #expect(cell.controlView === owner)
+        try host.checkIsolation()
+        try second.checkIsolation()
+    }
+
+    enum Redirect: CaseIterable { case cell, group, denyCell, denyChild, denyGroup }
+
+    @Test(arguments: Redirect.allCases)
+    func aChangedContainerStopsWindowLookupBeforeTheNextChild(_ change: Redirect) throws {
+        let source = NSButton(checkboxWithTitle: "Send", target: nil, action: nil)
+        let owner = NSButton()
+        let cell = ParentCell(textCell: "Owner")
+        owner.cell = cell
+        let local = NSStackView(views: [source, owner])
+        let foreign = NSView()
+        let host = try AppKitHost(local)
+        let other = try AppKitHost(foreign)
+        let group = VirtualReceiver()
+        let child = VirtualReceiver()
+        defer {
+            cell.setAccessibilityParent(nil)
+            group.setAccessibilityParent(nil)
+            child.setAccessibilityParent(nil)
+            host.close()
+            other.close()
+        }
+        let item = try host.getByRole(.checkBox)
+        cell.setAccessibilityParent(local)
+        group.setAccessibilityParent(cell)
+        group.setAccessibilityWindow(local.window)
+        child.setAccessibilityParent(group)
+        // Record attempts, without asking AppKit to follow a changed link.
+        child.interceptWindow = true
+        source.target = child
+        source.action = #selector(VirtualReceiver.record)
+        child.inspections = 0
+        child.windowReads = 0
+        group.afterWindow = {
+            switch change {
+            case .cell: cell.setAccessibilityParent(foreign)
+            case .group: group.setAccessibilityParent(foreign)
+            case .denyCell: cell.allowParent = false
+            case .denyChild: child.denied = #selector(NSAccessibilityProtocol.accessibilityWindow)
+            case .denyGroup: group.denied = #selector(NSAccessibilityProtocol.accessibilityWindow)
+            }
+        }
+        let moved = change == .cell || change == .group
+        expectFailure(moved ? .stale : .unsupported) { try item.press() }
+        #expect(group.afterWindow == nil)
+        #expect(child.windowReads == 0)
+        #expect(child.inspections == 0 && child.actions == 0)
+        #expect(source.state == .off)
+        try host.checkIsolation()
+        try other.checkIsolation()
+        withExtendedLifetime(group) {}
+    }
+
+    @Test(arguments: [false, true])
+    func aParentReadCanInvalidateTheFirstWindowCheck(_ withdraw: Bool) throws {
+        let source = NSButton(checkboxWithTitle: "Send", target: nil, action: nil)
+        let receiver = VirtualReceiver()
+        let foreign = NSView()
+        let host = try AppKitHost(source)
+        let other = try AppKitHost(foreign)
+        defer {
+            receiver.afterParent = nil
+            host.close()
+            other.close()
+        }
+        let item = try host.getByRole(.checkBox)
+        receiver.setAccessibilityParent(source)
+        receiver.interceptWindow = true
+        source.target = receiver
+        source.action = #selector(VirtualReceiver.record)
+        receiver.inspections = 0
+        receiver.windowReads = 0
+        receiver.afterParent = {
+            if withdraw {
+                receiver.denied = #selector(NSAccessibilityProtocol.accessibilityWindow)
+            } else {
+                receiver.setAccessibilityParent(foreign)
+            }
+        }
+        expectFailure(withdraw ? .unsupported : .stale) { try item.press() }
+        #expect(receiver.afterParent == nil)
+        #expect(receiver.windowReads == 0 && receiver.inspections == 0)
+        #expect(receiver.actions == 0 && source.state == .off)
+        try host.checkIsolation()
+        try other.checkIsolation()
+    }
+
     enum UnsafeParent: CaseIterable { case group, cell, window }
 
     @Test(arguments: UnsafeParent.allCases)
@@ -551,6 +706,16 @@ private final class KeyRelay: NSView {
     }
 }
 
+private final class ParentCell: NSButtonCell {
+    var allowParent = true
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if !allowParent && selector == #selector(NSAccessibilityProtocol.accessibilityParent) {
+            return false
+        }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
 private final class VirtualReceiver: NSAccessibilityElement {
     var actions = 0
     var inspections = 0
@@ -558,15 +723,26 @@ private final class VirtualReceiver: NSAccessibilityElement {
     var denied: Selector?
     var windowReads = 0
     var interceptWindow = false
+    var unknownWindow = false
+    var afterParent: (@MainActor () -> Void)?
     var afterWindow: (@MainActor () -> Void)?
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         selector != denied && super.isAccessibilitySelectorAllowed(selector)
     }
 
+    override func accessibilityParent() -> Any? {
+        let result = super.accessibilityParent()
+        let callback = afterParent
+        afterParent = nil
+        MainActor.assumeIsolated { callback?() }
+        return result
+    }
+
     override func accessibilityWindow() -> Any? {
         windowReads += 1
         if interceptWindow { return nil }
+        if unknownWindow { return NSObject() }
         let result = super.accessibilityWindow()
         let callback = afterWindow
         afterWindow = nil

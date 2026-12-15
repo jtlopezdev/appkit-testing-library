@@ -11,6 +11,7 @@ extension Element {
     /// Rejects changed bindings, the application and other windows.
     /// Give a virtual target a native parent or a hosted accessibility
     /// window. A nested virtual action needs a verifiable native parent.
+    /// Checks virtual parent links and native cell containers around window reads.
     /// Rechecks permission and enabled state after inspecting the tree.
     /// With `requiringCenterHit`, check that the window accepts mouse events and
     /// that the content view accepts the midpoint. An `NSButton` cell must
