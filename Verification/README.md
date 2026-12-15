@@ -18,6 +18,10 @@ The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Ap
 
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
+For a fresh comparison, choose the macOS version and enable **Run the desktop probe and full foreground comparison**. This manual option requires English (US), left-to-right layout and the US keyboard. After the quiet suite and probe pass, the same runner executes `make compare`. A successful job saves only `report.json` and its original `report.sha256` as a paired artifact for 14 days. Download each artifact to its own directory.
+
+Use two independent jobs per OS at the same Git revision. Order each pair by the report's completion time. Follow [the replay instructions](#compare-saved-reports) to check the reports against the actual Git inputs. Missing Xcode warning counts prevent repeatability verification. A probe alone cannot establish agreement.
+
 If Apple Silicon runners are unavailable for macOS 26, a manual run can select Intel for that job. Record the architecture with the result. Comparing an Intel job with an Apple Silicon job changes both the runtime and the processor.
 
 ### Verify that tests finished
