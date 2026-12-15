@@ -50,6 +50,8 @@ extension AppKitHost {
     /// editor's undo manager to close its group before a separate edit.
     /// Checks the responder chain and explicit control targets before each
     /// event. Routes to another window, steppers, segments or pop-up buttons are refused.
+    /// A borrowed window must have a window number for key events. Each
+    /// event must identify that window and the responder must still have focus.
     /// An error after key-down can leave a partial edit. Never retry the input.
     public func typeText(_ text: String) throws {
         try checkIsolation()
@@ -93,9 +95,10 @@ extension AppKitHost {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
         let mount = try context()
-        let responder = try mount.contentResponder(for: .shortcut(key, modifiers))
         let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
-        let event = try stroke.event(.keyDown, in: mount.window)
+        let (responder, event) = try mount.prepareInput(for: .shortcut(key, modifiers)) {
+            try stroke.event(.keyDown, in: mount.window)
+        }
         return try deliver { responder.performKeyEquivalent(with: event) }
     }
 
@@ -123,8 +126,9 @@ extension AppKitHost {
             // Editing may end, transfer focus to another field, or leave the
             // content entirely during keyDown. Recheck before every delivery.
             if type == .keyUp && window.firstResponder === window { return }
-            let responder = try mount.contentResponder(for: route, phase: type)
-            let event = try stroke.event(type, in: window)
+            let (responder, event) = try mount.prepareInput(for: route, phase: type) {
+                try stroke.event(type, in: window)
+            }
             try deliver {
                 if type == .keyDown {
                     responder.keyDown(with: event)
@@ -240,15 +244,29 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    func contentResponder(
-        for route: KeyRoute, phase: NSEvent.EventType = .keyDown, rechecking validate: () throws -> Void = {}
-    ) throws -> NSView {
+    func contentResponder(for route: KeyRoute, rechecking validate: () throws -> Void = {}) throws -> NSView {
+        try prepareInput(for: route, validate).0
+    }
+
+    // Asking a borrowed window for its number can move focus, even between
+    // clients of the same editor. Capture the route first and confirm it
+    // after event construction, before passing the event to a handler.
+    @MainActor
+    func prepareInput<Value>(
+        for route: KeyRoute, phase: NSEvent.EventType = .keyDown, _ prepare: () throws -> Value
+    ) throws -> (NSView, Value) {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
                 "No content view has focus. Call focus() or verify the action that should focus it.")
         }
         let field = focusedField
+        func confirmFocus() throws {
+            // A field editor can stay first responder while switching clients.
+            guard window.firstResponder === responder, focusedField === field, contains(responder) else {
+                throw AppKitTestError(.noFocus, "Keyboard focus changed during input validation.")
+            }
+        }
         let client = field ?? responder as? NSControl
         let path = try FieldTabPath(from: field, in: self, route: route, phase: phase)
         func requireEligibleResponder() throws {
@@ -276,29 +294,27 @@ extension AppKitHost.Mount {
         // Search fields can dispatch edits before Return or a focus change.
         // Check both sides of target resolution, which can run fixture code.
         try requireEligibleResponder()
-        try requireLocalKeyRoute(from: responder, client: client, route: route) {
+        let result = try requireLocalKeyRoute(from: responder, client: client, route: route) {
+            let prepared = try prepare()
             if case .shortcut = route, try hasShortcutHandler(below: responder) {
                 throw AppKitTestError(
                     .unsupported, "The focused view contains another control or shortcut handler.")
             }
-            try validate()
             try requireEligibleResponder()
+            try confirmFocus()
             try path?.confirm(in: self)
+            return prepared
         }
         // A final control target getter can change a previously checked
         // key-view link without changing the action or the first responder.
         try path?.confirm(in: self)
-        // The same field editor can change clients while a selector or
-        // target is being inspected. Object identity alone misses this.
-        guard window.firstResponder === responder, focusedField === field, contains(responder) else {
-            throw AppKitTestError(.noFocus, "Keyboard focus changed during input validation.")
-        }
+        try confirmFocus()
         if let editor = responder as? NSTextView, editor.isFieldEditor {
             guard let field, field.currentEditor() === editor, contains(field) else {
                 throw AppKitTestError(.noFocus, "The field editor has no active client in this content view.")
             }
         }
-        return responder
+        return (responder, result)
     }
 }
 
@@ -335,8 +351,8 @@ extension Element {
         let key = button.keyEquivalent
         let modifiers = button.keyEquivalentModifierMask
         let mount = try host.context()
-        let event = try stroke(host.arrowKeyFlags).event(.keyDown, in: mount.window)
-        try mount.requireLocalTarget(button) {
+        let event = try mount.requireLocalTarget(button) {
+            let prepared = try stroke(host.arrowKeyFlags).event(.keyDown, in: mount.window)
             try node.requirePress()
             try revalidatePress()
             guard try !hasShortcutHandler(below: button, afterReadingLabels: revalidatePress),
@@ -345,6 +361,7 @@ extension Element {
             else {
                 throw AppKitTestError(.stale, "The button or its shortcut changed during validation.")
             }
+            return prepared
         }
         return try host.deliver { button.performKeyEquivalent(with: event) }
     }
@@ -402,16 +419,24 @@ private struct Stroke {
 
     @MainActor
     func event(_ type: NSEvent.EventType, in window: NSWindow) throws -> NSEvent {
+        let number = window.windowNumber
+        guard number > 0 else {
+            throw AppKitTestError(
+                .rejected, "Key events need a window number. Create the hidden window with defer: false.")
+        }
         guard
             let event = NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: flags,
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number,
                 context: nil, characters: characters,
                 charactersIgnoringModifiers: charactersIgnoringModifiers,
                 isARepeat: false, keyCode: code
             )
         else {
             throw AppKitTestError(.rejected, "AppKit declined to construct a keyboard event.")
+        }
+        guard event.window === window else {
+            throw AppKitTestError(.isolation, "The key event does not belong to the hosted window.")
         }
         return event
     }

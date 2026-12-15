@@ -16,9 +16,9 @@ extension AppKitHost.Mount {
     // Inherited keyDown and keyUp can forward to the next responder. Inspect
     // the chain to the hosted window without walking on into NSApp. A later
     // target's responds(to:) can change an earlier link or action.
-    func requireLocalKeyRoute(
-        from first: NSView, client: NSControl?, route: KeyRoute, rechecking validate: () throws -> Void
-    ) throws {
+    func requireLocalKeyRoute<Value>(
+        from first: NSView, client: NSControl?, route: KeyRoute, rechecking validate: () throws -> Value
+    ) throws -> Value {
         var links: [(NSResponder, NSResponder?)] = []
         var actions: [ControlAction] = []
         var seen = Set<ObjectIdentifier>()
@@ -40,7 +40,7 @@ extension AppKitHost.Mount {
             guard let next else { break }
             responder = next
         }
-        try validate()
+        let result = try validate()
         // A virtual recipient's AXWindow getter can redirect a responder
         // or the cancel button of an earlier field. Finish all destination
         // checks before the final comparison of the native links.
@@ -60,13 +60,17 @@ extension AppKitHost.Mount {
         for (receiver, next) in links.reversed() where receiver.nextResponder !== next {
             throw AppKitTestError(.stale, "The responder chain changed while checking control actions.")
         }
+        return result
     }
 
-    func requireLocalTarget(_ control: NSControl, rechecking validate: () throws -> Void = {}) throws {
+    func requireLocalTarget<Value>(
+        _ control: NSControl, rechecking validate: () throws -> Value
+    ) throws -> Value {
         let action = try ControlAction(control, in: window)
-        try validate()
+        let result = try validate()
         try ControlAction.checkDestinations([action], in: window)
         try action.confirm(in: window)
+        return result
     }
 }
 

@@ -46,6 +46,7 @@
   "filteredTest": "./Verification/test.sh --filter LocatorTests",
   "completion": "Repository checks validate Swift Testing events and XCTest logs against discovery. Check passing end events and parameter case counts against the Swift Testing summaries. Consumers can opt in with Verification/test.sh --package-path PATH --filter PATTERN. Only run suites known to be quiet.",
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
+  "eventWindow": "Use defer: false when creating a borrowed hidden window for keyboard and mouse events. Key events require a positive window number and both types of event must identify the hosted window. Check the original responder, field editor client, action binding and enabled state after constructing the key. Check the receiver and any required mouse hit after constructing the mouse event. A failure can follow a partial edit or drag. Do not repeat an action.",
   "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
   "teardown": "Commit and verify field edits before closing. Owned hosts suspend the actions of the active field and its cell during cancellation and detachment, restoring them on the original cell unless the fixture installed a replacement. Continuous binding updates, delegate effects and earlier callbacks may persist. Borrowed windows retain their editors.",
   "queries": ["getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole"],

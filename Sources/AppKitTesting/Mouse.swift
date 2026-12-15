@@ -129,6 +129,17 @@ extension Element {
             _ type: NSEvent.EventType, at position: NSPoint, from point: NSPoint? = nil, count: Int,
             to handler: (NSEvent) -> Void
         ) throws {
+            // Reading a borrowed window's number can change the receiver or
+            // cover the click. Construct the event before checking delivery.
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: type, location: position, modifierFlags: modifiers,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: count, pressure: type == .leftMouseUp ? 0 : 1),
+                event.window === mount.window
+            else {
+                throw AppKitTestError(.rejected, "Could not construct a mouse event for the hosted window.")
+            }
             // Inspecting gestures can cover the next click. Conversely a hit
             // or another getter can install a recognizer on the current path.
             try requireReceiver()
@@ -150,15 +161,6 @@ extension Element {
                 for (point, position) in zip(points, path) { try requirePosition(point, position) }
             } else if let point {
                 try requirePosition(point, position)
-            }
-            guard
-                let event = NSEvent.mouseEvent(
-                    with: type, location: position, modifierFlags: modifiers,
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: mount.window.windowNumber,
-                    context: nil, eventNumber: 0, clickCount: count, pressure: type == .leftMouseUp ? 0 : 1),
-                event.window === mount.window
-            else {
-                throw AppKitTestError(.rejected, "Could not construct a mouse event for the hosted window.")
             }
             try host.deliver(requiringMouseInput: true) { handler(event) }
         }
