@@ -27,7 +27,9 @@ extension Element {
     /// Reads AXSelectedText and AXSelectedTextRange again without changing focus.
     /// The range and selected UTF-16 units must agree with the current AX value.
     /// Restricted and secure content is unavailable, including its selection length.
-    /// An observed change of element, focus, range or value can throw `.stale`.
+    /// Rechecks the original query and focus, including a shared field editor's
+    /// client. A changed element, focus, range or value can throw `.stale`.
+    /// A new second match can throw `.ambiguous`. This is a sampled observation.
     public func textSelection() throws -> TextSelection {
         try readTextSelection().selection
     }
@@ -36,13 +38,23 @@ extension Element {
     // value so selection actions can confirm which text it belongs to.
     func readTextSelection() throws -> (selection: TextSelection, value: String) {
         let (host, node) = try live()
-        func requireAccess() throws { try requireSelectionAccess(to: node, in: host) }
         let focused = node.focused
+        let responder = try host.context().window.firstResponder
+        func checkFocus() throws {
+            let window = try host.context().window
+            guard node.focused == focused, !focused || window.firstResponder === responder else {
+                throw AppKitTestError(.stale, "Focus changed while reading the selection.")
+            }
+        }
+        func requireAccess() throws {
+            try requireSelectionAccess(to: node, in: host)
+            try checkFocus()
+        }
         try requireAccess()
         let range = item.accessibilitySelectedTextRange()
-        try host.checkIsolation()
+        try checkFocus()
         let current = try node.readValue()
-        try host.checkIsolation()
+        try checkFocus()
         guard range.location != NSNotFound, range.location >= 0,
             range.length >= 0, let current, range.length <= current.utf16.count - range.location
         else {
@@ -51,7 +63,7 @@ extension Element {
         // A cell or its owner can revoke access while reporting the range.
         try requireAccess()
         let text = item.accessibilitySelectedText()
-        try host.checkIsolation()
+        try checkFocus()
         guard let text, text.utf16.count == range.length,
             current.utf16.dropFirst(range.location).prefix(range.length).elementsEqual(text.utf16)
         else {
@@ -61,11 +73,18 @@ extension Element {
         // original scope and the complete value even when the text matches.
         let (_, confirmed) = try live()
         try requireAccess()
-        let finalRange = item.accessibilitySelectedTextRange()
-        try host.checkIsolation()
+        let beforeValue = item.accessibilitySelectedTextRange()
+        try checkFocus()
         let value = try confirmed.readValue()
+        try checkFocus()
         try requireAccess()
-        guard range == finalRange, confirmed.focused == focused,
+        let afterValue = item.accessibilitySelectedTextRange()
+        try checkFocus()
+        // Either getter can rename a field, introduce a duplicate or
+        // withdraw access. Resolve the original query after both callbacks.
+        _ = try live()
+        try requireAccess()
+        guard range == beforeValue, range == afterValue,
             value?.utf16.elementsEqual(current.utf16) == true
         else {
             throw AppKitTestError(.stale, "The editor or its selection changed during the read.")
