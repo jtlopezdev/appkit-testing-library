@@ -70,7 +70,9 @@ extension VisibleDriver {
         run.record("latest.delivery", label("delivery"))
         let first = table.tableRows.element(boundBy: 0)
         XCTAssertTrue(first.isHittable)
-        first.click()
+        // The first contact is already selected. Target the account column
+        // inside the row before testing Down and the asynchronous reply.
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         XCTAssertEqual(app.state, .runningForeground)
         app.typeKey(.downArrow, modifierFlags: [])
         try observe("chosen")
