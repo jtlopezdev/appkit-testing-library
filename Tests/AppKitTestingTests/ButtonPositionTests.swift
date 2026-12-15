@@ -331,15 +331,25 @@ extension ButtonTrackingTests {
         let blocked = NSPoint(x: activation.x + 0.5, y: activation.y)
         cell.test = { covered || $0 != blocked }
         defer { cell.test = nil }
-        if covered {
-            let cover = NSView(frame: NSRect(x: 66, y: 28, width: 2, height: 2))
-            panel.addSubview(cover)
-        }
+        let cover = NSView(frame: NSRect(x: 66, y: 28, width: 2, height: 2))
+        if covered { panel.addSubview(cover) }
         let parent = try #require(panel.superview)
         try #require(panel.hitTest(parent.convert(center, from: nil)) === button)
         try #require((panel.hitTest(parent.convert(activation, from: nil)) === button) != covered)
         #expect(try !item.geometry().isCenterHittable)
+        if covered {
+            #expect(cellCount(cell.points, at: activation) == 0)
+            // Probing through an overlay could remove it before the final hit.
+            cell.test = { point in
+                if point == activation { cover.removeFromSuperview() }
+                return true
+            }
+        }
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
+        if covered {
+            #expect(cover.superview === panel)
+            #expect(cellCount(cell.points, at: activation) == 0)
+        }
         #expect(panel.actions == 0)
         try host.checkIsolation()
     }

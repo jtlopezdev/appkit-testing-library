@@ -374,6 +374,51 @@ struct WindowEventTests {
         try host.checkIsolation()
     }
 
+    @Test(arguments: [1, 6])
+    func theNextEventCannotConcealMovementDuringTracking(after accepted: Int) throws {
+        let panel = TrackingPanel(frame: NSRect(origin: .zero, size: size))
+        let cell = TrackingCell(textCell: "Apply")
+        // The half-point center gives five probes per pass. Move the button
+        // at the first probe of either the initial or the confirming pass.
+        let origin = NSPoint(x: 14.5, y: 16.5)
+        let box = TrackingButton(frame: NSRect(origin: origin, size: NSSize(width: 100, height: 24)))
+        box.cell = cell
+        box.reportedShift = .zero
+        box.activation = .zero
+        cell.activation = .zero
+        box.target = panel
+        box.action = #selector(TrackingPanel.changed)
+        panel.addSubview(box)
+        let w = window(panel)
+        let host = try AppKitHost(window: w)
+        defer {
+            cell.test = nil
+            w.onNumber = nil
+            host.close()
+            w.close()
+        }
+        let apply = try host.getByRole(.button, name: "Apply")
+        let responder = w.firstResponder
+        let moved = NSPoint(x: 44.5, y: 44.5)
+        cell.test = { _ in
+            if cell.points.count == accepted {
+                box.setFrameOrigin(moved)
+                // A callback during the next event would hide that move.
+                w.onNumber = { box.setFrameOrigin(origin) }
+            }
+            return true
+        }
+        expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
+        #expect(box.frame.origin == moved)
+        #expect(cell.points.count == accepted)
+        #expect(panel.actions == 0)
+        #expect(box.state == .off)
+        w.onNumber = nil
+        #expect(try host.getByRole(.button, name: "Apply").isEnabled)
+        #expect(w.firstResponder === responder)
+        try host.checkIsolation()
+    }
+
     enum Install: CaseIterable { case windowNumber, cellProbe }
 
     @Test(arguments: Install.allCases, [0, 1])
