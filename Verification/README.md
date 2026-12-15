@@ -18,6 +18,8 @@ The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Ap
 
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
+If Apple Silicon runners are unavailable for macOS 26, a manual run can select Intel for that job. Record the architecture with the result. Comparing an Intel job with an Apple Silicon job changes both the runtime and the processor.
+
 ### Verify that tests finished
 
 Check for `VERIFIED` and the expected number of completed tests. AppKit can stop a test process before its final assertions even when the exit code is zero. [The test script](test.sh) compares discovery with completion records, including parameterized cases and XCTest results. A missing, skipped or unfinished test fails the check.
