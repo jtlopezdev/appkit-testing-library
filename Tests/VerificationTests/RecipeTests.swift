@@ -42,13 +42,26 @@ struct RecipeTests {
         let example = root.appendingPathComponent("Examples/Tags")
         let manifest = try String(
             contentsOf: example.appendingPathComponent("Package.swift"), encoding: .utf8)
-        let package = try snippet(".package(")
-        let product = try snippet(".product(")
+        let package = try snippet(".package(name:")
+        let product = try snippet(#"package: "AppKitTestingLibrary""#)
         // The guide places the dependency next to the consumer. Tags lives inside it.
         let sibling = "../appkit-testing-library"
         #expect(package.contains(sibling))
         #expect(manifest.contains(package.replacingOccurrences(of: sibling, with: "../..")))
         #expect(manifest.contains(product))
+
+        // The remote client resolves the repository identity without the local alias.
+        let remote = try snippet(".package(url:")
+        let remoteProduct = try snippet(#"package: "appkit-testing-library""#)
+        let pin = "f70d386066e11f8c44c74c2c32d086a100c01e2d"
+        let expected = """
+            .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
+                     revision: "\(pin)")
+            """
+        #expect(remote == expected)
+        #expect(
+            remoteProduct
+                == product.replacingOccurrences(of: "AppKitTestingLibrary", with: "appkit-testing-library"))
 
         for (file, marker, prefix) in [
             ("CheckboxTests", "func togglingPin", ""),

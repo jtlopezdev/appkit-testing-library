@@ -54,7 +54,42 @@ An accessibility getter can change another control. If a view is hidden or moves
 
 ## Use it in a project
 
-Give the test target access to your AppKit view or controller. With `appkit-testing-library` next to your Swift package, add the dependency and link the `AppKitTesting` product to the test target. See the complete [consumer manifest](Examples/Tags/Package.swift).
+Give the test target access to your AppKit view or controller. Choose one of the following dependency configurations.
+
+### Install from GitHub
+
+To use the tested revision, add this entry to the package’s `dependencies` in `Package.swift`.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+.package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
+         revision: "f70d386066e11f8c44c74c2c32d086a100c01e2d")
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Link the product in the test target’s `dependencies`. SwiftPM uses the repository name as the package identity for this URL.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+.product(name: "AppKitTesting", package: "appkit-testing-library")
+```
+
+<!-- SPDX-SnippetEnd -->
+
+### Use a checkout next to your package
+
+With `appkit-testing-library` next to your Swift package, use the two entries below together. The [consumer manifest](Examples/Tags/Package.swift) uses the same alias with a path relative to the example.
 
 <!--
 SPDX-SnippetBegin
@@ -303,7 +338,7 @@ For remote results, wait for the expected contents. After delivering any outstan
 
 - `try element.customActionNames()` lists named custom actions in order, including duplicates on disabled controls. It returns `[]` for none. It rechecks access and scope around the read, throws `.unsupported` for denied access and rejects a replaced or newly ambiguous control. The [copyable example](Examples/Tags/Tests/TagsTests/CustomActionTests.swift) shows how to find the exposed cell. This API never invokes a handler. `performAccessibilityPress()` sends the standard Press action. It cannot run a named action. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
 - `try host.requireAccessibleNames(for: .button)` requires at least one button and a nonblank name on every button, including disabled ones. Add `within:` for a narrower scope. Check important wording with exact name queries.
-- `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data.
+- `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data. If you keep encoded snapshots across package updates, record the package revision with them. The diagnostic format has no independent version number.
 - `AppKitTestError.reason` is stable for assertions. `candidates` includes up to five matches or alternatives and their named ancestors. `suggestedQuery` offers a unique refinement of a duplicate in the observed hierarchy. A [switch and button with the same name](Examples/Tags/Tests/TagsTests/AlertPreferencesTests.swift) can be distinguished by subrole. Cycles or conflicting parent links suppress ancestor paths and scoped suggestions. Inspect the [diagnostics tests](Tests/AppKitTestingTests/DiagnosticTests.swift).
 
 ## Check for a blocked main actor
