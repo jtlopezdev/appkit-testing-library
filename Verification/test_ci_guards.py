@@ -68,6 +68,27 @@ xcodebuild() { printf 'Xcode %s\\nBuild version %s\\n' "$VERSION" "$BUILD"; retu
                 self.run_guard(commands, False, **good)
                 self.run_guard(commands, True, **{**good, "FOREGROUND": "false"})
 
+    def test_sanitizer_runner(self):
+        workflow = (ROOT / ".github/workflows/sanitizers.yml").read_text()
+        guards = between(workflow, './Verification/comparison-revision.sh "$GITHUB_SHA"\n', 'swift --version')
+        commands = """
+uname() { echo "$ARCH"; return "${ARCH_RC:-0}"; }
+sw_vers() { echo "$OS"; return "${OS_RC:-0}"; }
+xcodebuild() {
+    [[ "$DEVELOPER_DIR" == "/Applications/Xcode_$VERSION.app/Contents/Developer" ]] || return 1
+    printf 'Xcode %s\\nBuild version %s\\n' "$VERSION" "$BUILD"
+    return "${XCODE_RC:-0}"
+}
+""" + guards
+        for target, version, build in [("15", "26.3", "17C529"), ("26", "26.6", "17F113"), ("27", "27.2", "27B52")]:
+            with self.subTest(target=target):
+                good = dict(TARGET=target, OS=target + ".1", ARCH="arm64", VERSION=version, BUILD=build)
+                self.run_guard(commands, True, **good)
+                for key, value in dict(TARGET="other", OS="14.1", ARCH="x86_64", VERSION="26.1",
+                                       BUILD="wrong", ARCH_RC="1", OS_RC="1", XCODE_RC="1").items():
+                    with self.subTest(changed=key):
+                        self.run_guard(commands, False, **{**good, key: value})
+
     def test_artifact(self):
         guards = between(WORKFLOW, 'make compare 2>&1 | tee "$RUNNER_TEMP/compare.log"', './Verification/visible-inputs.sh')
         commands = 'plutil() { echo "$REV"; return "${READ_RC:-0}"; }\n' + guards[guards.index('reports=('):]

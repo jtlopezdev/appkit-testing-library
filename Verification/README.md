@@ -26,6 +26,12 @@ Use two independent jobs per OS at the same Git revision. Order each pair by the
 
 If Apple Silicon runners are unavailable for macOS 26, a manual run can select Intel for that job. Record the architecture with the result. Comparing an Intel job with an Apple Silicon job changes both the runtime and the processor.
 
+### Run the sanitizers
+
+The separate [Sanitizers workflow](../.github/workflows/sanitizers.yml) runs on request without operating the desktop. Choose one macOS version. Address Sanitizer runs serially and Thread Sanitizer uses SwiftPM’s default scheduling, as in `make sanitize`. Each job checks the linked runtime and verifies completion against test discovery. Check the job log for the exact OS build, Swift version and any failing assertion.
+
+The workflow selects Xcode 26.3 (17C529) on macOS 15, 26.6 (17F113) on macOS 26 and 27.2 (27B52) on macOS 27. On the hosted macOS 26 image, instrumented startup also failed in [small controls](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49746803556/job/153248287673) without the library under Xcode 26.3. The foreground comparison still uses 26.3 on both macOS 15 and 26.
+
 ### Verify that tests finished
 
 Check for `VERIFIED` and the expected number of completed tests. AppKit can stop a test process before its final assertions even when the exit code is zero. [The test script](test.sh) compares discovery with completion records, including parameterized cases and XCTest results. A missing, skipped or unfinished test fails the check.
