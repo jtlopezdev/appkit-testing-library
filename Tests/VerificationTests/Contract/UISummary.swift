@@ -22,6 +22,34 @@ struct UISummary: Decodable {
     let devicesAndConfigurations: [Configuration]
     let startTime, finishTime: TimeInterval
 
+    private enum CodingKeys: String, CodingKey {
+        case result, totalTestCount, passedTests, failedTests, skippedTests, expectedFailures
+        case runtimeWarnings, devicesAndConfigurations, startTime, finishTime, testFailures
+    }
+
+    init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        // Older summaries can omit this list. Never decode individual failure records.
+        if fields.contains(.testFailures) {
+            guard let failures = try? fields.nestedUnkeyedContainer(forKey: .testFailures), failures.isAtEnd
+            else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .testFailures, in: fields,
+                    debugDescription: "Expected an empty test failure list.")
+            }
+        }
+        result = try fields.decode(String.self, forKey: .result)
+        totalTestCount = try fields.decode(Int.self, forKey: .totalTestCount)
+        passedTests = try fields.decode(Int.self, forKey: .passedTests)
+        failedTests = try fields.decode(Int.self, forKey: .failedTests)
+        skippedTests = try fields.decode(Int.self, forKey: .skippedTests)
+        expectedFailures = try fields.decode(Int.self, forKey: .expectedFailures)
+        runtimeWarnings = try fields.decodeIfPresent([Warning].self, forKey: .runtimeWarnings)
+        devicesAndConfigurations = try fields.decode([Configuration].self, forKey: .devicesAndConfigurations)
+        startTime = try fields.decode(TimeInterval.self, forKey: .startTime)
+        finishTime = try fields.decode(TimeInterval.self, forKey: .finishTime)
+    }
+
     /// Validate the actual XCUITest destination and date the run by its
     /// completion. Converting the same result again must keep the same date.
     func checkedFinish(operatingSystem: String, architecture: String) throws -> Date {

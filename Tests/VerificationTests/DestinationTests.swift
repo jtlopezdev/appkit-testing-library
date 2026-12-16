@@ -63,6 +63,19 @@ struct DestinationTests {
         }
     }
 
+    @Test func aPassingSummaryMayOmitTestFailuresOrSupplyAnEmptyArray() throws {
+        let original = try validate(result)
+        var changed = result
+        changed["testFailures"] = []
+        #expect(try validate(changed) == original)
+
+        for invalid in [NSNull(), 0, "[]", [:], [NSNull()], [["message": "Private failure detail"]]] as [Any]
+        {
+            changed["testFailures"] = invalid
+            #expect(throws: DecodingError.self) { try validate(changed) }
+        }
+    }
+
     @Test func aDifferentPlatformArchitectureOrBuildInvalidatesTheComparison() throws {
         for (key, other) in [
             ("osVersion", "15.8.2"), ("osBuildNumber", "26B130"),
