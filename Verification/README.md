@@ -200,6 +200,8 @@ Of the 116 faults that reached a sampled result message, 48 left it unchanged. F
 
 Check the label, role and enabled state before pressing Add. Verify exactly one submission and the destination of the next keystroke.
 
+When Keyboard navigation includes buttons, Shift-Tab in the `wrongFocus` case can move focus to **Add task**. The next Tab can stop the quiet run with `.unsupported` because the button needs visible window routing. Record the setting and the failure. Keep the original expected values.
+
 The Pin test requests the checkbox midpoint. It checks mouse-down count, control state and action feedback. It does not record where the click landed. A default click can target a different point.
 
 ### Space picker

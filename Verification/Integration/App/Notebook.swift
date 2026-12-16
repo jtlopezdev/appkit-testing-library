@@ -11,11 +11,12 @@ private struct Card: Codable {
 
 @main
 @MainActor
-final class Notebook: NSObject, NSApplicationDelegate {
+final class Notebook: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var pendingSave: Int?
     private var card = Card(title: "atlas", owner: "kim", revision: 0)
     private var file: URL!
     private var fault = ""
-    private let window = NSWindow(
+    private let window = NotebookWindow(
         contentRect: NSRect(x: 0, y: 0, width: 448, height: 330),
         styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     private let tags = TagEditor()
@@ -79,6 +80,8 @@ final class Notebook: NSObject, NSApplicationDelegate {
         indicator.setAccessibilityIdentifier("indicator")
         root.view.addSubview(indicator)
         displayCard()
+        window.delegate = self
+        window.onOrderOut = { [weak self] in self?.pendingSave = nil }
         window.title = "Notebook"
         window.isReleasedWhenClosed = false
         window.contentViewController = root
@@ -115,8 +118,14 @@ final class Notebook: NSObject, NSApplicationDelegate {
 
     @objc private func editDetails() {
         guard editor == nil else { return }
+        pendingSave = nil
         let details = Details(card, incorrectFocus: fault == "wrongFocus")
         editor = details
+        details.isCurrent = { [weak self, weak details] in
+            guard let self, let details else { return false }
+            return self.editor === details && self.window.attachedSheet === details.sheet
+                && details.sheet.sheetParent === self.window
+        }
         details.commit = { [weak self] draft in
             guard let self else { return }
             var persisted = draft
@@ -124,13 +133,63 @@ final class Notebook: NSObject, NSApplicationDelegate {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(persisted).write(to: file, options: .atomic)
+            // Only a new successful write can arm feedback. A late sheet completion
+            // must never resurrect an announcement cancelled during dismissal.
+            pendingSave = draft.revision
             card = draft
             displayCard()
         }
-        window.beginSheet(details.sheet) { [weak self] _ in self?.editor = nil }
+        window.beginSheet(details.sheet) { [weak self] response in
+            guard let self else { return }
+            self.editor = nil
+            guard response == .OK else {
+                self.pendingSave = nil
+                return
+            }
+            self.scheduleSaveAnnouncement()
+        }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        scheduleSaveAnnouncement()
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        scheduleSaveAnnouncement()
+    }
+
+    func applicationWillResignActive(_ notification: Notification) { pendingSave = nil }
+    func applicationWillHide(_ notification: Notification) { pendingSave = nil }
+    func windowDidResignKey(_ notification: Notification) { pendingSave = nil }
+    func windowWillMiniaturize(_ notification: Notification) { pendingSave = nil }
+    func windowWillClose(_ notification: Notification) { pendingSave = nil }
+
+    private func scheduleSaveAnnouncement() {
+        guard let revision = pendingSave else { return }
+        // Let AppKit finish the focus transition. Several notifications can precede one save.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.pendingSave == revision, self.card.revision == revision,
+                self.editor == nil, self.window.attachedSheet == nil,
+                NSApp.isActive, !NSApp.isHidden, !self.window.isMiniaturized,
+                self.window.isVisible, self.window.isKeyWindow
+            else { return }
+            self.pendingSave = nil
+            self.window.announceFeedback(self.status.stringValue)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+// A parent that is already non-key can be ordered out without losing key again.
+@MainActor
+private final class NotebookWindow: NSWindow {
+    var onOrderOut: (() -> Void)?
+
+    override func orderOut(_ sender: Any?) {
+        onOrderOut?()
+        super.orderOut(sender)
+    }
 }
 
 @MainActor
@@ -149,7 +208,8 @@ private final class SaveIndicator: NSView {
 
 @MainActor
 private final class Details: NSObject {
-    let sheet = NSWindow(
+    var isCurrent: (() -> Bool)?
+    let sheet = FeedbackSheet(
         contentRect: NSRect(x: 0, y: 0, width: 380, height: 214),
         styleMask: [.titled], backing: .buffered, defer: false)
     var commit: ((Card) throws -> Void)?
@@ -195,10 +255,12 @@ private final class Details: NSObject {
     }
 
     @objc private func saveDetails() {
+        sheet.cancelFeedback()
         let name = title.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             message.stringValue = "Enter a title"
             sheet.makeFirstResponder(title)
+            sheet.announceFeedback(message.stringValue)
             return
         }
         guard let commit else { return }
@@ -207,10 +269,65 @@ private final class Details: NSObject {
             sheet.sheetParent?.endSheet(sheet, returnCode: .OK)
         } catch {
             message.stringValue = "Unable to save"
+            let phrase = message.stringValue
+            let submittedOwner = owner.stringValue
+            sheet.afterReturn { [weak self] in
+                guard let self, isCurrent?() == true,
+                    NSApp.isActive, !NSApp.isHidden, NSApp.keyWindow === sheet,
+                    sheet.isKeyWindow, sheet.isVisible,
+                    title.window === sheet, owner.window === sheet, message.window === sheet,
+                    title.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) == name,
+                    owner.stringValue == submittedOwner, message.stringValue == phrase
+                else { return }
+                sheet.announceFeedback(phrase)
+            }
         }
     }
 
     @objc private func cancelDetails() {
+        sheet.cancelFeedback()
         sheet.sheetParent?.endSheet(sheet, returnCode: .cancel)
+    }
+}
+
+// Let AppKit finish restoring the field editor before announcing a failed Return save.
+@MainActor
+private final class FeedbackSheet: NSWindow {
+    private var dispatchingReturn = false
+    private var pending: (@MainActor () -> Void)?
+
+    func cancelFeedback() {
+        pending = nil
+    }
+
+    func afterReturn(_ action: @escaping @MainActor () -> Void) {
+        guard dispatchingReturn else {
+            action()
+            return
+        }
+        pending = action
+    }
+
+    override func resignKey() {
+        cancelFeedback()
+        super.resignKey()
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
+            cancelFeedback()
+        default: break
+        }
+        let outer = dispatchingReturn
+        let isReturn = event.type == .keyDown && (event.keyCode == 36 || event.keyCode == 76)
+        dispatchingReturn = isReturn
+        super.sendEvent(event)
+        dispatchingReturn = outer
+        if isReturn {
+            let action = pending
+            pending = nil
+            action?()
+        }
     }
 }

@@ -41,6 +41,8 @@ Use your normal VoiceOver settings. With Quick Nav off for editing, check the me
 
 Check whether **Enter a title** and the change from **Draft** to **Saved 1** are announced when they happen, then check whether they can be found by navigating. Record these as separate outcomes. The text should convey saved state without relying on red or green. Report missing announcements, unlabeled controls, duplicate announcements or focus escaping the sheet even if the visual steps pass. Exact spoken order can depend on verbosity and language.
 
+Compare Return in **Title** with Return and Space on the focused **Save** button. Check the new revision and listen for the confirmation on each save. VoiceOver can omit a requested announcement during a focus change. Reopen the sheet immediately after saving and check for a delayed confirmation from the previous edit.
+
 ### Text composition
 
 With the US input source, replace Title with `caf`, press Option-E, then E. Confirm **café** appears in Title, Owner is unchanged and the sheet stays open. Save and verify after relaunch. With an installed input method that offers conversion, also try composing a phrase, for example `にほん` → `日本` with Japanese input. Inspect marked text and the candidate window. Confirming a candidate should commit text once and leave the sheet open. Use a separate Return to save. Try cancelling composition in a new edit. Once the candidate window and marked text have cleared, Escape should discard the sheet.

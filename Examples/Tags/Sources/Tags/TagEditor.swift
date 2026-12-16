@@ -26,9 +26,24 @@ public final class TagEditor: NSViewController {
         guard !tag.isEmpty else {
             feedback.stringValue = "Enter a tag"
             view.window?.makeFirstResponder(field)
+            view.window?.announceFeedback(feedback.stringValue)
             return
         }
         feedback.stringValue = "Added \(tag)"
         field.stringValue = ""
+        view.window?.announceFeedback(feedback.stringValue)
+    }
+}
+
+extension NSWindow {
+    @MainActor
+    func announceFeedback(_ text: String) {
+        guard isVisible, isKeyWindow else { return }
+        NSAccessibility.post(
+            element: self, notification: .announcementRequested,
+            userInfo: [
+                .announcement: text,
+                .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+            ])
     }
 }

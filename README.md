@@ -117,7 +117,7 @@ The [validation test](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swif
 
 From this checkout, run `swift test --package-path Examples/Tags --filter addingATagUpdatesTheConfirmation`. For XCTest use `swift test --package-path Examples/Tags --filter testEmptyTagShowsAnError`. In your project, run the test in your usual test target or Xcode’s test navigator.
 
-To see which assertion matters, omit the last line of [`addTag()`](Examples/Tags/Sources/Tags/TagEditor.swift) in a disposable copy. The confirmation still reads “Added swift”. The second assertion catches the uncleared field and shows the text left behind. Restore the line and run the same test again.
+To see which assertion matters, omit `field.stringValue = ""` from [`addTag()`](Examples/Tags/Sources/Tags/TagEditor.swift) in a disposable copy. The confirmation still reads “Added swift”. The second assertion catches the uncleared field and shows the text left behind. Restore the line and run the same test again.
 
 You can run your component tests without writing a matching visible test for each one.
 
@@ -226,6 +226,8 @@ For a [center insertion](Tests/AppKitTestingTests/CaretTests.swift), `placeCaret
 In the [bound button example](Examples/Tags/Tests/TagsTests/BoundShortcutTests.swift), Review reads the model at the moment it runs. With deferred updates, the visible click and the quiet press both saw the old value. A visible Return gave Review the new value. A direct offer to the button still gave it the old value. Inserting Tab in every test can hide a broken submission.
 
 **Check where Tab lands.** A field can commit before another field accepts focus. Keep the [key-view loop](Tests/AppKitTestingTests/TabRouteTests.swift) inside the hosted content. For Tab and Shift-Tab the host checks all linked views in that direction, including hidden and disabled ones. A foreign link can throw `.isolation` and a change during validation can throw `.stale`. Check the commit, focus and the effect of the next keystroke. AppKit still chooses the destination.
+
+A field can transfer focus to a button. Once an `NSButton` or subclass is first responder, [`pressKey` refuses Tab and Shift-Tab](Tests/AppKitTestingTests/ButtonTabBoundaryTests.swift), including Option variants, with `.unsupported` before key-down. Use a visible test to navigate from the button. Also check Option-Shift-Tab in a multiline editor visibly. Direct delivery can insert U+0019 where a visible window inserts a tab (U+0009).
 
 **Give Undo a boundary.** Consecutive calls can share an AppKit undo group. In the [tag correction example](Examples/Tags/Tests/TagsTests/UndoTests.swift), typing `cat` and replacing the last letter immediately made Undo clear the whole tag. With the editor's event-based undo manager, waiting for `groupingLevel == 0` after the initial typing and before the correction let Undo restore `cat` and Redo restore `car`. Test the edited value, selection and history after each action. Use a visible test for the Edit menu and Command-Z.
 

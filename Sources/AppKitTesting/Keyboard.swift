@@ -65,6 +65,8 @@ extension AppKitHost {
     /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.
     /// For Tab and Shift-Tab in a field, the linked key views in that
     /// direction must stay in the hosted content through validation.
+    /// Tab and Shift-Tab from a focused NSButton, including Option variants,
+    /// require visible window routing. Shortcut offers remain separate.
     /// A field can commit on Return without activating the default button.
     /// Escape checks a search field's separate cancel button action.
     /// One key event can trigger multiple native action callbacks.
@@ -128,6 +130,13 @@ extension AppKitHost {
             if type == .keyUp && window.firstResponder === window { return }
             let (responder, event) = try mount.prepareInput(for: route, phase: type) {
                 try stroke.event(type, in: window)
+            }
+            // Direct keyDown can miss visible Tab navigation from a button.
+            // Still deliver keyUp when a field moved focus to the button.
+            if type == .keyDown, responder is NSButton, case .editing(let key, _) = route,
+                key == .tab || key == .shiftTab
+            {
+                throw AppKitTestError(.unsupported, "Use a visible test for Tab or Shift-Tab from a button.")
             }
             try deliver {
                 if type == .keyDown {
