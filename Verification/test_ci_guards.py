@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+"""Exercise the checked-in preconditions with macOS Bash and harmless fixtures."""
+
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from textwrap import dedent
+
+
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOW = (ROOT / ".github/workflows/macos.yml").read_text()
+
+
+def between(text, before, after):
+    if before not in text or after not in text.split(before, 1)[1]:
+        raise AssertionError("The tested shell block moved. Check the fixture boundaries.")
+    return dedent(text.split(before, 1)[1].split(after, 1)[0])
+
+
+class Guards(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def run_guard(self, commands, allowed, **fixture):
+        # A subsequent successful command exposes ignored failures even if
+        # the rejected guard would otherwise be the last command in a step.
+        # Only the utilities needed by the guards are available. Never run
+        # the workflow, invoke Xcode or access a real app or Git checkout.
+        helpers = 'grep() { /usr/bin/grep "$@"; }\nsed() { /usr/bin/sed "$@"; }\n'
+        result = subprocess.run(
+            ["/bin/bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c",
+             helpers + commands + "\necho continued"],
+            cwd=self.root, env={"PATH": str(self.root), **fixture}, text=True, capture_output=True)
+        self.assertEqual(result.returncode == 0, allowed, result.stderr)
+        self.assertEqual("continued" in result.stdout.splitlines(), allowed)
+
+    def test_runner(self):
+        guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")
+        guards = guards.replace("${{ matrix.os }}", "27")
+        guards = re.sub(r"\$\{\{ matrix.os == 27 && '([^']+)' \|\| '[^']+' \}\}", r"\1", guards)
+        self.assertNotIn("${{", guards)
+        commands = """
+git() { echo "$REV"; return "${GIT_RC:-0}"; }
+uname() { echo "$ARCH"; return "${ARCH_RC:-0}"; }
+sw_vers() { echo "$OS"; return "${OS_RC:-0}"; }
+xcodebuild() { printf 'Xcode %s\\nBuild version %s\\n' "$VERSION" "$BUILD"; return "${XCODE_RC:-0}"; }
+""" + guards
+        good = dict(REV="chosen", ARCH="arm64", OS="27.0.1", VERSION="27.2", BUILD="27B52",
+                    EXPECTED_ARCH="arm64", GITHUB_SHA="chosen", XCODE_BUILD="27B52",
+                    RUNNER_TEMP=str(self.root), FOREGROUND="true")
+        info = self.root / "environment.txt"
+        info.write_text("en_US LTR\ncom.apple.keylayout.US\n")
+        self.run_guard(commands, True, **good)
+        for key, value in dict(REV="other", ARCH="x86_64", OS="26.6.2", VERSION="27.1", BUILD="wrong").items():
+            with self.subTest(changed=key):
+                self.run_guard(commands, False, **{**good, key: value})
+        for key in ("GIT_RC", "ARCH_RC", "OS_RC", "XCODE_RC"):
+            with self.subTest(failed=key):
+                self.run_guard(commands, False, **{**good, key: "1"})
+        for line in info.read_text().splitlines():
+            with self.subTest(missing=line):
+                info.write_text(line + "\n")
+                self.run_guard(commands, False, **good)
+                self.run_guard(commands, True, **{**good, "FOREGROUND": "false"})
+
+    def test_artifact(self):
+        guards = between(WORKFLOW, 'make compare 2>&1 | tee "$RUNNER_TEMP/compare.log"', './Verification/visible-inputs.sh')
+        commands = 'plutil() { echo "$REV"; return "${READ_RC:-0}"; }\n' + guards[guards.index('reports=('):]
+        report = self.root / ".build/comparisons/run.a/report.json"
+        report.parent.mkdir(parents=True)
+        for name, body, manifest, revision, copies in [
+            ("good", "{}", "digest", "chosen", 1),
+            ("failed extraction", "{}", "digest", "chosen", 1),
+            ("empty report", "", "digest", "chosen", 1),
+            ("empty manifest", "{}", "", "chosen", 1),
+            ("other revision", "{}", "digest", "other", 1),
+            ("duplicate", "{}", "digest", "chosen", 2),
+        ]:
+            with self.subTest(case=name):
+                report.write_text(body)
+                report.with_suffix(".sha256").write_text(manifest)
+                if copies == 2:
+                    extra = report.parent.with_name("run.b")
+                    extra.mkdir()
+                    (extra / report.name).write_text(body)
+                self.run_guard(commands, name == "good", GITHUB_SHA="chosen", REV=revision,
+                               READ_RC="1" if name == "failed extraction" else "0")
+
+    def test_notebook_architecture(self):
+        text = (ROOT / "Verification/Integration/run.sh").read_text()
+        commands = 'uname() { echo "$ARCH"; return "${ARCH_RC:-0}"; }\n' + between(
+            text, 'cd "$(dirname "$0")/../.."', "mkdir -p .build/integration")
+        self.run_guard(commands, True, ARCH="arm64")
+        self.run_guard(commands, False, ARCH="x86_64")
+        self.run_guard(commands, False, ARCH="arm64", ARCH_RC="1")
+
+    def test_hidden_nib(self):
+        text = (ROOT / "Verification/Independent/check.sh").read_text()
+        guards = between(text, 'copy="HiddenForms/$(basename "$file")"', "xcrun ibtool")
+        for count in [0, 1, 2]:
+            with self.subTest(windows=count):
+                (self.root / "sample.xib").write_text('<window title="Test"/>\n' * count)
+                self.run_guard(guards, count == 1, file="sample.xib", copy="out.xib")
+
+
+if __name__ == "__main__":
+    unittest.main()

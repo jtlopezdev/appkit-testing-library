@@ -72,7 +72,10 @@ mkdir HiddenForms
 for file in "$form"/*.xib; do
     copy="HiddenForms/$(basename "$file")"
     sed 's/<window title=/<window deferred="NO" title=/' "$file" > "$copy"
-    [[ "$(grep -c '<window deferred="NO"' "$copy")" == 1 ]]
+    [[ "$(grep -c '<window deferred="NO"' "$copy")" == 1 ]] || {
+        echo "Expected one nondeferred window in each hidden form." >&2
+        exit 1
+    }
     xcrun ibtool --compile "$bundle/Resources/$(basename "$copy" .xib).nib" "$copy"
 done
 for file in "$form"/*.mm "$here/Quiet/Capture.mm"; do

@@ -12,9 +12,11 @@ make check
 
 This runs lint, the library and example tests, a Release build of the tests and a replay. To check just the hidden workflows, run `./Verification/test.sh --filter HiddenDriver`. The [Transmission controller tests](Independent/README.md) are optional and run separately.
 
+The recorded [task form](#task-form) assumes Tab cycles between text fields. When Keyboard navigation includes buttons, the deliberate focus defect can route Tab through **Add task**. The quiet driver refuses that action. Record the setting and failure, and use a separate field-only session to reproduce the recordings. The test commands leave keyboard preferences alone.
+
 ### Check multiple macOS versions
 
-The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, completed tests and replay result. Each system replays the same six saved foreground recordings.
+The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, including AppKit’s `isFullKeyboardAccessEnabled` reading, completed tests and replay result. Each system replays the same six saved foreground recordings.
 
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
