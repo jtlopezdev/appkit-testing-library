@@ -13,7 +13,7 @@ struct EditingTests {
         field.isBezeled = true
         let host = try AppKitHost(field)
         defer { host.close() }
-        let draft = try host.getByRole(.textField)
+        let draft = try host.byRole(.textField).exactlyOne()
         cell.range = NSRange(location: 0, length: 7)
         cell.selection = "private"
         cell.afterRange = { [weak cell] in
@@ -30,8 +30,8 @@ struct EditingTests {
         editor.string = "abc abc"
         let host = try AppKitHost(editor)
         defer { host.close() }
-        let draft = try host.getByRole(.textArea)
-        try draft.focus()
+        let draft = try host.byRole(.textArea).exactlyOne()
+        try draft.focusForEditing()
         editor.setSelectedRange(NSRange(location: 0, length: 3))
         try #require(try draft.textSelection().text == "abc")
         editor.afterRead = { [weak editor] in editor?.setSelectedRange(NSRange(location: 4, length: 3)) }
@@ -49,12 +49,12 @@ struct EditingTests {
         root.addSubview(destination)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let editor = try host.getByRole(.textArea)
-        try editor.focus()
+        let editor = try host.byRole(.textArea).exactlyOne()
+        try editor.focusForEditing()
         text.afterRead = { _ = destination.window?.makeFirstResponder(destination) }
         expectFailure(.stale) { _ = try editor.textSelection() }
-        #expect(try !editor.hasFocus())
-        #expect(try host.getByRole(.textField).hasFocus())
+        #expect(try !editor.hasFocusNow())
+        #expect(try host.byRole(.textField).exactlyOne().hasFocusNow())
         try host.checkIsolation()
     }
 
@@ -66,8 +66,8 @@ struct EditingTests {
             root.addSubview(editor)
             let host = try AppKitHost(root)
             defer { host.close() }
-            let draft = try host.getByRole(.textArea)
-            try draft.focus()
+            let draft = try host.byRole(.textArea).exactlyOne()
+            try draft.focusForEditing()
             editor.setSelectedRange(NSRange(location: 0, length: 3))
             editor.afterRead = { [weak editor] in
                 if replace {
@@ -89,7 +89,7 @@ struct EditingTests {
         defer { host.close() }
         try #require(recorder.window?.makeFirstResponder(recorder) == true)
         let input = String(decoding: Array(UInt8(32)...126), as: UTF8.self)
-        try host.typeText(input)
+        try host.typePrintableASCII(input)
         let characters = input.flatMap { [String($0), String($0)] }
         #expect(recorder.keys.map(\.characters) == characters)
         #expect(recorder.keys.map(\.charactersIgnoringModifiers) == characters)
@@ -125,7 +125,7 @@ struct EditingTests {
         #expect(first.keys.map(\.characters) == second.keys.map(\.characters))
         #expect(second.keys.allSatisfy { $0.modifierFlags == [.option, .shift, .function, .numericPad] })
         try host.pressKey(.forwardDelete)
-        try host.typeText("B")
+        try host.typePrintableASCII("B")
         #expect(first.keys.suffix(4).map(\.modifierFlags) == [.function, .function, .shift, .shift])
         try host.checkIsolation()
         try other.checkIsolation()
@@ -138,8 +138,8 @@ struct EditingTests {
         field.delegate = observer
         let host = try AppKitHost(field)
         defer { host.close() }
-        let tag = try host.getByRole(.textField, name: "Tag")
-        try tag.focus()
+        let tag = try host.byRole(.textField, name: "Tag").exactlyOne()
+        try tag.focusForEditing()
         try host.insertText("冬🌙")
         #expect(observer.values == ["冬🌙"])
         let caret = try tag.textSelection()
@@ -151,7 +151,7 @@ struct EditingTests {
         #expect(selected.text == "🌙")
         try host.insertText("é")
         #expect(observer.values == ["冬🌙", "冬é"])
-        #expect(try host.getByRole(.textField).value == "冬é")
+        #expect(try host.byRole(.textField).read().value == "冬é")
         #expect(try tag.textSelection().range == NSRange(location: 2, length: 0))
         #expect(selected.text == "🌙")
         try host.checkIsolation()
@@ -161,9 +161,9 @@ struct EditingTests {
         let view = NSTextView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let editor = try host.getByRole(.textArea)
-        try editor.focus()
-        try host.typeText("abc")
+        let editor = try host.byRole(.textArea).exactlyOne()
+        try editor.focusForEditing()
+        try host.typePrintableASCII("abc")
         try host.pressKey(.leftArrow)
         try host.pressKey(.forwardDelete)
         #expect(view.string == "ab")
@@ -212,7 +212,7 @@ struct EditingTests {
         let host = try AppKitHost(recorder)
         defer { host.close() }
         expectFailure(.noFocus) { _ = try host.performKeyEquivalent(.upArrow) }
-        try host.getByRole(.textArea).requestFirstResponder()
+        try host.byRole(.textArea).exactlyOne().requestFirstResponder()
         expectFailure(.unsupported) { try host.pressKey(.upArrow, modifiers: .command) }
         expectFailure(.unsupported) { try host.pressKey(.home, modifiers: .capsLock) }
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.upArrow, modifiers: .function) }
@@ -249,13 +249,13 @@ struct EditingTests {
         let field = RestrictedField(string: "")
         let host = try AppKitHost(field)
         defer { host.close() }
-        let element = try host.getByRole(.textField)
-        try element.focus()
+        let element = try host.byRole(.textField).exactlyOne()
+        try element.focusForEditing()
         field.enabledForTesting = false
-        #expect(try !host.getByRole(.textField).isEnabled)
-        #expect(try element.hasFocus())
+        #expect(try !host.byRole(.textField).read().isEnabled)
+        #expect(try element.hasFocusNow())
         expectFailure(.disabled) { try host.insertText("入力") }
-        expectFailure(.disabled) { try host.typeText("a") }
+        expectFailure(.disabled) { try host.typePrintableASCII("a") }
         expectFailure(.disabled) { try host.pressKey(.leftArrow) }
         expectFailure(.disabled) { _ = try host.performKeyEquivalent(.leftArrow) }
         #expect(field.currentEditor()?.string.isEmpty == true)
@@ -270,12 +270,12 @@ struct EditingTests {
         let restricted = RestrictedField(string: "confidential")
         let host = try AppKitHost(NSStackView(views: [secret, restricted]))
         defer { host.close() }
-        let secure = try host.getByRole(.textField, subrole: .secureTextField)
+        let secure = try host.byRole(.textField, subrole: .secureTextField).exactlyOne()
         let error = expectFailure(.unsupported) { _ = try secure.textSelection() }
         #expect(!error.contains("sensitive"))
         restricted.setAccessibilityLabel("Restricted")
-        let guarded = try host.getByRole(.textField, name: "Restricted")
-        try guarded.focus()
+        let guarded = try host.byRole(.textField, name: "Restricted").exactlyOne()
+        try guarded.focusForEditing()
         for selector in [
             #selector(NSAccessibilityProtocol.accessibilitySelectedText),
             #selector(NSAccessibilityProtocol.accessibilitySelectedTextRange),
@@ -297,20 +297,20 @@ struct EditingTests {
         let secure = NSSecureTextField(string: "")
         let host = try AppKitHost(NSStackView(views: [regular, secure]))
         defer { host.close() }
-        let first = try host.getByRole(.textField, name: "First")
-        let second = try host.getByRole(.textField, subrole: .secureTextField)
-        try first.focus()
+        let first = try host.byRole(.textField, name: "First").exactlyOne()
+        let second = try host.byRole(.textField, subrole: .secureTextField).exactlyOne()
+        try first.focusForEditing()
         try host.insertText("Visible")
-        try second.focus()
+        try second.focusForEditing()
         try host.insertText("Private")
         try host.pressKey(.leftArrow, modifiers: .shift)
-        #expect(try second.hasFocus())
+        #expect(try second.hasFocusNow())
         #expect(secure.currentEditor()?.string == "Private")
         #expect(regular.stringValue == "Visible")
         expectFailure(.unsupported) { _ = try second.textSelection() }
         expectFailure(.unsupported) { _ = try first.textSelection() }
         try host.pressKey(.tab, modifiers: .shift)
-        #expect(try first.hasFocus())
+        #expect(try first.hasFocusNow())
         #expect(try first.textSelection().text == "Visible")
     }
 
@@ -322,7 +322,7 @@ struct EditingTests {
         field.isBezeled = true
         let host = try AppKitHost(field)
         defer { host.close() }
-        let element = try host.getByRole(.textField)
+        let element = try host.byRole(.textField).exactlyOne()
         cell.denied = #selector(NSAccessibilityProtocol.accessibilitySelectedText)
         expectFailure(.unsupported) { _ = try element.textSelection() }
         #expect(cell.reads == 0)
@@ -344,7 +344,7 @@ struct EditingTests {
         let editor = DecliningTextView()
         let host = try AppKitHost(editor)
         defer { host.close() }
-        try host.getByRole(.textArea).focus()
+        try host.byRole(.textArea).exactlyOne().focusForEditing()
         try host.insertText("🌙冬")
         #expect(editor.deliveries == ["🌙冬"])
         #expect(editor.ranges == [NSRange(location: NSNotFound, length: 0)])
@@ -360,8 +360,8 @@ struct EditingTests {
         field.setAccessibilityLabel("Draft")
         let host = try AppKitHost(field)
         defer { host.close() }
-        let draft = try host.getByRole(.textField, name: "Draft")
-        try #require(draft.value == "A🌙e\u{301}")
+        let draft = try host.byRole(.textField, name: "Draft").exactlyOne()
+        try #require(draft.atLookup.value == "A🌙e\u{301}")
         cell.selection = ""
         for location in [6, Int.max - 1] {
             cell.range = NSRange(location: location, length: 0)

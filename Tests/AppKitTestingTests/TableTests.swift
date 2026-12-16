@@ -11,7 +11,7 @@ struct TableTests {
         defer { host.close() }
         let caption = NSTextField(labelWithString: "Assigned contact")
         list.view.addSubview(caption)
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         try #require(try people.tableSnapshot().visibleRows.first?.staticTexts == ["Person 0"])
         let label = try #require(list.table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? NSTextField)
         label.setAccessibilityTitleUIElement(caption)
@@ -31,9 +31,9 @@ struct TableTests {
         // A flipped clip view can transiently display the last rows while mounting.
         let prior = list.producedRows
         #expect(list.table.rowView(atRow: 999, makeIfNecessary: false) == nil)
-        let search = try host.getByRole(.textField, name: "Filter", subrole: .searchField)
-        #expect(search.isEditable == true)
-        let table = try host.getByRole(.table, name: "People")
+        let search = try host.byRole(.textField, name: "Filter", subrole: .searchField).exactlyOne()
+        #expect(search.atLookup.isEditable == true)
+        let table = try host.byRole(.table, name: "People").exactlyOne()
         let state = try table.tableSnapshot()
         #expect(state.axRowCount == 1000)
         #expect(state.nativeRowCount == 1000)
@@ -44,8 +44,8 @@ struct TableTests {
         #expect(state.visibleRows.count < 20)
         #expect(list.producedRows == prior)
         #expect(list.table.rowView(atRow: 999, makeIfNecessary: false) == nil)
-        expectFailure(.unsupported) { _ = try host.queryByRole(.row) }
-        expectFailure(.unsupported) { _ = try host.getByRole(.staticText, within: table) }
+        expectFailure(.unsupported) { _ = try host.byRole(.row).atMostOne() }
+        expectFailure(.unsupported) { _ = try host.byRole(.staticText, within: table).exactlyOne() }
         expectFailure(.unsupported) { _ = try search.tableSnapshot() }
         expectFailure(.unsupported) { try host.requireCompleteTree() }
     }
@@ -55,7 +55,7 @@ struct TableTests {
         list.scrollerStyle = .legacy
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table, name: "People")
+        let table = try host.byRole(.table, name: "People").exactlyOne()
         let state = try table.tableSnapshot()
         let scroll = try #require(list.table.enclosingScrollView)
         try #require(scroll.contentSize.width < scroll.bounds.width)
@@ -82,7 +82,7 @@ struct TableTests {
         list.count = 4
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         #expect(try table.tableSnapshot().visibleRows.count == 4)
         list.count = 0
         list.table.reloadData()
@@ -99,7 +99,7 @@ struct TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         list.table.headerView = nil
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         let old = try table.tableSnapshot()
         list.table.scrollRowToVisible(999)
         let latest = try table.tableSnapshot()
@@ -124,7 +124,7 @@ struct TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let absent = host.byRole(.staticText, name: "Person 0")
-        expectFailure(.unsupported) { _ = try absent.query() }
+        expectFailure(.unsupported) { _ = try absent.atMostOne() }
         expectFailure(.unsupported) { _ = try absent.all() }
         do {
             _ = try await absent.waitForCount(0, timeout: .zero)
@@ -137,11 +137,11 @@ struct TableTests {
         group.setAccessibilityRole(.group)
         group.setAccessibilityLabel("Buttons")
         list.view.addSubview(group)
-        let scope = try host.getByRole(.group, name: "Buttons")
-        #expect(try host.queryByRole(.staticText, within: scope) == nil)
+        let scope = try host.byRole(.group, name: "Buttons").exactlyOne()
+        #expect(try host.byRole(.staticText, within: scope).atMostOne() == nil)
         Task { @MainActor in group.addSubview(NSTextField(labelWithString: "Ready")) }
         let ready = try await host.byRole(.staticText, name: "Ready").wait()
-        #expect(ready.name == "Ready")
+        #expect(ready.atLookup.name == "Ready")
     }
 
     @Test func waitingForATableCanStartBeforeItIsAttached() async throws {
@@ -210,7 +210,7 @@ struct TableTests {
             if acceptsStale { list.replaceNames(with: "Stale") }
         }
         await late.value
-        let final = try rows.get().tableSnapshot()
+        let final = try rows.exactlyOne().tableSnapshot()
         #expect(final.axRowCount == first.axRowCount)
         #expect(final.visibleRows.first?.staticTexts == (acceptsStale ? ["Stale 0"] : ["Updated 0"]))
         #expect((fresh == final) == !acceptsStale)
@@ -220,7 +220,7 @@ struct TableTests {
         let list = ListFixture()
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         let row = RowProxy()
         list.table.exposedRows = [row, row]
         list.table.exposedSelection = [row]
@@ -237,7 +237,7 @@ struct TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         list.table.selectRowIndexes([0], byExtendingSelection: false)
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         list.table.refuseSelection = true
         expectFailure(.unsupported) { _ = try table.tableSnapshot() }
         #expect(list.table.selectedRow == 0)
@@ -249,7 +249,7 @@ struct TableTests {
         defer { host.close() }
         list.table.selectRowIndexes([2], byExtendingSelection: false)
         list.table.maskSelection = true
-        let state = try host.getByRole(.table).tableSnapshot()
+        let state = try host.byRole(.table).exactlyOne().tableSnapshot()
         #expect(state.axSelectedRowIndexes.isEmpty)
         #expect(state.nativeSelectedRowIndexes == [2])
     }
@@ -378,7 +378,7 @@ extension TableTests {
         list.observedRow = 0
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         let before = try table.tableSnapshot()
         try #require(before.visibleRows.count > 3)
         let label = try #require(list.observedLabel)
@@ -400,7 +400,7 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         list.table.headerView = nil
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         list.table.scrollRowToVisible(999)
         try #require(try table.tableSnapshot().visibleRows.last?.index == 999)
         list.count = 4
@@ -420,7 +420,7 @@ extension TableTests {
             list.observedRow = 0
             let host = try AppKitHost(list)
             defer { host.close() }
-            let table = try host.getByRole(.table)
+            let table = try host.byRole(.table).exactlyOne()
             let initial = try table.tableSnapshot()
             try #require(initial.visibleRows.first?.index == 0)
             let label = try #require(list.observedLabel)
@@ -449,7 +449,7 @@ extension TableTests {
         let list = ListFixture()
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         _ = try table.tableSnapshot()
         list.table.overrideRange = NSRange(location: list.count, length: 1)
         defer { list.table.overrideRange = nil }
@@ -464,17 +464,17 @@ extension TableTests {
         defer { host.close() }
         list.table.headerView = nil
         list.table.selectRowIndexes([0], byExtendingSelection: false)
-        let table = try host.getByRole(.table, name: "People")
+        let table = try host.byRole(.table, name: "People").exactlyOne()
         let initial = try table.tableSnapshot()
         #expect(!initial.visibleRows.contains { $0.index == 10 })
         try table.requestFirstResponder()
-        #expect(try table.hasFocus())
+        #expect(try table.hasFocusNow())
         #expect(list.table.window?.firstResponder === list.table)
         func verify(_ indexes: IndexSet) throws {
             let current = try table.tableSnapshot()
             #expect(current.axSelectedRowIndexes == indexes)
             #expect(current.nativeSelectedRowIndexes == indexes)
-            #expect(try table.hasFocus())
+            #expect(try table.hasFocusNow())
             for index in indexes {
                 let row = try #require(current.visibleRows.first { $0.index == index })
                 #expect(row.staticTexts == ["Person \(index)"])
@@ -501,18 +501,18 @@ extension TableTests {
         let list = ListFixture()
         let host = try AppKitHost(list)
         defer { host.close() }
-        let filter = try host.getByRole(.textField, name: "Filter")
-        let table = try host.getByRole(.table)
-        try filter.focus()
-        try host.typeText("test")
+        let filter = try host.byRole(.textField, name: "Filter").exactlyOne()
+        let table = try host.byRole(.table).exactlyOne()
+        try filter.focusForEditing()
+        try host.typePrintableASCII("test")
         list.table.isEnabled = false
         expectFailure(.disabled) { try table.requestFirstResponder() }
-        #expect(try filter.hasFocus())
+        #expect(try filter.hasFocusNow())
         list.table.isEnabled = true
         list.table.isHidden = true
         expectFailure(.stale) { try table.requestFirstResponder() }
-        #expect(try filter.hasFocus())
-        #expect(try host.getByRole(.textField, name: "Filter").value == "test")
+        #expect(try filter.hasFocusNow())
+        #expect(try host.byRole(.textField, name: "Filter").read().value == "test")
         try host.checkIsolation()
     }
 
@@ -520,7 +520,7 @@ extension TableTests {
         let list = ListFixture()
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table)
+        let table = try host.byRole(.table).exactlyOne()
         list.table.hideDuringSelection = true
         expectFailure(.stale) { _ = try table.tableSnapshot() }
         #expect(list.table.isHidden)
@@ -539,7 +539,7 @@ extension TableTests {
             defer { host.close() }
             list.table.headerView = nil
             list.table.selectRowIndexes([0], byExtendingSelection: false)
-            let table = try host.getByRole(.table)
+            let table = try host.byRole(.table).exactlyOne()
             let initial = try table.tableSnapshot()
             let prior = list.producedRows
             let origin = list.table.visibleRect.origin
@@ -578,7 +578,7 @@ extension TableTests {
         list.observedRow = 2
         let host = try AppKitHost(list)
         defer { host.close() }
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         list.table.selectRowIndexes([0], byExtendingSelection: false)
         let before = try people.tableSnapshot()
         let labels = try (0..<4).map { index in
@@ -608,7 +608,7 @@ extension TableTests {
         list.observedRow = 2
         let host = try AppKitHost(list)
         defer { host.close() }
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         list.table.selectRowIndexes([0], byExtendingSelection: false)
         let before = try people.tableSnapshot()
         let hook = try #require(list.observedLabel)
@@ -628,7 +628,7 @@ extension TableTests {
         list.observedRow = 2
         let host = try AppKitHost(list)
         defer { host.close() }
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         let before = try people.tableSnapshot()
         let hook = try #require(list.observedLabel)
         hook.beforeLabel = { list.table.exposedRows = [RowProxy()] }
@@ -650,7 +650,7 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         list.table.selectRowIndexes([1], byExtendingSelection: false)
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         let prior = try people.tableSnapshot()
         let viewport = list.table.visibleRect
         let label = try #require(list.observedLabel)
@@ -677,7 +677,7 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         list.table.selectRowIndexes([8], byExtendingSelection: false)
-        let people = try host.getByRole(.table, name: "People")
+        let people = try host.byRole(.table, name: "People").exactlyOne()
         let prior = try people.tableSnapshot()
         try #require(!prior.visibleRows.isEmpty)
         let scroll = try #require(list.table.enclosingScrollView)
@@ -711,7 +711,7 @@ extension TableTests {
         list.observedRow = 0
         let host = try AppKitHost(list)
         defer { host.close() }
-        let table = try host.getByRole(.table, name: "People")
+        let table = try host.byRole(.table, name: "People").exactlyOne()
         let before = try table.tableSnapshot()
         let label = try #require(list.observedLabel)
         label.beforeLabel = { [weak list] in

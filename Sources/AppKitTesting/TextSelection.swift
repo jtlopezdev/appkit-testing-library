@@ -29,7 +29,7 @@ struct SelectionRequest {
 extension Element {
     func requireSelectionAccess(to node: Node, in host: AppKitHost) throws {
         let attributes = AccessibilityAttributes(node.item)
-        guard role == .textField || role == .textArea, subrole != .secureTextField,
+        guard atLookup.role == .textField || atLookup.role == .textArea, atLookup.subrole != .secureTextField,
             attributes.allowsValue,
             attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange)),
             attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedText))

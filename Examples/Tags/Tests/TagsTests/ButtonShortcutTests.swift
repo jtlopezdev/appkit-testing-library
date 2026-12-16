@@ -7,15 +7,18 @@ func returnAddsTheCurrentTagThroughTheDefaultButton() throws {
     let host = try AppKitHost(TagEditor())
     defer { host.close() }
     let field = host.byRole(.textField, name: "Tag")
-    try field.get().focus()
-    try host.typeText("appkit")
-    #expect(try field.get().value == "appkit")
-    #expect(try host.getByRole(.staticText, name: "No tags yet").value == "No tags yet")
+    try field.exactlyOne().focusForEditing()
+    try host.typePrintableASCII("appkit")
+    let typed = try field.read()
+    #expect(typed.value == "appkit")
+    let initialMessage = try host.byRole(.staticText, name: "No tags yet").read()
+    #expect(initialMessage.value == "No tags yet")
 
-    let add = try host.getByRole(.button, name: "Add tag")
+    let add = try host.byRole(.button, name: "Add tag").exactlyOne()
     let handled = try add.performKeyEquivalent(.return)
     #expect(handled)
-    let remainingText = try field.get().value
+    let remainingText = try field.read().value
     #expect(remainingText == "")
-    #expect(try host.getByRole(.staticText, name: "Added appkit").value == "Added appkit")
+    let confirmation = try host.byRole(.staticText, name: "Added appkit").read()
+    #expect(confirmation.value == "Added appkit")
 }

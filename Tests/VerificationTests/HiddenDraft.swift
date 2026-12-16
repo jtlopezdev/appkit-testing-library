@@ -23,18 +23,18 @@ extension HiddenDriver {
         let editor = host.byRole(.textArea, name: "Draft")
         let save = host.byRole(.button, name: "Save draft")
         func status(_ identifier: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: identifier).value
+            try host.byRole(.staticText, identifier: identifier).read().value
         }
         func observe(_ step: String) throws {
-            let current = try editor.get()
-            guard current.isFocused else { throw Discrepancy("Lost focus at \(step).") }
+            let current = try editor.exactlyOne()
+            guard current.atLookup.isFocused else { throw Discrepancy("Lost focus at \(step).") }
             let selection = try current.textSelection()
             let range = selection.range
             let description = "\(range.location)+\(range.length) [\(selection.text)]"
             guard let display = try status("selection"), display.utf8.elementsEqual(description.utf8) else {
                 throw Discrepancy("AX and the editor's selection readout disagree at \(step).")
             }
-            run.record(step + ".text", current.value)
+            run.record(step + ".text", current.atLookup.value)
             run.record(step + ".selection", description)
             run.record(step + ".edits", try status("edits"))
             try monitor.check()
@@ -43,8 +43,8 @@ extension HiddenDriver {
         run.record("draft.ready", try status("saved"))
         run.record("draft.count", String(try editor.all().count))
         run.record("save.count", String(try save.all().count))
-        run.record("draft.initial", try editor.get().value)
-        try editor.get().focus(requiringCenterHit: true)
+        run.record("draft.initial", try editor.read().value)
+        try editor.exactlyOne().focusForEditing(requiringCenterHit: true)
         try host.pressKey(.downArrow)
         try observe("end")
         try host.pressKey(.leftArrow)
@@ -53,15 +53,15 @@ extension HiddenDriver {
         try observe("mark")
         try host.pressKey(.leftArrow, modifiers: .shift)
         try observe("pair")
-        try host.typeText("B")
+        try host.typePrintableASCII("B")
         try observe("replace")
         try host.pressKey(.forwardDelete)
         try observe("delete")
-        try host.typeText(" cd")
+        try host.typePrintableASCII(" cd")
         try observe("append")
         try host.pressKey(.leftArrow, modifiers: [.shift, .option])
         try observe("word")
-        try host.typeText("tag")
+        try host.typePrintableASCII("tag")
         try observe("tag")
         run.draftKeys = try status("keys")
         run.record("windows.editor", try status("inputWindows"))
@@ -71,21 +71,21 @@ extension HiddenDriver {
         }
         run.record("review.shortcut", try status("shortcut"))
         run.record("review.result", try status("review"))
-        run.record("review.text", try editor.get().value)
+        run.record("review.text", try editor.read().value)
         run.record("windows.review", try status("inputWindows"))
         if fault == .draftHealthy {
             let answer = try host.performKeyEquivalent(.return, modifiers: [.shift, .command])
             run.menu = MenuProbe(answer: answer, effect: try status("menuRoute"))
         }
         run.record("save.before", try status("saved"))
-        try save.get().press(requiringCenterHit: true)
+        try save.exactlyOne().press(requiringCenterHit: true)
         run.record("draft.saved", try status("saved"))
-        run.record("draft.afterSave", try editor.get().value)
+        run.record("draft.afterSave", try editor.read().value)
         run.mouseDowns = try status("pointer")
         if fault == .draftHealthy {
             run.record("windows.declined", try status("inputWindows"))
             host.arrowKeyFlags = .functionOnly
-            try host.getByRole(.textArea, name: "Key sample").requestFirstResponder()
+            try host.byRole(.textArea, name: "Key sample").exactlyOne().requestFirstResponder()
             let samples: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
                 ("tab", .tab, []), ("shiftTab", .shiftTab, []), ("delete", .delete, []),
                 ("escape", .escape, []), ("return", .return, []), ("left", .leftArrow, []),
@@ -102,7 +102,7 @@ extension HiddenDriver {
                 try monitor.check()
             }
             for byte in UInt8(32)...126 {
-                try host.typeText(String(Unicode.Scalar(byte)))
+                try host.typePrintableASCII(String(Unicode.Scalar(byte)))
                 run.record("ascii.\(byte)", try status("keySample"))
                 try monitor.check()
             }

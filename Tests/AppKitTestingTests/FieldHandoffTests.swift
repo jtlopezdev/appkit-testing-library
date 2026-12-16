@@ -17,11 +17,11 @@ struct FieldHandoffTests {
         }
         func verify(_ prefix: String, _ suffix: String, _ focused: String, _ selection: NSRange) throws {
             for item in [direct, routed] {
-                let first = try item.host.getByRole(.textField, name: "Prefix")
-                let second = try item.host.getByRole(.textField, name: "Suffix")
-                #expect(first.value == prefix && second.value == suffix)
-                #expect(first.isFocused == (focused == "P"))
-                #expect(second.isFocused == (focused == "S"))
+                let first = try item.host.byRole(.textField, name: "Prefix").exactlyOne()
+                let second = try item.host.byRole(.textField, name: "Suffix").exactlyOne()
+                #expect(first.atLookup.value == prefix && second.atLookup.value == suffix)
+                #expect(first.atLookup.isFocused == (focused == "P"))
+                #expect(second.atLookup.isFocused == (focused == "S"))
                 let current = focused == "P" ? first : second
                 #expect(try current.textSelection().range == selection)
                 #expect(item.form.active?.selectedRange() == selection)
@@ -33,7 +33,7 @@ struct FieldHandoffTests {
             #expect(direct.form.commits == routed.form.commits)
         }
         // The independent path spells out the US key codes and flags.
-        try direct.host.typeText("1234")
+        try direct.host.typePrintableASCII("1234")
         try routed.key("1", code: 18)
         try routed.key("2", code: 19)
         try routed.key("3", code: 20)
@@ -47,14 +47,14 @@ struct FieldHandoffTests {
         try routed.key("\u{19}", code: 48, flags: .shift)
         try verify("123", "4", "P", NSRange(location: 0, length: 3))
         #expect(direct.form.commits == ["P123", "S4"])
-        try direct.host.typeText("9")
+        try direct.host.typePrintableASCII("9")
         try routed.key("9", code: 25)
         try verify("9", "4", "P", NSRange(location: 1, length: 0))
         try direct.host.pressKey(.tab)
         try routed.key("\t", code: 48)
         try verify("9", "4", "S", NSRange(location: 0, length: 1))
         #expect(direct.form.commits == ["P123", "S4", "P9"])
-        try direct.host.typeText("7")
+        try direct.host.typePrintableASCII("7")
         try routed.key("7", code: 26)
         try verify("9", "7", "S", NSRange(location: 1, length: 0))
         #expect(direct.form.changes == ["P1", "P12", "P123", "S4", "P9", "S7"])

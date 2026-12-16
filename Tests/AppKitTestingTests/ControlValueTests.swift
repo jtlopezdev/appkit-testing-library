@@ -44,9 +44,9 @@ struct ControlValueTests {
             case .cell: "Cell text"
             }
         let role: NSAccessibility.Role = kind == .field ? .textField : .staticText
-        let element = try host.getByRole(role, identifier: "status")
-        #expect(element.value == expected)
-        #expect(element.name == (kind == .field || source == .empty ? nil : expected))
+        let element = try host.byRole(role, identifier: "status").exactlyOne()
+        #expect(element.atLookup.value == expected)
+        #expect(element.atLookup.name == (kind == .field || source == .empty ? nil : expected))
         #expect(try !host.debugTree().contains("Original"))
         #expect(field.stringValue == "Original")
         try host.checkIsolation()
@@ -58,20 +58,20 @@ struct ControlValueTests {
         let host = try AppKitHost(field, size: NSSize(width: 240, height: 24))
         defer { host.close() }
         let target = host.byRole(.textField)
-        let original = try target.get()
-        try original.focus()
+        let original = try target.exactlyOne()
+        try original.focusForEditing()
         try host.pressKey(.rightArrow, modifiers: .command)
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         let editor = try #require(field.currentEditor() as? NSTextView)
         let range = editor.selectedRange()
         #expect(editor.string == "Notex")
-        #expect(try target.get().value == "Saved")
+        #expect(try target.read().value == "Saved")
         expectFailure(.stale) { try original.selectAllText() }
         #expect(editor.selectedRange() == range)
-        #expect(try original.hasFocus())
+        #expect(try original.hasFocusNow())
         field.reported = "Notex"
-        #expect(original.value == "Saved")
-        #expect(try target.get().value == "Notex")
+        #expect(original.atLookup.value == "Saved")
+        #expect(try target.read().value == "Notex")
         try original.selectAllText()
         #expect(try original.textSelection().text == "Notex")
         try host.checkIsolation()
@@ -82,17 +82,19 @@ struct ControlValueTests {
         box.reported = 0
         let host = try AppKitHost(box)
         defer { host.close() }
-        let toggle = try host.getByRole(.checkBox)
-        #expect(toggle.name == "Translated")
+        let toggle = try host.byRole(.checkBox).exactlyOne()
+        #expect(toggle.atLookup.name == "Translated")
         try toggle.press()
         #expect(box.state == .on)
-        let current = try host.getByRole(.checkBox)
-        #expect(current.checkState == .off)
+        let current = try host.byRole(.checkBox).exactlyOne()
+        #expect(current.atLookup.checkState == .off)
         #expect(try host.snapshot().first?.checkState == .off)
         box.reported = nil
         box.caption = nil
-        let unnamed = try host.getByRole(.checkBox)
-        #expect(unnamed.value == nil && unnamed.checkState == nil && unnamed.name == nil)
+        let unnamed = try host.byRole(.checkBox).exactlyOne()
+        #expect(
+            unnamed.atLookup.value == nil && unnamed.atLookup.checkState == nil
+                && unnamed.atLookup.name == nil)
         expectFailure(.stale) { try current.press() }
         #expect(box.state == .on)
         try host.checkIsolation()
@@ -105,9 +107,9 @@ struct ControlValueTests {
         box.setAccessibilityLabel(label)
         let host = try AppKitHost(box)
         defer { host.close() }
-        #expect(try host.getByRole(.checkBox).name == label)
+        #expect(try host.byRole(.checkBox).read().name == label)
         box.caption = nil
-        #expect(try host.getByRole(.checkBox).name == label)
+        #expect(try host.byRole(.checkBox).read().name == label)
         try host.checkIsolation()
     }
 
@@ -129,7 +131,7 @@ struct ControlValueTests {
         let host = try AppKitHost(NSStackView(views: [target, caption]))
         defer { host.close() }
         caption.reads = 0
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(try !host.debugTree().contains("Private"))
         #expect(caption.reads == 0)
         try host.checkIsolation()
@@ -155,11 +157,11 @@ struct ControlValueTests {
         try #require(label.accessibilitySubrole() == nil)
         try #require(cell.accessibilitySubrole() == .secureTextField)
         label.reads = 0
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(label.reads == 0)
         #expect(try !host.debugTree().contains("Alternate"))
         cell.protected = false
-        #expect(try host.getByRole(.textField).name == "Alternate")
+        #expect(try host.byRole(.textField).read().name == "Alternate")
         try host.checkIsolation()
     }
 
@@ -172,8 +174,8 @@ struct ControlValueTests {
         field.reported = "Entry"
         let host = try AppKitHost(field)
         defer { host.close() }
-        let entry = try host.getByRole(.textField)
-        try #require(entry.value == "Entry")
+        let entry = try host.byRole(.textField).exactlyOne()
+        try #require(entry.atLookup.value == "Entry")
         field.denyValue = owner
         cell.denyValue = !owner
         field.reads = 0
@@ -182,7 +184,7 @@ struct ControlValueTests {
         #expect(cell.ranges == 0)
         #expect(field.reads == 0)
         #expect(field.currentEditor() == nil)
-        #expect(try !entry.hasFocus())
+        #expect(try !entry.hasFocusNow())
         try host.checkIsolation()
     }
 
@@ -199,7 +201,7 @@ struct ControlValueTests {
             cell.controlView = field
             cell.recordAfterRemoval = true
         }
-        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        expectFailure(.stale) { _ = try host.byRole(.textField).exactlyOne() }
         #expect(cell.recordAfterRemoval)
         #expect(cell.queriesAfterRemoval == 0)
         #expect(field.cell !== cell)
@@ -225,9 +227,9 @@ struct ControlValueTests {
             case .secure: field.protected = true
             }
         }
-        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        expectFailure(.stale) { _ = try host.byRole(.textField).exactlyOne() }
         #expect(field.reads == 1)
-        #expect(try host.getByRole(.textField).value == nil)
+        #expect(try host.byRole(.textField).read().value == nil)
         #expect(field.reads == 1)
         try host.checkIsolation()
     }
@@ -261,14 +263,14 @@ struct ControlValueTests {
         field.reported = "Private"
         let host = try AppKitHost(field, size: NSSize(width: 240, height: 24))
         defer { host.close() }
-        let element = try host.getByRole(.textField)
+        let element = try host.byRole(.textField).exactlyOne()
         cell.ranges = 0
         expectFailure(.unsupported) { _ = try element.textSelection() }
         #expect(cell.ranges == 0)
         expectFailure(.unsupported) { try element.selectAllText() }
         expectFailure(.unsupported) { try element.placeCaretAtCenter() }
         #expect(field.currentEditor() == nil)
-        #expect(try !element.hasFocus())
+        #expect(try !element.hasFocusNow())
         try host.checkIsolation()
     }
 
@@ -284,7 +286,7 @@ struct ControlValueTests {
         let host = try AppKitHost(button)
         defer { host.close() }
         let expected = source == .cellLabel ? "Cell label" : (source == .cell ? "Cell title" : "Translated")
-        #expect(try host.getByRole(.checkBox).name == expected)
+        #expect(try host.byRole(.checkBox).read().name == expected)
         #expect(button.title == "Original")
         try host.checkIsolation()
     }
@@ -298,9 +300,9 @@ struct ControlValueTests {
         slider.setAccessibilityValue(NSNumber(value: 7))
         let host = try AppKitHost(NSStackView(views: [box, button, slider]))
         defer { host.close() }
-        #expect(try host.getByRole(.checkBox).checkState == .on)
-        #expect(try host.getByRole(.button).value == "1")
-        #expect(try host.getByRole(.slider).value == "7")
+        #expect(try host.byRole(.checkBox).read().checkState == .on)
+        #expect(try host.byRole(.button).read().value == "1")
+        #expect(try host.byRole(.slider).read().value == "7")
         #expect(box.state == .off)
         #expect(slider.doubleValue == 2)
         try host.checkIsolation()
@@ -311,8 +313,8 @@ struct ControlValueTests {
         field.protected = true
         let host = try AppKitHost(field)
         defer { host.close() }
-        #expect(try host.getByRole(.textField).subrole == .secureTextField)
-        #expect(try host.getByRole(.textField).value == nil)
+        #expect(try host.byRole(.textField).read().subrole == .secureTextField)
+        #expect(try host.byRole(.textField).read().value == nil)
         #expect(try !host.debugTree().contains("Entry"))
         try host.checkIsolation()
     }
@@ -326,13 +328,13 @@ struct ControlValueTests {
         defer { host.close() }
         field.reads = 0
         field.onLabel = { field.protected = false }
-        let candidate = try host.getByRole(staticLabel ? .staticText : .textField)
+        let candidate = try host.byRole(staticLabel ? .staticText : .textField).exactlyOne()
         #expect(!field.protected)
-        #expect(candidate.subrole == .secureTextField)
-        #expect(candidate.value == nil)
-        #expect(candidate.name == nil)
+        #expect(candidate.atLookup.subrole == .secureTextField)
+        #expect(candidate.atLookup.value == nil)
+        #expect(candidate.atLookup.name == nil)
         #expect(field.reads == 0)
-        #expect(try host.getByRole(staticLabel ? .staticText : .textField).value == "Private")
+        #expect(try host.byRole(staticLabel ? .staticText : .textField).read().value == "Private")
         try host.checkIsolation()
     }
 
@@ -347,9 +349,9 @@ struct ControlValueTests {
         }
         let host = try AppKitHost(field)
         defer { host.close() }
-        let candidate = try host.getByRole(.textField)
-        #expect(candidate.subrole == .secureTextField)
-        #expect(candidate.value == nil)
+        let candidate = try host.byRole(.textField).exactlyOne()
+        #expect(candidate.atLookup.subrole == .secureTextField)
+        #expect(candidate.atLookup.value == nil)
         expectFailure(.unsupported) { _ = try candidate.textSelection() }
         #expect(try !host.debugTree().contains("Entry"))
         try host.checkIsolation()
@@ -375,10 +377,10 @@ struct ControlValueTests {
         defer { host.close() }
         caption.reads = 0
         caption.onLabel = { caption.protected = false }
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(!caption.protected)
         #expect(caption.reads == 0)
-        #expect(try host.getByRole(.textField).name == "Private")
+        #expect(try host.byRole(.textField).read().name == "Private")
         try host.checkIsolation()
     }
 
@@ -397,8 +399,8 @@ struct ControlValueTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         field.reads = 0
-        let entry = try host.getByRole(.textField)
-        #expect(entry.value == nil)
+        let entry = try host.byRole(.textField).exactlyOne()
+        #expect(entry.atLookup.value == nil)
         #expect(field.reads == 0)
         #expect(try !host.debugTree().contains("Alternate"))
         try host.checkIsolation()
@@ -424,7 +426,7 @@ struct ControlValueTests {
                 container.addSubview(field)
             }
         }
-        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        expectFailure(.stale) { _ = try host.byRole(.textField).exactlyOne() }
         #expect(field.reads == 1)
         try host.checkIsolation()
     }
@@ -437,9 +439,9 @@ struct ControlValueTests {
         let slider = ReportedSlider(value: 2, minValue: 0, maxValue: 10, target: nil, action: nil)
         let host = try AppKitHost(NSStackView(views: [search, combo, slider]))
         defer { host.close() }
-        #expect(try host.getByRole(.textField, subrole: .searchField).value == "Visible search")
-        #expect(try host.getByRole(.comboBox).value == "Visible choice")
-        #expect(try host.getByRole(.slider).value == "7")
+        #expect(try host.byRole(.textField, subrole: .searchField).read().value == "Visible search")
+        #expect(try host.byRole(.comboBox).read().value == "Visible choice")
+        #expect(try host.byRole(.slider).read().value == "7")
         #expect(slider.doubleValue == 2)
         try host.checkIsolation()
     }

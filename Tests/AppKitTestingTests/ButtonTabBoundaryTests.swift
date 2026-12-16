@@ -49,9 +49,9 @@ struct ButtonTabBoundaryTests {
         defer { host.close() }
         field.nextKeyView = button
         button.nextKeyView = field
-        try host.getByRole(.textField, name: "Task").focus()
-        try host.typeText("zz")
-        try #require(try host.getByRole(.textField, name: "Task").hasFocus())
+        try host.byRole(.textField, name: "Task").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("zz")
+        try #require(try host.byRole(.textField, name: "Task").exactlyOne().hasFocusNow())
         try host.pressKey(stroke.key, modifiers: stroke.flags)
         #expect(button.window?.firstResponder === button)
         #expect(field.stringValue == "zz")
@@ -76,7 +76,7 @@ struct ButtonTabBoundaryTests {
         if route == .host || route == .hostOption {
             #expect(try host.performKeyEquivalent(stroke.key, modifiers: flags))
         } else {
-            let add = try host.getByRole(.button, name: "Add task")
+            let add = try host.byRole(.button, name: "Add task").exactlyOne()
             #expect(try add.performKeyEquivalent(stroke.key, modifiers: flags))
         }
         #expect(button.events.map(\.type) == [.keyDown])
@@ -92,7 +92,7 @@ struct ButtonTabBoundaryTests {
         let host = try AppKitHost(button)
         defer { host.close() }
         try #require(button.window?.makeFirstResponder(button) == true)
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         #expect(button.events.map(\.type) == [.keyDown, .keyUp])
         #expect(button.events.first?.characters == "x")
         try host.checkIsolation()

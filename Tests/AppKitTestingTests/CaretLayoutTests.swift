@@ -66,20 +66,20 @@ struct CaretLayoutTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let query = host.byRole(input == .field ? .textField : .textArea)
-        let item = try query.get()
+        let item = try query.exactlyOne()
         try item.placeCaretAtCenter()
         let editor = try #require(area ?? field?.currentEditor() as? NSTextView)
         if let area { try #require(area.frame == frame) }
         func check(_ value: String, _ range: NSRange) throws {
-            let current = try query.get()
+            let current = try query.exactlyOne()
             let selection = try item.textSelection()
             let expected = (value as NSString).substring(with: range)
             let matches =
-                current.isFocused && editor.window?.firstResponder === editor
+                current.atLookup.isFocused && editor.window?.firstResponder === editor
                 && selection.range == range && editor.selectedRange() == range
                 && selection.text.utf8.elementsEqual(expected.utf8)
                 && editor.string.utf8.elementsEqual(value.utf8)
-                && current.value?.utf8.elementsEqual(value.utf8) == true
+                && current.atLookup.value?.utf8.elementsEqual(value.utf8) == true
             try #require(
                 matches,
                 "\(input) \(width) pt, \(fontSize) pt, \(half), expected \(value) at \(range), got \(editor.string) at \(editor.selectedRange())"
@@ -89,14 +89,14 @@ struct CaretLayoutTests {
         }
         let middle = half.utf16.count
         try check(original, NSRange(location: middle, length: 0))
-        try host.typeText("q")
+        try host.typePrintableASCII("q")
         let inserted = half + "q" + half
         try check(inserted, NSRange(location: middle + 1, length: 0))
         try item.selectAllText()
         try check(inserted, NSRange(location: 0, length: inserted.utf16.count))
         try host.insertText("🌙")
         try check("🌙", NSRange(location: 2, length: 0))
-        #expect(item.value?.utf8.elementsEqual(original.utf8) == true)
+        #expect(item.atLookup.value?.utf8.elementsEqual(original.utf8) == true)
     }
 }
 
@@ -116,7 +116,7 @@ extension CaretLayoutTests {
             editor.alignment = .center
             let host = try AppKitHost(editor, size: NSSize(width: 148, height: height))
             defer { host.close() }
-            let item = try host.getByRole(.textArea)
+            let item = try host.byRole(.textArea).exactlyOne()
             try item.placeCaretAtCenter()
             let window = try #require(editor.window)
             let rect = editor.firstRect(forCharacterRange: NSRange(location: 0, length: 2), actualRange: nil)
@@ -131,7 +131,7 @@ extension CaretLayoutTests {
             #expect(caret == NSRange(location: inside ? 1 : 2, length: 0))
             #expect((editor.textLayoutManager != nil) == modern)
             #expect(caret == (try item.textSelection()).range)
-            try host.typeText("x")
+            try host.typePrintableASCII("x")
             #expect(editor.string == (inside ? "MxM" : "MMx"))
             try host.checkIsolation()
         }

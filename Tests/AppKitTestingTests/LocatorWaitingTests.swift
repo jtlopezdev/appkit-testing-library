@@ -13,13 +13,13 @@ struct LocatorWaitingTests {
         let locator = host.byRole(.checkBox, name: "Pin")
         Task { @MainActor in root.addSubview(pin) }
         let disabled = try await locator.wait(for: .disabled)
-        #expect(disabled.checkState == .off)
+        #expect(disabled.atLookup.checkState == .off)
         Task { @MainActor in pin.isEnabled = true }
         let ready = try await locator.wait(for: .enabled)
         try ready.press()
         let on = try await locator.wait(for: .checkState(.on), timeout: .zero)
-        #expect(on.isEnabled)
-        #expect(!disabled.isEnabled)
+        #expect(on.atLookup.isEnabled)
+        #expect(!disabled.atLookup.isEnabled)
         #expect(pin.state == .on)
     }
 
@@ -29,9 +29,9 @@ struct LocatorWaitingTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let token = host.byRole(.textField, name: "Token")
-        try await token.wait(for: .editable, timeout: .zero).focus()
+        try await token.wait(for: .readyForEditing, timeout: .zero).focusForEditing()
         _ = try await token.wait(for: .focused, timeout: .zero)
-        try host.typeText("private")
+        try host.typePrintableASCII("private")
         _ = try await token.wait(for: .value("private"), timeout: .zero)
         do {
             _ = try await token.wait(for: .value("classified"), timeout: .zero)
@@ -85,7 +85,7 @@ struct LocatorWaitingTests {
         group.addSubview(button)
         let host = try AppKitHost(group)
         defer { host.close() }
-        let locator = host.byRole(.button, within: try host.getByRole(.group))
+        let locator = host.byRole(.button, within: try host.byRole(.group).exactlyOne())
         do {
             _ = try await locator.wait(for: .enabled, timeout: .zero)
             Issue.record("Unexpected enabled match")
@@ -124,7 +124,7 @@ struct LocatorWaitingTests {
         let expected = arabic ? "١" : "1"
         try #require(label.stringValue == expected)
         let shown = try await count.wait(for: .value(expected), timeout: .zero)
-        #expect(shown.value == expected)
+        #expect(shown.atLookup.value == expected)
         do {
             _ = try await count.wait(for: .value(arabic ? "1" : "١"), timeout: .zero)
             Issue.record("Matched a number displayed with different digits")

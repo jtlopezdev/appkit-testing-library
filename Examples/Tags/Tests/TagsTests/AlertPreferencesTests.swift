@@ -8,13 +8,14 @@ func enablingTagAlertsSavesThePreferenceWithoutOpeningDetails() throws {
     let host = try AppKitHost(panel)
     defer { host.close() }
 
-    try #require(try host.getAllByRole(.button, name: "Tag alerts").count == 2)
+    let buttons = try host.byRole(.button, name: "Tag alerts").oneOrMore()
+    try #require(buttons.count == 2)
     let toggle = host.byRole(.button, name: "Tag alerts", subrole: .switch)
-    let before = try toggle.get()
-    try #require(before.checkState == .off)
+    let before = try toggle.exactlyOne()
+    try #require(before.atLookup.checkState == .off)
     try before.press(requiringCenterHit: true)
 
-    let state = try toggle.get().checkState
+    let state = try toggle.read().checkState
     #expect(state == .on)
     #expect(panel.saved == [true])
     #expect(panel.detailRequests == 0)

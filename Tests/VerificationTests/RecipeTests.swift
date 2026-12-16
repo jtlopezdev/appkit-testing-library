@@ -7,11 +7,12 @@ struct RecipeTests {
     @Test func opensTheSelectedSpaceFromTheReadme() async throws {
         let host = try AppKitHost(SpacePicker(fault: .pickerHealthy), size: SpacePicker.size)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Filter spaces", subrole: .searchField).focus()
-        try host.typeText("a")
+        let filter = host.byRole(.textField, name: "Filter spaces", subrole: .searchField)
+        try filter.exactlyOne().focusForEditing()
+        try host.typePrintableASCII("a")
         try host.pressKey(.downArrow)
         try host.pressKey(.downArrow)
-        try host.typeText("t")
+        try host.typePrintableASCII("t")
 
         let spaces = host.byRole(.table, name: "Spaces")
         let result = try await spaces.waitForTable { table in
@@ -21,7 +22,7 @@ struct RecipeTests {
         }
         #expect(result.nativeRowCount == 2)
         try host.pressKey(.return)
-        _ = try await host.findByRole(.staticText, name: "Opened 1 Work")
+        _ = try await host.byRole(.staticText, name: "Opened 1 Work").wait()
     }
 
     private let source = URL(fileURLWithPath: #filePath)

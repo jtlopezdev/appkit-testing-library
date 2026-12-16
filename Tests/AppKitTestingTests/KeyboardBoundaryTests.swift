@@ -11,7 +11,7 @@ struct KeyboardBoundaryTests {
         defer { host.close() }
         try #require(popup.window?.makeFirstResponder(popup) == true)
         try #require(popup.window?.firstResponder === popup)
-        expectFailure(.unsupported) { try host.typeText(" ") }
+        expectFailure(.unsupported) { try host.typePrintableASCII(" ") }
         expectFailure(.unsupported) { try host.pressKey(.downArrow) }
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.return) }
         #expect(popup.events == 0)
@@ -31,7 +31,7 @@ struct KeyboardBoundaryTests {
         let original = source.nextResponder
         defer { source.nextResponder = original }
         source.nextResponder = popup
-        expectFailure(.unsupported) { try host.typeText(" ") }
+        expectFailure(.unsupported) { try host.typePrintableASCII(" ") }
         #expect(popup.events == 0)
         source.nextResponder = combo
         expectFailure(.unsupported) { try host.pressKey(.downArrow) }
@@ -54,7 +54,7 @@ struct KeyboardBoundaryTests {
         root.setAccessibilityChildren([child])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         expectFailure(.unsupported) { try item.performAccessibilityPress() }
         try #require(child.window?.makeFirstResponder(child) == true)
         expectFailure(.unsupported) { try host.pressKey(.return) }
@@ -74,7 +74,7 @@ struct KeyboardBoundaryTests {
         root.setAccessibilityChildren([child])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         expectFailure(.unsupported) { try button.performAccessibilityPress() }
         try #require(child.window?.makeFirstResponder(child) == true)
         expectFailure(.unsupported) { try host.pressKey(.return) }
@@ -92,7 +92,7 @@ struct KeyboardBoundaryTests {
             try #require(control.window?.makeFirstResponder(control) == true)
             try #require(control.window?.firstResponder === control)
             expectFailure(.unsupported) { try host.pressKey(.upArrow) }
-            expectFailure(.unsupported) { try host.typeText(" ") }
+            expectFailure(.unsupported) { try host.typePrintableASCII(" ") }
             expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.downArrow) }
             #expect(control.tag == 0)
             try host.checkIsolation()
@@ -106,7 +106,7 @@ struct KeyboardBoundaryTests {
         defer { host.close() }
         try #require(editor.window?.makeFirstResponder(editor) == true)
         try #require(editor.delegate == nil)
-        expectFailure(.noFocus) { try host.typeText("x") }
+        expectFailure(.noFocus) { try host.typePrintableASCII("x") }
         expectFailure(.noFocus) { try host.insertText("π") }
         #expect(editor.string.isEmpty)
         try host.checkIsolation()
@@ -237,10 +237,10 @@ extension KeyboardBoundaryTests {
         let original = source.nextResponder
         defer { source.nextResponder = original }
         source.nextResponder = local
-        try host.typeText("a")
+        try host.typePrintableASCII("a")
         #expect(local.calls == 2)
         source.nextResponder = remote
-        expectFailure(.isolation) { try host.typeText("b") }
+        expectFailure(.isolation) { try host.typePrintableASCII("b") }
         expectFailure(.isolation) { try host.pressKey(.return) }
         #expect(local.calls == 2)
         #expect(remote.calls == 0)
@@ -268,7 +268,7 @@ extension KeyboardBoundaryTests {
         let original = source.nextResponder
         defer { source.nextResponder = original }
         source.redirect = foreign
-        expectFailure(.isolation) { try host.typeText("xy") }
+        expectFailure(.isolation) { try host.typePrintableASCII("xy") }
         #expect(source.received == ["x"])
         #expect(foreign.calls == 0)
         try host.checkIsolation()
@@ -299,7 +299,7 @@ extension KeyboardBoundaryTests {
         proxy.nextResponder = owner
         expectFailure(.isolation) { try host.pressKey(.leftArrow) }
         proxy.nextResponder = NSApplication.shared
-        expectFailure(.isolation) { try host.typeText("x") }
+        expectFailure(.isolation) { try host.typePrintableASCII("x") }
         proxy.nextResponder = child
         expectFailure(.unsupported) { try host.pressKey(.downArrow) }
         #expect(source.calls == 0)
@@ -368,7 +368,7 @@ extension KeyboardBoundaryTests {
         relay.target = destination
         relay.action = #selector(KeyboardTarget.take)
         destination.onCheck = { source.nextResponder = remote }
-        expectFailure(.stale) { try host.typeText("x") }
+        expectFailure(.stale) { try host.typePrintableASCII("x") }
         #expect(source.nextResponder === remote)
         #expect(remote.calls == 0)
         #expect(relay.tag == 0)
@@ -391,7 +391,7 @@ extension KeyboardBoundaryTests {
         }
         source.nextResponder = intermediate
         intermediate.nextResponder = source
-        expectFailure(.unsupported) { try host.typeText("x") }
+        expectFailure(.unsupported) { try host.typePrintableASCII("x") }
         #expect(source.calls == 0)
         try host.checkIsolation()
     }

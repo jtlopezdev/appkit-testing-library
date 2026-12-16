@@ -53,7 +53,7 @@ extension AppKitHost {
     /// A borrowed window must have a window number for key events. Each
     /// event must identify that window and the responder must still have focus.
     /// An error after key-down can leave a partial edit. Never retry the input.
-    public func typeText(_ text: String) throws {
+    public func typePrintableASCII(_ text: String) throws {
         try checkIsolation()
         let strokes = try text.map { try Stroke(character: $0) }
         for stroke in strokes { try send(stroke) }
@@ -267,7 +267,8 @@ extension AppKitHost.Mount {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
-                "No content view has focus. Call focus() or verify the action that should focus it.")
+                "No content view has focus. Call focusForEditing() or verify the action that should focus it."
+            )
         }
         let field = focusedField
         func confirmFocus() throws {

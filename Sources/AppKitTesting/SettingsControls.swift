@@ -11,18 +11,24 @@ public enum Adjustment: String, CaseIterable, Sendable {
     case decrement
 }
 
+/// AppKit’s answer to a single slider adjustment. Verify the actual value
+/// and application effect separately, even when the answer is false.
+public struct AdjustmentResult: Equatable, Sendable {
+    /// The native accessibility return flag. Never retry based on this flag.
+    public let appKitReportedSuccess: Bool
+}
+
 extension Element {
-    /// Asks a native slider for one accessibility adjustment.
-    /// The returned flag is AppKit's raw answer. A cell may return false after
-    /// firing. Never retry on that basis. Assert the value and dependent UI.
+    /// Requests one adjustment and names AppKit’s raw response explicitly.
+    /// The control may already have acted even if it reported failure.
     @discardableResult
-    public func adjust(_ direction: Adjustment) throws -> Bool {
+    public func requestAdjustment(_ direction: Adjustment) throws -> AdjustmentResult {
         let (host, node) = try activationTarget()
         let selector =
             direction == .increment
             ? #selector(NSAccessibilityProtocol.accessibilityPerformIncrement)
             : #selector(NSAccessibilityProtocol.accessibilityPerformDecrement)
-        guard let control = node.view as? NSSlider, role == .slider,
+        guard let control = node.view as? NSSlider, atLookup.role == .slider,
             item === control || item === control.cell,
             Node.permits(selector, on: item)
         else {
@@ -35,9 +41,10 @@ extension Element {
             }
             try revalidateActivation(permitting: selector)
         }
-        return try host.deliver {
+        let reported = try host.deliver {
             direction == .increment
                 ? item.accessibilityPerformIncrement() : item.accessibilityPerformDecrement()
         }
+        return AdjustmentResult(appKitReportedSuccess: reported)
     }
 }

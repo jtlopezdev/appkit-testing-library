@@ -9,31 +9,15 @@ import AppKit
 /// native owner, moves it to a new parent or changes the native owner
 /// of a cell or virtual element.
 @MainActor
-public final class Element {
-    /// The role exposed by AppKit, including for virtual accessibility children.
-    public let role: NSAccessibility.Role
-    /// A more specific kind, such as a search field or secure text field.
-    public let subrole: NSAccessibility.Subrole?
-    /// Accessible label, title, associated label, or static text content.
-    /// Hidden, detached and foreign native captions cannot supply an
-    /// associated label. Editable text never serves as a static text fallback.
-    /// A button can expose a different title from its painted caption.
-    public let name: String?
-    /// The accessibility enabled flag, constrained by NSControl.isEnabled.
-    /// Standard text views can be editable even when this is false.
-    public let isEnabled: Bool
-    /// Native editability for text fields and text views. Other elements return nil.
-    public let isEditable: Bool?
-    /// The native view or its field editor was the first responder at lookup.
-    public let isFocused: Bool
-    /// The AX state for a checkbox, switch or radio button, when exposed.
-    public let checkState: CheckState?
-    /// The accessibility identifier at lookup, if supplied. It need not be unique.
-    public let identifier: String?
-    /// A string or number expressed as text. Secure or denied input returns nil.
-    /// Text fields, buttons and sliders can report a value different from their
-    /// cell or native state. Check the effect on the application separately.
-    public let value: String?
+public final class Element: CustomReflectable {
+    /// Immutable values captured when this handle was resolved. Use Locator.read()
+    /// for a fresh observation, or hasFocusNow() to recheck this particular control.
+    public nonisolated let atLookup: ElementObservation
+
+    /// Reflect only captured metadata, without the native object, host or text.
+    public nonisolated var customMirror: Mirror {
+        Mirror(self, children: ["atLookup": atLookup], displayStyle: .class)
+    }
 
     weak var host: AppKitHost?
     let item: any NSAccessibilityProtocol
@@ -57,23 +41,15 @@ public final class Element {
         requiresVisibleActivation = traversal.requiresVisibleActivation(node)
         originalOwner = node.nativeOwner
         hadOwner = node.nativeOwner != nil
-        role = node.role
-        subrole = node.subrole
-        name = node.name
-        isEnabled = node.enabled
-        isEditable = node.editable
-        identifier = node.identifier
-        isFocused = node.focused
-        value = try node.readValue()
-        checkState = node.hasCheckState ? CheckState(value: value) : nil
+        atLookup = try ElementObservation(node)
     }
 
     func resolve(in host: AppKitHost, traversal: Node.Traversal) throws -> Node {
         let candidates = try query.selection(in: host, traversal: traversal).found
         guard self.host === host, let node = candidates.first(where: { $0.item === item }),
             node.nativeOwner === originalOwner, (node.nativeOwner != nil) == hadOwner,
-            node.role == role, node.subrole == subrole, node.name == name,
-            node.identifier == identifier
+            node.role == atLookup.role, node.subrole == atLookup.subrole, node.name == atLookup.name,
+            node.identifier == atLookup.identifier
         else {
             throw AppKitTestError(
                 .stale, "\(query.description) changed, moved, or belongs to another host. Query again.")
@@ -89,43 +65,6 @@ public final class Element {
 }
 
 extension AppKitHost {
-    /// Returns exactly one match. All filters are exact and cumulative.
-    public func getByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
-        identifier: String? = nil,
-        within scope: Element? = nil
-    ) throws -> Element {
-        let query = Query(role, name, subrole, identifier, scope)
-        return try matches(query, count: .one)[0]
-    }
-
-    /// Returns nil for no match. Multiple matches always throw.
-    public func queryByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
-        identifier: String? = nil,
-        within scope: Element? = nil
-    ) throws -> Element? {
-        try matches(Query(role, name, subrole, identifier, scope), count: .optional).first
-    }
-
-    /// Returns one or more matches in accessibility tree order. Throws if absent.
-    public func getAllByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
-        identifier: String? = nil,
-        within scope: Element? = nil
-    ) throws -> [Element] {
-        try matches(Query(role, name, subrole, identifier, scope), count: .some)
-    }
-
-    /// Returns all matches in accessibility tree order, including an empty array.
-    public func queryAllByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
-        identifier: String? = nil,
-        within scope: Element? = nil
-    ) throws -> [Element] {
-        try matches(Query(role, name, subrole, identifier, scope), count: .any)
-    }
-
     /// Serializes the accessible hierarchy under the host's content view.
     /// A changed owner while reading check state can throw `.stale`.
     public func snapshot() throws -> [AccessibilitySnapshot] {
@@ -279,9 +218,9 @@ struct Query {
         for child in children { text += " with child " + child.description }
         for child in descendants { text += " with descendant " + child.description }
         if let scope {
-            text += " within " + scope.role.rawValue
-            if let name = scope.name { text += " " + name.debugDescription }
-            if let identifier = scope.identifier { text += " id=" + identifier.debugDescription }
+            text += " within " + scope.atLookup.role.rawValue
+            if let name = scope.atLookup.name { text += " " + name.debugDescription }
+            if let identifier = scope.atLookup.identifier { text += " id=" + identifier.debugDescription }
         }
         return text
     }
@@ -310,16 +249,6 @@ struct Pattern {
 }
 
 extension AppKitHost {
-    /// Waits cooperatively for one match. Ambiguity and stale scopes fail immediately.
-    public func findByRole(
-        _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
-        identifier: String? = nil,
-        within scope: Element? = nil, timeout: Duration = .seconds(1)
-    ) async throws -> Element {
-        try await byRole(role, name: name, subrole: subrole, identifier: identifier, within: scope)
-            .wait(timeout: timeout)
-    }
-
     /// Waits for an observable condition. The check should be free of side effects.
     /// An error thrown by the check ends the wait immediately.
     public func waitUntil(

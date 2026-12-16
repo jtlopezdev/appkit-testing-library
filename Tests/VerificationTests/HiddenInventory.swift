@@ -9,15 +9,15 @@ extension HiddenDriver {
         let table = host.byRole(.table, name: "Parts")
         let button = host.byRole(.button, name: "Ship parts")
         func status(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         var run = Run(fault: fault)
         func observe(_ step: String, viewport: Bool = false) throws {
-            let control = try table.get()
+            let control = try table.exactlyOne()
             let state = try control.tableSnapshot()
             guard state.nativeRowCount == state.axRowCount,
                 state.nativeSelectedRowIndexes == state.axSelectedRowIndexes,
-                step == "after" || control.isFocused
+                step == "after" || control.atLookup.isFocused
             else { throw Discrepancy("\(fault) inconsistent row count, selection or focus at \(step).") }
             let full = state.visibleRows.filter(\.isFullyVisible)
             guard full.allSatisfy({ $0.staticTexts.count == 3 }) else {
@@ -39,13 +39,13 @@ extension HiddenDriver {
         run.record("inventory.count", String(try table.all().count))
         run.record("ship.count", String(try button.all().count))
         run.record("ship.before", try status("receipt"))
-        try table.get().requestFirstResponder()
+        try table.exactlyOne().requestFirstResponder()
         try observe("start", viewport: true)
         try host.pressKey(.end)
         try observe("end", viewport: true)
         try host.pressKey(.home)
         try observe("home", viewport: true)
-        try host.typeText("z")
+        try host.typePrintableASCII("z")
         try observe("typed")
         try host.pressKey(.downArrow, modifiers: .shift)
         try observe("range")
@@ -53,7 +53,7 @@ extension HiddenDriver {
         try observe("extended")
         try host.pressKey(.upArrow, modifiers: .shift)
         try observe("contracted")
-        try button.get().press(requiringCenterHit: true)
+        try button.exactlyOne().press(requiringCenterHit: true)
         run.record("ship.receipt", try status("receipt"))
         try observe("after")
         run.mouseDowns = try status("pointer")

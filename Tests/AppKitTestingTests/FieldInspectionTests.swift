@@ -26,8 +26,8 @@ struct FieldInspectionTests {
             window.delegate = nil
             host.close()
         }
-        let input = try host.getByRole(.textField, name: "first")
-        try input.focus()
+        let input = try host.byRole(.textField, name: "first").exactlyOne()
+        try input.focusForEditing()
         let editor = owner.editor
         try #require(first.currentEditor() === editor && editor === window.firstResponder)
         // The first read checks the field alone. On the next read the
@@ -44,11 +44,7 @@ struct FieldInspectionTests {
             }
         }
         expectFailure(.noFocus) {
-            if stable {
-                try input.placeCaretAtCenterIfStable()
-            } else {
-                try input.placeCaretAtCenter()
-            }
+            try input.placeCaretAtCenter(requiringStableIndex: stable)
         }
         editor.watching = false
         #expect(checks == 2)
@@ -57,7 +53,7 @@ struct FieldInspectionTests {
         #expect(other.currentEditor() === editor && editor === window.firstResponder)
         #expect(first.stringValue == "first" && editor.string == "other")
         #expect(editor.selectedRange() == NSRange(location: 0, length: 5))
-        #expect(try host.getByRole(.textField, name: "other").hasFocus())
+        #expect(try host.byRole(.textField, name: "other").exactlyOne().hasFocusNow())
         try host.checkIsolation()
     }
 }

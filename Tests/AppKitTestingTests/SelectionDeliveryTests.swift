@@ -16,8 +16,8 @@ struct SelectionDeliveryTests {
         editor.alignment = .center
         let host = try AppKitHost(editor, size: NSSize(width: 280, height: 20))
         defer { host.close() }
-        let title = try host.getByRole(.textArea)
-        try title.focus()
+        let title = try host.byRole(.textArea).exactlyOne()
+        try title.focusForEditing()
         editor.setSelectedRange(NSRange(location: 0, length: 0))
         editor.pending = change
         let diagnostic = expectFailure(.rejected) {
@@ -28,11 +28,11 @@ struct SelectionDeliveryTests {
         #expect(editor.hasMarkedText() == (change != .changeAccessibleText))
         #expect(editor.string == "MMMM")
         let reported = change == .changeAccessibleText ? "WMWM" : "MMMM"
-        #expect(try host.getByRole(.textArea).value == reported)
+        #expect(try host.byRole(.textArea).read().value == reported)
         let expected = change == .markAll ? NSRange(location: 0, length: 4) : NSRange(location: 2, length: 0)
         #expect(editor.selectedRange() == expected)
         #expect(try title.textSelection().range == expected)
-        #expect(try title.hasFocus())
+        #expect(try title.hasFocusNow())
         try host.checkIsolation()
     }
 
@@ -43,8 +43,8 @@ struct SelectionDeliveryTests {
         view.string = "MMMM"
         let host = try AppKitHost(view)
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
-        try item.focus()
+        let item = try host.byRole(.textArea).exactlyOne()
+        try item.focusForEditing()
         view.setMarkedText(
             "MM", selectedRange: NSRange(location: 0, length: 0),
             replacementRange: NSRange(location: 2, length: 2))

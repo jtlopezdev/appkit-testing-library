@@ -21,7 +21,7 @@ extension HiddenDriver {
         let c = host.byRole(.button, name: "Frame C")
         let d = host.byRole(.button, name: "Frame D")
         func text(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         func observe(_ step: String) throws {
             for id in ["selection", "preview", "open", "comparison", "events", "counts"] {
@@ -34,17 +34,17 @@ extension HiddenDriver {
         run.record("c.count", String(try c.all().count))
         run.record("d.count", String(try d.all().count))
         try observe("initial")
-        try a.get().sendMouseSequence()
+        try a.exactlyOne().sendMouseSequence()
         try observe("single")
-        try c.get().sendMouseSequence(modifiers: .shift)
+        try c.exactlyOne().sendMouseSequence(modifiers: .shift)
         try observe("range")
-        try b.get().sendMouseSequence(modifiers: .command)
+        try b.exactlyOne().sendMouseSequence(modifiers: .command)
         try observe("toggle")
-        try d.get().sendMouseSequence(modifiers: .option)
+        try d.exactlyOne().sendMouseSequence(modifiers: .option)
         try observe("option")
-        try c.get().sendDoubleClick()
+        try c.exactlyOne().sendDoubleClick()
         try observe("double")
-        try b.get().sendDoubleClick(modifiers: [.option, .shift])
+        try b.exactlyOne().sendDoubleClick(modifiers: [.option, .shift])
         try observe("compare")
         run.windowMouseDowns = try text("windowDowns")
         run.record("windows.mouse", try text("inputWindows"))

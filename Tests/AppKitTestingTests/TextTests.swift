@@ -10,16 +10,16 @@ struct TextTests {
         editor.setAccessibilityLabel("Details")
         let host = try AppKitHost(scroll)
         defer { host.close() }
-        let details = try host.getByRole(.textArea, name: "Details")
-        #expect(details.isEditable == true)
-        #expect(details.isEnabled == editor.isAccessibilityEnabled())
-        try details.focus()
-        #expect(try details.hasFocus())
-        try host.typeText("one")
+        let details = try host.byRole(.textArea, name: "Details").exactlyOne()
+        #expect(details.atLookup.isEditable == true)
+        #expect(details.atLookup.isEnabled == editor.isAccessibilityEnabled())
+        try details.focusForEditing()
+        #expect(try details.hasFocusNow())
+        try host.typePrintableASCII("one")
         try host.pressKey(.return)
-        try host.typeText("two")
+        try host.typePrintableASCII("two")
         #expect(editor.string == "one\ntwo")
-        #expect(try host.getByRole(.textArea).value == editor.string)
+        #expect(try host.byRole(.textArea).read().value == editor.string)
     }
 
     @Test func aSelectableReadOnlyTextViewCannotPretendToAcceptInput() throws {
@@ -28,10 +28,10 @@ struct TextTests {
         view.isSelectable = true
         let host = try AppKitHost(view)
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
-        #expect(item.isEditable == false)
-        expectFailure(.disabled) { try item.focus() }
-        #expect(try !item.hasFocus())
+        let item = try host.byRole(.textArea).exactlyOne()
+        #expect(item.atLookup.isEditable == false)
+        expectFailure(.disabled) { try item.focusForEditing() }
+        #expect(try !item.hasFocusNow())
     }
 }
 
@@ -43,16 +43,16 @@ extension TextTests {
         for field in [regular, secure, search] { field.setAccessibilityLabel("Input") }
         let host = try AppKitHost(NSStackView(views: [regular, secure, search]))
         defer { host.close() }
-        expectFailure(.ambiguous) { _ = try host.getByRole(.textField, name: "Input") }
-        let match = try host.getByRole(.textField, name: "Input", subrole: .searchField)
-        #expect(match.subrole == .searchField)
-        try match.focus()
-        try host.typeText("trail")
-        let loaded = try await host.findByRole(.textField, subrole: .searchField)
-        #expect(loaded.value == "trail")
-        #expect(try host.getByRole(.textField, subrole: .secureTextField).value == nil)
-        #expect(try host.queryAllByRole(.textField, subrole: .searchField).count == 1)
-        #expect(try host.getAllByRole(.textField).count == 3)
+        expectFailure(.ambiguous) { _ = try host.byRole(.textField, name: "Input").exactlyOne() }
+        let match = try host.byRole(.textField, name: "Input", subrole: .searchField).exactlyOne()
+        #expect(match.atLookup.subrole == .searchField)
+        try match.focusForEditing()
+        try host.typePrintableASCII("trail")
+        let loaded = try await host.byRole(.textField, subrole: .searchField).wait()
+        #expect(loaded.atLookup.value == "trail")
+        #expect(try host.byRole(.textField, subrole: .secureTextField).read().value == nil)
+        #expect(try host.byRole(.textField, subrole: .searchField).all().count == 1)
+        #expect(try host.byRole(.textField).oneOrMore().count == 3)
         #expect(try host.debugTree().contains("AXSearchField"))
         #expect(try !host.debugTree().contains("hidden"))
     }
@@ -61,7 +61,7 @@ extension TextTests {
         let field = RedactedField(string: "must stay local")
         let host = try AppKitHost(field)
         defer { host.close() }
-        #expect(try host.getByRole(.textField).value == nil)
+        #expect(try host.byRole(.textField).read().value == nil)
     }
 }
 
@@ -77,15 +77,15 @@ extension TextTests {
         let search = NSSearchField(string: "")
         let host = try AppKitHost(search)
         defer { host.close() }
-        let field = try host.getByRole(.textField, subrole: .searchField)
-        try field.focus()
-        try host.typeText("needle")
-        #expect(try host.getByRole(.textField).value == "needle")
+        let field = try host.byRole(.textField, subrole: .searchField).exactlyOne()
+        try field.focusForEditing()
+        try host.typePrintableASCII("needle")
+        #expect(try host.byRole(.textField).read().value == "needle")
         if try host.snapshot().first?.omittedChildren ?? 0 > 0 {
-            expectFailure(.unsupported) { _ = try host.queryByRole(.button, within: field) }
+            expectFailure(.unsupported) { _ = try host.byRole(.button, within: field).atMostOne() }
         }
         try host.pressKey(.escape)
-        #expect(try host.getByRole(.textField).value == "")
+        #expect(try host.byRole(.textField).read().value == "")
     }
 
     @Test func returnCommitsThroughTheExplicitFieldActionExactlyOnce() throws {
@@ -95,8 +95,8 @@ extension TextTests {
         text.action = #selector(FieldTarget.submit)
         let host = try AppKitHost(text)
         defer { host.close() }
-        try host.getByRole(.textField).focus()
-        try host.typeText("green")
+        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.typePrintableASCII("green")
         #expect(target.received.isEmpty)
         try host.pressKey(.return)
         #expect(target.received == ["green"])

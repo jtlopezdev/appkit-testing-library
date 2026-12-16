@@ -30,7 +30,7 @@ extension ButtonTrackingTests {
             button.activation = screen
         }
 
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         try #require(button.visibleRect.contains(center))
         try #require(button.visibleRect.contains(activation) != clipped)
         for point in [center, activation] {

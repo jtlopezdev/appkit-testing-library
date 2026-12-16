@@ -10,21 +10,22 @@ func editingTheNamedRecordWorksInEitherOrder() async throws {
         list.orientation = .vertical
         let host = try AppKitHost(list)
         defer { host.close() }
-        try #require(try host.getAllByRole(.button, name: "Edit").count == 2)
+        let buttons = try host.byRole(.button, name: "Edit").oneOrMore()
+        try #require(buttons.count == 2)
         try await editAda(in: host)
         #expect(rows.map(\.edits) == names.map { $0 == "Ada" ? 1 : 0 })
-        #expect(try host.queryByRole(.staticText, name: "Editing Grace") == nil)
+        #expect(try host.byRole(.staticText, name: "Editing Grace").atMostOne() == nil)
         try host.checkIsolation()
     }
 }
 
 @MainActor
 private func editAda(in host: AppKitHost) async throws {
-    let row = try host.byRole(.group).withChild(.staticText, name: "Ada").get()
+    let row = try host.byRole(.group).withChild(.staticText, name: "Ada").exactlyOne()
     let edit = host.byRole(.button, name: "Edit", within: row)
     let button = try await edit.wait(for: .enabled, timeout: .seconds(2))
     try button.press()
-    _ = try await host.findByRole(.staticText, name: "Editing Ada")
+    _ = try await host.byRole(.staticText, name: "Editing Ada").wait()
 }
 
 private final class RecordRow: NSStackView {

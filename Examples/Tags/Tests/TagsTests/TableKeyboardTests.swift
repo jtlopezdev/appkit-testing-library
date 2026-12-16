@@ -9,7 +9,7 @@ func selectingTagsWithTheKeyboard(flags: ArrowKeyFlags) throws {
     let host = try AppKitHost(source)
     defer { host.close() }
     host.arrowKeyFlags = flags
-    let table = try host.getByRole(.table, name: "Tags")
+    let table = try host.byRole(.table, name: "Tags").exactlyOne()
     try table.requestFirstResponder()
     try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
     try host.pressKey(.downArrow)
@@ -22,10 +22,10 @@ func selectingTagsWithTheKeyboard(flags: ArrowKeyFlags) throws {
 func selectingATagByTypingItsPrefix() throws {
     let host = try AppKitHost(TagList())
     defer { host.close() }
-    let table = try host.getByRole(.table, name: "Tags")
+    let table = try host.byRole(.table, name: "Tags").exactlyOne()
     try table.requestFirstResponder()
     try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
-    try host.typeText("rea")
+    try host.typePrintableASCII("rea")
     try checkSelection(in: table, host: host, rows: [2], titles: ["Ready"])
 }
 
@@ -46,9 +46,9 @@ private func checkSelection(
     let labels = visible.map(\.staticTexts)
     #expect(indexes == rows, sourceLocation: sourceLocation)
     #expect(labels == titles.map { [$0] }, sourceLocation: sourceLocation)
-    let summary = try host.getByRole(.staticText, identifier: "summary").value
+    let summary = try host.byRole(.staticText, identifier: "summary").read().value
     #expect(summary == titles.joined(separator: ", "), sourceLocation: sourceLocation)
-    let focused = try table.hasFocus()
+    let focused = try table.hasFocusNow()
     try #require(focused == true, sourceLocation: sourceLocation)
     try host.checkIsolation()
 }

@@ -51,7 +51,7 @@ struct ButtonTrackingTests {
         }
         for span in spans {
             box.frame.size.width = span
-            let item = try host.getByRole(.checkBox, name: title)
+            let item = try host.byRole(.checkBox, name: title).exactlyOne()
             let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
             let received = NSPoint(x: center.x.rounded(.up), y: center.y)
             let left = NSPoint(x: center.x.rounded(.down), y: center.y)
@@ -65,7 +65,7 @@ struct ButtonTrackingTests {
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(box.state == .off)
             #expect(panel.actions == 0)
-            #expect(try host.getByRole(.checkBox, name: title).checkState == .off)
+            #expect(try host.byRole(.checkBox, name: title).read().checkState == .off)
             try host.checkIsolation()
         }
     }
@@ -90,15 +90,15 @@ struct ButtonTrackingTests {
         try #require(try tracks(box, at: NSPoint(x: native.midX, y: native.midY)))
         let expected = !shifted || width != 80.5
         try #require(try tracks(box, at: NSPoint(x: reported.midX, y: reported.midY)) == expected)
-        #expect(try pin.get().geometry().isCenterHittable == expected)
+        #expect(try pin.exactlyOne().geometry().isCenterHittable == expected)
         if expected {
-            try pin.get().press(requiringCenterHit: true)
+            try pin.exactlyOne().press(requiringCenterHit: true)
         } else {
-            expectFailure(.notHittable) { try pin.get().press(requiringCenterHit: true) }
+            expectFailure(.notHittable) { try pin.exactlyOne().press(requiringCenterHit: true) }
         }
         #expect(box.state == (expected ? .on : .off))
         #expect(panel.actions == (expected ? 1 : 0))
-        #expect(try pin.get().checkState == (expected ? .on : .off))
+        #expect(try pin.read().checkState == (expected ? .on : .off))
         try host.checkIsolation()
     }
 
@@ -109,7 +109,7 @@ struct ButtonTrackingTests {
         let box = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14.5, y: 16.5))
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let center = box.convert(NSPoint(x: 50, y: 12), to: nil)
         let blocked = NSPoint(
             x: center.x + (corner.isMultiple(of: 2) ? -0.5 : 0.5),
@@ -134,7 +134,7 @@ struct ButtonTrackingTests {
         let box = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14.25, y: 16.75))
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let center = box.convert(NSPoint(x: 50, y: 12), to: nil)
         let nearest = NSPoint(x: center.x - 0.25, y: center.y + 0.25)
         try #require(nearest.x == nearest.x.rounded() && nearest.y == nearest.y.rounded())
@@ -152,7 +152,7 @@ struct ButtonTrackingTests {
         let box = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14, y: 16))
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let center = box.convert(NSPoint(x: 50, y: 12), to: nil)
         try #require(center.x.rounded() == center.x && center.y.rounded() == center.y)
         cell.test = { _ in !block }
@@ -214,14 +214,14 @@ struct ButtonTrackingTests {
             if alignCenters && beyondEdge {
                 let outside = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
                 try #require(try !tracks(box, at: outside))
-                let original = try host.getByRole(.checkBox, name: title)
+                let original = try host.byRole(.checkBox, name: title).exactlyOne()
                 #expect(try !original.geometry().isCenterHittable)
                 expectFailure(.notHittable) { try original.press(requiringCenterHit: true) }
                 #expect(panel.actions == 0 && box.state == .off)
                 box.frame.size.width -= 2
                 cover.frame.origin.x -= 1
             }
-            let item = try host.getByRole(.checkBox, name: title)
+            let item = try host.byRole(.checkBox, name: title).exactlyOne()
             let center = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
             let nearest = NSPoint(x: center.x - 0.25, y: center.y)
             let adjacent = NSPoint(x: center.x + 0.75, y: center.y)
@@ -246,8 +246,8 @@ struct ButtonTrackingTests {
             }
             #expect(panel.actions == (expected ? 1 : 0))
             #expect(box.state == (expected ? .on : .off))
-            let after = try host.getByRole(.checkBox, name: title)
-            #expect(after.checkState == (expected ? .on : .off))
+            let after = try host.byRole(.checkBox, name: title).exactlyOne()
+            #expect(after.atLookup.checkState == (expected ? .on : .off))
             try host.checkIsolation()
         }
     }
@@ -316,7 +316,7 @@ struct ButtonTrackingTests {
                 try #require(panel.hitTest(panel.convert(center, to: panel.superview)) === box)
                 let receiver = panel.hitTest(panel.convert(nearest, to: panel.superview))
                 try #require(receiver === (obstructed ? cover : box))
-                let item = try host.getByRole(role, name: "Running")
+                let item = try host.byRole(role, name: "Running").exactlyOne()
                 // XCUITest could reach all these controls, including cases
                 // where it clicked 0.75 points away from the midpoint.
                 let adjacent = NSPoint(
@@ -349,8 +349,8 @@ struct ButtonTrackingTests {
                 }
                 #expect(panel.actions == (covered ? 0 : 1))
                 if kind != .push {
-                    let current = try host.getByRole(role, name: "Running")
-                    #expect(current.checkState == (covered ? .off : .on))
+                    let current = try host.byRole(role, name: "Running").exactlyOne()
+                    #expect(current.atLookup.checkState == (covered ? .off : .on))
                 }
                 try host.checkIsolation()
             }
@@ -382,7 +382,7 @@ struct ButtonTrackingTests {
                 y: center.y + (vertical ? offset : 0))
             try #require(panel.hitTest(parent.convert(point, from: panel)) === covers[i])
         }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         #expect(try !item.geometry().isCenterHittable)
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
         #expect(panel.actions == 0)
@@ -410,7 +410,7 @@ struct ButtonTrackingTests {
         let other = NSView()
         let unrelated = try AppKitHost(other)
         defer { unrelated.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         box.originalRoot = panel
         // A custom frame can stay fixed while its window location changes.
         if change == .shiftRoot { box.fixedFrame = box.accessibilityFrame() }

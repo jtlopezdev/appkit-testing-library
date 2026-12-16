@@ -51,8 +51,8 @@ struct DirectionalCaretTests {
         let window = try #require(pane.root.window)
         try #require(window.makeFirstResponder(pane.start))
         let query = host.byRole(example.control == .field ? .textField : .textArea, name: "Local note")
-        let note = try query.get()
-        try note.focus(requiringCenterHit: true)
+        let note = try query.exactlyOne()
+        try note.focusForEditing(requiringCenterHit: true)
         let editor = try #require(pane.editor)
         let initial = editor.selectedRange()
         let control = pane.target
@@ -67,15 +67,15 @@ struct DirectionalCaretTests {
         }
         try #require(example.local != example.clicked)
         do {
-            try note.placeCaretAtCenterIfStable()
+            try note.placeCaretAtCenter(requiringStableIndex: true)
             Issue.record("Accepted ambiguous bidirectional text at native offset \(local).")
         } catch let failure as AppKitTestError {
             #expect(failure.reason == .notHittable)
         }
         #expect(editor.selectedRange() == initial)
         #expect(try note.textSelection().range == initial)
-        #expect(try note.hasFocus() && window.firstResponder === editor)
-        #expect(try query.get().value?.utf16.elementsEqual(example.text.utf16) == true)
+        #expect(try note.hasFocusNow() && window.firstResponder === editor)
+        #expect(try query.read().value?.utf16.elementsEqual(example.text.utf16) == true)
         if example.control != .field {
             #expect((editor.textLayoutManager != nil) == (example.control == .textKit2))
         }

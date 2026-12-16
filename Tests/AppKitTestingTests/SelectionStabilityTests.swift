@@ -11,8 +11,8 @@ struct SelectionStabilityTests {
         editor.string = "red red"
         let host = try AppKitHost(editor)
         defer { host.close() }
-        let area = try host.getByRole(.textArea)
-        try area.focus()
+        let area = try host.byRole(.textArea).exactlyOne()
+        try area.focusForEditing()
         let first = NSRange(location: 0, length: 3)
         let next = NSRange(location: 4, length: 3)
         editor.setSelectedRange(first)
@@ -23,8 +23,8 @@ struct SelectionStabilityTests {
         #expect(editor.remaining == 0)
         #expect(editor.selectedRange() == next)
         #expect(try area.textSelection().range == next)
-        #expect(try area.hasFocus())
-        try host.typeText("x")
+        #expect(try area.hasFocusNow())
+        try host.typePrintableASCII("x")
         #expect(editor.string == "red x")
         try host.checkIsolation()
     }
@@ -37,8 +37,8 @@ struct SelectionStabilityTests {
         editor.setAccessibilityLabel("First")
         let host = try AppKitHost(editor)
         defer { host.close() }
-        let item = try host.getByRole(.textArea, name: "First")
-        try item.focus()
+        let item = try host.byRole(.textArea, name: "First").exactlyOne()
+        try item.focusForEditing()
         let selected = NSRange(location: 0, length: 3)
         editor.setSelectedRange(selected)
         try #require(try item.textSelection().range == selected)
@@ -47,8 +47,8 @@ struct SelectionStabilityTests {
         #expect(!error.contains("red red"))
         #expect(editor.readsUntilRename == nil)
         #expect(editor.selectedRange() == selected)
-        expectFailure(.stale) { _ = try item.hasFocus() }
-        #expect(try host.getByRole(.textArea, name: "Second").hasFocus())
+        expectFailure(.stale) { _ = try item.hasFocusNow() }
+        #expect(try host.byRole(.textArea, name: "Second").exactlyOne().hasFocusNow())
         try host.checkIsolation()
     }
 
@@ -57,8 +57,8 @@ struct SelectionStabilityTests {
         let field = ChangingField(string: "red red")
         let host = try AppKitHost(field)
         defer { host.close() }
-        let item = try host.getByRole(.textField)
-        try item.focus()
+        let item = try host.byRole(.textField).exactlyOne()
+        try item.focusForEditing()
         let editor = try #require(field.currentEditor() as? NSTextView)
         let selected = NSRange(location: 4, length: 3)
         editor.setSelectedRange(selected)
@@ -67,10 +67,10 @@ struct SelectionStabilityTests {
         defer { field.onRead = nil }
         #expect(try item.textSelection().range == selected)
         #expect(!field.enabledForTesting)
-        #expect(try !host.getByRole(.textField).isEnabled)
+        #expect(try !host.byRole(.textField).read().isEnabled)
         expectFailure(.disabled) { try item.selectAllText() }
-        expectFailure(.disabled) { try host.typeText("x") }
-        #expect(try item.hasFocus())
+        expectFailure(.disabled) { try host.typePrintableASCII("x") }
+        #expect(try item.hasFocusNow())
         #expect(editor.selectedRange() == selected && editor.string == "red red")
         try host.checkIsolation()
     }
@@ -91,9 +91,9 @@ struct SelectionStabilityTests {
         row.setAccessibilityLabel("Row")
         let host = try AppKitHost(row)
         defer { host.close() }
-        let group = try host.getByRole(.group, name: "Row")
-        let item = try host.getByRole(.textField, name: "Original", within: group)
-        try item.focus()
+        let group = try host.byRole(.group, name: "Row").exactlyOne()
+        let item = try host.byRole(.textField, name: "Original", within: group).exactlyOne()
+        try item.focusForEditing()
         let editor = try #require(field.currentEditor() as? NSTextView)
         let first = NSRange(location: 0, length: 3)
         let next = NSRange(location: 4, length: 3)
@@ -131,15 +131,15 @@ struct SelectionStabilityTests {
             if change != .focus { #expect(editor.selectedRange() == (change == .offset ? next : first)) }
             switch change {
             case .offset:
-                try host.typeText("x")
+                try host.typePrintableASCII("x")
                 #expect(editor.string == "red x" && other.stringValue == "red red")
             case .scope:
-                expectFailure(.stale) { _ = try item.hasFocus() }
-                #expect(try host.getByRole(.textField, name: "Original").hasFocus())
+                expectFailure(.stale) { _ = try item.hasFocusNow() }
+                #expect(try host.byRole(.textField, name: "Original").exactlyOne().hasFocusNow())
             case .rename, .duplicate:
-                expectFailure(expected) { _ = try item.hasFocus() }
+                expectFailure(expected) { _ = try item.hasFocusNow() }
             case .focus:
-                try host.typeText("x")
+                try host.typePrintableASCII("x")
                 #expect(editor.string == "x" && field.stringValue == "red red")
             default:
                 break

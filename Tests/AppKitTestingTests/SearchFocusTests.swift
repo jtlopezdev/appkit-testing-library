@@ -29,21 +29,21 @@ struct SearchFocusTests {
         local.field.cell?.sendsActionOnEndEditing = false
         let search = try local.begin(in: host, whole: false)
         let editor = try #require(local.field.currentEditor())
-        let title = try host.getByRole(.textField, name: "Title")
-        let body = try host.getByRole(.textArea)
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        let body = try host.byRole(.textArea).exactlyOne()
         try #require(local.field.cell?.sendsActionOnEndEditing == false)
         local.field.target = remote
         expectFailure(.isolation) {
             switch destination {
-            case .same: try search.focus()
-            case .next: try title.focus(requiringCenterHit: true)
+            case .same: try search.focusForEditing()
+            case .next: try title.focusForEditing(requiringCenterHit: true)
             case .custom: try body.requestFirstResponder()
             }
         }
         #expect(local.searches.isEmpty && remote.searches.isEmpty)
         #expect(local.field.currentEditor() === editor && editor.string == "abc")
         #expect(next.currentEditor() == nil)
-        #expect(try search.hasFocus())
+        #expect(try search.hasFocusNow())
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -67,11 +67,11 @@ struct SearchFocusTests {
                 local.field.target = remote
             }
         }
-        expectFailure(.stale) { try search.focus() }
+        expectFailure(.stale) { try search.focusForEditing() }
         #expect(local.duringSearchCheck == nil)
         #expect(local.searches.isEmpty && remote.searches.isEmpty)
         #expect(local.field.currentEditor()?.string == "abc")
-        #expect(try search.hasFocus())
+        #expect(try search.hasFocusNow())
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -86,9 +86,9 @@ struct SearchFocusTests {
         local.addSubview(next)
         local.field.cell?.sendsActionOnEndEditing = false
         _ = try local.begin(in: host, whole: whole)
-        let title = try host.getByRole(.textField, name: "Title")
-        try title.focus()
-        #expect(try title.hasFocus())
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        try title.focusForEditing()
+        #expect(try title.hasFocusNow())
         #expect(local.field.currentEditor() == nil)
         #expect(local.searches == (whole ? [] : ["abc"]))
         try host.checkIsolation()

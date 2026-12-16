@@ -38,7 +38,7 @@ struct VirtualRouteTests {
             case .groupWindow: group.setAccessibilityWindow(window)
             }
         }
-        let item = try host.getByRole(.checkBox, name: "Send")
+        let item = try host.byRole(.checkBox, name: "Send").exactlyOne()
         receiver.inspections = 0
         if changesDuringValidation {
             receiver.onInspect = move
@@ -73,12 +73,12 @@ struct VirtualRouteTests {
         button.setAccessibilityEnabled(true)
         button.setAccessibilityLabel("Archive")
         local.setAccessibilityChildren([button])
-        let item = try host.getByRole(.button, name: "Archive")
+        let item = try host.byRole(.button, name: "Archive").exactlyOne()
         let owner = onAncestor ? group : button
         owner.setAccessibilityWindow(foreign.window)
         try #require(owner.accessibilityWindow() as? NSWindow === foreign.window)
         expectFailure(.stale) { try item.press() }
-        #expect(try host.queryByRole(.button, name: "Archive") == nil)
+        #expect(try host.byRole(.button, name: "Archive").atMostOne() == nil)
         #expect(button.actions == 0)
         try host.checkIsolation()
         try second.checkIsolation()
@@ -107,7 +107,7 @@ struct VirtualRouteTests {
             receiver.setAccessibilityWindow(window)
         case .groupWindow: group.setAccessibilityWindow(window)
         }
-        try host.getByRole(.checkBox).press()
+        try host.byRole(.checkBox).exactlyOne().press()
         #expect(source.state == .on)
         #expect(receiver.actions == 1)
         try host.checkIsolation()
@@ -132,10 +132,10 @@ struct VirtualRouteTests {
             second.close()
         }
         try #require(receiver.accessibilityParent() == nil && receiver.accessibilityWindow() == nil)
-        _ = try second.getByRole(.button, name: "Remote")
-        #expect(try host.queryByRole(.button, name: "Remote") == nil)
+        _ = try second.byRole(.button, name: "Remote").exactlyOne()
+        #expect(try host.byRole(.button, name: "Remote").atMostOne() == nil)
         receiver.inspections = 0
-        expectFailure(.unsupported) { try host.getByRole(.checkBox).press() }
+        expectFailure(.unsupported) { try host.byRole(.checkBox).exactlyOne().press() }
         #expect(receiver.inspections == 0 && receiver.actions == 0)
         #expect(source.state == .off)
         try host.checkIsolation()
@@ -157,7 +157,7 @@ struct VirtualRouteTests {
         case .cycle: break
         }
         receiver.inspections = 0
-        expectFailure(.unsupported) { try host.getByRole(.checkBox).press() }
+        expectFailure(.unsupported) { try host.byRole(.checkBox).exactlyOne().press() }
         #expect(receiver.inspections == 0)
         #expect(receiver.actions == 0 && source.state == .off)
         #expect(receiver.windowReads == 0)
@@ -187,7 +187,7 @@ struct VirtualRouteTests {
         defer { cell.controlView = owner }
         group.setAccessibilityParent(change == .cell ? cell : owner)
         receiver.setAccessibilityParent(group)
-        let item = try host.getByRole(.checkBox)
+        let item = try host.byRole(.checkBox).exactlyOne()
         receiver.inspections = 0
         receiver.afterWindow = {
             switch change {
@@ -229,7 +229,7 @@ struct VirtualRouteTests {
             host.close()
             second.close()
         }
-        let item = try host.getByRole(.checkBox, name: "Send")
+        let item = try host.byRole(.checkBox, name: "Send").exactlyOne()
         cell.setAccessibilityParent(local)
         receiver.setAccessibilityParent(cell)
         let window = try #require(local.window)
@@ -295,7 +295,7 @@ struct VirtualRouteTests {
             host.close()
             other.close()
         }
-        let item = try host.getByRole(.checkBox)
+        let item = try host.byRole(.checkBox).exactlyOne()
         cell.setAccessibilityParent(local)
         group.setAccessibilityParent(cell)
         group.setAccessibilityWindow(local.window)
@@ -338,7 +338,7 @@ struct VirtualRouteTests {
             host.close()
             other.close()
         }
-        let item = try host.getByRole(.checkBox)
+        let item = try host.byRole(.checkBox).exactlyOne()
         receiver.setAccessibilityParent(source)
         receiver.interceptWindow = true
         source.target = receiver
@@ -375,7 +375,7 @@ struct VirtualRouteTests {
         let window = try #require(source.window)
         let cell = try #require(source.cell)
         let group = NSAccessibilityElement()
-        let item = try host.getByRole(.checkBox)
+        let item = try host.byRole(.checkBox).exactlyOne()
         switch parent {
         case .group: receiver.setAccessibilityParent(group)
         case .cell:
@@ -410,13 +410,13 @@ struct VirtualRouteTests {
         local.setAccessibilityChildren([button])
         let host = try AppKitHost(local)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Finish")
+        let item = try host.byRole(.button, name: "Finish").exactlyOne()
         expectFailure(.unsupported) { try item.performAccessibilityPress() }
         #expect(button.windowReads == 0)
         #expect(button.actions == 0)
         group.setAccessibilityParent(local)
         button.interceptWindow = false
-        try host.getByRole(.button, name: "Finish").performAccessibilityPress()
+        try host.byRole(.button, name: "Finish").exactlyOne().performAccessibilityPress()
         #expect(button.actions == 1)
         try host.checkIsolation()
     }
@@ -444,7 +444,7 @@ struct VirtualRouteTests {
         var nodes = try host.snapshot()
         for _ in groups {
             let group = try #require(nodes.first)
-            #expect(group.role == NSAccessibility.Role.group.rawValue)
+            #expect(group.role == .group)
             nodes = group.children
         }
         #expect(nodes.count == buttons.count)
@@ -476,7 +476,7 @@ struct VirtualRouteTests {
             host.close()
             second.close()
         }
-        let original = try host.getByRole(.button, name: "Save")
+        let original = try host.byRole(.button, name: "Save").exactlyOne()
         button.afterWindow = { group.setAccessibilityWindow(foreign.window) }
         expectFailure(.stale) {
             if snapshot {
@@ -486,7 +486,7 @@ struct VirtualRouteTests {
             }
         }
         #expect(button.afterWindow == nil && button.actions == 0)
-        #expect(try host.queryByRole(.button) == nil)
+        #expect(try host.byRole(.button).atMostOne() == nil)
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -509,7 +509,7 @@ struct VirtualRouteTests {
         }
         receiver.setAccessibilityParent(source)
         redirect.setAccessibilityParent(foreign)
-        let item = try host.getByRole(useCell ? .checkBox : .button)
+        let item = try host.byRole(useCell ? .checkBox : .button).exactlyOne()
         let change: @MainActor () -> Void = { source.target = redirect }
         receiver.onInspect = {
             receiver.afterWindow = useCell ? { receiver.afterWindow = change } : change
@@ -533,7 +533,7 @@ struct VirtualRouteTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         receiver.setAccessibilityParent(root)
-        let item = try host.getByRole(.checkBox)
+        let item = try host.byRole(.checkBox).exactlyOne()
         receiver.onInspect = {
             receiver.afterWindow = { receiver.afterWindow = { source.isHidden = true } }
         }
@@ -558,12 +558,12 @@ struct VirtualRouteTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let archive = host.byRole(.button, name: "Archive")
-        let original = try archive.get()
+        let original = try archive.exactlyOne()
         button.setAccessibilityParent(replacement)
         first.removeFromSuperview()
         expectFailure(.stale) { try original.press() }
         #expect(button.actions == 0)
-        try archive.get().press()
+        try archive.exactlyOne().press()
         #expect(button.actions == 1)
         try host.checkIsolation()
     }
@@ -591,7 +591,7 @@ struct VirtualRouteTests {
         #expect(cancel.target === foreign)
         #expect(receiver.actions == 0 && local.cancels == 0 && foreign.cancels == 0)
         #expect(editor.string == "abc" && local.field.currentEditor() === editor)
-        #expect(try item.hasFocus())
+        #expect(try item.hasFocusNow())
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -626,7 +626,7 @@ struct VirtualRouteTests {
                 receiver.afterWindow = redirect
             }
         }
-        expectFailure(.stale) { try host.typeText("a") }
+        expectFailure(.stale) { try host.typePrintableASCII("a") }
         #expect(source.nextResponder === remote)
         #expect(receiver.actions == 0)
         #expect(source.keys == 0)
@@ -655,8 +655,8 @@ struct VirtualRouteTests {
             second.close()
         }
         field.nextKeyView = next
-        try host.getByRole(.textField, name: "Tag").focus()
-        try host.typeText("A")
+        try host.byRole(.textField, name: "Tag").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("A")
         let editor = try #require(field.currentEditor())
         try #require(editor.string == "A")
         field.cell?.sendsActionOnEndEditing = true
@@ -665,11 +665,11 @@ struct VirtualRouteTests {
         receiver.setAccessibilityParent(foreign)
         expectFailure(.isolation) {
             switch route {
-            case .shortcut: _ = try host.getByRole(.button).performKeyEquivalent(.return)
-            case .slider: try host.getByRole(.slider).adjust(.increment)
+            case .shortcut: _ = try host.byRole(.button).exactlyOne().performKeyEquivalent(.return)
+            case .slider: try host.byRole(.slider).exactlyOne().requestAdjustment(.increment)
             case .text: try host.insertText("冬")
             case .tab: try host.pressKey(.tab)
-            case .focus: try host.getByRole(.textField, name: "Notes").focus()
+            case .focus: try host.byRole(.textField, name: "Notes").exactlyOne().focusForEditing()
             }
         }
         #expect(receiver.actions == 0)
@@ -784,9 +784,9 @@ extension VirtualRouteTests {
             host.close()
             second.close()
         }
-        let item = try host.getByRole(.textField)
-        try item.focus()
-        try host.typeText("sample")
+        let item = try host.byRole(.textField).exactlyOne()
+        try item.focusForEditing()
+        try host.typePrintableASCII("sample")
         let editor = try #require(field.currentEditor())
         let initial = editor.nextResponder
         defer { editor.nextResponder = initial }
@@ -814,7 +814,7 @@ extension VirtualRouteTests {
         #expect(receiver.actions == 0)
         #expect(recipient.actions == 0)
         #expect(editor.string == "sample" && field.currentEditor() === editor)
-        #expect(try item.hasFocus())
+        #expect(try item.hasFocusNow())
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -868,7 +868,7 @@ extension VirtualRouteTests {
         #expect(native.cancels == 0)
         #expect(recipient.actions == 0)
         #expect(editor.string == "abc" && local.field.currentEditor() === editor)
-        #expect(try item.hasFocus())
+        #expect(try item.hasFocusNow())
         try host.checkIsolation()
         try second.checkIsolation()
     }

@@ -23,8 +23,8 @@ struct MouseValidationTests {
         row.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let draft = try host.getByRole(.group, name: "Draft")
-        let clear = try host.getByRole(.button, name: "Clear", within: draft)
+        let draft = try host.byRole(.group, name: "Draft").exactlyOne()
+        let clear = try host.byRole(.button, name: "Clear", within: draft).exactlyOne()
         func reuse(_ changed: Bool) {
             switch change {
             case .buttonName: button.setAccessibilityLabel(changed ? "Publish" : "Clear")
@@ -66,7 +66,7 @@ struct MouseValidationTests {
             host.close()
             second.close()
         }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         var inspected = false
         view.onGestureRead = { [weak other, weak view] in
             guard let other, let view else { return }
@@ -87,7 +87,7 @@ struct MouseValidationTests {
         root.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         view.onHit = { [weak view] in
             view?.onGestureRead = { [weak view] in view?.setAccessibilityEnabled(false) }
         }
@@ -109,7 +109,7 @@ struct MouseValidationTests {
             host.close()
             second.close()
         }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         var extraInspection = false
         view.didReceive = { [weak view, weak other] phase in
             guard let view, phase == .leftMouseDown else { return }
@@ -153,8 +153,8 @@ struct MouseValidationTests {
         row.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let draft = try host.getByRole(.group, name: "Draft")
-        let button = try host.getByRole(.button, within: draft)
+        let draft = try host.byRole(.group, name: "Draft").exactlyOne()
+        let button = try host.byRole(.button, within: draft).exactlyOne()
         var inspected = false
         func arrangeChange() {
             view.onGestureRead = { [weak root, weak view] in
@@ -201,7 +201,7 @@ struct MouseValidationTests {
         root.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         let cover = NSView(frame: view.frame)
         let install = { [weak root] in root?.addSubview(cover) }
         if second {
@@ -247,8 +247,8 @@ extension MouseValidationTests {
         row.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let draft = try host.getByRole(.group, name: "Draft")
-        let button = try host.getByRole(.button, name: "Clear", within: draft)
+        let draft = try host.byRole(.group, name: "Draft").exactlyOne()
+        let button = try host.byRole(.button, name: "Clear", within: draft).exactlyOne()
         var changed = false
         func arm() {
             view.onHit = {
@@ -314,7 +314,7 @@ extension MouseValidationTests {
         root.addSubview(button)
         let host = try AppKitHost(root, size: NSSize(width: 360, height: 220))
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         var changed = false
         func update() {
             changed = true
@@ -364,7 +364,7 @@ extension MouseValidationTests {
         root.addSubview(button)
         let host = try AppKitHost(root, size: NSSize(width: 360, height: 220))
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         let point = NSPoint(x: 264, y: 56)
         button.didReceive = { [weak button, weak root] event in
             if event == .leftMouseDown {
@@ -389,7 +389,7 @@ extension MouseValidationTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let window = try #require(view.window)
-        let clear = try host.getByRole(.button, name: "Clear")
+        let clear = try host.byRole(.button, name: "Clear").exactlyOne()
         if phase == .duringGestureCheck {
             view.onHit = { [weak view] in
                 view?.onGestureRead = { window.ignoresMouseEvents = true }

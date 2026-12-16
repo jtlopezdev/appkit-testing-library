@@ -29,8 +29,8 @@ struct DragTimingTests {
             panel.addSubview(button)
             let host = try AppKitHost(panel, size: NSSize(width: 1040, height: 60 + 20 * (count / 8)))
             defer { host.close() }
-            try #require(try host.getAllByRole(.staticText).count == count)
-            let item = try host.getByRole(.button, name: "Drag")
+            try #require(try host.byRole(.staticText).oneOrMore().count == count)
+            let item = try host.byRole(.button, name: "Drag").exactlyOne()
             try #require(try item.geometry().isCenterHittable)
             let center = NSPoint(x: 75, y: 30)
             let drag = [center] + path + [try #require(path.last)]

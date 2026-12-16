@@ -49,7 +49,7 @@ public struct Locator {
     }
 
     /// A state sampled from one fresh match. `enabled` uses the same AX and
-    /// native checks as `Element.isEnabled`. `editable` requires an editable,
+    /// native checks as `ElementObservation.isEnabled`. `readyForEditing` requires an editable,
     /// enabled text field or an editable text view. Actual focus can still fail.
     public enum State: Sendable {
         /// Exactly one match is present, regardless of enabled state.
@@ -61,20 +61,19 @@ public struct Locator {
         /// The matched view or its active field editor holds keyboard focus.
         case focused
         /// The match is an editable text view or an enabled, editable text field.
-        case editable
+        case readyForEditing
         /// The checkbox, switch or radio button reports the requested state.
         case checkState(CheckState)
         /// The exposed value equals the supplied string. Secure input omits its value.
         case value(String)
 
-        @MainActor
-        fileprivate func matches(_ element: Element) -> Bool {
+        fileprivate func matches(_ element: ElementObservation) -> Bool {
             switch self {
             case .present: true
             case .enabled: element.isEnabled
             case .disabled: !element.isEnabled
             case .focused: element.isFocused
-            case .editable: element.isEditable == true && (element.role == .textArea || element.isEnabled)
+            case .readyForEditing: element.isReadyForEditing
             case .checkState(let state): element.checkState == state
             case .value(let value): element.value == value
             }
@@ -86,7 +85,7 @@ public struct Locator {
             case .enabled: "enabled"
             case .disabled: "disabled"
             case .focused: "focused"
-            case .editable: "editable"
+            case .readyForEditing: "ready for editing"
             case .checkState(let state): state.rawValue
             case .value: "the requested value"
             }
@@ -96,16 +95,33 @@ public struct Locator {
     /// Waits across absence and state changes. Ambiguity, cancellation, a
     /// stale parent and isolation failures stop the wait immediately.
     public func wait(for state: State = .present, timeout: Duration = .seconds(1)) async throws -> Element {
+        try await waitForMatch(timeout: timeout, condition: state.label, until: state.matches)
+    }
+
+    /// Waits for exactly one match satisfying a read-only predicate. Returns
+    /// that handle without a second lookup. Its `atLookup` is the tested value.
+    /// AppKit can change during a read. Actions still revalidate the handle.
+    /// Absence and false retry. Ambiguity, stale scope, cancellation, loss of
+    /// isolation and thrown errors stop the wait. Keep the predicate free of effects.
+    public func waitUntil(
+        timeout: Duration = .seconds(1), _ predicate: @MainActor (ElementObservation) throws -> Bool
+    ) async throws -> Element {
+        try await waitForMatch(timeout: timeout, condition: "a match for the predicate", until: predicate)
+    }
+
+    private func waitForMatch(
+        timeout: Duration, condition: String, until predicate: @MainActor (ElementObservation) throws -> Bool
+    ) async throws -> Element {
         var last = "absent"
         return try await host.poll(
-            for: "\(lookup.description) to be \(state.label), last observed \(last)", timeout: timeout
+            for: "\(lookup.description) to be \(condition), last observed \(last)", timeout: timeout
         ) {
             guard let match = try host.matches(lookup, count: .optional, retryAbsence: true).first else {
                 last = "absent"
                 return nil
             }
-            guard state.matches(match) else {
-                last = match.stateDescription
+            guard try predicate(match.atLookup) else {
+                last = match.atLookup.stateDescription
                 return nil
             }
             return match
@@ -188,23 +204,29 @@ public struct Locator {
     /// with the same attributes still counts as present.
     public func waitForRemoval(timeout: Duration = .seconds(1)) async throws {
         try Task.checkCancellation()
-        _ = try get()
+        _ = try exactlyOne()
         let _: Void = try await host.poll(for: "\(lookup.description) to disappear", timeout: timeout) {
-            try query() == nil ? () : nil
+            try atMostOne() == nil ? () : nil
         }
     }
 
     /// Returns exactly one match. Both absence and ambiguity are errors.
-    public func get() throws -> Element { try host.matches(lookup, count: .one)[0] }
+    public func exactlyOne() throws -> Element { try host.matches(lookup, count: .one)[0] }
 
     /// Returns nil for absence and throws for ambiguity.
-    public func query() throws -> Element? { try host.matches(lookup, count: .optional).first }
+    public func atMostOne() throws -> Element? { try host.matches(lookup, count: .optional).first }
+
+    /// Returns all matches in accessibility order. Throws if none are found.
+    public func oneOrMore() throws -> [Element] { try host.matches(lookup, count: .some) }
 
     /// Returns zero or more matches in accessibility order.
     public func all() throws -> [Element] { try host.matches(lookup, count: .any) }
+
+    /// Reads a fresh, immutable observation of exactly one match.
+    public func read() throws -> ElementObservation { try exactlyOne().atLookup }
 }
 
-extension Element {
+extension ElementObservation {
     fileprivate var stateDescription: String {
         var traits = [isEnabled ? "enabled" : "disabled"]
         if let checkState { traits.append(checkState.rawValue) }

@@ -24,14 +24,14 @@ extension ReferenceStudies.HiddenFittedTests {
             for row in FittedGroup.steps {
                 let query = host.byRole(
                     role, name: FittedGroup.titles[row], identifier: group.identifier(row))
-                let target = try query.get()
+                let target = try query.exactlyOne()
                 let geometry = try target.geometry()
-                try #require(geometry.isCenterHittable && target.isEnabled)
-                let id = try #require(target.identifier)
-                let name = try #require(target.name)
-                let before = FittedValue(target.value)
+                try #require(geometry.isCenterHittable && target.atLookup.isEnabled)
+                let id = try #require(target.atLookup.identifier)
+                let name = try #require(target.atLookup.name)
+                let before = FittedValue(target.atLookup.value)
                 try target.press(requiringCenterHit: true)
-                let after = FittedValue(try query.get().value)
+                let after = FittedValue(try query.read().value)
                 let result = pane.result
                 try #require(result.frames == initial.frames)
                 try #require(result.accessibilityFrames == initial.accessibilityFrames)

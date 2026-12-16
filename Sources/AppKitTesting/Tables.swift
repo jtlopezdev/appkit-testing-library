@@ -42,7 +42,7 @@ public struct TableSnapshot: Equatable, Sendable {
         public var staticTexts: [String] {
             func collect(_ node: AccessibilitySnapshot) -> [String] {
                 let local =
-                    node.role == NSAccessibility.Role.staticText.rawValue ? [node.name].compactMap { $0 } : []
+                    node.role == .staticText ? [node.name].compactMap { $0 } : []
                 return local + node.children.flatMap(collect)
             }
             return contents.flatMap(collect)
@@ -58,7 +58,8 @@ extension Element {
     /// stay visible. This is a consistency check, not an atomic snapshot.
     public func tableSnapshot() throws -> TableSnapshot {
         let (_, node) = try live()
-        guard let table = node.item as? NSTableView, role == .table || role == .outline else {
+        guard let table = node.item as? NSTableView, atLookup.role == .table || atLookup.role == .outline
+        else {
             throw AppKitTestError(.unsupported, "tableSnapshot() needs a native table or outline view.")
         }
         // Reloading a short list can leave the viewport unchanged and every

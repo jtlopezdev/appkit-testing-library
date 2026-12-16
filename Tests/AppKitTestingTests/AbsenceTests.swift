@@ -44,7 +44,7 @@ struct AbsenceTests {
         #expect(failure?.description.contains("Retry") == true)
         #expect(failure?.candidates.map(\.name) == ["Retry"])
         #expect(group.reads == 3)
-        #expect(try retry.query() == nil)
+        #expect(try retry.atMostOne() == nil)
         #expect(group.reads == 4)
         try host.checkIsolation()
     }
@@ -214,7 +214,7 @@ struct AbsenceTests {
             try await host.byRole(.button).requireAbsence(for: .zero)
         }
         #expect(partial?.reason == .unsupported)
-        let scope = try host.getByRole(.group, name: "Panel")
+        let scope = try host.byRole(.group, name: "Panel").exactlyOne()
         let scoped = host.byRole(.button, within: scope)
         try await scoped.requireAbsence(for: .zero)
         group.isHidden = true
@@ -294,12 +294,12 @@ extension AbsenceTests {
         let host = try AppKitHost(root)
         defer { host.close() }
 
-        let scope = try host.getByRole(.group, identifier: "second")
+        let scope = try host.byRole(.group, identifier: "second").exactlyOne()
         let retry = host.byRole(.button, name: "Retry", within: scope)
-        #expect(try host.queryByRole(.button)?.name == "Retry")
-        #expect(try host.queryAllByRole(.button).count == 1)
+        #expect(try host.byRole(.button).atMostOne()?.atLookup.name == "Retry")
+        #expect(try host.byRole(.button).all().count == 1)
         expectFailure(.unsupported) { try host.requireCompleteTree() }
-        expectFailure(.unsupported) { _ = try retry.query() }
+        expectFailure(.unsupported) { _ = try retry.atMostOne() }
         expectFailure(.unsupported) { _ = try retry.all() }
         let absent = await #expect(throws: AppKitTestError.self) {
             try await retry.requireAbsence(for: .zero)

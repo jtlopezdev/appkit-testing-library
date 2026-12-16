@@ -13,12 +13,12 @@ struct SettingsTests {
         let host = try AppKitHost(control)
         defer { host.close() }
         let updates = host.byRole(.button, name: "Updates", subrole: .switch)
-        let before = try updates.get()
-        #expect(before.checkState == .off)
+        let before = try updates.exactlyOne()
+        #expect(before.atLookup.checkState == .off)
         try before.press()
         #expect(sink.count == 1)
         #expect(control.state == .on)
-        #expect(try updates.get().checkState == .on)
+        #expect(try updates.read().checkState == .on)
         #expect(try host.snapshot().first?.checkState == .on)
         control.isEnabled = false
         expectFailure(.disabled) { try before.press() }
@@ -38,14 +38,14 @@ struct SettingsTests {
         let host = try AppKitHost(stepper)
         defer { host.close() }
         let copies = host.byRole(.incrementor, name: "Copies")
-        #expect(try copies.get().value == "5")
+        #expect(try copies.read().value == "5")
         for direction in Adjustment.allCases {
-            let failure = expectFailure(.unsupported) { try copies.get().adjust(direction) }
+            let failure = expectFailure(.unsupported) { try copies.exactlyOne().requestAdjustment(direction) }
             #expect(failure.contains("visible"))
             #expect(sink.count == 0)
             #expect(stepper.integerValue == 5)
             try await Task.sleep(for: .milliseconds(10))
-            #expect(try copies.get().value == "5")
+            #expect(try copies.read().value == "5")
         }
     }
 
@@ -54,7 +54,7 @@ struct SettingsTests {
         stepper.integerValue = 5
         let host = try AppKitHost(stepper)
         defer { host.close() }
-        let arrows = try host.getAllByRole(.button)
+        let arrows = try host.byRole(.button).oneOrMore()
         for arrow in arrows {
             expectFailure(.unsupported) { try arrow.press() }
             expectFailure(.unsupported) { try arrow.performAccessibilityPress() }
@@ -70,21 +70,21 @@ struct SettingsTests {
         let host = try AppKitHost(slider)
         defer { host.close() }
         let volume = host.byRole(.slider, name: "Volume")
-        let before = try volume.get()
-        let initial = try #require(before.value.flatMap(Double.init))
+        let before = try volume.exactlyOne()
+        let initial = try #require(before.atLookup.value.flatMap(Double.init))
         #expect(initial == slider.doubleValue)
-        try before.adjust(.increment)
+        try before.requestAdjustment(.increment)
         #expect(sink.count == 1)
         #expect(slider.doubleValue > 5)
-        let changed = try #require(volume.get().value.flatMap(Double.init))
+        let changed = try #require(volume.read().value.flatMap(Double.init))
         #expect(changed == slider.doubleValue)
         #expect(changed > initial)
-        try before.adjust(.decrement)
+        try before.requestAdjustment(.decrement)
         #expect(sink.count == 2)
         #expect(slider.doubleValue == 5)
-        #expect(try volume.get().value.flatMap(Double.init) == initial)
+        #expect(try volume.read().value.flatMap(Double.init) == initial)
         slider.isEnabled = false
-        expectFailure(.disabled) { try before.adjust(.increment) }
+        expectFailure(.disabled) { try before.requestAdjustment(.increment) }
         #expect(sink.count == 2)
     }
 
@@ -97,10 +97,10 @@ struct SettingsTests {
         slider.action = #selector(SettingsTarget.changed)
         let host = try AppKitHost(slider)
         defer { host.close() }
-        let item = try host.getByRole(.slider)
-        expectFailure(.unsupported) { try item.adjust(.increment) }
+        let item = try host.byRole(.slider).exactlyOne()
+        expectFailure(.unsupported) { try item.requestAdjustment(.increment) }
         slider.target = sink
-        expectFailure(.unsupported) { try item.adjust(.decrement) }
+        expectFailure(.unsupported) { try item.requestAdjustment(.decrement) }
         #expect(sink.count == 0)
         #expect(slider.doubleValue == 5)
     }
@@ -114,10 +114,10 @@ struct SettingsTests {
         control.selectedSegment = 0
         let host = try AppKitHost(control)
         defer { host.close() }
-        let group = try host.getByRole(.radioGroup, name: "Appearance")
+        let group = try host.byRole(.radioGroup, name: "Appearance").exactlyOne()
         let dark = host.byRole(.radioButton, name: "Dark", within: group)
-        let part = try dark.get()
-        #expect(part.checkState == .off)
+        let part = try dark.exactlyOne()
+        #expect(part.atLookup.checkState == .off)
         let guidance = expectFailure(.unsupported) { try part.press() }
         #expect(guidance.contains("visible"))
         expectFailure(.unsupported) { try part.performAccessibilityPress() }
@@ -126,8 +126,8 @@ struct SettingsTests {
 
         // Change the fixture to check a fresh read, never as an activation.
         control.selectedSegment = 1
-        #expect(try dark.get().checkState == .on)
-        #expect(part.checkState == .off)
+        #expect(try dark.read().checkState == .on)
+        #expect(part.atLookup.checkState == .off)
     }
 
     @Test func noSegmentProxyCanBypassTheReadOnlyBoundary() throws {
@@ -145,7 +145,7 @@ struct SettingsTests {
             element.setAccessibilityParent(owner)
             for role in [NSAccessibility.Role.button, .checkBox, .radioButton] {
                 element.setAccessibilityRole(role)
-                let part = try host.getByRole(role, name: "A")
+                let part = try host.byRole(role, name: "A").exactlyOne()
                 expectFailure(.unsupported) { try part.press() }
                 expectFailure(.unsupported) { try part.performAccessibilityPress() }
                 #expect(element.attempts == 0)
@@ -169,13 +169,13 @@ struct SettingsTests {
         proxy.setAccessibilityRole(.button)
         proxy.setAccessibilityEnabled(true)
         root.setAccessibilityChildren([proxy])
-        let before = try host.getByRole(.button)
+        let before = try host.byRole(.button).exactlyOne()
         let cell = try #require(control.cell)
         let stepperCell = try #require(stepper.cell)
         for owner: AnyObject in [control, cell, stepper, stepperCell] {
             group.setAccessibilityParent(owner)
             expectFailure(.unsupported) { try before.press() }
-            let during = try host.getByRole(.button)
+            let during = try host.byRole(.button).exactlyOne()
             group.setAccessibilityParent(root)
             expectFailure(.unsupported) { try during.performAccessibilityPress() }
             #expect(proxy.attempts == 0)
@@ -203,7 +203,7 @@ struct SettingsTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let query = host.byRole(.button, name: "Virtual action")
-        let ordinary = try query.get()
+        let ordinary = try query.exactlyOne()
         stepper.list = [group]
         switch exposure {
         case .only: root.setAccessibilityChildren([stepper])
@@ -216,7 +216,7 @@ struct SettingsTests {
             root.setAccessibilityChildren([stepper])
         }
         defer { stepper.list = [] }
-        let restricted = try query.get()
+        let restricted = try query.exactlyOne()
         for item in [ordinary, restricted] {
             let reason = expectFailure(.unsupported) { try item.performAccessibilityPress() }
             #expect(reason.contains("stepper"))
@@ -227,13 +227,13 @@ struct SettingsTests {
         #expect(action.attempts == 0)
         #expect(stepper.integerValue == 5)
         if !anchored {
-            let reason = expectFailure(.unsupported) { try query.get().performAccessibilityPress() }
+            let reason = expectFailure(.unsupported) { try query.exactlyOne().performAccessibilityPress() }
             #expect(reason.contains("native parent"))
             #expect(action.attempts == 0)
             group.setAccessibilityParent(root)
         }
         // A fresh lookup through just the verified ordinary group remains usable.
-        try query.get().performAccessibilityPress()
+        try query.exactlyOne().performAccessibilityPress()
         #expect(action.attempts == 1)
         try host.checkIsolation()
     }
@@ -258,10 +258,10 @@ struct SettingsTests {
             root.setAccessibilityChildren([ignored, try #require(ordinary.cell)])
             let host = try AppKitHost(root)
             defer { host.close() }
-            let action = try host.getByRole(.button, name: "Virtual action")
+            let action = try host.byRole(.button, name: "Virtual action").exactlyOne()
             expectFailure(.unsupported) { try action.performAccessibilityPress() }
             #expect(proxy.attempts == 0)
-            try host.getByRole(.checkBox, name: "Notify").press()
+            try host.byRole(.checkBox, name: "Notify").exactlyOne().press()
             #expect(ordinary.state == .on)
             try host.checkIsolation()
         }
@@ -275,8 +275,9 @@ struct SettingsTests {
         slider.cell = cell
         let host = try AppKitHost(slider)
         defer { host.close() }
-        let result = try host.getByRole(.slider).adjust(.increment)
-        #expect(!result)
+        let handle = try host.byRole(.slider).exactlyOne()
+        let response = try handle.requestAdjustment(.increment)
+        #expect(!response.appKitReportedSuccess)
         #expect(cell.attempts == 1)
     }
 
@@ -295,13 +296,13 @@ struct SettingsTests {
         for item in [button, tabs, combo] { root.addSubview(item) }
         let host = try AppKitHost(root)
         defer { host.close() }
-        _ = try host.getByRole(.button, name: "Save")
+        _ = try host.byRole(.button, name: "Save").exactlyOne()
         for control in [button, tabs, combo] {
             #expect(!control.frame.isEmpty && root.bounds.contains(control.frame))
         }
         #expect(!tabs.contentRect.isEmpty)
-        _ = try host.getByRole(.comboBox, name: "Server")
-        _ = try host.getByRole(.tabGroup, name: "Sections")
+        _ = try host.byRole(.comboBox, name: "Server").exactlyOne()
+        _ = try host.byRole(.tabGroup, name: "Sections").exactlyOne()
         if try host.snapshot().contains(where: { $0.omittedChildren > 0 }) {
             expectFailure(.unsupported) { try host.requireCompleteTree() }
         }

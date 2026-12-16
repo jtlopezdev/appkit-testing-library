@@ -24,10 +24,19 @@ public enum CheckState: String, Codable, CaseIterable, Sendable {
 
 /// A serializable view of an accessibility node. It omits editable values.
 public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
-    /// The raw accessibility role, such as `AXButton`.
-    public let role: String
-    /// The role refinement, if exposed, such as `AXSearchField`.
-    public let subrole: String?
+    // Store the underlying strings so Codable also preserves custom AppKit roles.
+    let rawRole: String
+    let rawSubrole: String?
+    private enum CodingKeys: String, CodingKey {
+        case rawRole = "role"
+        case rawSubrole = "subrole"
+        case isEditable, isFocused, checkState, omittedChildren, name, identifier, isEnabled, children
+    }
+
+    /// The accessibility role, such as `.button`.
+    public var role: NSAccessibility.Role { .init(rawValue: rawRole) }
+    /// The role refinement, if exposed, such as `.searchField`.
+    public var subrole: NSAccessibility.Subrole? { rawSubrole.map { .init(rawValue: $0) } }
     /// Whether the native field or text view accepts edits. Nil for other elements.
     public let isEditable: Bool?
     /// Whether the view or its active field editor held keyboard focus at lookup.
@@ -46,8 +55,8 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
     public let children: [Self]
 
     func lines(depth: Int = 0) -> [String] {
-        var line = String(repeating: "  ", count: depth) + role
-        if let subrole { line += " (" + subrole + ")" }
+        var line = String(repeating: "  ", count: depth) + rawRole
+        if let subrole = rawSubrole { line += " (" + subrole + ")" }
         line += " " + (name?.debugDescription ?? "<unnamed>")
         if let identifier { line += " id=" + identifier.debugDescription }
         if isEditable == true && !isEnabled {
@@ -133,7 +142,7 @@ struct Node {
 
     func snapshot() throws -> AccessibilitySnapshot {
         AccessibilitySnapshot(
-            role: role.rawValue, subrole: subrole?.rawValue, isEditable: editable,
+            rawRole: role.rawValue, rawSubrole: subrole?.rawValue, isEditable: editable,
             isFocused: focused, checkState: try checkState(),
             omittedChildren: omittedChildren, name: name, identifier: identifier,
             isEnabled: enabled, children: try children.map { try $0.snapshot() })

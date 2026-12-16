@@ -14,14 +14,14 @@ struct InputValidationTests {
             field.action = #selector(ValidatingReceiver.receive)
             let host = try AppKitHost(field)
             defer { host.close() }
-            let name = try host.getByRole(.textField, name: "Name")
-            try name.focus()
-            try host.typeText("a")
+            let name = try host.byRole(.textField, name: "Name").exactlyOne()
+            try name.focusForEditing()
+            try host.typePrintableASCII("a")
             let editor = try #require(field.currentEditor())
             receiver.duringCheck = { field.available = false }
             expectFailure(.disabled) {
                 switch operation {
-                case .typing: try host.typeText("b")
+                case .typing: try host.typePrintableASCII("b")
                 case .commit: try host.insertText("è")
                 case .submit: try host.pressKey(.return)
                 case .shortcut: _ = try host.performKeyEquivalent(.leftArrow)
@@ -29,7 +29,7 @@ struct InputValidationTests {
             }
             #expect(!field.available)
             #expect(receiver.calls == 0)
-            #expect(try name.hasFocus())
+            #expect(try name.hasFocusNow())
             #expect(field.currentEditor() === editor)
             #expect(editor.string == "a")
             try host.checkIsolation()
@@ -45,24 +45,26 @@ struct InputValidationTests {
         first.action = #selector(ValidatingReceiver.receive)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let name = try host.getByRole(.textField, name: "Name")
-        let invoice = try host.getByRole(.group, name: "Invoice")
-        let memo = try host.getByRole(.textField, name: "Memo", within: invoice)
-        try name.focus()
-        try host.typeText("Ana")
+        let name = try host.byRole(.textField, name: "Name").exactlyOne()
+        let invoice = try host.byRole(.group, name: "Invoice").exactlyOne()
+        let memo = try host.byRole(.textField, name: "Memo", within: invoice).exactlyOne()
+        try name.focusForEditing()
+        try host.typePrintableASCII("Ana")
         let editor = try #require(first.currentEditor())
         try #require(try memo.geometry().isCenterHittable)
         receiver.duringCheck = {
             if covered { group.addSubview(NSView(frame: next.frame)) } else { root.addSubview(next) }
         }
-        expectFailure(covered ? .notHittable : .stale) { try memo.focus(requiringCenterHit: covered) }
+        expectFailure(covered ? .notHittable : .stale) {
+            try memo.focusForEditing(requiringCenterHit: covered)
+        }
         if covered {
             #expect(try !memo.geometry().isCenterHittable)
         } else {
             #expect(next.superview === root)
         }
         #expect(receiver.calls == 0)
-        #expect(try name.hasFocus())
+        #expect(try name.hasFocusNow())
         #expect(first.currentEditor() === editor)
         #expect(editor.string == "Ana")
         #expect(next.currentEditor() == nil)
@@ -75,7 +77,7 @@ struct InputValidationTests {
             checkboxWithTitle: "Pin", target: receiver, action: #selector(ValidatingReceiver.receive))
         let host = try AppKitHost(button)
         defer { host.close() }
-        let pin = try host.getByRole(.checkBox, name: "Pin")
+        let pin = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         receiver.duringCheck = { button.allowPress = false }
         expectFailure(.unsupported) { try pin.press() }
         #expect(!button.allowPress)
@@ -91,9 +93,9 @@ struct InputValidationTests {
             action: #selector(ValidatingReceiver.receive))
         let host = try AppKitHost(slider)
         defer { host.close() }
-        let volume = try host.getByRole(.slider)
+        let volume = try host.byRole(.slider).exactlyOne()
         receiver.duringCheck = { slider.allowIncrement = false }
-        expectFailure(.unsupported) { try volume.adjust(.increment) }
+        expectFailure(.unsupported) { try volume.requestAdjustment(.increment) }
         #expect(!slider.allowIncrement)
         #expect(slider.doubleValue == 5)
         #expect(receiver.calls == 0)
@@ -109,7 +111,7 @@ struct InputValidationTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let pin = try host.getByRole(.checkBox, name: "Pin")
+        let pin = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         try #require(try pin.geometry().isCenterHittable)
         receiver.duringCheck = { root.addSubview(NSView(frame: button.frame)) }
         expectFailure(.notHittable) { try pin.press(requiringCenterHit: true) }
@@ -126,14 +128,14 @@ struct InputValidationTests {
         field.action = #selector(ValidatingReceiver.receive)
         let host = try AppKitHost(field)
         defer { host.close() }
-        let item = try host.getByRole(.textField)
-        try item.focus()
+        let item = try host.byRole(.textField).exactlyOne()
+        try item.focusForEditing()
         let editor = try #require(field.currentEditor())
         field.available = false
         receiver.duringCheck = { field.available = true }
         expectFailure(.disabled) { try host.insertText("x") }
         #expect(!field.available)
-        #expect(try item.hasFocus())
+        #expect(try item.hasFocusNow())
         #expect(receiver.calls == 0)
         #expect(editor.string.isEmpty)
         try host.checkIsolation()
@@ -168,15 +170,15 @@ struct InputValidationTests {
         first.action = #selector(ValidatingReceiver.receive)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let name = try host.getByRole(.textField, name: "Name")
-        let memo = try host.getByRole(.textField, name: "Memo")
-        try name.focus()
-        try host.typeText("Ann")
+        let name = try host.byRole(.textField, name: "Name").exactlyOne()
+        let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
+        try name.focusForEditing()
+        try host.typePrintableASCII("Ann")
         try #require(try memo.geometry().isCenterHittable)
         next.onHit = { first.cell?.sendsActionOnEndEditing = true }
-        expectFailure(.stale) { try memo.focus(requiringCenterHit: true) }
+        expectFailure(.stale) { try memo.focusForEditing(requiringCenterHit: true) }
         #expect(first.cell?.sendsActionOnEndEditing == true)
-        #expect(try name.hasFocus())
+        #expect(try name.hasFocusNow())
         #expect(receiver.calls == 0)
         #expect(first.currentEditor()?.string == "Ann")
         #expect(next.currentEditor() == nil)
@@ -187,11 +189,11 @@ struct InputValidationTests {
         let (root, _, first, next) = makeFields()
         let host = try AppKitHost(root)
         defer { host.close() }
-        let name = try host.getByRole(.textField, name: "Name")
-        let memo = try host.getByRole(.textField, name: "Memo")
+        let name = try host.byRole(.textField, name: "Name").exactlyOne()
+        let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
         next.onHit = { _ = root.window?.makeFirstResponder(first) }
-        expectFailure(.noFocus) { try memo.focus(requiringCenterHit: true) }
-        #expect(try name.hasFocus())
+        expectFailure(.noFocus) { try memo.focusForEditing(requiringCenterHit: true) }
+        #expect(try name.hasFocusNow())
         #expect(next.currentEditor() == nil)
         try host.checkIsolation()
     }
@@ -200,15 +202,15 @@ struct InputValidationTests {
         let (root, group, first, next) = makeFields()
         let host = try AppKitHost(root)
         defer { host.close() }
-        let name = try host.getByRole(.textField, name: "Name")
-        let memo = try host.getByRole(.textField, name: "Memo")
-        try name.focus()
-        try host.typeText("abc")
+        let name = try host.byRole(.textField, name: "Name").exactlyOne()
+        let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
+        try name.focusForEditing()
+        try host.typePrintableASCII("abc")
         let editor = try #require(first.currentEditor())
         next.onHit = { group.addSubview(NSView(frame: next.frame)) }
-        expectFailure(.notHittable) { try memo.focus(requiringCenterHit: true) }
+        expectFailure(.notHittable) { try memo.focusForEditing(requiringCenterHit: true) }
         #expect(try memo.geometry().centerHit == .missed)
-        #expect(try name.hasFocus())
+        #expect(try name.hasFocusNow())
         #expect(first.currentEditor() === editor)
         #expect(editor.string == "abc")
         #expect(next.currentEditor() == nil)

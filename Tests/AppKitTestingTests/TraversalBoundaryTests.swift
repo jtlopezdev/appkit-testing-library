@@ -21,9 +21,9 @@ struct TraversalBoundaryTests {
         defer { host.close() }
 
         let rows = host.byRole(.group, name: "Ada")
-        let original = try rows.get()
+        let original = try rows.exactlyOne()
         let query = host.byRole(.checkBox, name: "Edit", within: original)
-        let handle = try query.get()
+        let handle = try query.exactlyOne()
         let items = try #require(ada.accessibilityChildren())
         try #require(items.count == 1)
         ada.reported = items + items
@@ -35,15 +35,15 @@ struct TraversalBoundaryTests {
         grace.addSubview(edit)
         grace.reported = items
         expectFailure(.unsupported) { try host.requireCompleteTree() }
-        expectFailure(.unsupported) { _ = try query.get() }
-        expectFailure(.unsupported) { _ = try rows.withChild(.checkBox, name: "Edit").get() }
-        expectFailure(.unsupported) { _ = try rows.withDescendant(.checkBox, name: "Edit").get() }
+        expectFailure(.unsupported) { _ = try query.exactlyOne() }
+        expectFailure(.unsupported) { _ = try rows.withChild(.checkBox, name: "Edit").exactlyOne() }
+        expectFailure(.unsupported) { _ = try rows.withDescendant(.checkBox, name: "Edit").exactlyOne() }
         expectFailure(.unsupported) { try handle.press() }
         #expect(edit.state == .off)
         ada.reported = []
         expectFailure(.stale) { try handle.press() }
-        let destination = try host.getByRole(.group, name: "Grace")
-        try host.getByRole(.checkBox, name: "Edit", within: destination).press()
+        let destination = try host.byRole(.group, name: "Grace").exactlyOne()
+        try host.byRole(.checkBox, name: "Edit", within: destination).exactlyOne().press()
         #expect(edit.state == .on)
         try host.checkIsolation()
     }
@@ -55,11 +55,11 @@ struct TraversalBoundaryTests {
         let host = try AppKitHost(table)
         defer { host.close() }
         table.reported = [try #require(button.cell)]
-        let scope = try host.getByRole(.table)
+        let scope = try host.byRole(.table).exactlyOne()
         let pin = host.byRole(.checkBox, name: "Pin", within: scope)
-        let handle = try pin.get()
+        let handle = try pin.exactlyOne()
         table.reported.append(NSObject())
-        expectFailure(.unsupported) { _ = try pin.get() }
+        expectFailure(.unsupported) { _ = try pin.exactlyOne() }
         expectFailure(.unsupported) { try handle.press() }
         #expect(button.state == .off)
         try host.checkIsolation()
@@ -75,9 +75,9 @@ struct TraversalBoundaryTests {
         let host = try AppKitHost(table)
         defer { host.close() }
         let query = host.byRole(.table).withChild(.row, name: "Pinned")
-        let handle = try query.get()
+        let handle = try query.exactlyOne()
         table.reported.append(NSObject())
-        expectFailure(.unsupported) { _ = try query.get() }
+        expectFailure(.unsupported) { _ = try query.exactlyOne() }
         expectFailure(.unsupported) { try handle.requestFirstResponder() }
         #expect(table.window?.firstResponder !== table)
         try host.checkIsolation()
@@ -87,7 +87,7 @@ struct TraversalBoundaryTests {
         let host = try AppKitHost(IgnoredTable())
         defer { host.close() }
         expectFailure(.unsupported) { try host.requireCompleteTree() }
-        expectFailure(.unsupported) { _ = try host.queryByRole(.row) }
+        expectFailure(.unsupported) { _ = try host.byRole(.row).atMostOne() }
     }
 
     @Test func aReusedCellCannotTransferAPendingPressToANewOwner() throws {
@@ -96,14 +96,14 @@ struct TraversalBoundaryTests {
         root.addSubview(original)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let handle = try host.getByRole(.checkBox, name: "Pin")
+        let handle = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         let cell = try #require(original.cell)
         let replacement = NSButton(checkboxWithTitle: "Pin", target: nil, action: nil)
         original.removeFromSuperview()
         original.cell = NSButtonCell(textCell: "Retired")
         replacement.cell = cell
         root.addSubview(replacement)
-        let fresh = try host.getByRole(.checkBox, name: "Pin")
+        let fresh = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         try #require(cell.controlView === replacement)
         expectFailure(.stale) { try handle.press() }
         #expect(replacement.state == .off)
@@ -119,7 +119,7 @@ struct TraversalBoundaryTests {
         defer { host.close() }
         root.reads = 0
         root.refusing = true
-        expectFailure(.unsupported) { _ = try host.queryByRole(.button) }
+        expectFailure(.unsupported) { _ = try host.byRole(.button).atMostOne() }
         #expect(root.reads == 0)
     }
 
@@ -141,12 +141,12 @@ struct TraversalBoundaryTests {
         action.setAccessibilityEnabled(true)
         action.setAccessibilityParent(parent)
         local.setAccessibilityChildren([action])
-        let match = try first.getByRole(.button)
+        let match = try first.byRole(.button).exactlyOne()
         try match.press()
         #expect(action.presses == 1)
         parent.setAccessibilityParent(foreign)
         expectFailure(.stale) { try match.press() }
-        #expect(try first.queryByRole(.button) == nil)
+        #expect(try first.byRole(.button).atMostOne() == nil)
         #expect(action.presses == 1)
     }
 
@@ -159,7 +159,7 @@ struct TraversalBoundaryTests {
         root.setAccessibilityChildren([action])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let match = try host.getByRole(.button)
+        let match = try host.byRole(.button).exactlyOne()
         action.denyParent = true
         expectFailure(.unsupported) { try match.press() }
         action.denyParent = false

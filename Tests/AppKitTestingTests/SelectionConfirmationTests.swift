@@ -33,8 +33,8 @@ struct SelectionConfirmationTests {
         panel.addSubview(next)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.textArea, name: "Title")
-        try item.focus()
+        let item = try host.byRole(.textArea, name: "Title").exactlyOne()
+        try item.focusForEditing()
         let expected =
             action == .selectAll ? NSRange(location: 0, length: 4) : NSRange(location: 2, length: 0)
         let last = NSRange(location: 3, length: 1)
@@ -61,7 +61,7 @@ struct SelectionConfirmationTests {
             switch action {
             case .selectAll: try item.selectAllText()
             case .center: try item.placeCaretAtCenter()
-            case .stableCenter: try item.placeCaretAtCenterIfStable()
+            case .stableCenter: try item.placeCaretAtCenter(requiringStableIndex: true)
             }
         }
         #expect(!message.contains("MMMM"))
@@ -75,7 +75,7 @@ struct SelectionConfirmationTests {
         #expect(editor.selectedRange() == (change == .selection ? last : expected))
         #expect((panel.window?.firstResponder === editor) == (change != .focus))
         if change == .selection {
-            try host.typeText("x")
+            try host.typePrintableASCII("x")
             #expect(editor.string == "MMMx")
         }
         try host.checkIsolation()

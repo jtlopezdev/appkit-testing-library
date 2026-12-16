@@ -12,12 +12,12 @@ extension HiddenDriver {
         let publish = host.byRole(.button, name: "Publish")
         var run = Run(fault: fault)
         func status(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         func observe(_ id: String, _ editor: Element) throws {
             let range = try editor.textSelection().range
             let text = "\(range.location)+\(range.length)"
-            guard editor.isFocused, try status("position") == text else {
+            guard editor.atLookup.isFocused, try status("position") == text else {
                 throw Discrepancy(
                     "Focus or selection readout disagrees with AX at \(id), AX reported \(text).")
             }
@@ -28,10 +28,10 @@ extension HiddenDriver {
         run.record("find.count", String(try find.all().count))
         run.record("doc.count", String(try body.all().count))
         run.record("publish.count", String(try publish.all().count))
-        run.record("heading.initial", try heading.get().value)
-        run.record("find.initial", try find.get().value)
-        run.record("doc.initial", try body.get().value)
-        try heading.get().focus(requiringCenterHit: true)
+        run.record("heading.initial", try heading.read().value)
+        run.record("find.initial", try find.read().value)
+        run.record("doc.initial", try body.read().value)
+        try heading.exactlyOne().focusForEditing(requiringCenterHit: true)
         let moves: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
             ("left", .leftArrow, .command), ("first", .rightArrow, .shift),
             ("collapse", .upArrow, [.command, .shift]), ("end", .rightArrow, .command),
@@ -41,20 +41,20 @@ extension HiddenDriver {
         ]
         for (id, key, flags) in moves {
             try host.pressKey(key, modifiers: flags)
-            try observe("heading." + id, heading.get())
+            try observe("heading." + id, heading.exactlyOne())
         }
         let commands = try status("headingCommands")
-        try host.typeText("Log")
-        run.record("heading.after", try heading.get().value)
+        try host.typePrintableASCII("Log")
+        run.record("heading.after", try heading.read().value)
         try host.pressKey(.tab)
-        try observe("find.tab", find.get())
+        try observe("find.tab", find.exactlyOne())
         try host.pressKey(.downArrow, modifiers: .command)
-        try observe("find.down", find.get())
-        try host.typeText("e")
-        run.record("find.query", try find.get().value)
+        try observe("find.down", find.exactlyOne())
+        try host.typePrintableASCII("e")
+        run.record("find.query", try find.read().value)
         run.record("find.preview", try status("matches"))
-        run.record("heading.unchanged", try heading.get().value)
-        try body.get().focus(requiringCenterHit: true)
+        run.record("heading.unchanged", try heading.read().value)
+        try body.exactlyOne().focusForEditing(requiringCenterHit: true)
         let lines: [(String, AppKitTesting.Key, Bool)] = [
             ("end", .downArrow, false), ("line", .leftArrow, false), ("last", .rightArrow, true),
             ("start", .upArrow, false), ("all", .downArrow, true), ("right", .rightArrow, false),
@@ -62,19 +62,19 @@ extension HiddenDriver {
         ]
         for (id, key, extend) in lines {
             try host.pressKey(key, modifiers: extend ? [.command, .shift] : .command)
-            try observe("doc." + id, body.get())
+            try observe("doc." + id, body.exactlyOne())
         }
-        try host.typeText("Hi")
-        run.record("doc.text", try body.get().value)
-        try observe("doc.caret", body.get())
+        try host.typePrintableASCII("Hi")
+        run.record("doc.text", try body.read().value)
+        try observe("doc.caret", body.exactlyOne())
         run.record("doc.trace", try status("trace"))
         run.record("doc.edits", try status("edits"))
-        run.record("heading.final", try heading.get().value)
+        run.record("heading.final", try heading.read().value)
         run.record("find.after", try status("matches"))
         run.record("publish.before", try status("published"))
-        try publish.get().press(requiringCenterHit: true)
+        try publish.exactlyOne().press(requiringCenterHit: true)
         run.record("revision.receipt", try status("published"))
-        run.record("publish.after", try body.get().value)
+        run.record("publish.after", try body.read().value)
         run.record("popups.before", try status("popups"))
         run.mouseDowns = try status("pointer")
         var route = [
@@ -83,14 +83,14 @@ extension HiddenDriver {
             Check("heading.commands", commands),
         ]
         if fault == .revisionHealthy {
-            try heading.get().focus(requiringCenterHit: true)
+            try heading.exactlyOne().focusForEditing(requiringCenterHit: true)
             try host.pressKey(.rightArrow)
             route.append(Check("heading.start", try status("position")))
             try host.pressKey(.leftArrow, modifiers: .command)
             route.append(Check("heading.moved", try status("position")))
             route.append(Check("heading.intercepts", try status("intercepts")))
-            try host.typeText("!")
-            route.append(Check("heading.edit", try heading.get().value))
+            try host.typePrintableASCII("!")
+            route.append(Check("heading.edit", try heading.read().value))
         }
         run.revisionRoute = route
         try host.checkIsolation()

@@ -93,41 +93,41 @@ extension ReferenceStudies.HiddenDriver {
         try monitor.check()
         var run = Run(fault: fault)
         func feedback() throws -> String? {
-            try host.getByRole(.staticText, identifier: "feedback").value
+            try host.byRole(.staticText, identifier: "feedback").read().value
         }
         func value(_ field: String) throws -> String? {
-            try host.getByRole(.textField, name: field).value
+            try host.byRole(.textField, name: field).read().value
         }
         run.record("ready", try feedback())
-        run.record("task.count", String(try host.queryAllByRole(.textField, name: "Task").count))
-        run.record("notes.count", String(try host.queryAllByRole(.textField, name: "Notes").count))
-        run.record("pin.count", String(try host.queryAllByRole(.checkBox, name: "Pin").count))
+        run.record("task.count", String(try host.byRole(.textField, name: "Task").all().count))
+        run.record("notes.count", String(try host.byRole(.textField, name: "Notes").all().count))
+        run.record("pin.count", String(try host.byRole(.checkBox, name: "Pin").all().count))
         run.record("task.initial", try value("Task"))
         run.record("notes.initial", try value("Notes"))
-        run.record("submit.label", try host.queryByRole(.button, identifier: "submit")?.name)
+        run.record("submit.label", try host.byRole(.button, identifier: "submit").atMostOne()?.atLookup.name)
         run.record(
-            "submit.checkboxCount", String(try host.queryAllByRole(.checkBox, identifier: "submit").count))
-        let buttons = try host.queryAllByRole(.button, name: "Add task")
+            "submit.checkboxCount", String(try host.byRole(.checkBox, identifier: "submit").all().count))
+        let buttons = try host.byRole(.button, name: "Add task").all()
         run.record("submit.count", String(buttons.count))
         guard buttons.count == 1 else { return run }
-        let submit = try host.getByRole(.button, name: "Add task")
-        run.record("submit.enabled", String(submit.isEnabled))
-        guard submit.isEnabled else { return run }
+        let submit = try host.byRole(.button, name: "Add task").exactlyOne()
+        run.record("submit.enabled", String(submit.atLookup.isEnabled))
+        guard submit.atLookup.isEnabled else { return run }
 
-        let pin = try host.getByRole(.checkBox, name: "Pin")
-        run.record("pin.before", pin.value)
+        let pin = try host.byRole(.checkBox, name: "Pin").exactlyOne()
+        run.record("pin.before", pin.atLookup.value)
         do {
             try pin.press(requiringCenterHit: true)
         } catch let error as AppKitTestError where error.reason == .notHittable {
             // Compare the unchanged state of a missed click. The independent
             // contract will reject this for every other geometry.
         }
-        run.record("pin.after", try host.getByRole(.checkBox, name: "Pin").value)
+        run.record("pin.after", try host.byRole(.checkBox, name: "Pin").read().value)
         run.record("pin.action", try feedback())
-        run.pinMouseDowns = try host.getByRole(.staticText, identifier: "pinPointer").value
+        run.pinMouseDowns = try host.byRole(.staticText, identifier: "pinPointer").read().value
         try monitor.check()
-        try host.getByRole(.textField, name: "Task").focus()
-        try host.typeText("bookk")
+        try host.byRole(.textField, name: "Task").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("bookk")
         run.record("task.typed", try value("Task"))
         run.record("edits.typed", try feedback())
         try host.pressKey(.delete)
@@ -136,29 +136,29 @@ extension ReferenceStudies.HiddenDriver {
         run.record("edits", try feedback())
         try monitor.check()
         try submit.press(requiringCenterHit: true)
-        run.mouseDowns = try host.getByRole(.staticText, identifier: "pointer").value
+        run.mouseDowns = try host.byRole(.staticText, identifier: "pointer").read().value
         run.record("feedback", try feedback())
-        try host.typeText("zz")
+        try host.typePrintableASCII("zz")
         run.record("task.afterFocus", try value("Task"))
         run.record("notes.afterFocus", try value("Notes"))
         try host.pressKey(.shiftTab)
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         run.record("task.backTab", try value("Task"))
         run.record("notes.backTab", try value("Notes"))
         try host.pressKey(.tab)
-        try host.typeText("y")
+        try host.typePrintableASCII("y")
         run.record("task.tab", try value("Task"))
         run.record("notes.tab", try value("Notes"))
-        let editors = try host.queryAllByRole(.textArea, name: "Details")
+        let editors = try host.byRole(.textArea, name: "Details").all()
         run.record("details.count", String(editors.count))
-        let details = try host.getByRole(.textArea, name: "Details")
-        run.record("details.initial", details.value)
-        try details.focus()
-        try host.typeText("one")
+        let details = try host.byRole(.textArea, name: "Details").exactlyOne()
+        run.record("details.initial", details.atLookup.value)
+        try details.focusForEditing()
+        try host.typePrintableASCII("one")
         try host.pressKey(.return)
-        run.record("details.return", try host.getByRole(.textArea, name: "Details").value)
-        try host.typeText("two")
-        run.record("details.complete", try host.getByRole(.textArea, name: "Details").value)
+        run.record("details.return", try host.byRole(.textArea, name: "Details").read().value)
+        try host.typePrintableASCII("two")
+        run.record("details.complete", try host.byRole(.textArea, name: "Details").read().value)
         try host.checkIsolation()
         try monitor.check()
         return run

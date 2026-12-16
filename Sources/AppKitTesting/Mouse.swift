@@ -46,15 +46,12 @@ extension Element {
     /// or drives a gesture recognizer. Use a visible test for event routing,
     /// tracking loops, timing, pressure, real drag and drop or pointer motion.
     /// An error may follow partial delivery. Never retry the interaction.
-    public func sendMouseSequence(draggingThrough points: [NSPoint] = []) throws {
-        try sendMouseSequence(draggingThrough: points, modifiers: [])
-    }
-
+    ///
     /// Sends a single direct click or drag with the same Shift, Command or
     /// Option flags on each event. This does not send flagsChanged events or
     /// change the state of the keyboard. Control-click needs a visible test.
     public func sendMouseSequence(
-        draggingThrough points: [NSPoint] = [], modifiers: NSEvent.ModifierFlags
+        draggingThrough points: [NSPoint] = [], modifiers: NSEvent.ModifierFlags = []
     ) throws {
         try deliverMouseEvents(.single(points), modifiers: modifiers)
     }
@@ -98,7 +95,8 @@ extension Element {
         }
         let (host, node) = try activationTarget()
         guard let view = item as? any LocalMouseEventTarget,
-            !(view is NSControl), !(view is NSText), [.button, .checkBox, .radioButton].contains(role)
+            !(view is NSControl), !(view is NSText),
+            [.button, .checkBox, .radioButton].contains(atLookup.role)
         else {
             throw AppKitTestError(.unsupported, "Local mouse input requires an opted-in custom button view.")
         }

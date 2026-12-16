@@ -9,7 +9,7 @@ struct MouseTests {
         view.ignoreRelease = true
         let host = try AppKitHost(view)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Clear")
+        let item = try host.byRole(.button, name: "Clear").exactlyOne()
         try item.sendMouseSequence()
         #expect(view.events.map(\.type) == [.leftMouseDown, .leftMouseUp])
         #expect(view.presses == 0)
@@ -32,7 +32,7 @@ struct MouseTests {
         group.addSubview(other)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button, name: "Clear")
+        let button = try host.byRole(.button, name: "Clear").exactlyOne()
         let center = NSPoint(x: 90, y: 210)
         let middle = NSPoint(x: 120, y: 200)
         let outside = NSPoint(x: 270, y: 210)
@@ -73,16 +73,16 @@ struct MouseTests {
         window.setContentSize(NSSize(width: 480, height: 220))
         let host = try AppKitHost(window: window)
         defer { host.close() }
-        let input = try host.getByRole(.textField)
-        try input.focus()
-        try host.typeText("test")
+        let input = try host.byRole(.textField).exactlyOne()
+        try input.focusForEditing()
+        try host.typePrintableASCII("test")
         let editor = try #require(field.currentEditor())
-        try host.getByRole(.button).sendMouseSequence()
+        try host.byRole(.button).exactlyOne().sendMouseSequence()
         #expect(button.actions == 1)
         #expect(button.events.count == 2)
         #expect(window.mouseEvents == 0)
         #expect(window.firstResponder === editor)
-        #expect(try input.hasFocus())
+        #expect(try input.hasFocusNow())
         #expect(editor.string == "test")
         try host.checkIsolation()
     }
@@ -185,7 +185,7 @@ extension MouseTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         button.onHit = { root.addSubview(NSView(frame: button.frame)) }
         expectFailure(.notHittable) { try item.sendMouseSequence() }
         #expect(try item.geometry().centerHit == .missed)
@@ -200,7 +200,7 @@ extension MouseTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         button.moveOnHit = true
         expectFailure(.notHittable) { try item.sendMouseSequence() }
         #expect(try item.geometry().visibleRect == .zero)
@@ -216,7 +216,7 @@ extension MouseTests {
         view.setAccessibilityRole(.button)
         let host = try AppKitHost(view)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         expectFailure(.unsupported) {
             try button.sendMouseSequence(draggingThrough: [.init(x: 10, y: 10)])
         }
@@ -239,7 +239,7 @@ extension MouseTests {
         for view in [button, control, inherited, ordinary] as [NSView] {
             let host = try AppKitHost(view)
             defer { host.close() }
-            let item = try host.getByRole(view is NSButton ? .checkBox : .button)
+            let item = try host.byRole(view is NSButton ? .checkBox : .button).exactlyOne()
             expectFailure(.unsupported) { try item.sendMouseSequence() }
             expectFailure(.unsupported) { try item.sendDoubleClick() }
             try host.checkIsolation()
@@ -256,7 +256,7 @@ extension MouseTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let target = try host.getByRole(.button)
+        let target = try host.byRole(.button).exactlyOne()
         let overlay = NSView(frame: button.frame)
         root.addSubview(overlay)
         expectFailure(.notHittable) { try target.sendMouseSequence() }
@@ -295,8 +295,8 @@ extension MouseTests {
         group.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let parent = try host.getByRole(.group, name: "Draft")
-        let item = try host.getByRole(.button, within: parent)
+        let parent = try host.byRole(.group, name: "Draft").exactlyOne()
+        let item = try host.byRole(.button, within: parent).exactlyOne()
         view.didReceive = { [weak root, weak view] _ in
             if let view { root?.addSubview(view) }
         }
@@ -311,7 +311,7 @@ extension MouseTests {
         let button = MouseButton()
         let host = try AppKitHost(button)
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         button.didReceive = { [weak button] type in
             if type == .leftMouseDragged { button?.setAccessibilityEnabled(false) }
         }
@@ -331,7 +331,7 @@ extension MouseTests {
             button.didReceive = { [weak button] type in
                 if type == event { button?.window?.orderFront(nil) }
             }
-            expectFailure(.isolation) { try host.getByRole(.button).sendMouseSequence() }
+            expectFailure(.isolation) { try host.byRole(.button).exactlyOne().sendMouseSequence() }
             #expect(button.window?.isVisible == false)
             #expect(button.events.count == (event == .leftMouseDown ? 1 : 2))
             #expect(button.actions == (event == .leftMouseDown ? 0 : 1))
@@ -366,7 +366,7 @@ extension MouseTests {
         let view = MouseButton()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         try button.sendMouseSequence()
         try button.sendMouseSequence()
         #expect(view.events.map(\.clickCount) == [1, 1, 1, 1])
@@ -392,7 +392,7 @@ extension MouseTests {
         let view = MouseButton()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         for flag in [NSEvent.ModifierFlags.control, .capsLock, .numericPad, .function, [.control, .shift]] {
             expectFailure(.unsupported) { try button.sendMouseSequence(modifiers: flag) }
             expectFailure(.unsupported) { try button.sendDoubleClick(modifiers: flag) }
@@ -419,7 +419,7 @@ extension MouseTests {
             root.addSubview(view)
             let host = try AppKitHost(root)
             defer { host.close() }
-            let button = try host.getByRole(.button)
+            let button = try host.byRole(.button).exactlyOne()
             view.didReceive = { [weak view, weak root] type in
                 guard type == .leftMouseUp, let view else { return }
                 if move {
@@ -444,7 +444,7 @@ extension MouseTests {
             root.addSubview(view)
             let host = try AppKitHost(root)
             defer { host.close() }
-            let button = try host.getByRole(.button)
+            let button = try host.byRole(.button).exactlyOne()
             view.didReceive = { [weak view, weak root] type in
                 guard type == .leftMouseUp, let view else { return }
                 if reason == .stale {

@@ -8,10 +8,10 @@ struct ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let title = try host.getByRole(.textField, name: "Title")
-        let save = try host.getByRole(.button, name: "Save")
-        try title.focus()
-        try host.typeText("Ada")
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
+        try title.focusForEditing()
+        try host.typePrintableASCII("Ada")
         let editor = try #require(form.field.currentEditor())
         try #require(form.window?.defaultButtonCell === form.save.cell)
         // Offering Return only to the field editor does not visit this button.
@@ -20,7 +20,7 @@ struct ButtonShortcutTests {
         #expect(try save.performKeyEquivalent(.return))
         #expect(form.saved == ["Ada"])
         #expect(form.save.clicks == 1)
-        #expect(try title.hasFocus())
+        #expect(try title.hasFocusNow())
         #expect(form.field.currentEditor() === editor)
         #expect(editor.string == "Ada")
 
@@ -89,7 +89,7 @@ extension ButtonShortcutTests {
         let host = try AppKitHost(form)
         defer { host.close() }
         form.save.declineAfterHandling = true
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         #expect(try !save.performKeyEquivalent(.return))
         #expect(form.saved == [""])
         #expect(form.save.clicks == 1)
@@ -101,7 +101,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         form.save.keyEquivalent = "s"
         form.save.keyEquivalentModifierMask = .command
         #expect(try !save.performKeyEquivalent(command: "d"))
@@ -134,9 +134,9 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("Ada")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("Ada")
         let editor = try #require(form.field.currentEditor())
         let label = NSTextField(labelWithString: "Save")
         form.save.addSubview(label)
@@ -145,8 +145,8 @@ extension ButtonShortcutTests {
         #expect(form.save.clicks == 1)
         #expect(form.save.equivalents.count == 1)
         #expect(form.field.currentEditor() === editor)
-        #expect(try host.getByRole(.textField, name: "Title").hasFocus())
-        #expect(try host.getByRole(.button, name: "Save").isEnabled)
+        #expect(try host.byRole(.textField, name: "Title").exactlyOne().hasFocusNow())
+        #expect(try host.byRole(.button, name: "Save").read().isEnabled)
         try host.checkIsolation()
     }
 
@@ -160,7 +160,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let label = NSTextField(labelWithString: "Save")
         let handler = ShortcutLabel(labelWithString: "Save")
         switch change {
@@ -197,7 +197,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let label = ChangingLabel(labelWithString: "Save")
         let container = NSView()
         let handler = ShortcutLabel(labelWithString: "Other")
@@ -221,7 +221,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let label = IndirectLabel(labelWithString: "Save")
         let cell = try #require(label.cell)
         if hideAction {
@@ -245,7 +245,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let title = NSTextField(labelWithString: "Save")
         let suffix = ChangingLabel(labelWithString: "draft")
         form.save.addSubview(title)
@@ -265,7 +265,7 @@ extension ButtonShortcutTests {
         #expect(form.save.equivalents.isEmpty)
         #expect(form.save.clicks == 0)
         #expect(form.saved.isEmpty)
-        #expect(try host.getByRole(.button, name: "Save").isEnabled)
+        #expect(try host.byRole(.button, name: "Save").read().isEnabled)
         try host.checkIsolation()
     }
 
@@ -276,7 +276,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let label = ChangingLabel(labelWithString: "Save")
         form.save.addSubview(label)
         form.changeOnValidation = {
@@ -307,7 +307,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         let container = NSView()
         form.save.addSubview(container)
         let other = ShortcutButton(title: "Other", target: form, action: #selector(SaveForm.record))
@@ -331,7 +331,7 @@ extension ButtonShortcutTests {
             host.close()
             foreign.close()
         }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         form.save.target = other
         expectFailure(.isolation) { _ = try save.performKeyEquivalent(.return) }
         form.save.target = nil
@@ -364,7 +364,9 @@ extension ButtonShortcutTests {
         root.setAccessibilityChildren([virtual])
         let host = try AppKitHost(root)
         defer { host.close() }
-        expectFailure(.unsupported) { _ = try host.getByRole(.button).performKeyEquivalent(.return) }
+        expectFailure(.unsupported) {
+            _ = try host.byRole(.button).exactlyOne().performKeyEquivalent(.return)
+        }
         try host.checkIsolation()
     }
 }
@@ -374,7 +376,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let button = try host.getByRole(.button, name: "Save")
+        let button = try host.byRole(.button, name: "Save").exactlyOne()
         form.save.keyEquivalent = "!"
         form.save.keyEquivalentModifierMask = [.command, .shift]
         #expect(try !button.performKeyEquivalent(command: "1"))
@@ -390,7 +392,7 @@ extension ButtonShortcutTests {
         let form = SaveForm()
         let host = try AppKitHost(form)
         defer { host.close() }
-        let button = try host.getByRole(.button, name: "Save")
+        let button = try host.byRole(.button, name: "Save").exactlyOne()
         // Observed from the application receiving XCUITest Command-Shift keys.
         // This Return button declines all of them, but sees each offer once.
         for character in "SE!(+_:<{" {
@@ -422,13 +424,13 @@ extension ButtonShortcutTests {
         root.addSubview(nested)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let receiver = try host.getByRole(.textArea)
+        let receiver = try host.byRole(.textArea).exactlyOne()
         try receiver.requestFirstResponder()
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.return) }
         #expect(nested.equivalents.isEmpty)
         #expect(nested.clicks == 0)
         #expect(destination.saved.isEmpty)
-        #expect(try receiver.hasFocus())
+        #expect(try receiver.hasFocusNow())
         try host.checkIsolation()
         try other.checkIsolation()
     }

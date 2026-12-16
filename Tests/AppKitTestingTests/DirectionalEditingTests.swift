@@ -40,7 +40,7 @@ struct DirectionalEditingTests {
         defer { host.close() }
         host.arrowKeyFlags = flags
         let locator = host.byRole(.textArea)
-        try locator.get().focus()
+        try locator.exactlyOne().focusForEditing()
 
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: .titled,
@@ -54,14 +54,14 @@ struct DirectionalEditingTests {
         var checks = 0
         func check(_ operation: String) throws {
             checks += 1
-            let current = try locator.get()
+            let current = try locator.exactlyOne()
             let selection = try current.textSelection()
             let expected = direct.text.string
             let range = direct.text.selectedRange()
             let substring = (expected as NSString).substring(with: range)
             let same =
                 input.text.string.utf8.elementsEqual(expected.utf8)
-                && current.value?.utf8.elementsEqual(expected.utf8) == true
+                && current.atLookup.value?.utf8.elementsEqual(expected.utf8) == true
                 && selection.range == range && input.text.selectedRange() == range
                 && selection.text.utf8.elementsEqual(substring.utf8)
                 && input.events == direct.events
@@ -71,7 +71,7 @@ struct DirectionalEditingTests {
                 \(flags), width \(width), \(operation). Expected \(range) with \(direct.events),
                 received \(selection.range) with \(input.events).
                 """)
-            try #require(current.isFocused && window.firstResponder === direct.text)
+            try #require(current.atLookup.isFocused && window.firstResponder === direct.text)
             try #require((input.text.textLayoutManager != nil) == textKit2)
             try #require((direct.text.textLayoutManager != nil) == textKit2)
             try #require(!window.isVisible && !window.isKeyWindow && !window.isMainWindow)
@@ -89,7 +89,7 @@ struct DirectionalEditingTests {
         func type(_ letter: String) throws {
             input.events = []
             direct.events = []
-            try host.typeText(letter)
+            try host.typePrintableASCII(letter)
             direct.text.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0))
             try check(letter)
         }

@@ -11,10 +11,10 @@ struct QueryTests {
         let host = try AppKitHost(submit)
         defer { host.close() }
 
-        let match = try host.getByRole(.button, name: "Submit request")
-        #expect(match.name == "Submit request")
-        #expect(try host.queryByRole(.button, name: "Go") == nil)
-        #expect(try host.queryByRole(.textField, name: "Submit request") == nil)
+        let match = try host.byRole(.button, name: "Submit request").exactlyOne()
+        #expect(match.atLookup.name == "Submit request")
+        #expect(try host.byRole(.button, name: "Go").atMostOne() == nil)
+        #expect(try host.byRole(.textField, name: "Submit request").atMostOne() == nil)
         #expect(submit.window?.isVisible == false)
         #expect(submit.window?.isKeyWindow == false)
     }

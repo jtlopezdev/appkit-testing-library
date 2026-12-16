@@ -16,7 +16,7 @@ struct CenterValidationTests {
         panel.addSubview(cover)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         panel.hits.removeAll(keepingCapacity: true)
         let pass = try panel.unobstructedPass(for: box)
         panel.onHit = { cover.isHidden = true }
@@ -48,7 +48,7 @@ struct CenterValidationTests {
             cell.test = nil
             host.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         cell.test = { _ in
             if cell.points.count == probe {
                 switch change {
@@ -89,7 +89,7 @@ struct CenterValidationTests {
             panel.onHit = nil
             host.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         var changed = false
         cell.test = { _ in
             if cell.points.count == 2 {
@@ -130,7 +130,7 @@ struct CenterValidationTests {
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         let origin = NSPoint(x: 120, y: 90)
         panel.onHit = { [unowned panel] in
             panel.nextLayout = { box.setFrameOrigin(origin) }
@@ -177,9 +177,9 @@ struct CenterValidationTests {
 
         let item: Element
         switch operation {
-        case .geometry, .press: item = try host.getByRole(.checkBox, name: "Share")
-        case .focus: item = try host.getByRole(.textField, name: "Title")
-        default: item = try host.getByRole(.button, name: "Open")
+        case .geometry, .press: item = try host.byRole(.checkBox, name: "Share").exactlyOne()
+        case .focus: item = try host.byRole(.textField, name: "Title").exactlyOne()
+        default: item = try host.byRole(.button, name: "Open").exactlyOne()
         }
         try #require(try item.geometry().isCenterHittable)
 
@@ -209,7 +209,7 @@ struct CenterValidationTests {
             switch operation {
             case .geometry: _ = try item.geometry()
             case .press: try item.press(requiringCenterHit: true)
-            case .focus: try item.focus(requiringCenterHit: true)
+            case .focus: try item.focusForEditing(requiringCenterHit: true)
             case .click: try item.sendMouseSequence()
             case .doubleClick, .secondClick: try item.sendDoubleClick()
             }
@@ -297,9 +297,9 @@ extension CenterValidationTests {
             let size = NSSize(width: 1040, height: 60 + 20 * (count / 8))
             let host = try AppKitHost(panel, size: size)
             defer { host.close() }
-            try #require(try host.getAllByRole(.staticText).count == count)
+            try #require(try host.byRole(.staticText).oneOrMore().count == count)
             let share = host.byRole(.checkBox, name: "Share")
-            let retained = try share.get()
+            let retained = try share.exactlyOne()
             try #require(try retained.geometry().isCenterHittable)
             let pass = try panel.unobstructedPass(for: box)
             var times: [Bool: [Duration]] = [:]
@@ -315,7 +315,7 @@ extension CenterValidationTests {
                     try #require(panel.hits == (strict ? pass + pass : []))
                     let checked = !expected.isMultiple(of: 2)
                     try #require(box.state == (checked ? .on : .off))
-                    try #require(try share.get().checkState == (checked ? .on : .off))
+                    try #require(try share.read().checkState == (checked ? .on : .off))
                     try host.checkIsolation()
                     await Task.yield()
                 }
@@ -375,7 +375,7 @@ extension CenterValidationTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let window = try #require(panel.window)
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         try #require(try share.geometry().isCenterHittable)
         panel.hits.removeAll(keepingCapacity: true)
         let pass = try panel.unobstructedPass(for: box)
@@ -417,21 +417,21 @@ extension CenterValidationTests {
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let title = try host.getByRole(.textField, name: "Title")
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         let window = try #require(panel.window)
         window.ignoresMouseEvents = true
-        expectFailure(.notHittable) { try title.focus(requiringCenterHit: true) }
-        #expect(try !title.hasFocus())
+        expectFailure(.notHittable) { try title.focusForEditing(requiringCenterHit: true) }
+        #expect(try !title.hasFocusNow())
         try share.press()
         #expect(panel.commits == 1 && box.state == .on)
-        try title.focus()
+        try title.focusForEditing()
         let editor = try #require(field.currentEditor())
         let before = editor.selectedRange
         expectFailure(.notHittable) { try title.placeCaretAtCenter() }
         #expect(editor.selectedRange == before)
         try title.selectAllText()
-        try host.typeText("New")
+        try host.typePrintableASCII("New")
         #expect(editor.string == "New")
         #expect(window.ignoresMouseEvents && window.firstResponder === editor)
         try host.checkIsolation()
@@ -447,7 +447,7 @@ extension CenterValidationTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let window = try #require(view.window)
-        let open = try host.getByRole(.button, name: "Open")
+        let open = try host.byRole(.button, name: "Open").exactlyOne()
         if afterUp {
             view.onRelease = { window.ignoresMouseEvents = true }
         } else {

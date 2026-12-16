@@ -29,9 +29,9 @@ struct EditorTeardownTests {
         if kind == .combo {
             try #require(field.window?.makeFirstResponder(field) == true)
         } else {
-            try host.getByRole(.textField, name: "Title").focus()
+            try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
         }
-        try host.typeText("draft")
+        try host.typePrintableASCII("draft")
         try #require(field.currentEditor()?.string == "draft")
         try #require(local.actions.isEmpty && local.ends == 0)
         if remote {
@@ -60,8 +60,8 @@ struct EditorTeardownTests {
             let controller = NSViewController()
             controller.view = root
             let host = try AppKitHost(controller)
-            try host.getByRole(.textField, name: "Title").focus()
-            try host.typeText("draft")
+            try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+            try host.typePrintableASCII("draft")
             try #require(field.currentEditor()?.string == "draft")
             try host.checkIsolation()
         }
@@ -82,8 +82,8 @@ struct EditorTeardownTests {
         defer { field.unbind(.value) }
         let host = try AppKitHost(root)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("draft")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("draft")
         let expected = continuous ? "draft" : "seed"
         try #require(root.bound == expected)
         try host.checkIsolation()
@@ -102,12 +102,12 @@ struct EditorTeardownTests {
         next.nextKeyView = field
         let host = try AppKitHost(root)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("ready")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("ready")
         try host.pressKey(.tab)
         try #require(root.actions == ["ready"] && root.ends == 1)
-        try #require(try host.getByRole(.textField, name: "Notes").hasFocus())
-        try host.typeText("pending")
+        try #require(try host.byRole(.textField, name: "Notes").exactlyOne().hasFocusNow())
+        try host.typePrintableASCII("pending")
         try #require(next.currentEditor()?.string == "pending")
         try host.checkIsolation()
         host.close()
@@ -126,8 +126,8 @@ struct EditorTeardownTests {
         }
         let field = RefusingField()
         root.install(field)
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("draft")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("draft")
         field.target = other
         try host.checkIsolation()
         host.close()
@@ -167,8 +167,8 @@ struct EditorTeardownTests {
             search.sendsSearchStringImmediately = immediate
         }
         let action = try #require(field.action)
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("q")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("q")
         try #require(root.actions.isEmpty)
         field.target = other
         try host.checkIsolation()
@@ -179,8 +179,8 @@ struct EditorTeardownTests {
 
         // Leave the second editor open until its own native search arrives.
         // Its action proves native delivery was possible in this run.
-        try second.getByRole(.textField, name: "Title").focus()
-        try second.typeText("z")
+        try second.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try second.typePrintableASCII("z")
         // This control checks delivery independently of latency. All four cases timed out at 30 s
         // under default scheduling on Swift 6.2, even with focus intact. Surface
         // late observations and allow the native action to arrive without retyping.
@@ -203,19 +203,19 @@ struct EditorTeardownTests {
         root.install(notes, below: true)
         let first = try AppKitHost(root)
         defer { first.close() }
-        try first.getByRole(.textField, name: "Title").focus()
-        try first.typeText("pending")
+        try first.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try first.typePrintableASCII("pending")
         try first.checkIsolation()
         first.close()
         try #require(root.actions.isEmpty)
 
         let second = try AppKitHost(root)
         defer { second.close() }
-        let title = try second.getByRole(.textField, name: "Title")
-        #expect(title.value == "seed")
-        try title.focus()
-        try second.typeText("ready")
-        try second.getByRole(.textField, name: "Notes").focus()
+        let title = try second.byRole(.textField, name: "Title").exactlyOne()
+        #expect(title.atLookup.value == "seed")
+        try title.focusForEditing()
+        try second.typePrintableASCII("ready")
+        try second.byRole(.textField, name: "Notes").exactlyOne().focusForEditing()
         #expect(root.actions == ["ready"] && root.ends == 1)
         try second.checkIsolation()
     }
@@ -226,8 +226,8 @@ struct EditorTeardownTests {
         root.install(field)
         let host = try AppKitHost(root)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("pending")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("pending")
         try host.checkIsolation()
         host.close()
         #expect(field.action == #selector(Receiver.alternate))
@@ -247,8 +247,8 @@ struct EditorTeardownTests {
             _ = field.abortEditing()
             window.close()
         }
-        try host.getByRole(.textField, name: "Title").focus()
-        try host.typeText("draft")
+        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("draft")
         let editor = try #require(field.currentEditor())
         try host.checkIsolation()
         host.close()

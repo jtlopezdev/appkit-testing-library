@@ -30,9 +30,11 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
 
     let field = host.byRole(.textField, name: "Find tags", subrole: .searchField)
     let pending = host.byRole(.staticText, name: "Searching for red")
-    try field.get().focus()
-    try host.typeText("red")
-    #expect(try field.get().value == "red")
+    let input = try await field.waitUntil { $0.isReadyForEditing && $0.value == "" }
+    try input.focusForEditing()
+    try host.typePrintableASCII("red")
+    let typed = try field.read()
+    #expect(typed.value == "red")
     if timing == .afterIncrementalSearch {
         _ = try await pending.wait(timeout: .seconds(5))
         #expect(lookup.started == ["red"])
@@ -41,16 +43,19 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     }
 
     try host.pressKey(.return)
-    #expect(try pending.get().value == "Searching for red")
+    let firstSearch = try pending.read()
+    #expect(firstSearch.value == "Searching for red")
     #expect(lookup.started == ["red"])
 
     // Finish the request in the local stand-in. The same query is valid again.
     lookup.finish()
-    #expect(try host.getByRole(.staticText, name: "Found red").value == "Found red")
-    #expect(try field.get().hasFocus())
+    let results = try host.byRole(.staticText, name: "Found red").read()
+    #expect(results.value == "Found red")
+    #expect(try field.exactlyOne().hasFocusNow())
     try host.pressKey(.return)
     #expect(lookup.started == ["red", "red"])
-    #expect(try pending.get().value == "Searching for red")
+    let secondSearch = try pending.read()
+    #expect(secondSearch.value == "Searching for red")
     try host.checkIsolation()
 }
 

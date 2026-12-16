@@ -26,15 +26,17 @@ func releasingOutsideCancelsRemoval(evenlySpaced: Bool) throws {
     let outside = NSPoint(x: 150, y: 40)
     if evenlySpaced {
         // Visit intermediate positions that change the button's armed state.
-        try button.get().sendLinearDrag(to: outside, steps: 5)
+        try button.exactlyOne().sendLinearDrag(to: outside, steps: 5)
     } else {
-        try button.get().sendMouseSequence(draggingThrough: [outside])
+        try button.exactlyOne().sendMouseSequence(draggingThrough: [outside])
     }
     #expect(remove.draggedInside == evenlySpaced)
     #expect(remove.cancellations == 1)
-    #expect(try host.getByRole(.staticText).value == "Pinned")
-    try button.get().sendMouseSequence()
-    #expect(try host.getByRole(.staticText).value == "Removed")
+    let afterCancel = try host.byRole(.staticText).read()
+    #expect(afterCancel.value == "Pinned")
+    try button.exactlyOne().sendMouseSequence()
+    let afterRemoval = try host.byRole(.staticText).read()
+    #expect(afterRemoval.value == "Removed")
     #expect(remove.cancellations == 1)
     try host.checkIsolation()
 }
@@ -88,10 +90,12 @@ func commandClickPinsAndDoubleClickOpensTheTag() throws {
     defer { host.close() }
 
     let button = host.byRole(.button, name: "Swift")
-    try button.get().sendMouseSequence(modifiers: .command)
-    #expect(try host.getByRole(.staticText).value == "Pinned Swift")
-    try button.get().sendDoubleClick()
-    #expect(try host.getByRole(.staticText).value == "Opened Swift once")
+    try button.exactlyOne().sendMouseSequence(modifiers: .command)
+    let afterClick = try host.byRole(.staticText).read()
+    #expect(afterClick.value == "Pinned Swift")
+    try button.exactlyOne().sendDoubleClick()
+    let afterDoubleClick = try host.byRole(.staticText).read()
+    #expect(afterDoubleClick.value == "Opened Swift once")
     try host.checkIsolation()
 }
 

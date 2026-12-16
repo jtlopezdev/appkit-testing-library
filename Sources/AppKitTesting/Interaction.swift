@@ -104,7 +104,7 @@ extension Element {
     /// search action before changing focus. An earlier edit can already have
     /// queued work in AppKit. Keep the target local until that work finishes.
     /// This does not make the window key or synthesize a pointer click.
-    public func focus(requiringCenterHit: Bool = false) throws {
+    public func focusForEditing(requiringCenterHit: Bool = false) throws {
         let (host, node) = try live()
         let view = try node.editableView()
         try makeFirstResponder(view, in: host, requiresEditing: true, requiringCenterHit: requiringCenterHit)
@@ -114,19 +114,20 @@ extension Element {
     /// NSView with the text-area role. Leaves row selection to AppKit.
     /// Plain NSView can report AXEnabled false even when it accepts keys. AppKit
     /// decides responder eligibility here. Verify the effect of subsequent input.
-    /// For editable NSTextField and NSTextView controls use focus().
+    /// For editable NSTextField and NSTextView controls use focusForEditing().
     public func requestFirstResponder() throws {
         let (host, node) = try activationTarget()
-        if let table = item as? NSTableView, role == .table || role == .outline {
+        if let table = item as? NSTableView, atLookup.role == .table || atLookup.role == .outline {
             try node.requireEnabled()
             try makeFirstResponder(table, in: host, requiresEditing: false)
             return
         }
-        guard role == .textArea, let view = item as? NSView,
+        guard atLookup.role == .textArea, let view = item as? NSView,
             !(view is NSControl), !(view is NSTextView)
         else {
             throw AppKitTestError(
-                .unsupported, "Request a table, outline or custom text area. Use focus() for a text control.")
+                .unsupported,
+                "Request a table, outline or custom text area. Use focusForEditing() for a text control.")
         }
         try makeFirstResponder(view, in: host, requiresEditing: false)
     }
@@ -165,13 +166,13 @@ extension Element {
         let accepted = try host.deliver(requiringMouseInput: requiringCenterHit) {
             canFocus && mount.window.makeFirstResponder(view)
         }
-        guard accepted, try hasFocus() else {
+        guard accepted, try hasFocusNow() else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }
     }
 
     /// Checks actual responder identity, including a text field's shared editor.
-    public func hasFocus() throws -> Bool {
+    public func hasFocusNow() throws -> Bool {
         try live().1.focused
     }
 
@@ -197,7 +198,10 @@ extension Element {
 extension Node {
     func editableView() throws -> NSView {
         guard let view, let editable else {
-            throw AppKitTestError(.unsupported, "Focus requires an editable AppKit text field or text view.")
+            throw AppKitTestError(
+                .unsupported,
+                "Editing requires an AppKit text field or text view. Use requestFirstResponder() for a table, outline or custom text area."
+            )
         }
         // A stock NSTextView can be editable while reporting AXEnabled false.
         if view is NSControl { try requireEnabled() }

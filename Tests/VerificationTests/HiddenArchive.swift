@@ -21,7 +21,7 @@ extension HiddenDriver {
         let archive = host.byRole(.button, name: "Archive invoice")
         let undo = host.byRole(.button, name: "Undo archive")
         func text(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         func unnamedButtons() throws -> String {
             do {
@@ -50,13 +50,13 @@ extension HiddenDriver {
         run.record("undo.count", String(try undo.all().count))
         run.record("names.initial", try unnamedButtons())
         try observe("initial")
-        let other = try undo.get().geometry().frame
-        try archive.get().sendMouseSequence(draggingThrough: [NSPoint(x: other.midX, y: other.midY)])
+        let other = try undo.exactlyOne().geometry().frame
+        try archive.exactlyOne().sendMouseSequence(draggingThrough: [NSPoint(x: other.midX, y: other.midY)])
         try observe("outside")
-        try archive.get().sendMouseSequence()
+        try archive.exactlyOne().sendMouseSequence()
         try observe("click")
-        let frame = try archive.get().geometry().frame
-        try archive.get().sendMouseSequence(draggingThrough: [
+        let frame = try archive.exactlyOne().geometry().frame
+        try archive.exactlyOne().sendMouseSequence(draggingThrough: [
             NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)
         ])
         try observe("inside")
@@ -67,7 +67,7 @@ extension HiddenDriver {
         run.windowMouseDowns = try text("windowDowns")
         // Keep this deliberately divergent window probe outside the paired trace.
         if fault == .archiveHealthy {
-            try undo.get().sendMouseSequence()
+            try undo.exactlyOne().sendMouseSequence()
             run.undo = try UndoProbe(route: text("undoRoute"), result: text("status"))
         }
         try host.checkIsolation()

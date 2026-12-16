@@ -72,11 +72,17 @@ struct DiscoverabilityTests {
         #expect(inventory.schema == 2)
         #expect(Set(inventory.arrowKeyFlags) == Set(ArrowKeyFlags.allCases.map(\.rawValue)))
         #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
-        #expect(inventory.actions.contains("element.adjust(_:)"))
-        #expect(inventory.actions.contains("element.placeCaretAtCenter()"))
-        #expect(inventory.actions.contains("element.placeCaretAtCenterIfStable()"))
+        #expect(inventory.actions.contains("element.requestAdjustment(_:)"))
+        #expect(inventory.actions.contains("element.focusForEditing(requiringCenterHit:)"))
+        #expect(inventory.actions.contains("host.typePrintableASCII(_:)"))
+        #expect(inventory.actions.contains("locator.waitUntil(timeout:_:)"))
+        #expect(inventory.states.contains("readyForEditing"))
+        #expect(inventory.observations.contains("element.atLookup"))
+        #expect(inventory.observations.contains("observation.isReadyForEditing"))
+        #expect(inventory.observations.contains("element.hasFocusNow()"))
+        #expect(inventory.observations.contains("locator.read()"))
+        #expect(inventory.actions.contains("element.placeCaretAtCenter(requiringStableIndex:)"))
         #expect(inventory.actions.contains("element.selectAllText()"))
-        #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:)"))
         #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:modifiers:)"))
         #expect(inventory.actions.contains("element.sendLinearDrag(to:steps:modifiers:)"))
         #expect(inventory.actions.contains("element.sendDoubleClick(modifiers:)"))
@@ -87,7 +93,8 @@ struct DiscoverabilityTests {
         #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
         #expect(
             Set(inventory.locatorMethods) == [
-                "withChild", "withDescendant", "get", "query", "all", "wait", "waitForCount",
+                "withChild", "withDescendant", "exactlyOne", "atMostOne", "oneOrMore", "all", "read",
+                "wait", "waitUntil", "waitForCount",
                 "waitForTable", "requireAbsence", "waitForRemoval",
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
@@ -107,10 +114,7 @@ struct DiscoverabilityTests {
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
         #expect(Set(inventory.keys) == Set(Key.allCases.map(\.rawValue)))
-        #expect(
-            Set(inventory.queries) == [
-                "getByRole", "getAllByRole", "queryByRole", "queryAllByRole", "findByRole", "byRole",
-            ])
+        #expect(inventory.queries == ["byRole"])
         let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
         #expect(
             visible == [
@@ -170,6 +174,7 @@ private struct Inventory: Decodable {
     let adjustments: [String]
     let arrowKeyFlags: [String]
     let locatorMethods: [String]
+    let states: [String]
     let absence: String
     let examples: [String]
     let visibleExamples: [String]

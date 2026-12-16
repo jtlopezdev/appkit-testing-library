@@ -25,12 +25,12 @@ struct WindowEventTests {
         defer { host.close() }
         try #require(w.makeFirstResponder(text))
         if w.windowNumber > 0 {
-            try host.typeText("ab")
+            try host.typePrintableASCII("ab")
             #expect(text.phases == [.keyDown, .keyUp, .keyDown, .keyUp])
             #expect(text.string == "ab")
         } else {
             // A real NSTextView can insert the text even with no event window.
-            expectFailure(.rejected) { try host.typeText("ab") }
+            expectFailure(.rejected) { try host.typePrintableASCII("ab") }
             #expect(text.phases.isEmpty && text.string.isEmpty)
             try host.insertText("é")
             #expect(text.string == "é")
@@ -44,7 +44,7 @@ struct WindowEventTests {
 
     private func send(_ route: Route, to host: AppKitHost) throws {
         switch route {
-        case .text: try host.typeText("ab")
+        case .text: try host.typePrintableASCII("ab")
         case .editing: try host.pressKey(.leftArrow)
         case .shortcut: _ = try host.performKeyEquivalent(.return)
         }
@@ -91,7 +91,7 @@ struct WindowEventTests {
         try #require(w.makeFirstResponder(text))
         let number = other.windowNumber
         text.afterDown = { [weak w] in w?.substitute = number }
-        expectFailure(.isolation) { try host.typeText("ab") }
+        expectFailure(.isolation) { try host.typePrintableASCII("ab") }
         #expect(text.phases == [.keyDown])
         #expect(text.string == "a" && text.mismatches == 0)
         #expect(w.firstResponder === text)
@@ -132,7 +132,7 @@ struct WindowEventTests {
         }
         let host = try AppKitHost(window: w)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         w.substitute = other.windowNumber
         expectFailure(.isolation) {
             if command {
@@ -161,7 +161,7 @@ struct WindowEventTests {
         w.onNumber = { [weak w] in
             if disable { from.isEnabled = false } else { _ = w?.makeFirstResponder(to) }
         }
-        expectFailure(disable ? .disabled : .noFocus) { try host.typeText("a") }
+        expectFailure(disable ? .disabled : .noFocus) { try host.typePrintableASCII("a") }
         if disable {
             #expect(!from.isEnabled)
         } else {
@@ -179,7 +179,7 @@ struct WindowEventTests {
         defer { w.close() }
         let host = try AppKitHost(window: w)
         defer { host.close() }
-        let clear = try host.getByRole(.button, name: "Clear")
+        let clear = try host.byRole(.button, name: "Clear").exactlyOne()
         let cover = NSView(frame: button.frame)
         w.onNumber = { root.addSubview(cover) }
         expectFailure(.notHittable) { try clear.sendDoubleClick() }
@@ -197,7 +197,7 @@ struct WindowEventTests {
         defer { w.close() }
         let host = try AppKitHost(window: w)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         if change {
             w.onNumber = { button.target = second }
             expectFailure(.stale) { _ = try save.performKeyEquivalent(.return) }
@@ -219,7 +219,7 @@ struct WindowEventTests {
         defer { w.close() }
         let host = try AppKitHost(window: w)
         defer { host.close() }
-        let clear = try host.getByRole(.button, name: "Clear")
+        let clear = try host.byRole(.button, name: "Clear").exactlyOne()
         func arm() {
             w.onNumber = { [weak button] in button?.setAccessibilityEnabled(false) }
         }
@@ -264,7 +264,7 @@ struct WindowEventTests {
                 w.close()
                 other.close()
             }
-            let clear = try host.getByRole(.button, name: "Clear")
+            let clear = try host.byRole(.button, name: "Clear").exactlyOne()
             let number = missing ? 0 : other.windowNumber
             let original = w.windowNumber
             if delivered == 0 { w.substitute = number }
@@ -320,7 +320,7 @@ struct WindowEventTests {
         }
         let host = try AppKitHost(window: w)
         defer { host.close() }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         let available = (kind == .same || kind == .deferred) && w.windowNumber > 0
         if kind == .foreign { w.substitute = other.windowNumber }
         if kind == .missing { w.substitute = 0 }
@@ -359,7 +359,7 @@ struct WindowEventTests {
             host.close()
             w.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         func arm() { w.onNumber = { box.cell = replacement } }
         if accepted == 0 { arm() }
         cell.test = { _ in
@@ -397,7 +397,7 @@ struct WindowEventTests {
             host.close()
             w.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         let responder = w.firstResponder
         let moved = NSPoint(x: 44.5, y: 44.5)
         cell.test = { _ in
@@ -414,7 +414,7 @@ struct WindowEventTests {
         #expect(panel.actions == 0)
         #expect(box.state == .off)
         w.onNumber = nil
-        #expect(try host.getByRole(.button, name: "Apply").isEnabled)
+        #expect(try host.byRole(.button, name: "Apply").read().isEnabled)
         #expect(w.firstResponder === responder)
         try host.checkIsolation()
     }
@@ -442,7 +442,7 @@ struct WindowEventTests {
             host.close()
             w.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         func arm() { w.onNumber = { panel.addSubview(cover) } }
         if cause == .windowNumber && accepted == 0 { arm() }
         cell.test = { _ in

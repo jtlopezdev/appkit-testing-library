@@ -25,7 +25,7 @@ struct InterleavedEditorTests {
                         let index = (step + length + round) % count
                         let fixture = fixtures[index]
                         let prefix = String(values[index].prefix(length))
-                        try fixture.host.typeText(String(prefix.suffix(1)))
+                        try fixture.host.typePrintableASCII(String(prefix.suffix(1)))
                         await Task.yield()
                         try fixture.verify(field, value: prefix, commits: round * 2 + field)
                         characters += 1
@@ -50,7 +50,7 @@ struct InterleavedEditorTests {
 
         // Close each fixture with a pending edit. The next fixture still
         // owns the same editor, the same selection and its own draft.
-        for index in fixtures.indices { try fixtures[index].host.typeText("pending\(index)") }
+        for index in fixtures.indices { try fixtures[index].host.typePrintableASCII("pending\(index)") }
         for index in fixtures.indices {
             let fixture = fixtures[index]
             try fixture.verify(0, value: "pending\(index)", commits: 2 * rounds)
@@ -77,15 +77,15 @@ private struct Fixture {
         form = root
         let mounted = try AppKitHost(root)
         host = mounted
-        try mounted.getByRole(.textField, name: "Title").focus()
+        try mounted.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
         editor = try #require(root.fields[0].currentEditor())
         try mounted.checkIsolation()
     }
 
     func verify(_ index: Int, value: String, commits: Int) throws {
-        let item = try host.getByRole(.textField, name: index == 0 ? "Title" : "Notes")
+        let item = try host.byRole(.textField, name: index == 0 ? "Title" : "Notes").exactlyOne()
         let caret = NSRange(location: value.utf16.count, length: 0)
-        try #require(item.isFocused && item.value == value)
+        try #require(item.atLookup.isFocused && item.atLookup.value == value)
         try #require(try item.textSelection().range == caret)
         try #require(form.fields[index].currentEditor() === editor)
         try #require(form.window?.firstResponder === editor && editor.string == value)

@@ -11,7 +11,7 @@ struct CustomActionTests {
             root.addSubview(original)
             let host = try AppKitHost(root)
             defer { host.close() }
-            let note = try host.getByRole(.button, name: "Note")
+            let note = try host.byRole(.button, name: "Note").exactlyOne()
             let replacement = ActionView()
             if duringRead {
                 original.onRead = { root.addSubview(replacement) }
@@ -34,7 +34,7 @@ struct CustomActionTests {
         let view = ActionView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         view.onRead = { [weak view] in view?.deniesRead = true }
         expectFailure(.unsupported) { _ = try note.customActionNames() }
         #expect(view.reads == 1)
@@ -56,8 +56,8 @@ struct CustomActionTests {
         exposed.setAccessibilityCustomActions([archive, pin])
         let host = try AppKitHost(button)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
-        #expect(!note.isEnabled)
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
+        #expect(!note.atLookup.isEnabled)
         #expect(try note.customActionNames() == ["Archive", "Pin"])
         #expect(target.attempts == 0)
         exposed.setAccessibilityCustomActions(nil)
@@ -72,7 +72,7 @@ struct CustomActionTests {
         button.setAccessibilityCustomActions([ownerAction])
         let host = try AppKitHost(button)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         #expect(NSAccessibility.unignoredDescendant(of: button) as AnyObject? === cell)
         #expect(try note.customActionNames().isEmpty)
         cell.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Open", handler: nil)])
@@ -92,7 +92,7 @@ struct CustomActionTests {
         root.setAccessibilityChildren([item])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         #expect(try note.customActionNames() == ["Pin", "Archive", "Pin"])
     }
 
@@ -100,7 +100,7 @@ struct CustomActionTests {
         let view = ActionView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         view.deniesRead = true
         expectFailure(.unsupported) { _ = try note.customActionNames() }
         #expect(view.reads == 0)
@@ -112,7 +112,7 @@ struct CustomActionTests {
         root.addSubview(first)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         let replacement = ActionView()
         root.addSubview(replacement)
         expectFailure(.ambiguous) { _ = try note.customActionNames() }
@@ -129,7 +129,7 @@ struct CustomActionTests {
             let view = ActionView()
             let host = try AppKitHost(view)
             defer { host.close() }
-            let note = try host.getByRole(.button, name: "Note")
+            let note = try host.byRole(.button, name: "Note").exactlyOne()
             view.deniesRead = denied
             view.presentsOnPermissionCheck = true
             expectFailure(.isolation) { _ = try note.customActionNames() }
@@ -142,7 +142,7 @@ struct CustomActionTests {
         let view = ActionView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let note = try host.getByRole(.button, name: "Note")
+        let note = try host.byRole(.button, name: "Note").exactlyOne()
         view.presentsOnRead = true
         expectFailure(.isolation) { _ = try note.customActionNames() }
         #expect(view.reads == 1)

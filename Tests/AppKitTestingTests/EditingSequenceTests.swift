@@ -53,7 +53,7 @@ struct EditingSequenceTests {
         defer { host.close() }
         host.arrowKeyFlags = flags
         let field = host.byRole(kind == .textView ? .textArea : .textField)
-        try field.get().focus()
+        try field.exactlyOne().focusForEditing()
         let editor = try #require(
             (view as? NSTextView) ?? (view as? NSControl)?.currentEditor() as? NSTextView)
         editor.isAutomaticSpellingCorrectionEnabled = false
@@ -63,12 +63,12 @@ struct EditingSequenceTests {
         for step in 1...steps {
             let input = model.next()
             try apply(input, to: host)
-            let observed = try field.get()
+            let observed = try field.exactlyOne()
             let selection = try observed.textSelection()
             let matches =
-                observed.isFocused && view.window?.firstResponder === editor
+                observed.atLookup.isFocused && view.window?.firstResponder === editor
                 && editor.string.utf8.elementsEqual(model.value.utf8)
-                && observed.value?.utf8.elementsEqual(model.value.utf8) == true
+                && observed.atLookup.value?.utf8.elementsEqual(model.value.utf8) == true
                 && editor.selectedRange() == model.utf16 && selection.range == model.utf16
                 && selection.text.utf8.elementsEqual(model.selected.utf8)
             try #require(
@@ -184,7 +184,7 @@ private struct EditModel {
 @MainActor
 private func apply(_ input: EditModel.Input, to host: AppKitHost) throws {
     switch input {
-    case .type(let s): try host.typeText(s)
+    case .type(let s): try host.typePrintableASCII(s)
     case .commit(let s): try host.insertText(s)
     case .move(let direction, let extending):
         try host.pressKey(direction == -1 ? .leftArrow : .rightArrow, modifiers: extending ? .shift : [])

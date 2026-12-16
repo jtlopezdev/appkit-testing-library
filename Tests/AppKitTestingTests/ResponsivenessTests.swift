@@ -27,7 +27,7 @@ struct ResponsivenessTests {
         let button = NSButton(title: "Save", target: target, action: #selector(BlockingTarget.save))
         let host = try AppKitHost(button)
         defer { host.close() }
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         for (waitBefore, waitAfter) in [(false, false), (false, true), (true, false), (true, true)] {
             let prior = target.saves
             let failure = await #expect(throws: AppKitTestError.self) {

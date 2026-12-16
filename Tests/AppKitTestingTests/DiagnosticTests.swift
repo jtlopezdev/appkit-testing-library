@@ -4,6 +4,21 @@ import Testing
 
 @MainActor
 struct DiagnosticTests {
+    @Test func reflectingAnElementDoesNotExposeTheEditorOrTheFixture() throws {
+        let input = NSTextField(string: "synthetic draft")
+        input.setAccessibilityLabel("Tag")
+        let host = try AppKitHost(input)
+        defer { host.close() }
+        let tag = try host.byRole(.textField, name: "Tag").exactlyOne()
+        var output = ""
+        dump(tag, to: &output)
+        #expect(output.contains("isFocused"))
+        #expect(!output.contains("synthetic draft"))
+        #expect(!output.contains("AppKitHost"))
+        #expect(!output.contains("NSTextField"))
+        #expect(tag.atLookup.value == "synthetic draft")
+    }
+
     @Test func ambiguityReportsRealMatchesOutsideTheTreePreviewAndSafeQueries() throws {
         let root = NSView()
         for index in 0..<50 { root.addSubview(NSTextField(labelWithString: "Item \(index)")) }
@@ -21,7 +36,7 @@ struct DiagnosticTests {
         }
         let host = try AppKitHost(root)
         defer { host.close() }
-        let error = try failure { try host.getByRole(.button, name: title) }
+        let error = try failure { try host.byRole(.button, name: title).exactlyOne() }
         #expect(error.reason == .ambiguous)
         #expect(error.candidates.count == 2)
         #expect(error.description.contains("Footer"))
@@ -30,12 +45,12 @@ struct DiagnosticTests {
         #expect(editor.path.contains { $0.contains("Editor") })
         #expect(
             editor.suggestedQuery
-                == "try host.getByRole(.button, name: \(title.debugDescription), identifier: \(identifier.debugDescription))"
+                == "try host.byRole(.button, name: \(title.debugDescription), identifier: \(identifier.debugDescription)).exactlyOne()"
         )
         let footer = try #require(error.candidates.first { $0.identifier == nil })
         #expect(
             footer.suggestedQuery
-                == "try host.getByRole(.button, name: \(title.debugDescription), within: host.getByRole(.group, name: \"Footer\"))"
+                == "try host.byRole(.button, name: \(title.debugDescription), within: host.byRole(.group, name: \"Footer\").exactlyOne()).exactlyOne()"
         )
         let bytes = try JSONEncoder().encode(error.candidates)
         #expect(try JSONDecoder().decode([QueryCandidate].self, from: bytes) == error.candidates)
@@ -53,14 +68,14 @@ struct DiagnosticTests {
         }
         let host = try AppKitHost(root)
         defer { host.close() }
-        let error = try failure { try host.getByRole(.button, name: "Apply") }
+        let error = try failure { try host.byRole(.button, name: "Apply").exactlyOne() }
         #expect(error.candidates.count == 5)
         #expect(error.candidates.allSatisfy { $0.suggestedQuery == nil })
         #expect(!error.description.contains("PRIVATE"))
-        let wrongRole = try failure { try host.getByRole(.button, name: "Account") }
-        #expect(wrongRole.candidates.first?.role == "AXTextField")
+        let wrongRole = try failure { try host.byRole(.button, name: "Account").exactlyOne() }
+        #expect(wrongRole.candidates.first?.role == .textField)
         #expect(wrongRole.candidates.first?.name == "Account")
-        #expect(wrongRole.candidates.dropFirst().first?.role == "AXButton")
+        #expect(wrongRole.candidates.dropFirst().first?.role == .button)
         let json = String(decoding: try JSONEncoder().encode(wrongRole.candidates), as: UTF8.self)
         #expect(!json.contains("PRIVATE"))
     }
@@ -85,30 +100,32 @@ struct DiagnosticTests {
         second.setAccessibilityChildren([a, b])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let reader = try host.getByRole(.group, name: "Reader")
-        let error = try failure { try host.getByRole(.button, name: "Share") }
+        let reader = try host.byRole(.group, name: "Reader").exactlyOne()
+        let error = try failure { try host.byRole(.button, name: "Share").exactlyOne() }
         try #require(error.reason == .ambiguous && error.candidates.count == 2)
         expectFailure(.unsupported) {
-            _ = try host.getByRole(.button, name: "Share", within: reader)
+            _ = try host.byRole(.button, name: "Share", within: reader).exactlyOne()
         }
         #expect(error.candidates.allSatisfy { $0.suggestedQuery == nil })
         #expect(error.candidates.allSatisfy { $0.path.isEmpty })
 
         // The flat identifier can still be verified without group membership.
         other.setAccessibilityIdentifier("other")
-        let flat = try failure { try host.getByRole(.button, name: "Share") }
+        let flat = try failure { try host.byRole(.button, name: "Share").exactlyOne() }
         let byID = try #require(flat.candidates.first { $0.identifier == "other" })
-        #expect(byID.suggestedQuery == #"try host.getByRole(.button, name: "Share", identifier: "other")"#)
-        #expect(try host.getByRole(.button, name: "Share", identifier: "other").isEnabled)
+        #expect(
+            byID.suggestedQuery
+                == #"try host.byRole(.button, name: "Share", identifier: "other").exactlyOne()"#)
+        #expect(try host.byRole(.button, name: "Share", identifier: "other").read().isEnabled)
         other.setAccessibilityIdentifier(nil)
 
         // Reusing a child twice in its own group still has a single parent.
         second.setAccessibilityChildren([b, b])
         try host.requireCompleteTree()
-        let repaired = try failure { try host.getByRole(.button, name: "Share") }
+        let repaired = try failure { try host.byRole(.button, name: "Share").exactlyOne() }
         #expect(repaired.candidates.count == 2)
         #expect(repaired.candidates.allSatisfy { $0.suggestedQuery?.contains("within:") == true })
-        #expect(try host.getByRole(.button, name: "Share", within: reader).isEnabled)
+        #expect(try host.byRole(.button, name: "Share", within: reader).read().isEnabled)
         try host.checkIsolation()
     }
 
@@ -122,19 +139,31 @@ struct DiagnosticTests {
         root.addSubview(toggle)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let resolved = try host.getByRole(.button, name: "Updates", subrole: .switch)
-        let duplicates = try failure { try host.getByRole(.button, name: "Updates") }
+        let resolved = try host.byRole(.button, name: "Updates", subrole: .switch).exactlyOne()
+        let duplicates = try failure { try host.byRole(.button, name: "Updates").exactlyOne() }
         let item = try #require(duplicates.candidates.first { $0.checkState == .off })
-        #expect(item.suggestedQuery == #"try host.getByRole(.button, name: "Updates", subrole: .switch)"#)
+        #expect(item.role == .button)
+        #expect(item.subrole == .switch)
+        let tree = try host.snapshot()
+        #expect(tree.contains { $0.role == .button && $0.subrole == .switch })
+        let data = try JSONEncoder().encode(item)
+        let encoded = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(encoded["role"] as? String == NSAccessibility.Role.button.rawValue)
+        #expect(encoded["subrole"] as? String == NSAccessibility.Subrole.switch.rawValue)
+        #expect(
+            item.suggestedQuery
+                == #"try host.byRole(.button, name: "Updates", subrole: .switch).exactlyOne()"#)
         try resolved.press()
         #expect(toggle.state == .on && button.state == .off)
 
         let second = NSSwitch()
         second.setAccessibilityLabel("Updates")
         root.addSubview(second)
-        let sameKind = try failure { try host.getByRole(.button, name: "Updates") }
+        let sameKind = try failure { try host.byRole(.button, name: "Updates").exactlyOne() }
         let pref = try #require(sameKind.candidates.first { $0.identifier == "pref" })
-        #expect(pref.suggestedQuery == #"try host.getByRole(.button, name: "Updates", identifier: "pref")"#)
+        #expect(
+            pref.suggestedQuery
+                == #"try host.byRole(.button, name: "Updates", identifier: "pref").exactlyOne()"#)
         expectFailure(.ambiguous) { try resolved.press() }
         #expect(toggle.state == .on && second.state == .off)
         try host.checkIsolation()

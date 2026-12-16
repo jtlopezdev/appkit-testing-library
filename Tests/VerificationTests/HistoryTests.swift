@@ -14,23 +14,23 @@ struct HistoryTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let caption = host.byRole(.textArea, name: "Caption")
-        try caption.get().focus()
+        try caption.exactlyOne().focusForEditing()
         let manager = try #require(view.undoManager)
         func state(_ text: String, _ start: Int, _ count: Int, undo: Bool, redo: Bool) throws {
-            let item = try caption.get()
+            let item = try caption.exactlyOne()
             let selection = try item.textSelection()
-            #expect(item.value == text)
+            #expect(item.atLookup.value == text)
             #expect(selection.range == NSRange(location: start, length: count))
             #expect(manager.canUndo == undo)
             #expect(manager.canRedo == redo)
-            #expect(item.isFocused)
+            #expect(item.atLookup.isFocused)
             try host.checkIsolation()
         }
-        try host.typeText("cat")
+        try host.typePrintableASCII("cat")
         try await host.waitUntil("the initial typing group closes") { manager.groupingLevel == 0 }
         try state("cat", 3, 0, undo: true, redo: false)
         try host.pressKey(.leftArrow, modifiers: .shift)
-        try host.typeText("r")
+        try host.typePrintableASCII("r")
         try state("car", 3, 0, undo: true, redo: false)
         manager.undo()
         try state("cat", 3, 0, undo: true, redo: true)
@@ -39,7 +39,7 @@ struct HistoryTests {
         manager.undo()
         try state("cat", 3, 0, undo: true, redo: true)
         try host.pressKey(.rightArrow, modifiers: .command)
-        try host.typeText("!")
+        try host.typePrintableASCII("!")
         try state("cat!", 4, 0, undo: true, redo: false)
     }
 }

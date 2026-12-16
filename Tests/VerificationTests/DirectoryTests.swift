@@ -7,8 +7,8 @@ struct DirectoryTests {
         let directory = DirectoryPane(fault: .directoryHealthy)
         let host = try AppKitHost(directory, size: DirectoryPane.size)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Find contact").focus()
-        try host.typeText("al")
+        try host.byRole(.textField, name: "Find contact").exactlyOne().focusForEditing()
+        try host.typePrintableASCII("al")
         let snapshot = try await host.byRole(.table, name: "Contacts").waitForTable { $0.nativeRowCount > 0 }
         #expect(snapshot.axRowCount == snapshot.nativeRowCount)
         #expect(snapshot.axSelectedRowIndexes == snapshot.nativeSelectedRowIndexes)

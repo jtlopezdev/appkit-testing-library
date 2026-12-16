@@ -18,7 +18,7 @@ extension HiddenDriver {
 
         var run = Run(fault: fault)
         func text(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         func observe(_ step: String) throws {
             run.record(step + ".roster", try text("members"))
@@ -28,10 +28,10 @@ extension HiddenDriver {
             try monitor.check()
         }
         func drag(_ name: String, to day: String, modifiers: NSEvent.ModifierFlags = []) throws {
-            let target = try host.getByRole(.button, name: day).geometry()
+            let target = try host.byRole(.button, name: day).exactlyOne().geometry()
             guard target.isCenterHittable else { throw Discrepancy("The center of \(day) is covered.") }
             let end = NSPoint(x: target.frame.midX, y: target.frame.midY)
-            let source = try host.getByRole(.button, name: name)
+            let source = try host.byRole(.button, name: name).exactlyOne()
             try source.sendLinearDrag(to: end, steps: steps, modifiers: modifiers)
             try host.checkIsolation()
         }
@@ -49,7 +49,7 @@ extension HiddenDriver {
         try observe("locked")
         try drag("Bo", to: "Tue")
         try observe("assign")
-        try publish.get().press(requiringCenterHit: true)
+        try publish.exactlyOne().press(requiringCenterHit: true)
         run.record("roster.receipt", try text("receipt"))
         run.record("roster.after", try text("members"))
         run.windowMouseDowns = try text("downs")

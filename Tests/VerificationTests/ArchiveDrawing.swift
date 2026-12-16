@@ -8,7 +8,7 @@ final class ArchiveDrawing {
     private(set) var samples: [ArchiveSample] = []
 
     func observe(_ step: String, fault: Fault, in host: AppKitHost, window: NSWindow) throws {
-        let action = try host.getByRole(.button, identifier: "archiveAction")
+        let action = try host.byRole(.button, identifier: "archiveAction").exactlyOne()
         let frame = try action.geometry().frame
         guard let root = window.contentView, root.bounds.contains(frame), !frame.isEmpty,
             let image = root.bitmapImageRepForCachingDisplay(in: frame)

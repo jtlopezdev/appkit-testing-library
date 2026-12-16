@@ -9,8 +9,8 @@ struct TargetIsolationTests {
         let slider = NSSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
         let host = try AppKitHost(NSStackView(views: [button, slider]))
         defer { host.close() }
-        let update = try host.getByRole(.checkBox, name: "Update")
-        let volume = try host.getByRole(.slider)
+        let update = try host.byRole(.checkBox, name: "Update").exactlyOne()
+        let volume = try host.byRole(.slider).exactlyOne()
 
         let window = TargetWindow()
         window.isReleasedWhenClosed = false
@@ -31,14 +31,14 @@ struct TargetIsolationTests {
             }
             expectFailure(.isolation) { try update.press() }
             #expect(button.state == .off)
-            expectFailure(.isolation) { try volume.adjust(.increment) }
+            expectFailure(.isolation) { try volume.requestAdjustment(.increment) }
             #expect(slider.doubleValue == 5)
         }
         #expect(controller.calls == 0)
         #expect(owner.calls == 0)
         let local = NSButton(title: "Local", target: controller, action: #selector(TargetController.receive))
         view.addSubview(local)
-        try other.getByRole(.button, name: "Local").press()
+        try other.byRole(.button, name: "Local").exactlyOne().press()
         #expect(controller.calls == 1)
         try host.checkIsolation()
         try other.checkIsolation()
@@ -48,7 +48,7 @@ struct TargetIsolationTests {
         let button = NSButton(title: "Update", target: nil, action: #selector(TargetController.receive))
         let host = try AppKitHost(button)
         defer { host.close() }
-        let update = try host.getByRole(.button, name: "Update")
+        let update = try host.byRole(.button, name: "Update").exactlyOne()
         let controller = TargetController()
         let owner = TargetWindowController(windowNibName: "Unused")
         try #require(!owner.isWindowLoaded)
@@ -97,10 +97,10 @@ extension TargetIsolationTests {
             value: 5, minValue: 0, maxValue: 10, target: receiver, action: #selector(TargetCell.receive))
         let host = try AppKitHost(NSStackView(views: [check, slider]))
         defer { host.close() }
-        expectFailure(.isolation) { try host.getByRole(.checkBox).press() }
+        expectFailure(.isolation) { try host.byRole(.checkBox).exactlyOne().press() }
         #expect(receiver.calls == 0)
         #expect(check.state == .off)
-        expectFailure(.isolation) { try host.getByRole(.slider).adjust(.increment) }
+        expectFailure(.isolation) { try host.byRole(.slider).exactlyOne().requestAdjustment(.increment) }
         #expect(receiver.calls == 0)
         #expect(slider.doubleValue == 5)
         try host.checkIsolation()
@@ -117,14 +117,14 @@ extension TargetIsolationTests {
             let host = try AppKitHost(NSStackView(views: [field, NSTextField(string: "")]))
             defer { host.close() }
             field.setAccessibilityLabel("Task")
-            let task = try host.getByRole(.textField, name: "Task")
-            try task.focus()
-            try host.typeText("local")
+            let task = try host.byRole(.textField, name: "Task").exactlyOne()
+            try task.focusForEditing()
+            try host.typePrintableASCII("local")
             field.target = receiver
             field.action = #selector(TargetController.receive)
             expectFailure(.isolation) { try host.pressKey(key) }
             #expect(receiver.calls == 0)
-            #expect(try task.hasFocus())
+            #expect(try task.hasFocusNow())
             #expect(field.currentEditor()?.string == "local")
             field.target = nil
             field.action = nil
@@ -142,17 +142,17 @@ extension TargetIsolationTests {
         search.sendsSearchStringImmediately = true
         let host = try AppKitHost(search)
         defer { host.close() }
-        let field = try host.getByRole(.textField)
-        try field.focus()
+        let field = try host.byRole(.textField).exactlyOne()
+        try field.focusForEditing()
         search.target = receiver
         search.action = #selector(TargetController.receive)
-        expectFailure(.isolation) { try host.typeText("a") }
+        expectFailure(.isolation) { try host.typePrintableASCII("a") }
         #expect(receiver.calls == 0)
         #expect(search.currentEditor()?.string == "")
         expectFailure(.isolation) { try host.insertText("ß") }
         #expect(receiver.calls == 0)
         #expect(search.currentEditor()?.string == "")
-        #expect(try field.hasFocus())
+        #expect(try field.hasFocusNow())
         // Even an immediate search can dispatch on a later turn.
         try await Task.sleep(for: .milliseconds(100))
         #expect(receiver.calls == 0)
@@ -178,16 +178,16 @@ extension TargetIsolationTests {
         next.setAccessibilityLabel("Next")
         let host = try AppKitHost(NSStackView(views: [first, next]))
         defer { host.close() }
-        let task = try host.getByRole(.textField, name: "First")
-        try task.focus()
-        try host.typeText("local")
+        let task = try host.byRole(.textField, name: "First").exactlyOne()
+        try task.focusForEditing()
+        try host.typePrintableASCII("local")
         first.target = receiver
         first.action = #selector(TargetController.receive)
-        expectFailure(.isolation) { try task.focus() }
+        expectFailure(.isolation) { try task.focusForEditing() }
         #expect(receiver.calls == 0)
-        expectFailure(.isolation) { try host.getByRole(.textField, name: "Next").focus() }
+        expectFailure(.isolation) { try host.byRole(.textField, name: "Next").exactlyOne().focusForEditing() }
         #expect(receiver.calls == 0)
-        #expect(try task.hasFocus())
+        #expect(try task.hasFocusNow())
         #expect(first.currentEditor()?.string == "local")
         first.action = nil
         try host.checkIsolation()
@@ -204,8 +204,8 @@ extension TargetIsolationTests {
         let host = try AppKitHost(NSStackView(views: [owner, field]))
         defer { host.close() }
         try #require(receiver.controlView === owner)
-        try host.getByRole(.textField).focus()
-        try host.typeText("a")
+        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.typePrintableASCII("a")
         try host.insertText("ß")
         #expect(receiver.calls == 0)
         try host.pressKey(.return)

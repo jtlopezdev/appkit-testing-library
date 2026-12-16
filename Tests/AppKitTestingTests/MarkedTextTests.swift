@@ -26,24 +26,24 @@ struct MarkedTextTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let input = host.byRole(view is NSTextView ? .textArea : .textField)
-        try input.get().focus()
+        try input.exactlyOne().focusForEditing()
         let editor = try #require(view.window?.firstResponder as? NSTextView)
         try mark(editor, in: host)
-        let item = try input.get()
-        #expect(item.value == "🌱kana!")
+        let item = try input.exactlyOne()
+        #expect(item.atLookup.value == "🌱kana!")
         #expect(try item.textSelection().text == "an")
         try #require(editor.hasMarkedText() && editor.markedRange() == NSRange(location: 2, length: 4))
 
         try host.insertText(replacement)
-        let updated = try input.get()
+        let updated = try input.exactlyOne()
         let expected = "🌱" + replacement + "!"
         let caret = NSRange(location: 2 + replacement.utf16.count, length: 0)
         #expect(editor.string.utf16.elementsEqual(expected.utf16))
-        #expect(updated.value?.utf16.elementsEqual(expected.utf16) == true)
+        #expect(updated.atLookup.value?.utf16.elementsEqual(expected.utf16) == true)
         #expect(editor.selectedRange() == caret)
         #expect(try updated.textSelection().range == caret)
         #expect(!editor.hasMarkedText())
-        #expect(try updated.hasFocus())
+        #expect(try updated.hasFocusNow())
         #expect(view.window?.firstResponder === editor)
         if let text = view as? NSTextView {
             #expect((text.textLayoutManager != nil) == (kind == .textKit2))
@@ -68,7 +68,7 @@ struct MarkedTextTests {
         if direct {
             try #require(text.window?.makeFirstResponder(text) == true)
         } else {
-            try host.getByRole(.textArea).focus()
+            try host.byRole(.textArea).exactlyOne().focusForEditing()
         }
         try mark(text, in: host)
         let log = ValidationLog(policy)
@@ -110,8 +110,8 @@ struct MarkedTextTests {
         #expect(text.selectedRange() == range)
         #expect(!text.hasMarkedText())
         if !direct {
-            let final = try host.getByRole(.textArea)
-            #expect(final.value == expected)
+            let final = try host.byRole(.textArea).exactlyOne()
+            #expect(final.atLookup.value == expected)
             #expect(try final.textSelection().range == range)
             #expect((text.textLayoutManager != nil) == after)
         }

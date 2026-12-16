@@ -39,7 +39,7 @@ struct CommitBoundaryTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let window = try #require(root.window)
-        try host.getByRole(.textArea).focus()
+        try host.byRole(.textArea).exactlyOne().focusForEditing()
         try #require(window.firstResponder === editor)
         editor.onRead = {
             switch change {
@@ -83,7 +83,7 @@ struct CommitBoundaryTests {
             host.close()
             second.close()
         }
-        try host.getByRole(.textArea).focus()
+        try host.byRole(.textArea).exactlyOne().focusForEditing()
         let next = editor.nextResponder
         defer { editor.nextResponder = next }
         editor.onRead = { editor.nextResponder = other }

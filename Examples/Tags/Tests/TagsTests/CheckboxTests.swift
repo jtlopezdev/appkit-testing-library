@@ -10,9 +10,9 @@ func togglingPinChangesItsAccessibleState() throws {
     defer { host.close() }
 
     let pin = host.byRole(.checkBox, name: "Pin")
-    let before = try pin.get()
-    try #require(before.checkState == .off)
+    let before = try pin.exactlyOne()
+    try #require(before.atLookup.checkState == .off)
     try before.press(requiringCenterHit: true)
-    let after = try pin.get()
+    let after = try pin.read()
     #expect(after.checkState == .on)
 }

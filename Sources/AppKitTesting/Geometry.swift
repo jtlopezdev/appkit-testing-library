@@ -60,7 +60,7 @@ extension Element {
         guard measurement.isCenterHittable else {
             throw AppKitTestError(
                 .notHittable,
-                "The center of \(role.rawValue) \(name?.debugDescription ?? "<unnamed>") does not hit its target."
+                "The center of \(atLookup.role.rawValue) \(atLookup.name?.debugDescription ?? "<unnamed>") does not hit its target."
             )
         }
     }

@@ -96,11 +96,13 @@ struct QuietDriver {
 
     @MainActor
     private static func exercise(scenario: String, method: String, observer: Observer) throws -> Trace {
+        guard let study = Study(scenario: scenario) else {
+            throw Failure("Could not create the study for \(scenario)")
+        }
         let owner = Capture(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 380),
             styleMask: .titled, backing: .buffered, defer: false)
         owner.isReleasedWhenClosed = false
-        let study = Study(scenario: scenario)!
         study.start(in: owner)
         guard let sheet = owner.requestedSheet else { throw Failure("No sheet requested") }
         try observer.track(parent: owner, sheet: sheet)
@@ -119,48 +121,50 @@ struct QuietDriver {
 
         func read(_ step: String) throws {
             try observer.checkSheet(sheet)
-            let input = try field.get()
-            if step != "start", try !input.hasFocus() { throw Failure("Lost focus at \(step)") }
-            guard let text = input.value, input.isEnabled,
+            let input = try field.exactlyOne()
+            if step != "start", try !input.hasFocusNow() { throw Failure("Lost focus at \(step)") }
+            guard let text = input.atLookup.value, input.atLookup.isEnabled,
                 study.receipt == "None"
             else { throw Failure("Missing field or early submission at \(step)") }
-            result.samples.append(try Sample(step, text, submit.get().isEnabled, cancel.get().isEnabled))
+            result.samples.append(try Sample(step, text, submit.read().isEnabled, cancel.read().isEnabled))
             try host.checkIsolation()
         }
 
         try read("start")
-        try field.get().focus(requiringCenterHit: true)
+        try field.exactlyOne().focusForEditing(requiringCenterHit: true)
         if scenario == "url" {
-            try host.typeText("https")
+            try host.typePrintableASCII("https")
             try read("scheme")
-            try host.typeText(":")
+            try host.typePrintableASCII(":")
             try read("colon")
-            try host.typeText("/")
+            try host.typePrintableASCII("/")
             try read("slash")
-            try host.typeText("/")
+            try host.typePrintableASCII("/")
             try read("prefix")
-            try host.typeText("x")
+            try host.typePrintableASCII("x")
             try read("suffix")
             try host.pressKey(.delete)
             try read("back")
-            try host.typeText("example.invalid")
+            try host.typePrintableASCII("example.invalid")
             try read("complete")
             // Submitting the URL would ask the application to dismiss a sheet.
         } else {
             try host.pressKey(.rightArrow, modifiers: .command)
-            try host.typeText("x")
+            try host.typePrintableASCII("x")
             try read("changed")
             try host.pressKey(.delete)
             try read("restored")
             try host.pressKey(.leftArrow, modifiers: [.shift, .command])
             try host.pressKey(.delete)
             try read("empty")
-            try host.typeText("report")
+            try host.typePrintableASCII("report")
             try read("complete")
             if method == "click" {
-                try submit.get().press(requiringCenterHit: true)
+                try submit.exactlyOne().press(requiringCenterHit: true)
             } else {
-                guard try submit.get().performKeyEquivalent(.return) else { throw Failure("Declined Return") }
+                guard try submit.exactlyOne().performKeyEquivalent(.return) else {
+                    throw Failure("Declined Return")
+                }
             }
         }
         guard let request = study.receipt else { throw Failure("No receipt") }

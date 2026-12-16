@@ -71,7 +71,7 @@ struct AbsenceSamplingTests {
             host.close()
         }
         let warning = host.byRole(.staticText, name: "Problem")
-        let save = try host.getByRole(.button, name: "Save")
+        let save = try host.byRole(.button, name: "Save").exactlyOne()
         // Allow one opportunity for setup work before the action in half the
         // trials. Never deliberately postpone observation after the press.
         if yieldBeforePress { await Task.yield() }

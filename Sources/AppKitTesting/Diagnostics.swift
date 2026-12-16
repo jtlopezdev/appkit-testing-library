@@ -9,10 +9,19 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
     /// Nearest named or identified ancestors in outer-to-inner order.
     /// Empty when the hierarchy has cycles or conflicting parent links.
     public let path: [String]
-    /// The raw accessibility role, such as `AXButton`.
-    public let role: String
-    /// The role refinement, if exposed, such as `AXSearchField`.
-    public let subrole: String?
+    // Store the underlying strings so Codable also preserves custom AppKit roles.
+    let rawRole: String
+    let rawSubrole: String?
+    private enum CodingKeys: String, CodingKey {
+        case rawRole = "role"
+        case rawSubrole = "subrole"
+        case path, name, identifier, isEnabled, isEditable, isFocused, checkState, suggestedQuery
+    }
+
+    /// The accessibility role, such as `.button`.
+    public var role: NSAccessibility.Role { .init(rawValue: rawRole) }
+    /// The role refinement, if exposed, such as `.searchField`.
+    public var subrole: NSAccessibility.Subrole? { rawSubrole.map { .init(rawValue: $0) } }
     /// The accessible name used for matching. Editable text is excluded.
     public let name: String?
     /// An optional accessibility identifier. Multiple elements can share it.
@@ -32,8 +41,8 @@ public struct QueryCandidate: Equatable, Codable, Sendable {
     public let suggestedQuery: String?
 
     fileprivate var line: String {
-        var label = role
-        if let subrole { label += " (\(subrole))" }
+        var label = rawRole
+        if let subrole = rawSubrole { label += " (\(subrole))" }
         label += " " + (name?.debugDescription ?? "<unnamed>")
         if let identifier { label += " id=" + identifier.debugDescription }
         if !isEnabled { label += " [disabled]" }
@@ -74,7 +83,7 @@ extension Query {
             }
             let code = suggesting ? refinement(for: node, ancestors: parents, all: all) : nil
             return QueryCandidate(
-                path: path, role: node.role.rawValue, subrole: node.subrole?.rawValue,
+                path: path, rawRole: node.role.rawValue, rawSubrole: node.subrole?.rawValue,
                 name: node.name, identifier: node.identifier, isEnabled: node.enabled,
                 isEditable: node.editable, isFocused: node.focused, checkState: try node.checkState(),
                 suggestedQuery: code.flatMap { $0.count <= 240 ? $0 : nil })
@@ -162,7 +171,7 @@ extension Pattern {
         }
         if let identifier { arguments.append("identifier: " + identifier.debugDescription) }
         if let group { arguments.append("within: " + group) }
-        return "host.getByRole(" + arguments.joined(separator: ", ") + ")"
+        return "host.byRole(" + arguments.joined(separator: ", ") + ").exactlyOne()"
     }
 }
 
