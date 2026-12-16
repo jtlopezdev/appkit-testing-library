@@ -107,7 +107,7 @@ The following focused checks also require the same desktop access. Each runs sep
 
 ## Compare saved reports
 
-These checks run quietly. Supply the original manifests alongside the reports and have the **actual tested Git commit** available locally. Use independent runs in chronological order within each pair. Match the revision, architecture, Xcode build and Swift compiler across runs and the macOS build within each pair.
+These checks run quietly. Supply the original manifests alongside the reports and have the **actual tested Git commit** available locally. Use independent runs in chronological order within each pair. Keep the revision fixed. Match the full OS build, architecture, Xcode build and Swift compiler within each pair. Strict cross-version review also requires matching architecture and tools across pairs.
 
 ### Check whether two comparisons agree
 
@@ -138,6 +138,32 @@ Each pair must reproduce on its own OS. The two pairs must come from different m
 An explicit Xcode summary list establishes the warning count, including zero. With Xcode 26.3 (17C529), [the secondary reader](runtime_warnings.py) can recover a positive count when the list is absent. It checks the same completed test and compares the test tree, details and action issues in the original result bundle. The three views describe one run. Contradictions invalidate the evidence. No positive record and no summary list means the count is unknown. A missing count prevents strict pair review.
 
 On the collecting Mac, `python3 -B Verification/warning_stack.py PATH_TO_COMPARISON_DIRECTORY` classifies a warning using the original result bundle. It prints a message hash and selected stack indicators without printing messages, addresses or paths. The same message can have different stacks. Review the original bundle before attributing a cause.
+
+### Check compatibility across recorded environments
+
+Run `make compatibility` with both recorded Git revisions available. This checks all three combinations of macOS versions separately at each revision. `make check` and `make replay` run the same six comparisons using one fresh hidden export. If Git history is unavailable, those two commands report that limitation and check the saved manifests. An explicit compatibility review requires the commits.
+
+To check one combination, run the following command. The same four reports that fail strict review above pass this behavioral check.
+
+```sh
+./Verification/replay.sh --compatibility \
+  Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-a.json \
+  Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-b.json \
+  Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-a.json \
+  Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-b.json
+```
+
+The [Swift contract](../Tests/VerificationTests/Contract/Compatibility.swift) checks the exact OS build, architecture, Xcode and Swift versions. Each report must satisfy the independent workflow expectations. Within a pair the full proof and audit must match. Across pairs the verifier checks two measured differences before comparing the remaining fields in order.
+
+| Reading | macOS 15.8.3 | macOS 26.7.3 | macOS 27.0.1 |
+| --- | --- | --- | --- |
+| XCUITest can hit the stepper parent | Yes | No | No |
+| External Touch Bar findings on a blank window | 1 | 1 | 0 |
+| Required warning evidence per run | Count unavailable | 1 from test results | 1 from the summary |
+
+The arrow hits, changes to the model and quiet refusals to activate steppers and segments must still match. The external finding must agree with the blank control in every audit, including its position after any application buttons. Only that finding and its count on the buttons are set aside in the audit comparison. The verifier checks warning evidence separately and never substitutes zero for an unknown count.
+
+An unmeasured build or a changed reading fails the [compatibility checks](../Tests/VerificationTests/CompatibilityTests.swift). A match does not establish strict parity, isolate an OS effect when tools differ, or record new foreground behavior.
 
 ## Scope of the evidence
 

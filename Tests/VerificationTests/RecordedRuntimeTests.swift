@@ -4,7 +4,7 @@ import Testing
 /// These are assertions about specific saved recordings. The independent
 /// contract and strict release checks still apply to every new collection.
 struct RecordedRuntimeTests {
-    private func pair(_ name: String, revision: String = "32336a8a072022621f17b7bacc2054a7eeaa40f3") throws
+    private func pair(_ name: String, revision: String = RecordedRevision.first.rawValue) throws
         -> (Report, Report)
     {
         let root = URL(fileURLWithPath: #filePath)
@@ -68,7 +68,7 @@ struct RecordedRuntimeTests {
     }
 
     @Test func theLaterRevisionReproducesEachMeasurementButCannotReplaceARepeat() throws {
-        let revision = "f70d386066e11f8c44c74c2c32d086a100c01e2d"
+        let revision = RecordedRevision.second.rawValue
         func compare(_ name: String) throws -> (Report, Report) {
             let (first, second) = try pair(name)
             let (a, b) = try pair("f70d386/\(name)", revision: revision)

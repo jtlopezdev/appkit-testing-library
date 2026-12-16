@@ -30,6 +30,42 @@ struct DiscoverabilityTests {
         #expect(try file(exampleLicense).hasPrefix("MIT No Attribution"))
     }
 
+    @Test func compatibilitySeparatesLocalChecksFromPlatformAndDesktopClaims() throws {
+        let bytes = Data(try file("capabilities.json").utf8)
+        let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
+        let compatibility = inventory.compatibility
+        #expect(!compatibility.preconditions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        let commands = inventory.commands.filter { $0.command == "make compatibility" }
+        #expect(commands.map(\.usesDesktop) == [false])
+
+        // Classify each action and observation by name. Other capability lists
+        // share a contract. Examples and studies describe the evidence separately.
+        let root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let separate = [
+            "actions", "observations", "examples", "visibleExamples", "pairedWorkflows", "localOnly",
+        ]
+        let groups = root.keys.filter { root[$0] is [String] && !separate.contains($0) }
+        let expected = inventory.actions + inventory.observations + groups
+        let covered = compatibility.contracts.flatMap(\.covers)
+        #expect(covered.sorted() == expected.sorted())
+        #expect(Set(covered).count == covered.count)
+        for contract in compatibility.contracts {
+            try #require(!contract.covers.isEmpty)
+            #expect(!contract.unsupported.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if contract.covers.contains("requiresVisibleSession") {
+                #expect(contract.covers == ["requiresVisibleSession"])
+                #expect(contract.guaranteed == nil && contract.platformDependent == nil)
+            } else {
+                let local = try #require(contract.guaranteed)
+                let variable = try #require(contract.platformDependent)
+                #expect(!local.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                #expect(!variable.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        #expect(inventory.requiresVisibleSession.contains("Segmented control and stepper activation"))
+        #expect(inventory.requiresVisibleSession.contains { $0.contains("VoiceOver") })
+    }
+
     @Test func commandAndFailureInventoryStayCurrent() throws {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
@@ -94,6 +130,18 @@ struct DiscoverabilityTests {
 }
 
 private struct Inventory: Decodable {
+    struct Compatibility: Decodable {
+        struct Contract: Decodable {
+            let covers: [String]
+            let guaranteed: String?
+            let platformDependent: String?
+            let unsupported: String
+        }
+
+        let preconditions: String
+        let contracts: [Contract]
+    }
+
     struct Command: Decodable {
         let command: String
         let usesDesktop: Bool
@@ -112,6 +160,8 @@ private struct Inventory: Decodable {
     let schema: Int
     let license: String
     let copyableExamples: CopyableExamples
+    let compatibility: Compatibility
+    let requiresVisibleSession: [String]
     let commands: [Command]
     let queries: [String]
     let checkStates: [String]

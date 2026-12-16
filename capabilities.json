@@ -25,7 +25,8 @@
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
-    { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings from two revisions" },
+    { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
+    { "command": "make compatibility", "usesDesktop": false, "purpose": "Run the same compatibility comparison and require both historical Git commits to verify the recorded inputs" },
     { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Does not inspect pixels." },
     { "command": "make drawing", "usesDesktop": false, "purpose": "Repeat appearance replay and compare 32 offscreen archive fill classifications per appearance with the same saved XCUITest readings. No screenshot or image export. Offscreen redraw does not prove visible rendering." },
     { "command": "make coverage", "usesDesktop": false, "purpose": "Verify all tests in a fresh instrumented build and measure the library with LLVM" },
@@ -45,6 +46,7 @@
   ],
   "repeatability": "./Verification/replay.sh --pair EARLIER.json LATER.json",
   "runtimeComparison": "./Verification/replay.sh --across-os A1.json A2.json B1.json B2.json",
+  "compatibilityComparison": "./Verification/replay.sh --compatibility A1.json A2.json B1.json B2.json",
   "filteredTest": "./Verification/test.sh --filter LocatorTests",
   "completion": "Repository checks validate Swift Testing events and XCTest logs against discovery. Check passing end events and parameter case counts against the Swift Testing summaries. Consumers can opt in with Verification/test.sh --package-path PATH --filter PATTERN. Only run suites known to be quiet.",
   "windowLifetime": "On macOS 27.2.1, focusing a combo box while other hosts span a main queue turn can leave neighboring windows alive after close. Run those tests separately or try swift test --no-parallel and close each host before opening the next.",
@@ -127,6 +129,93 @@
     "Pointer tracking, gesture recognition and occlusion", "Segmented control and stepper activation", "Pop-up buttons, system menus and sheets", "Input methods and keyboard layouts",
     "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
   ],
+  "compatibility": {
+    "preconditions": "Use a hidden AppKitHost on the main actor in a Mac windowing session. Keep callbacks local and follow each operation's documented preconditions. A thrown error can follow partial delivery. Check effects before taking another action.",
+    "contracts": [
+      {
+        "covers": ["fixture", "lifecycle"],
+        "guaranteed": "The host mounts detached content or borrows a hidden window. Resizing checks the resulting content size. Closing is idempotent and closes only owned windows.",
+        "platformDependent": "Layout constraints, editing callbacks and the lifetime of neighboring windows can vary.",
+        "unsupported": "App activation, visible window management and rollback of earlier edits."
+      },
+      {
+        "covers": ["queries", "filters", "locatorMethods", "states"],
+        "guaranteed": "Locators resolve fresh matches. Singular lookups reject duplicates. requireAbsence rejects known gaps in the searched tree and stops on a sampled match.",
+        "platformDependent": "AppKit determines which nodes, labels and states are exposed and when changes become observable.",
+        "unsupported": "A complete external accessibility tree or detection of every change between samples."
+      },
+      {
+        "covers": ["checkStates", "element.value", "element.isEnabled", "element.isEditable", "element.checkState", "element.isFocused"],
+        "guaranteed": "Element properties describe the resolved snapshot. Query again for updated state. Secure values are withheld.",
+        "platformDependent": "A control and its cell can report different values. Editability and keyboard focus can differ.",
+        "unsupported": "Inferring an application model update or saved value from a snapshot."
+      },
+      {
+        "covers": ["element.press()", "element.press(requiringCenterHit: true)", "element.performAccessibilityPress()", "element.adjust(_:)", "adjustments"],
+        "guaranteed": "For an eligible target the library checks the route and requests performClick, accessibility Press or slider adjustment once. A strict press also requires a confirmed local center hit.",
+        "platformDependent": "Tracking checks can refuse a working click. AppKit can report refusal after a callback ran.",
+        "unsupported": "Physical tracking or activation of steppers, segments and pop-up buttons."
+      },
+      {
+        "covers": ["element.geometry()"],
+        "guaranteed": "Returns local frame, clipped bounds and the midpoint hit result in the current layout.",
+        "platformDependent": "A descendant can receive the hit. Overlays, layout direction and cell tracking can change the result.",
+        "unsupported": "Proof of rendered visibility or actual pointer delivery."
+      },
+      {
+        "covers": ["element.sendMouseSequence(draggingThrough:)", "element.sendMouseSequence(draggingThrough:modifiers:)", "element.sendLinearDrag(to:steps:modifiers:)", "element.sendDoubleClick(modifiers:)"],
+        "guaranteed": "Calls the opted-in custom view's handlers directly with the requested sequence. A double click uses two down/up pairs. Linear drag steps specify positions.",
+        "platformDependent": "Hit testing and coordinate conversion depend on the current view hierarchy and layout.",
+        "unsupported": "Pointer movement, event posting, drag timing, gesture recognition and system drag and drop."
+      },
+      {
+        "covers": ["element.focus()", "element.focus(requiringCenterHit: true)", "element.requestFirstResponder()", "element.hasFocus()"],
+        "guaranteed": "Focus requests check the resulting local responder or field editor. Strict focus requires a local center hit. hasFocus reads current focus.",
+        "platformDependent": "AppKit can reject focus, select text or trigger search and editing callbacks.",
+        "unsupported": "Key-window activation and application-wide keyboard navigation."
+      },
+      {
+        "covers": ["host.typeText(_:)", "host.insertText(_:)", "host.pressKey(_:modifiers:)", "keys", "arrowKeyFlags"],
+        "guaranteed": "Rechecks the responder before each key event. typeText uses printable US ASCII and insertText offers one Unicode commit. Command-arrows send only key-down. Key-up can move to a new responder or be omitted if the window becomes first responder.",
+        "platformDependent": "The editor controls acceptance, selection, undo grouping and Tab destinations. One key can trigger multiple callbacks.",
+        "unsupported": "Tab or Shift-Tab from a focused NSButton, including Option variants. Input methods, keyboard layout simulation and menu-opening routes require visible tests."
+      },
+      {
+        "covers": ["element.performKeyEquivalent(_:modifiers:)", "element.performKeyEquivalent(command:)", "host.performKeyEquivalent(_:modifiers:)"],
+        "guaranteed": "Offers one key-down to the specified button or current responder and returns its answer without a fallback click.",
+        "platformDependent": "Handling a shortcut and committing the current field are separate outcomes.",
+        "unsupported": "Application menu lookup, global shortcuts and window interception."
+      },
+      {
+        "covers": ["element.placeCaretAtCenter()", "element.placeCaretAtCenterIfStable()", "element.selectAllText()", "element.textSelection()"],
+        "guaranteed": "Caret placement uses the plain editor's insertion lookup. Stable placement also checks nearby points. Selection requests verify the result. Reads check the primary UTF-16 range and text.",
+        "platformDependent": "TextKit, wrapping and writing direction affect offsets. A real click can place a different caret.",
+        "unsupported": "Reading secure selections, predicting a physical click or verifying Command-A dispatch."
+      },
+      {
+        "covers": ["element.tableSnapshot()", "table"],
+        "guaranteed": "Preserves native and accessible row counts and selections separately and reports visible rows.",
+        "platformDependent": "Scrolling, layout and delayed data can change which rows are mounted and selected.",
+        "unsupported": "Reading every offscreen cell or proving which record an application opened."
+      },
+      {
+        "covers": ["element.customActionNames()", "diagnostics", "errorReasons"],
+        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. Tree snapshots omit editable values but retain names, identifiers and static text.",
+        "platformDependent": "Names, available actions and suggested queries depend on the exposed hierarchy and permissions.",
+        "unsupported": "Invoking named custom actions or establishing VoiceOver speech and navigation."
+      },
+      {
+        "covers": ["host.waitUntil(_:timeout:_:)", "host.requireResponsiveness(maximumGap:_:)"],
+        "guaranteed": "waitUntil samples a predicate and propagates its errors. requireResponsiveness checks main-actor scheduling gaps around a single operation.",
+        "platformDependent": "Scheduling delays include unrelated work. A deadline can pass before the next sample runs.",
+        "unsupported": "Interrupting blocked code or measuring frame and hardware input latency."
+      },
+      {
+        "covers": ["requiresVisibleSession"],
+        "unsupported": "Use visible tests for the listed journeys and human review for spoken feedback."
+      }
+    ]
+  },
   "examples": [
     "Examples/Tags/Tests/TagsTests/CheckboxTests.swift",
     "Examples/Tags/Tests/TagsTests/ScopedEditTests.swift",

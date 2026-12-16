@@ -153,7 +153,7 @@ jobs:
             echo '~~~'
             for log in "$RUNNER_TEMP/check.log" "$RUNNER_TEMP/probe.log" "$RUNNER_TEMP/compare.log"; do
               if [[ -f "$log" ]]; then
-                grep -E '^(VERIFIED  |REPLAY  |Recorded on |DESKTOP  |AUDIT  |WARNINGS  |Xcode runtime warnings:|CHALLENGE  |PROBES  |Matched |XCODE  )' "$log" || true
+                grep -E '^(VERIFIED  |REPLAY  |COMPATIBILITY  |Recorded on |DESKTOP  |AUDIT  |WARNINGS  |Xcode runtime warnings:|CHALLENGE  |PROBES  |Matched |XCODE  )' "$log" || true
               fi
             done
             echo '~~~'

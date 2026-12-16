@@ -5,12 +5,17 @@ mode="${1:-}"
 original=(Verification/Evidence/*.json)
 current=(Verification/Evidence/f70d386/*.json)
 reports=("${original[@]}" "${current[@]}")
+review=0
+case "$mode" in
+    --pair|--across-os|--compatibility|--matrix) review=1 ;;
+esac
 if [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
     reports=("$2" "$3")
-elif [[ $# -eq 5 && "$mode" == --across-os && "$2" == *.json && "$3" == *.json && "$4" == *.json && "$5" == *.json ]]; then
+elif [[ $# -eq 5 && ( "$mode" == --across-os || "$mode" == --compatibility ) &&
+    "$2" == *.json && "$3" == *.json && "$4" == *.json && "$5" == *.json ]]; then
     reports=("$2" "$3" "$4" "$5")
-elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing ) ]]; then
-    echo "Usage: replay.sh [--appearances | --drawing | --pair EARLIER.json LATER.json | --across-os A1.json A2.json B1.json B2.json]" >&2
+elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing && "$mode" != --matrix ) ]]; then
+    echo "Usage: replay.sh [--appearances | --drawing | --matrix | --pair EARLIER.json LATER.json | {--across-os|--compatibility} A1.json A2.json B1.json B2.json]" >&2
     exit 2
 elif [[ ${#original[@]} -ne 6 || ${#current[@]} -ne 6 ]]; then
     echo "Expected six saved comparisons from each of the two recorded revisions." >&2
@@ -41,7 +46,7 @@ check_inputs() {
                 printf 'Visible sources differ from the recorded Git revision %s.\n' "$revision" >&2
                 exit 1
             fi
-        elif [[ "$mode" == --pair || "$mode" == --across-os ]]; then
+        elif [[ $review -eq 1 ]]; then
             printf 'Pair review requires the tested Git commit %s locally.\n' "$revision" >&2
             exit 1
         else
@@ -86,14 +91,18 @@ replay() {
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
         "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
-    elif [[ "$mode" == --pair || "$mode" == --across-os ]]; then
-        "$out/replay" "$mode" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
-    else
+    elif [[ "$mode" == --appearances ]]; then
         "$out/replay" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+    else
+        # Ordinary replay checks the matrix with the same fresh export. Only
+        # explicit review requires Git history in addition to the manifests.
+        local comparison="$mode"
+        if [[ -z "$comparison" ]]; then comparison=--matrix; fi
+        "$out/replay" "$comparison" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     fi
 }
 
-if [[ $# -eq 0 || "$mode" == --pair || "$mode" == --across-os ]]; then
+if [[ $# -eq 0 || $review -eq 1 ]]; then
     replay "" hidden
     if [[ -z "$mode" ]]; then check_duplicate; fi
 else

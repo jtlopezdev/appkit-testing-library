@@ -20,6 +20,7 @@ This Swift package tests isolated AppKit views and controllers with Swift Testin
 ## Verify interaction claims
 
 - `make replay` compares fresh hidden observations with saved visible evidence. If the reference inputs or report change, collect a new paired run. Never regenerate a checksum to accept changed inputs.
+- Keep the compatibility contracts in `capabilities.json` aligned with the tested API. Run `make compatibility` with both recorded Git commits available. Require independent measurements for new platform differences and keep strict `--across-os` review separate.
 - `make desktop-probe`, `make compare`, `make caret-study`, `make checkbox-study`, `make fitted-study` and the `--visible` options in the [controller study](Verification/Independent/README.md) and [Notebook journeys](Verification/Integration/README.md) use the desktop. Run them only with permission for an exclusive, unlocked session. Keep them out of default builds and tests.
 - Keep expected results independent of each driver. Preserve mismatches and record the tested macOS and Xcode versions. Keep raw logs, screenshots, result bundles, machine identifiers and upstream inputs out of Git.
 
