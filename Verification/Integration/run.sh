@@ -7,10 +7,11 @@ if [[ $# -ne 1 || "$1" != --visible ]]; then
     exit 2
 fi
 cd "$(dirname "$0")/../.."
-[[ "$(uname -m)" == arm64 ]]
+arch="$(uname -m)"
+[[ "$arch" == arm64 ]] || { echo "Notebook journeys require arm64." >&2; exit 1; }
 mkdir -p .build/integration
 out="$(mktemp -d "$PWD/.build/integration/run.XXXXXXXX")"
-echo "INTEGRATION HOST $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $(uname -m)"
+echo "INTEGRATION HOST $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $arch"
 xcodebuild -version
 # The UI test process is a read-only observer of the app's data. The shell
 # prepares separate cards and retains exclusive responsibility for cleanup.

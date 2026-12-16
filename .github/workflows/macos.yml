@@ -74,6 +74,7 @@ jobs:
               import AppKit
               import Carbon.HIToolbox
               let direction = NSApplication.shared.userInterfaceLayoutDirection
+              print("CHECK ENV isFullKeyboardAccessEnabled", NSApplication.shared.isFullKeyboardAccessEnabled)
               print(Locale.current.identifier, direction == .leftToRight ? "LTR" : "RTL")
               let keyboard = TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
               if let id = TISGetInputSourceProperty(keyboard, kTISPropertyInputSourceID) {
@@ -83,10 +84,16 @@ jobs:
             echo '~~~'
           } | tee "$RUNNER_TEMP/environment.txt" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/environment.txt"
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          [[ "$(uname -m)" == "$EXPECTED_ARCH" ]]
-          [[ "$(sw_vers -productVersion)" == ${{ matrix.os }}.* ]]
-          [[ "$(xcodebuild -version)" == "$(printf 'Xcode %s\nBuild version %s' "${{ matrix.os == 27 && '27.2' || '26.3' }}" "$XCODE_BUILD")" ]]
+          # macOS Bash 3.2 can continue after a failed [[ ... ]] under -e.
+          mismatch() { echo "Unexpected $1 on the hosted Mac." >&2; exit 1; }
+          revision="$(git rev-parse HEAD)"
+          arch="$(uname -m)"
+          os="$(sw_vers -productVersion)"
+          xcode="$(xcodebuild -version)"
+          [[ "$revision" == "$GITHUB_SHA" ]] || mismatch "Git revision"
+          [[ "$arch" == "$EXPECTED_ARCH" ]] || mismatch "architecture"
+          [[ "$os" == ${{ matrix.os }}.* ]] || mismatch "macOS version"
+          [[ "$xcode" == "$(printf 'Xcode %s\nBuild version %s' "${{ matrix.os == 27 && '27.2' || '26.3' }}" "$XCODE_BUILD")" ]] || mismatch "Xcode version or build"
           if [[ "$FOREGROUND" == true ]]; then
             grep -Fxq 'en_US LTR' "$RUNNER_TEMP/environment.txt"
             grep -Fxq 'com.apple.keylayout.US' "$RUNNER_TEMP/environment.txt"
@@ -108,10 +115,11 @@ jobs:
           make compare 2>&1 | tee "$RUNNER_TEMP/compare.log"
           ./Verification/comparison-revision.sh "$GITHUB_SHA"
           reports=(.build/comparisons/run.*/report.json)
-          [[ ${#reports[@]} == 1 && -s "${reports[0]}" ]]
+          [[ ${#reports[@]} == 1 && -s "${reports[0]}" ]] || { echo "Expected one nonempty report." >&2; exit 1; }
           report="${reports[0]}"
           manifest="${report%.json}.sha256"
-          [[ -s "$manifest" && "$(plutil -extract revision raw -o - "$report")" == "$GITHUB_SHA" ]]
+          revision="$(plutil -extract revision raw -o - "$report")"
+          [[ -s "$manifest" && "$revision" == "$GITHUB_SHA" ]] || { echo "Missing manifest or wrong report revision." >&2; exit 1; }
           ./Verification/visible-inputs.sh "$report" "$GITHUB_SHA" > "$RUNNER_TEMP/expected.sha256"
           diff -u "$manifest" "$RUNNER_TEMP/expected.sha256"
           mkdir "$RUNNER_TEMP/paired"
