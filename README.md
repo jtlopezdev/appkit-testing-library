@@ -214,6 +214,20 @@ _ = try await host.findByRole(.staticText, name: "Editing Ada")
 
 If a long pause between reads would invalidate the result, set a sample budget as in the [tag example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift). `try await warning.requireAbsence(for: .seconds(1), maximumSampleGap: .milliseconds(50))` rejects an otherwise clear run when the time from one read's start through the next read's end exceeds 50 ms. A single slow read also counts. A timing overrun throws `.unresponsive` at the end. A match still throws `.unexpectedMatch` immediately. A shorter warning can still escape both reads. Choose a budget that works on your test machine.
 
+## Compatibility contracts
+
+Choose an assertion by asking what the library controls. For example, consider `try save.press(requiringCenterHit: true)` on a native button in a hidden host.
+
+| Contract | What you can test |
+| --- | --- |
+| Guaranteed | The library checks the local route and center hit before requesting one press. Verify the resulting action count and saved value separately. |
+| Platform-dependent | AppKit supplies the hit and tracking results. The strict check can refuse a button that a real click would activate. |
+| Unsupported | A quiet press cannot establish physical mouse tracking or delivery through the running app. Use XCUITest for those claims. |
+
+An error can follow a callback. Inspect the effect before taking another action. `make capabilities` prints the [contract for each action and observation](capabilities.json) under `compatibility.contracts`. Each entry lists the operations it `covers` and the limits of the guarantee.
+
+[`make compatibility`](Verification/README.md#check-compatibility-across-recorded-environments) checks the shared behavior and the exact platform differences in the saved comparisons. Strict cross-version review is a separate check.
+
 ## Choose the interaction that matches the claim
 
 | Operation | What it exercises | What to check |

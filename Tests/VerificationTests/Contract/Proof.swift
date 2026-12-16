@@ -69,8 +69,19 @@ struct Proof: Codable, Equatable {
     let pointerOnlyFault: PointerOnlyFault
     let windowRoutingFault: WindowRoutingFault
     let menuRoutingFault: MenuRoutingFault
-    let nativeControls: NativeControls
+    private(set) var nativeControls: NativeControls
     let scenarios: [Scenario]
+
+    /// Compatibility checks validate the full native probe first. Exclude
+    /// only the measured parent hit test from cross-platform equality.
+    var sharedBehavior: Self {
+        var copy = self
+        if nativeControls.visible.first?.key == "stepper.hittable" {
+            copy.nativeControls = NativeControls(
+                hidden: nativeControls.hidden, visible: Array(nativeControls.visible.dropFirst()))
+        }
+        return copy
+    }
 
     init(hidden: [Run], visible: [Run], stepper: StepperContract = .original) throws {
         try compare(hidden: hidden, visible: visible, stepper: stepper)

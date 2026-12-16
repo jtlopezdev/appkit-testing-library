@@ -56,11 +56,9 @@ struct StepperContract: Sendable {
     private init() { parentHittable = "false" }
 
     init(operatingSystem: String, architecture: String, xcode: String, swift: String) {
-        let measured =
-            operatingSystem == "macOS 15.8.3 (24H241)" && architecture == "arm64"
-            && xcode == "Xcode 26.3\nBuild version 17C529"
-            && swift == "Apple Swift version 6.2.4 (swiftlang-6.2.4.1.4 clang-1700.6.4.2)"
-        parentHittable = measured ? "true" : "false"
+        let runtime = RecordedRuntime(
+            operatingSystem: operatingSystem, architecture: architecture, xcode: xcode, swift: swift)
+        parentHittable = runtime?.parentHittable ?? Self.original.parentHittable
     }
 }
 

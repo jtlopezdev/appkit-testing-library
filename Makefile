@@ -6,7 +6,7 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -24,7 +24,8 @@ help:
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
 	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 alterations per stepper configuration"
 	@echo "make capabilities  Print machine-readable commands and limits"
-	@echo "make replay        Compare a fresh hidden run with saved visible evidence"
+	@echo "make replay        Compare a fresh hidden run with recorded results and platform contracts"
+	@echo "make compatibility Run the same comparison and require both historical Git commits"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
 	@echo "make drawing       Compare offscreen archive fills with saved XCUITest readings in four appearances"
 	@echo "make desktop-probe VISIBLE. Check clicks and typing on one task form before a comparison"
@@ -84,6 +85,9 @@ stress:
 
 replay:
 	./Verification/replay.sh
+
+compatibility:
+	./Verification/replay.sh --matrix
 
 appearances:
 	./Verification/replay.sh --appearances
