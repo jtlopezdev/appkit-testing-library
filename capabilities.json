@@ -25,7 +25,7 @@
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
-    { "command": "make replay", "usesDesktop": false, "purpose": "Compare fresh hidden results against saved, versioned XCUITest evidence" },
+    { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings from two revisions" },
     { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Does not inspect pixels." },
     { "command": "make drawing", "usesDesktop": false, "purpose": "Repeat appearance replay and compare 32 offscreen archive fill classifications per appearance with the same saved XCUITest readings. No screenshot or image export. Offscreen redraw does not prove visible rendering." },
     { "command": "make coverage", "usesDesktop": false, "purpose": "Verify all tests in a fresh instrumented build and measure the library with LLVM" },
@@ -282,15 +282,15 @@
     "scope": "Fit 12 labels on each panel of checkboxes, radio buttons, push buttons or switches. Check actual frames, pointer delivery, all action counts and the full group state inside and after the action. Keep this separate from the paired workflows."
   },
   "pairedEvidence": {
-    "report": "Verification/Evidence/macos-27.0.1-xcode-27.2-a.json",
-    "repeatReport": "Verification/Evidence/macos-27.0.1-xcode-27.2-b.json",
+    "report": "Verification/Evidence/f70d386/macos-27.0.1-xcode-27.2-a.json",
+    "repeatReport": "Verification/Evidence/f70d386/macos-27.0.1-xcode-27.2-b.json",
     "additionalRecordings": [
       {
         "operatingSystem": "macOS 15.8.3 (24H241)",
         "xcode": "Xcode 26.3 (17C529)",
         "swift": "6.2.4",
-        "report": "Verification/Evidence/macos-15.8.3-xcode-26.3-a.json",
-        "repeatReport": "Verification/Evidence/macos-15.8.3-xcode-26.3-b.json",
+        "report": "Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-a.json",
+        "repeatReport": "Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-b.json",
         "warningSource": "unavailable",
         "strictPair": false,
         "stepperParentHittable": true
@@ -299,8 +299,8 @@
         "operatingSystem": "macOS 26.7.3 (25G342)",
         "xcode": "Xcode 26.3 (17C529)",
         "swift": "6.2.4",
-        "report": "Verification/Evidence/macos-26.7.3-xcode-26.3-a.json",
-        "repeatReport": "Verification/Evidence/macos-26.7.3-xcode-26.3-b.json",
+        "report": "Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-a.json",
+        "repeatReport": "Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-b.json",
         "warningSource": "testResults",
         "strictPair": true,
         "stepperParentHittable": false
@@ -315,8 +315,25 @@
     "architecture": "arm64",
     "xcode": "Xcode 27.2 (27B52)",
     "swift": "6.4.2",
-    "status": "All six hosted runs matched the ordered observations. The stepper parent hit test differed on 15. The supplementary Touch Bar appeared only on 15 and 26. Missing warning counts prevent strict review on 15. The folder, contact and Pin clicks use explicit midpoints. Roster drags use window coordinates. Default clicks on those rows missed the data columns on this configuration.",
-    "testedRevision": "32336a8a072022621f17b7bacc2054a7eeaa40f3",
+    "status": "All 12 hosted runs matched the same ordered observations. On each OS only completion date and revision changed between recording sets. The stepper parent hit test differed on 15. The supplementary Touch Bar appeared only on 15 and 26. Missing warning counts prevent strict review on 15. The folder, contact and Pin clicks use explicit midpoints. Roster drags use window coordinates. Default clicks on those rows missed the data columns on this configuration.",
+    "testedRevision": "f70d386066e11f8c44c74c2c32d086a100c01e2d",
+    "hostedReportCount": 12,
+    "hostedLaunchesExcludingProbes": 1788,
+    "hostedRuns": [
+      "https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716689288",
+      "https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716693109"
+    ],
+    "earlierHostedRecordings": {
+      "testedRevision": "32336a8a072022621f17b7bacc2054a7eeaa40f3",
+      "reports": [
+        "Verification/Evidence/macos-15.8.3-xcode-26.3-a.json",
+        "Verification/Evidence/macos-15.8.3-xcode-26.3-b.json",
+        "Verification/Evidence/macos-26.7.3-xcode-26.3-a.json",
+        "Verification/Evidence/macos-26.7.3-xcode-26.3-b.json",
+        "Verification/Evidence/macos-27.0.1-xcode-27.2-a.json",
+        "Verification/Evidence/macos-27.0.1-xcode-27.2-b.json"
+      ]
+    },
     "scenarios": 138,
     "visibleLaunches": 149,
     "reportSchema": 4,

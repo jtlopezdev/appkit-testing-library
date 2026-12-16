@@ -16,7 +16,7 @@ The recorded [task form](#task-form) assumes Tab cycles between text fields. Whe
 
 ### Check multiple macOS versions
 
-The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, including AppKit’s `isFullKeyboardAccessEnabled` reading, completed tests and replay result. Each system replays the same six saved foreground recordings.
+The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, including AppKit’s `isFullKeyboardAccessEnabled` reading, completed tests and replay result. Each system replays all twelve saved foreground recordings.
 
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
@@ -26,20 +26,26 @@ Use two independent jobs per OS at the same Git revision. Order each pair by the
 
 If Apple Silicon runners are unavailable for macOS 26, a manual run can select Intel for that job. Record the architecture with the result. Comparing an Intel job with an Apple Silicon job changes both the runtime and the processor.
 
+### Run the sanitizers
+
+The separate [Sanitizers workflow](../.github/workflows/sanitizers.yml) runs on request without operating the desktop. Choose one macOS version. Address Sanitizer runs serially and Thread Sanitizer uses SwiftPM’s default scheduling, as in `make sanitize`. Each job checks the linked runtime and verifies completion against test discovery. Check the job log for the exact OS build, Swift version and any failing assertion.
+
+The workflow selects Xcode 26.3 (17C529) on macOS 15, 26.6 (17F113) on macOS 26 and 27.2 (27B52) on macOS 27. On the hosted macOS 26 image, instrumented startup also failed in [small controls](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49746803556/job/153248287673) without the library under Xcode 26.3. The foreground comparison still uses 26.3 on both macOS 15 and 26.
+
 ### Verify that tests finished
 
 Check for `VERIFIED` and the expected number of completed tests. AppKit can stop a test process before its final assertions even when the exit code is zero. [The test script](test.sh) compares discovery with completion records, including parameterized cases and XCTest results. A missing, skipped or unfinished test fails the check.
 
 ### Replay without using the desktop
 
-`make replay` checks fresh quiet observations against [six XCUITest recordings](Evidence/), two from each tested system. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
+`make replay` checks one fresh quiet run against [six XCUITest recordings at `32336a8`](Evidence/) and [six at `f70d386`](Evidence/f70d386/). Each set includes two runs per macOS version. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
 
 To check repeatability with the tested commit in the local Git history, run the following command.
 
 ```sh
 ./Verification/replay.sh --pair \
-    Verification/Evidence/macos-27.0.1-xcode-27.2-a.json \
-    Verification/Evidence/macos-27.0.1-xcode-27.2-b.json
+    Verification/Evidence/f70d386/macos-27.0.1-xcode-27.2-a.json \
+    Verification/Evidence/f70d386/macos-27.0.1-xcode-27.2-b.json
 ```
 
 The [previous row-target pair](Evidence/Previous/) at `03fbcdd` used explicit clicks in the contact table and folder outline. The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay requires a version 4 report with the new audit controls and the source of its warning count. Earlier version 3 reports remain historical inputs for the regression test.
@@ -117,14 +123,14 @@ These checks run quietly. Supply the original manifests alongside the reports an
   second-os/run1/report.json second-os/run2/report.json
 ```
 
-For example, run the following check on the four recordings made with Xcode 26.3. It should fail at the missing macOS 15 warning counts. Read the [measured differences](#scope-of-the-evidence) before interpreting a passing individual replay.
+For example, run the following check on the four `f70d386` recordings made with Xcode 26.3. It should fail at the missing macOS 15 warning counts. Read the [measured differences](#scope-of-the-evidence) before interpreting a passing individual replay.
 
 ```sh
 ./Verification/replay.sh --across-os \
-  Verification/Evidence/macos-15.8.3-xcode-26.3-a.json \
-  Verification/Evidence/macos-15.8.3-xcode-26.3-b.json \
-  Verification/Evidence/macos-26.7.3-xcode-26.3-a.json \
-  Verification/Evidence/macos-26.7.3-xcode-26.3-b.json
+  Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-a.json \
+  Verification/Evidence/f70d386/macos-15.8.3-xcode-26.3-b.json \
+  Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-a.json \
+  Verification/Evidence/f70d386/macos-26.7.3-xcode-26.3-b.json
 ```
 
 Each pair must reproduce on its own OS. The two pairs must come from different macOS major versions. Compare the complete audit alongside the ordered observations and separate probes. A platform-specific result can pass its own specification and still fail strict equality.
@@ -135,19 +141,21 @@ On the collecting Mac, `python3 -B Verification/warning_stack.py PATH_TO_COMPARI
 
 ## Scope of the evidence
 
-Six independent Apple Silicon runs at `32336a8` used English (US), left-to-right layout and US keyboard input. Each full comparison launched the reference app 149 times, including nine extra editing histories and two audit controls. The separate desktop probe preceded each comparison.
+Twelve independent Apple Silicon comparisons covered [`32336a8`](https://github.com/jtlopezdev/appkit-testing-library/commit/32336a8a072022621f17b7bacc2054a7eeaa40f3) and [`f70d386`](https://github.com/jtlopezdev/appkit-testing-library/commit/f70d386066e11f8c44c74c2c32d086a100c01e2d). Both sets used English (US), left-to-right layout and US keyboard input. Each comparison launched the reference app 149 times, including nine extra editing histories and two audit controls. The 1,788 launches exclude the separate desktop probes.
 
-In every run, both drivers matched **5,165 ordered observations** across 17 workflows, including repeated checks. All 121 injected defects changed at least one reading. These counts describe the same cases repeated on each runner. The [saved reports](Evidence/) preserve separate probes and audit controls as well.
+In every run, both drivers matched **5,165 ordered observations** across 17 workflows, including repeated checks. All 121 injected defects changed at least one reading. These counts describe the same cases repeated on each runner. On each OS, the later reports match the earlier reports in every field except completion date and Git revision. Strict repeatability requires two reports from the same revision.
 
-| macOS and build | Xcode and Swift | Full runs | Runtime warnings per run | Strict pair review |
-| --- | --- | --- | --- | --- |
-| 15.8.3 (24H241) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655431431/job/152976875573), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655467036/job/152985776423) | Unknown | Blocked by missing counts |
-| 26.7.3 (25G342) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655444453/job/152966814064), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655480436/job/152968660610) | 1 from the result bundle | Passed |
-| 27.0.1 (26A434) | 27.2 (27B52), 6.4.2 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655456698/job/152939463560), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655490427/job/152939592269) | 1 from the summary | Passed |
+| macOS and build | Xcode and Swift | `32336a8` | `f70d386` | Runtime warnings per run | Strict pair review |
+| --- | --- | --- | --- | --- | --- |
+| 15.8.3 (24H241) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655431431/job/152976875573), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655467036/job/152985776423) | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716689288/job/153150042622), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716693109/job/153150064335) | Unknown | Blocked by missing counts |
+| 26.7.3 (25G342) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655444453/job/152966814064), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655480436/job/152968660610) | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716689288/job/153150042689), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716693109/job/153150064643) | 1 from the result bundle | Passed |
+| 27.0.1 (26A434) | 27.2 (27B52), 6.4.2 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655456698/job/152939463560), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49655490427/job/152939592269) | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716693109/job/153150064885), [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716689288/job/153150042264) | 1 from the summary | Passed |
 
-**No pair of systems passed strict cross-version review.** Within each OS the two reports had identical observations and audit records. Across 15 and 26 the only difference in the proof was the [stepper parent hit test](#schedule). Across 26 and 27 the proofs matched but the toolchains and [blank-window findings](#invoice-archive) differed. The separate Touch Bar finding appeared on 15 and 26 and was absent on 27. [Regression tests](../Tests/VerificationTests/RecordedRuntimeTests.swift) check these distinctions. Quiet replay cannot establish how a new runtime handles a click.
+A and B follow completion time within each pair. On macOS 27 at `f70d386`, [run 49716693109](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716693109) finished before [run 49716689288](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/49716689288).
 
-The four positive warnings shared a priority-inversion message. Symbol lookup on each collecting Mac resolved 60 of 68 frames on 26 and 65 of 71 on 27, including pending text checking and `resignFirstResponder`. The stack establishes neither cause nor impact.
+**No pair of systems passed strict cross-version review.** Across 15 and 26 the only difference in the proof was the [stepper parent hit test](#schedule). Across 26 and 27 the proofs matched but the toolchains and [blank-window findings](#invoice-archive) differed. The separate Touch Bar finding appeared on 15 and 26 and was absent on 27. [Regression tests](../Tests/VerificationTests/RecordedRuntimeTests.swift) check these distinctions. Quiet replay cannot establish how a new runtime handles a click.
+
+At `32336a8`, the four positive warnings shared a priority-inversion message. Symbol lookup on each collecting Mac resolved 60 of 68 frames on 26 and 65 of 71 on 27, including pending text checking and `resignFirstResponder`. The stack establishes neither cause nor impact.
 
 | Workflow | Healthy checkpoints | Injected faults | Paired observations per driver |
 | --- | ---: | ---: | ---: |

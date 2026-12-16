@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-}"
-reports=(Verification/Evidence/*.json)
+original=(Verification/Evidence/*.json)
+current=(Verification/Evidence/f70d386/*.json)
+reports=("${original[@]}" "${current[@]}")
 if [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
     reports=("$2" "$3")
 elif [[ $# -eq 5 && "$mode" == --across-os && "$2" == *.json && "$3" == *.json && "$4" == *.json && "$5" == *.json ]]; then
@@ -10,6 +12,9 @@ elif [[ $# -eq 5 && "$mode" == --across-os && "$2" == *.json && "$3" == *.json &
 elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing ) ]]; then
     echo "Usage: replay.sh [--appearances | --drawing | --pair EARLIER.json LATER.json | --across-os A1.json A2.json B1.json B2.json]" >&2
     exit 2
+elif [[ ${#original[@]} -ne 6 || ${#current[@]} -ne 6 ]]; then
+    echo "Expected six saved comparisons from each of the two recorded revisions." >&2
+    exit 1
 fi
 mkdir -p .build/replays
 out="$(mktemp -d "$PWD/.build/replays/run.XXXXXXXX")"

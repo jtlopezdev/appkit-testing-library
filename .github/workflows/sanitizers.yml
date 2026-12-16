@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Sanitizers
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: macOS version
+        type: choice
+        required: true
+        options: ['15', '26', '27']
+        default: '26'
+
+permissions:
+  contents: read
+
+jobs:
+  sanitize:
+    name: macOS ${{ inputs.target }} · ${{ matrix.sanitizer }}
+    runs-on: ${{ inputs.target == '15' && 'macos-15' || inputs.target == '26' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
+    env:
+      TARGET: ${{ inputs.target }}
+      SANITIZER: ${{ matrix.sanitizer }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the hosted Mac and run the instrumented suite
+        run: |
+          set -euo pipefail
+          ./Verification/comparison-revision.sh "$GITHUB_SHA"
+          case "$TARGET" in
+            15) version=26.3; build=17C529 ;;
+            26) version=26.6; build=17F113 ;;
+            27) version=27.2; build=27B52 ;;
+            *) exit 2 ;;
+          esac
+          export DEVELOPER_DIR="/Applications/Xcode_$version.app/Contents/Developer"
+          arch="$(uname -m)"
+          os="$(sw_vers -productVersion)"
+          xcode="$(xcodebuild -version)"
+          printf '%s\n' "$GITHUB_SHA" "$arch" "$os" "$xcode"
+          [[ "$arch" == arm64 && "$os" == "$TARGET".* ]] || exit 1
+          [[ "$xcode" == "$(printf 'Xcode %s\nBuild version %s' "$version" "$build")" ]] || exit 1
+          swift --version
+          sw_vers
+          args=(--sanitize "$SANITIZER")
+          if [[ "$SANITIZER" == thread ]]; then args+=(--default-scheduling); fi
+          ./Verification/test.sh "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/sanitize.log"
+          ./Verification/comparison-revision.sh "$GITHUB_SHA"
+
+      - name: Summarize instrumentation, completion and test failures
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/sanitize.log" ]]; then
+            {
+              echo '~~~'
+              grep -E '^(Verified (address|thread) sanitizer runtime in |VERIFIED  Completed |✘ Test .* (recorded an issue|failed after))' "$RUNNER_TEMP/sanitize.log" || true
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

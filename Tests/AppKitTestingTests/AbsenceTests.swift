@@ -29,12 +29,16 @@ struct AbsenceTests {
         defer { host.close() }
         let retry = host.byRole(.button, name: "Retry")
         group.reads = 0
-        group.childrenAtRead = { $0 == 3 ? [cell] : [] }
-        // The match must end sampling on read three. With default scheduling
-        // the hosted Intel Mac took over 30 seconds to reach read two.
-        // This interval bounds the fixture, not the expected response time.
+        // Bound the fixture by reads. The third must fail, the fourth is
+        // the clear query below. Stop a broken sampler on its next read.
+        group.childrenAtRead = { [weak host] read in
+            if read > 4 { host?.close() }
+            return read == 3 ? [cell] : []
+        }
+        // Keep the deadline outside the entire CI job. A busy main actor
+        // can otherwise turn the second sample into the final one.
         let failure = await #expect(throws: AppKitTestError.self) {
-            try await retry.requireAbsence(for: .seconds(120))
+            try await retry.requireAbsence(for: .seconds(3_600))
         }
         #expect(failure?.reason == .unexpectedMatch)
         #expect(failure?.description.contains("Retry") == true)

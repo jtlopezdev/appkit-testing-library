@@ -11,7 +11,7 @@ Use **XCUITest** for end-to-end journeys through the running app. For example, t
 
 This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
-[Six hosted comparisons](Verification/README.md#scope-of-the-evidence) on macOS 15, 26 and 27 matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects in each run. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
+[Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
 ## A first test
 
@@ -359,7 +359,7 @@ The [Transmission controller example](Verification/Independent/README.md) shows 
 
 ## Run the package tests
 
-From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite. The suite includes `make replay`, which compares a fresh hidden run with saved observations. It does not operate the desktop.
+From this checkout, run `make examples` to try the consumer tests or `make check` for the full quiet suite. The suite includes `make replay`, which compares a fresh hidden run with all twelve saved recordings. It does not operate the desktop.
 
 Run `make capabilities` to list supported queries, actions and commands. See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
 
