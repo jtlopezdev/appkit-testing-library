@@ -39,6 +39,7 @@ class Guards(unittest.TestCase):
             cwd=self.root, env={"PATH": str(self.root), **fixture}, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, allowed, result.stderr)
         self.assertEqual("continued" in result.stdout.splitlines(), allowed)
+        return result
 
     def test_release_requires_main_and_a_numeric_version_with_notes(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
@@ -99,6 +100,17 @@ sleep() {
                                INITIAL=initial, FINAL=result, REPLY_KIND=kind, GITHUB_OUTPUT="output")
                 self.assertEqual(waited.exists(), bool(initial))
 
+    def test_quiet_ci_rejects_a_failed_diagnostic_probe(self):
+        step = between(WORKFLOW, "- name: Verify redacted Swift Testing reports\n", "\n      - name:")
+        self.assertNotIn("if:", step)
+        commands = """
+make() { test "$*" = diagnostics || return 1; echo marker; return "$STATUS"; }
+tee() { /usr/bin/tee "$@"; }
+""" + dedent(step.split("run: |\n", 1)[1])
+        for status in ("1", "0"):
+            self.run_guard(commands, status == "0", STATUS=status, RUNNER_TEMP=str(self.root))
+            self.assertEqual((self.root / "diagnostics.log").read_text(), "marker\n")
+
     def test_diagnostics_require_a_failing_exit_and_two_attachments(self):
         script = (ROOT / "Verification/test-diagnostics.sh").read_text()
         check = between(script, 'files=("$out"/attachments/*)\n', "for heading in")
@@ -137,7 +149,10 @@ sleep() {
                 (self.root / "log").write_text(output)
                 (reports / "a.txt").write_text(a)
                 (reports / "b.txt").write_text(b)
-                self.run_guard(guard, case in ("good", "reordered files"), out=str(self.root))
+                result = self.run_guard(guard, case in ("good", "reordered files"), out=str(self.root))
+                if case == "private value":
+                    self.assertIn("private fixture data", result.stderr)
+                    self.assertNotIn("sensitive-", result.stdout + result.stderr)
 
     def test_one_release_asset_requires_review_and_a_single_json_path(self):
         script = (ROOT / "Verification/replay.sh").read_text()

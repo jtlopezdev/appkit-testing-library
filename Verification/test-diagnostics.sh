@@ -34,6 +34,9 @@ import Testing
 }
 SWIFT
 echo "Checking Swift Testing failure output in $out"
+# On CI, identify the failing check without printing any consumer output.
+stage="running the failing Swift Testing consumer"
+trap 'printf "Diagnostic probe failed while %s (test-diagnostics.sh line %d).\n" "$stage" "$LINENO" >&2' ERR
 code=0
 if [[ $# -eq 1 ]]; then
     cd "$out"
@@ -43,6 +46,7 @@ if [[ $# -eq 1 ]]; then
         -derivedDataPath "$out/Derived" -parallel-testing-enabled NO \
         -resultBundlePath "$out/probe.xcresult" > "$out/log" 2>&1 || code=$?
     test "$code" = 65
+    stage="checking the Xcode result and exporting attachments"
     xcrun xcresulttool get test-results summary --path probe.xcresult > summary.json
     xcrun xcresulttool get test-results tests --path probe.xcresult > tests.json
     xcrun xcresulttool export attachments --path probe.xcresult --output-path "$out/export" > export.log
@@ -71,12 +75,14 @@ else
 fi
 # A nonzero exit is expected. Confirm the failed run actually finished and
 # that both issues came from the caller, even if the log mentions other lines.
+stage="checking completion and the two caller locations"
 test "$(grep -Fc 'PROBE completed' "$out/log")" = 1
 test "$(grep -Ec 'Test run with 1 test .*failed after .* with 2 issues\.' "$out/log")" = 1
 for line in 13 14; do
     test "$(grep -Ec "probeFailure\(\) recorded an issue at .*Probe\.swift:$line:" "$out/log")" = 1
 done
 grep -Fq 'Target: AXSearchField #' "$out/log"
+stage="checking for two separate failure attachments"
 files=("$out"/attachments/*)
 test "${#files[@]}" = 2
 for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)'; do
@@ -86,6 +92,7 @@ done
 for path in "${files[@]}"; do
     test "$(grep -c '^Expected ' "$path")" = 1
 done
+stage="checking focus, action history and geometry"
 for path in "$out/log" "${files[@]}"; do
     grep -Fq 'Actual focus: AXSearchField' "$path"
     grep -Fq 'focus, typePrintableASCII' "$path"
@@ -93,6 +100,9 @@ for path in "$out/log" "${files[@]}"; do
     if grep -Fq 'Expected field to be unfocused' "$path"; then
         grep -Fq 'Target: AXSearchField #' "$path"
     fi
-    if grep -q 'sensitive-' "$path"; then exit 1; fi
+    if grep -q 'sensitive-' "$path"; then
+        echo "Diagnostic output exposed private fixture data." >&2
+        exit 1
+    fi
 done
 echo 'VERIFIED  Redacted issues and attachments for false and throwing conditions at the caller.'

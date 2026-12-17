@@ -58,6 +58,8 @@ The recorded [task form](#task-form) assumes Tab cycles between text fields. Whe
 
 The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, including AppKit’s `isFullKeyboardAccessEnabled` reading, completed tests and replay result. Each system replays all twelve saved foreground recordings.
 
+After the quiet suite, each hosted job runs `make diagnostics` in a disposable consumer. Two deliberately failing checks must finish at their caller locations with separate redacted attachments. Only the verification result goes into the job summary. Run `./Verification/test-diagnostics.sh --xcode` locally to check Xcode’s result bundle as well.
+
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
 For a fresh comparison, choose the macOS version and enable **Run the desktop probe and full foreground comparison**. This manual option requires English (US), left-to-right layout and the US keyboard. After the quiet suite and probe pass, the same runner executes `make compare`. A successful job saves only `report.json` and its original `report.sha256` as a paired artifact for 14 days. Download each artifact to its own directory.
