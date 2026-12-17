@@ -7,9 +7,17 @@ SPDX-License-Identifier: MPL-2.0
 
 **How often did a hidden test stay green when a visible test caught a defect?** In the [17 paired reference workflows](../Verification/README.md#scope-of-the-evidence), zero of 121 injected defects. This is a count for a fixed set of shared assertions. It excludes the supplementary probes and cannot predict an arbitrary application’s miss rate.
 
+See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) for its tested commit, per-driver results and replay checks. [Download both files](#check-a-release-download) to verify the evidence.
+
 ## 0.3.0
 
-The [release notes](0.3.0.md) explain what the new checks cover. The [published release](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) lists the exact commit, foreground results and defect counts under **Release commit**. Follow its replay link for the macOS 15, 26 and 27 jobs and their Xcode versions. Download the report and manifest together to [check the recording](#check-a-release-download).
+[0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) shipped at [`b76bf3c`](https://github.com/jtlopezdev/appkit-testing-library/commit/b76bf3c805af9829415c62b063ce4062f0f9ff37). See the [upgrade notes](0.3.0.md) for changes to layout, queries and diagnostics.
+
+- **Fresh comparisons** Both the [independent run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50117256548) and the [release run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50123601847) used arm64 macOS 26.7.3, Xcode 26.3 and Swift 6.2.4. Their reports differed only in the timestamp. Each recorded one runtime warning.
+- **Replay** At that commit, [macOS 15.8.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536131561) and [26.7.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127718) used Xcode 26.3. [macOS 27.0.1](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127044) used Xcode 27.2. Each job passed 750/750 tests in each of three configurations, 21/21 Tags tests under both schedules, 12 replays and six compatibility comparisons.
+- **Defects** Each run matched 5,165 ordered observations per driver. Both drivers caught 121 defects, visible only 0, hidden only 0, neither 0. The repeat covers the same cases.
+- **Visible coverage** The reference applications exercise 17 workflows. Keep application-level tests for routing, window focus, rendering and system input.
+- **Differences** Supplementary TextKit 2 checks differed at 16 of 288 checkpoints. [Other limits](#where-the-shared-cases-stop) still apply.
 
 The [development comparisons](Development-0.3.0.md) identify the earlier commits tested with Moon Rabbit and the reference application. They are separate from the release measurement.
 
@@ -63,6 +71,21 @@ A direct accessibility press missed a mouse-specific failure. A local shortcut c
 
 ## Publishing a report
 
-The manual Release workflow appends the exact release SHA and a link to its successful macOS push checks. Select **compare** to collect a fresh hidden and visible pair on an exclusive hosted Mac before tagging. The job checks the revision, original manifest and shared workflow results. It adds the counts to the notes and attaches `report.json` and `report.sha256` to the release. The publishing job verifies both files against the collecting job’s digest before creating a tag.
+Use the [release labels](../README.md#publishing-a-release) on the PR. **Release** checks the selection when a PR opens, changes or gets relabeled. The preview shows the requested change and version options based on the current release. Reviewers should check behavior and platform requirements. Software can detect many changes to declarations but cannot infer the intent of an interaction.
 
-A missing or mismatched requested comparison blocks publication. Leaving the option off explicitly reports that no pair was requested. Review the release notes separately for supplementary differences, unsupported interactions and independent consumer evidence. Never label a pre-release measurement as a fresh run at a different release commit.
+- **Package changes** include `Sources/`, `Plugins/`, `Package.swift` and version-specific manifests at the package root. Other changes alone skip publication. A change to the root manifest requires at least a minor release.
+- **Multiple merges** use the highest requested bump among eligible PRs since the last published tag. A failed push can be included in a later successful release. A PR marked `release:none` does not request a release or appear in generated notes. Its code remains on `main` and will be included in the next tag. Direct pushes without an associated PR do not request a release.
+- **Migration guidance** belongs in the PR description for features and breaking changes. GitHub links the merged PRs from the release. To add reviewed guidance directly to the release, include `Releases/<version>.md` with the five verification bullets in [0.3.0](0.3.0.md#verification). Identify measurements by revision and keep development evidence separate. Update the installation example and [recipe test](../Tests/VerificationTests/RecipeTests.swift) together if the recommended dependency range changes.
+
+### What the workflow checks
+
+1. The [macOS workflow](../.github/workflows/macos.yml) [calls Release](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) with the same commit after every Mac job passes on a push to `main`. GitHub [queues releases](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) so that one job selects and publishes a version at a time. Already released revisions and net reverts are skipped.
+2. [Release Drafter](https://github.com/release-drafter/release-drafter/tree/v8.0.0#version-resolver) runs in read-only mode with a [version policy](../.github/release-drafter.yml) scoped to package files. Only merged PRs count. [SwiftPM](https://docs.swift.org/main/documentation/packagemanagerdocs/releasingpublishingapackage/) requires a full numeric version. SwiftPM’s `diagnose-api-breaking-changes` compares all patches and, starting at 1.0, minor releases with the last published commit.
+3. Every release runs a desktop probe and a fresh hidden and visible comparison on an exclusive hosted Mac. The job checks the clean revision, original manifest and shared defect results. The normal package checks stay quiet.
+4. Only the publishing job has write access. On Ubuntu without a checkout, GitHub’s [artifact action](https://github.com/actions/download-artifact/tree/v8.0.2) downloads the exact artifact ID and fails on a digest mismatch. The job rechecks the previous release and tag before creating a new tag. SwiftPM can resolve that tag as soon as it exists.
+5. [GitHub CLI](https://cli.github.com/manual/gh_release_create) publishes with `--verify-tag` and [GitHub-generated notes](../.github/release.yml). The release includes the exact SHA, replay link and measured results. The job compares both public downloads with the originals. Follow the [main push](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) through publication.
+
+### Recovering a failed run
+
+- **Before tagging** Fix a failing check or use **Re-run failed jobs** on the `main` push for a transient runner issue. **Re-run all jobs** recomputes the version against current tags. The workflow skips commits already covered by a release.
+- **After tagging** Check the target against the tested SHA and inspect the draft or published release, notes and downloads. If needed, finish publishing from that same tag using the reviewed or generated notes and original validated files from the run. Never move, delete or recreate the tag, or regenerate a manifest to make it match. A tag ahead of the latest published release blocks the next automatic publication.

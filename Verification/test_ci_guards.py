@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the checked-in preconditions with macOS Bash and harmless fixtures."""
 
-import hashlib
+import json
+import os
 import re
 import subprocess
 import tempfile
@@ -41,16 +42,137 @@ class Guards(unittest.TestCase):
         self.assertEqual("continued" in result.stdout.splitlines(), allowed)
         return result
 
-    def test_release_requires_main_and_a_numeric_version_with_notes(self):
+    def test_only_successful_main_pushes_can_publish(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        guard = between(workflow, "run: |\n", "\n      - name:")
-        notes = self.root / "Releases"
-        notes.mkdir()
-        for version in ["0.1.0", "10.2.30", "v0.1.0", "0.1", "0.01.0", "1.2.3-beta", "0.1.0+build"]:
-            (notes / f"{version}.md").write_text("Release notes")
-            self.run_guard(guard, version in ("0.1.0", "10.2.30"), VERSION=version, GITHUB_REF="refs/heads/main")
-        self.run_guard(guard, False, VERSION="0.1.0", GITHUB_REF="refs/heads/topic")
-        self.run_guard(guard, False, VERSION="0.1.1", GITHUB_REF="refs/heads/main")
+        caller = WORKFLOW.split("\n  release:\n", 1)[1]
+        self.assertIn("needs: check", caller)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", caller)
+        self.assertIn("uses: ./.github/workflows/release.yml", caller)
+        self.assertIn("github.event_name == 'push' || inputs.compare", WORKFLOW)
+        self.assertIn("workflow_call:", workflow)
+        self.assertIn("labeled, unlabeled", workflow)
+        self.assertIn("pull-requests: read", caller)
+        self.assertIn("pull-requests: read", workflow.split("  validate:")[0])
+        plan = workflow.split("  validate:")[0]
+        self.assertRegex(plan, r"release-drafter/release-drafter@[0-9a-f]{40}")
+        self.assertIn("dry-run: true", plan)
+        self.assertIn("commitish: ${{ github.sha }}", plan)
+        self.assertIn("steps.drafter.outputs.resolved_version", plan)
+        self.assertIn("steps.drafter.outputs.body", plan)
+        self.assertNotIn("write", plan)
+        self.assertIn("queue: max", workflow)
+        self.assertNotIn("workflow_run:", workflow)
+        self.assertNotIn("pull_request_target", workflow)
+        self.assertNotIn("workflow_dispatch", workflow)
+        self.assertIn("swift package diagnose-api-breaking-changes", workflow)
+        publish = workflow.split("\n  publish:\n", 1)[1]
+        self.assertIn("needs: [plan, validate]", publish)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", publish)
+        self.assertIn("needs.validate.result == 'success'", publish)
+        self.assertEqual(workflow.count("contents: write"), 1)
+        self.assertNotIn("checkout@", publish)
+        self.assertIn("actions/download-artifact@", publish)
+        self.assertIn("artifact-ids: ${{ needs.validate.outputs.artifact", publish)
+        self.assertIn("digest-mismatch: error", publish)
+        self.assertIn("steps.upload.outputs.artifact-id", workflow)
+        self.assertIn('comparison-revision.sh "$GITHUB_SHA"', workflow)
+
+    def test_release_decision(self):
+        # Run the checked-in shell against local Git history, supplying the
+        # outputs of GitHub and Release Drafter without network access.
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        base = between(workflow, "id: base", "\n      - name: Resolve").split("run: |\n", 1)[1]
+        decision = between(workflow, "id: version", "\n  validate:").split("run: |\n", 1)[1]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GITHUB_EVENT_PATH="event.json",
+                   GITHUB_OUTPUT="outputs", GITHUB_STEP_SUMMARY="summary", OPTIONS="Release options")
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, env=env, text=True,
+                                           stderr=subprocess.PIPE).strip()
+
+        def commit(path, contents="change"):
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(contents)
+            git("add", path)
+            git("commit", "-qm", "Ordinary merge")
+
+        def check(expected="", *, resolved="0.3.10", latest="0.3.9", changes="#42", error=False,
+                  labels=None, notes=False, compatible=False):
+            output = self.root / "outputs"
+            output.write_text("")
+            pr = {"labels": [{"name": name} for name in (labels or [])]}
+            (self.root / "event.json").write_text(json.dumps({"pull_request": pr}))
+            gh = 'gh() { [[ "$*" == "release view --json tagName --jq .tagName" ]] || return 1; echo "$LATEST"; }\n'
+            settings = dict(env, LATEST=latest, PREVIOUS=latest, VERSION=resolved, CHANGES=changes,
+                            GITHUB_EVENT_NAME="push" if labels is None else "pull_request",
+                            PR_BASE="" if labels is None else git("rev-parse", "HEAD^"))
+            for script in (gh + dedent(base), dedent(decision)):
+                result = subprocess.run(["/bin/bash", "-eo", "pipefail", "-c", script],
+                                        cwd=self.root, env=settings, capture_output=True, text=True)
+                fields = dict(row.split("=", 1) for row in output.read_text().splitlines())
+                if result.returncode or not fields.get("base"):
+                    break
+                settings["BASE"] = fields["base"]
+            self.assertEqual(result.returncode != 0, error, result.stderr)
+            self.assertEqual(fields.get("version", ""), expected)
+            self.assertEqual(fields.get("compatible") == "true", compatible)
+            if expected:
+                self.assertEqual(fields["previous"], latest)
+                self.assertEqual(fields["base"], git("rev-parse", latest))
+                self.assertEqual(fields.get("notes") == "true", notes)
+
+        git("init", "-qb", "main")
+        git("config", "user.name", "Example")
+        git("config", "user.email", "test@example.org")
+        commit("Sources/AppKitTesting/Button.swift", "original")
+        git("tag", "0.3.9")
+        check()
+        commit("Examples/Tags/Package.swift")
+        commit(".github/workflows/release.yml")
+        commit("Tests/Example.swift")
+        check()
+        commit("Sources/AppKitTesting/Button.swift")
+        check(labels=[], compatible=True)
+        check(labels=["bug", "release:patch"], compatible=True)
+        check(labels=["release:minor"])
+        check(labels=["release:major"])
+        check(labels=["release:none"])
+        check(labels=["release:minor", "release:none"], error=True)
+        check(labels=["release:typo"], error=True)
+        check(changes="")  # Drafter excluded every merged PR.
+        check("0.3.10", compatible=True)
+        check("0.4.0", resolved="0.4.0")
+        check("1.0.0", resolved="1.0.0")
+        commit("Migration.md")  # A later green push includes earlier package changes.
+        check("0.4.0", resolved="0.4.0", changes="#41\n#42")
+        check(labels=[])  # Preview only the PR's own tree change.
+        for latest in ("", "0.3.8", "v0.3.9", "0.3.09", "0.3.9\nversion=bad"):
+            check(latest=latest, error=True)
+        for invalid in ("", "0.3.9", "0.2.0", "v0.4.0", "0.03.10", "1.0.0\nversion=bad"):
+            check(resolved=invalid, error=True)
+        commit("Sources/AppKitTesting/Button.swift", "original")
+        check()  # Reverted.
+        git("rm", "-q", "Sources/AppKitTesting/Button.swift")
+        git("commit", "-qm", "Deletion")
+        check("0.3.10", compatible=True)
+        commit("Releases/0.3.10.md")
+        check("0.3.10", notes=True, compatible=True)
+        check(resolved="0.4.0", error=True)
+        git("tag", "0.3.10")
+        check(error=True)  # Tagged but publication is incomplete.
+        commit("Package@swift-6.2.swift")
+        check(latest="0.3.10", resolved="0.3.11", error=True)
+        check("1.0.0", latest="0.3.10", resolved="1.0.0")
+        git("tag", "1.0.0")
+        commit("Sources/Next.swift")
+        check("1.1.0", latest="1.0.0", resolved="1.1.0", compatible=True)
+        check("2.0.0", latest="1.0.0", resolved="2.0.0")
+        git("checkout", "-q", "0.3.9")
+        check(latest="1.0.0")  # Old run finishes after publication.
+        commit("Sources/New.swift")
+        check(latest="1.0.0", error=True)  # Unrelated branch.
 
     def test_release_notes_distinguish_comparisons_from_replay(self):
         for path in (ROOT / "Releases").glob("[0-9]*.md"):
@@ -58,47 +180,6 @@ class Guards(unittest.TestCase):
             for heading in ("Fresh comparisons", "Replay", "Defects", "Visible coverage", "Differences"):
                 with self.subTest(release=path.stem, section=heading):
                     self.assertRegex(notes, rf"(?m)^- \*\*{heading}\*\* \S")
-
-    def test_release_reuses_the_main_push_for_the_exact_commit(self):
-        workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertNotIn("uses: ./.github/workflows/macos.yml", workflow)
-        self.assertIn("  publish:\n    needs: validate", workflow)
-        gate = between(workflow, "id: push", "      - name: Measure the release commit").split("run: |\n", 1)[1]
-        commands = """
-gh() {
-    runs="repos/org/lib/actions/workflows/macos.yml/runs"
-    [[ "$1" == api && "$2" == "$runs?branch=main&event=push&head_sha=tested&per_page=1" ]] || return 1
-    if [[ "$REPLY_KIND" == error ]]; then return 1; fi
-    if [[ -n "$INITIAL" && ! -f waited ]]; then
-        echo "tested main push url $INITIAL"
-    else
-        echo "$FINAL"
-    fi
-}
-sleep() {
-    [[ ! -f waited ]] || exit 1
-    echo yes > waited
-}
-""" + dedent(gate)
-        success = "tested main push url completed success"
-        for kind, initial, result, allowed in [
-            ("passed", "", success, True),
-            ("error", "", success, False),
-            ("missing", "", "", False),
-            ("wrong commit", "", "old main push url completed success", False),
-            ("other branch", "", "tested topic push url completed success", False),
-            ("manual", "", "tested main workflow_dispatch url completed success", False),
-            ("pull request", "", "tested main pull_request url completed success", False),
-            ("failed", "", "tested main push url completed failure", False),
-            ("cancelled", "queued", "tested main push url completed cancelled", False),
-            ("waiting", "in_progress", success, True),
-        ]:
-            with self.subTest(kind=kind):
-                waited = self.root / "waited"
-                waited.unlink(missing_ok=True)
-                self.run_guard(commands, allowed, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
-                               INITIAL=initial, FINAL=result, REPLY_KIND=kind, GITHUB_OUTPUT="output")
-                self.assertEqual(waited.exists(), bool(initial))
 
     def test_quiet_ci_rejects_a_failed_diagnostic_probe(self):
         step = between(WORKFLOW, "- name: Verify redacted Swift Testing reports\n", "\n      - name:")
@@ -187,55 +268,77 @@ test "${reports[0]}" = 'saved run.json'
     def test_release_publishes_only_after_creating_the_tested_tag(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         publish = dedent(workflow.split("  publish:\n", 1)[1].split("run: |\n", 1)[1])
-        (self.root / "paired").mkdir()
+        for folder in ("paired", "published"):
+            (self.root / folder).mkdir()
         commands = """
-shasum() { /usr/bin/shasum "$@"; }
+cmp() { /usr/bin/cmp "$@"; }
 gh() {
     echo "$@" >> calls
     case "$*" in
-        "api --method POST "*) return "$TAG_RC" ;;
-        "api "*) echo "Release notes" ;;
-        "run download 42 --repo org/lib --name paired-42-1 --dir paired")
-            echo report > paired/report.json
-            echo "${MANIFEST:-original}" > paired/report.sha256 ;;
-        "release create "*) return 0 ;;
+        "release view --repo org/lib "*) echo "${LATEST:-0.3.0}" ;;
+        "release view 0.3.1 --repo org/lib "*) echo "${PUBLISHED:-0.3.1}" ;;
+        "api repos/org/lib/git/ref/tags/0.3.0 "*) echo "${CURRENT:-$BASE}" ;;
+        "api repos/org/lib/git/ref/tags/0.3.1 "*) echo "${TARGET:-$GITHUB_SHA}" ;;
+        "api --method POST repos/org/lib/git/refs "*) return "$TAG_RC" ;;
+        "api repos/org/lib/contents/Releases/"*) echo "Release notes" ;;
+        "release create "*) return "${CREATE_RC:-0}" ;;
+        "release download "*)
+            echo "${DOWNLOADED:-report}" > published/report.json
+            echo original > published/report.sha256 ;;
         *) return 1 ;;
     esac
 }
 """ + publish
-        digest = hashlib.sha256("".join(
-            f"{hashlib.sha256(value).hexdigest()}  report.{ext}\n"
-            for ext, value in [("json", b"report\n"), ("sha256", b"original\n")]
-        ).encode()).hexdigest()
-        fresh = dict(GITHUB_RUN_ID="42", ARTIFACT="paired-42-1", DIGEST=digest,
-                     GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested", VERSION="0.1.0",
-                     REPLAY="url", REQUESTED="true", FRESH="measured")
-        for tag_rc in ("0", "1"):
-            calls = self.root / "calls"
-            calls.write_text("")
-            self.run_guard(commands, tag_rc == "0", TAG_RC=tag_rc, **fresh)
-            self.assertIn("**Fresh comparisons** measured", (self.root / "notes.md").read_text())
-            self.assertIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
-            steps = calls.read_text().splitlines()
-            self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
-            self.assertIn("run download 42", steps[1])
-            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[2])
-            if tag_rc == "0":
-                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[3])
-                self.assertIn("paired/report.json paired/report.sha256", steps[3])
-            else:
-                self.assertEqual(len(steps), 3)
+        sha = "a" * 40
+        fresh = dict(GITHUB_RUN_ID="42", GITHUB_REPOSITORY="org/lib",
+                     GITHUB_SERVER_URL="https://example.org", GITHUB_SHA=sha, VERSION="0.3.1",
+                     PREVIOUS="0.3.0", BASE="b" * 40, REVIEWED="false", FRESH="measured", TAG_RC="0")
+        calls = self.root / "calls"
+        notes = self.root / "notes.md"
+        (self.root / "paired/report.json").write_text("report\n")
+        (self.root / "paired/report.sha256").write_text("original\n")
 
-        calls.write_text("")
-        for key, value in dict(FRESH="", DIGEST="", MANIFEST="changed", REPLAY="", ARTIFACT="other").items():
-            self.run_guard(commands, False, TAG_RC="0", **{**fresh, key: value})
-            self.assertNotIn("POST", calls.read_text())
-        calls.write_text("")
-        self.run_guard(commands, True, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
-                       VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="false", FRESH="")
-        self.assertIn("No foreground comparison requested", (self.root / "notes.md").read_text())
-        self.assertNotIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
-        self.assertNotIn("paired/", calls.read_text())
+        def run(allowed, **changes):
+            calls.write_text("")
+            self.run_guard(commands, allowed, **{**fresh, **changes})
+            return calls.read_text()
+
+        create = "api --method POST repos/org/lib/git/refs"
+        for reviewed in ("true", "false"):
+            steps = run(True, REVIEWED=reviewed)
+            body = notes.read_text()
+            self.assertIn("**Fresh comparisons** measured", body)
+            self.assertIn("./Verification/replay.sh --report", body)
+            self.assertIn(sha, body)
+            self.assertIn("https://example.org/org/lib/actions/runs/42", body)
+            for label in ("Fresh comparisons", "Replay", "Defects", "Visible coverage", "Differences"):
+                self.assertIn(f"**{label}**", body)
+            if reviewed == "true":
+                self.assertIn(f"Releases/0.3.1.md?ref={sha}", steps)
+                self.assertIn("Release notes", body)
+            else:
+                self.assertNotIn("contents/Releases", steps)
+            self.assertLess(steps.index(create), steps.index("release create"))
+            self.assertIn(f"ref=refs/tags/0.3.1 -f sha={sha}", steps)
+            self.assertIn("release create 0.3.1 --repo org/lib --verify-tag", steps)
+            self.assertIn("--generate-notes --notes-start-tag 0.3.0", steps)
+            self.assertIn("paired/report.json paired/report.sha256", steps)
+            self.assertIn("release download 0.3.1", steps)
+            self.assertEqual(steps.count(create), 1)
+        for key, value in dict(FRESH="", LATEST="0.4.0", CURRENT="other").items():
+            steps = run(False, **{key: value})
+            self.assertNotIn(create, steps)
+            self.assertNotIn("release create", steps)
+        for key, value in dict(TAG_RC="1", TARGET="unrelated").items():
+            steps = run(False, **{key: value})
+            self.assertIn(create, steps)
+            self.assertNotIn("release create", steps)
+        for key, value in dict(CREATE_RC="1", DOWNLOADED="changed", PUBLISHED="draft").items():
+            steps = run(False, **{key: value})
+            self.assertEqual(steps.count(create), 1)
+            self.assertEqual(steps.count("release create"), 1)
+        (self.root / "paired/report.sha256").write_text("")
+        self.assertNotIn(create, run(False))
 
     def test_runner(self):
         guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")

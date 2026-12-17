@@ -31,7 +31,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.event_name }}-${{ inputs.compare && github.run_id || github.ref }}
+  # Keep every main push eligible for release when merges overlap.
+  group: macos-${{ github.event_name }}-${{ (github.event_name == 'push' || inputs.compare) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -162,3 +163,12 @@ jobs:
             done
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'jtlopezdev/appkit-testing-library'
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/release.yml
