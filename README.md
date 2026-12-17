@@ -448,7 +448,9 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
 
-The workflow runs the full quiet macOS matrix before creating the Git tag and GitHub release at the tested commit. Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
+Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. It waits up to an hour for success without starting another Mac job. A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
+
+Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
 
 ## License
 

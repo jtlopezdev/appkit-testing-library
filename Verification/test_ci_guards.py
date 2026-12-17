@@ -41,7 +41,7 @@ class Guards(unittest.TestCase):
 
     def test_release_requires_main_and_a_numeric_version_with_notes(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        guard = between(workflow, "run: |\n", "\n  check:")
+        guard = between(workflow, "run: |\n", "\n      - name:")
         notes = self.root / "Releases"
         notes.mkdir()
         for version in ["0.1.0", "10.2.30", "v0.1.0", "0.1", "0.01.0", "1.2.3-beta", "0.1.0+build"]:
@@ -49,6 +49,47 @@ class Guards(unittest.TestCase):
             self.run_guard(guard, version in ("0.1.0", "10.2.30"), VERSION=version, GITHUB_REF="refs/heads/main")
         self.run_guard(guard, False, VERSION="0.1.0", GITHUB_REF="refs/heads/topic")
         self.run_guard(guard, False, VERSION="0.1.1", GITHUB_REF="refs/heads/main")
+
+    def test_release_reuses_the_main_push_for_the_exact_commit(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertNotIn("uses: ./.github/workflows/macos.yml", workflow)
+        self.assertIn("  publish:\n    needs: validate", workflow)
+        gate = workflow.split("  publish:\n", 1)[0].rsplit("run: |\n", 1)[1]
+        commands = """
+gh() {
+    runs="repos/org/lib/actions/workflows/macos.yml/runs"
+    [[ "$1" == api && "$2" == "$runs?branch=main&event=push&head_sha=tested&per_page=1" ]] || return 1
+    if [[ "$REPLY_KIND" == error ]]; then return 1; fi
+    if [[ -n "$INITIAL" && ! -f waited ]]; then
+        echo "tested main push url $INITIAL"
+    else
+        echo "$FINAL"
+    fi
+}
+sleep() {
+    [[ ! -f waited ]] || exit 1
+    echo yes > waited
+}
+""" + dedent(gate)
+        success = "tested main push url completed success"
+        for kind, initial, result, allowed in [
+            ("passed", "", success, True),
+            ("error", "", success, False),
+            ("missing", "", "", False),
+            ("wrong commit", "", "old main push url completed success", False),
+            ("other branch", "", "tested topic push url completed success", False),
+            ("manual", "", "tested main workflow_dispatch url completed success", False),
+            ("pull request", "", "tested main pull_request url completed success", False),
+            ("failed", "", "tested main push url completed failure", False),
+            ("cancelled", "queued", "tested main push url completed cancelled", False),
+            ("waiting", "in_progress", success, True),
+        ]:
+            with self.subTest(kind=kind):
+                waited = self.root / "waited"
+                waited.unlink(missing_ok=True)
+                self.run_guard(commands, allowed, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
+                               INITIAL=initial, FINAL=result, REPLY_KIND=kind)
+                self.assertEqual(waited.exists(), bool(initial))
 
     def test_release_publishes_only_after_creating_the_tested_tag(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
