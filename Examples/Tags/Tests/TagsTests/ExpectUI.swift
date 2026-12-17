@@ -7,6 +7,7 @@ extension AppKitHost {
     @MainActor
     func expectUI(
         _ expectation: StaticString, _ condition: @autoclosure () throws -> Bool,
+        on target: Element? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let reason: String
@@ -18,7 +19,7 @@ extension AppKitHost {
         } catch {
             reason = "observation threw"
         }
-        let report = (try? failureReport()) ?? "Host unavailable"
+        let report = (try? failureReport(for: target)) ?? "Host unavailable"
         let heading = "Expected \(expectation) (\(reason))."
         Attachment.record(heading + "\n" + report, named: "AppKit.txt", sourceLocation: sourceLocation)
         let summary = report.split(separator: "\n").prefix(12).joined(separator: "\n")

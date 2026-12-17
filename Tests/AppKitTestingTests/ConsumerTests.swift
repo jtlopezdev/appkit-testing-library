@@ -120,6 +120,34 @@ struct ConsumerTests {
         #expect(!report.contains("secret"))
         try host.checkIsolation()
     }
+
+    @Test func diagnosticsDistinguishTheTargetFromAnotherFocusedSearchField() throws {
+        let requested = NSSearchField()
+        let other = NSSearchField()
+        let root = NSView()
+        for (field, name) in [(requested, "private request"), (other, "private other")] {
+            field.setAccessibilityLabel(name)
+            root.addSubview(field)
+        }
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let target = try host.searchField("private request")
+        try host.searchField("private other").focus()
+        let report = try host.failureReport(for: target)
+        let lines = report.split(separator: "\n")
+        let actual = try #require(lines.first { $0.hasPrefix("Actual focus: AXSearchField #") })
+        let subject = try #require(lines.first { $0.hasPrefix("Target: AXSearchField #") })
+        #expect(subject.contains("enabled=true focused=false editable=true"))
+        #expect(!subject.contains(actual.dropFirst("Actual focus: ".count)))
+        #expect(!report.contains("private"))
+        requested.removeFromSuperview()
+        let replacement = NSSearchField()
+        replacement.setAccessibilityLabel("private request")
+        root.addSubview(replacement)
+        let stale = try host.failureReport(for: target)
+        #expect(stale.contains("Target: stale"))
+        #expect(!stale.contains("private"))
+    }
 }
 
 extension ConsumerTests {

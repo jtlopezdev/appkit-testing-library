@@ -61,7 +61,7 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     #expect(result.atLookup.value == "Found red")
     #expect(lookup.feedback == ["Searching for red", "Found red"])
     let current = try host.searchField("Find tags")
-    host.expectUI("Find tags to retain focus", try current.isFocused)
+    host.expectUI("Find tags to retain focus after feedback", try current.isFocused, on: current)
     let remainingSelection = try current.textSelection
     #expect(remainingSelection == selected)
 

@@ -313,13 +313,44 @@ extension Node {
 struct ViewRegion: Equatable {
     let frame: NSRect
     let visible: NSRect
+    private let ancestors: [Boundary]
+
+    private struct Boundary: Equatable {
+        let identity: ObjectIdentifier
+        let frame: NSRect
+        let clips: Bool
+    }
 
     @MainActor init(_ view: NSView, in root: NSView) {
         let bounds = view.bounds
         frame = view.convert(bounds, to: root)
+        ancestors = Self.boundaries(of: view, in: root)
         let clip = view.visibleRect.intersection(bounds)
         let rect = clip.isEmpty ? .zero : view.convert(clip, to: root).intersection(root.bounds)
         visible = rect.isEmpty ? .zero : rect
+    }
+
+    // Check the native clip path without invoking either visibleRect override
+    // again. A peer can resize a clipping ancestor without moving this view.
+    @MainActor func stillApplies(to view: NSView, in root: NSView) -> Bool {
+        view.window === root.window && !view.isHiddenOrHasHiddenAncestor
+            && (view === root || view.isDescendant(of: root))
+            && view.convert(view.bounds, to: root) == frame
+            && Self.boundaries(of: view, in: root) == ancestors
+    }
+
+    @MainActor private static func boundaries(of view: NSView, in root: NSView) -> [Boundary] {
+        var path: [Boundary] = []
+        var parent = view === root ? nil : view.superview
+        while let ancestor = parent {
+            path.append(
+                Boundary(
+                    identity: ObjectIdentifier(ancestor),
+                    frame: ancestor.convert(ancestor.bounds, to: root), clips: ancestor.clipsToBounds))
+            if ancestor === root { break }
+            parent = ancestor.superview
+        }
+        return path
     }
 }
 
@@ -346,10 +377,9 @@ extension Element {
             }
             // A visibleRect override on either view can remove or move its peer.
             _ = try views()
-            guard left.convert(left.bounds, to: root) == first.frame,
-                right.convert(right.bounds, to: root) == second.frame
-            else {
-                throw AppKitTestError(.stale, "A view moved during the final overlap check.")
+            guard first.stillApplies(to: left, in: root), second.stillApplies(to: right, in: root) else {
+                throw AppKitTestError(
+                    .stale, "A view or its clipping changed during the final overlap check.")
             }
             let intersection = first.visible.intersection(second.visible)
             return !intersection.isEmpty

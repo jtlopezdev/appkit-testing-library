@@ -32,6 +32,7 @@ extension Element {
                 guard Self.truncatedRanges(manager, in: container) == first else {
                     throw AppKitTestError(.stale, "Glyph truncation changed during layout.")
                 }
+                _ = try live()
                 try confirm()
                 return !first.isEmpty
             }

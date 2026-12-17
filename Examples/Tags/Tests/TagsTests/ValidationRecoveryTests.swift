@@ -5,7 +5,10 @@ import Testing
 @Test(arguments: [false, true])
 @MainActor
 func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) throws {
-    let host = try AppKitHost(TagEditor())
+    let recorder = AnnouncementRecorder()
+    let editor = TagEditor()
+    editor.announce = recorder.record
+    let host = try AppKitHost(editor)
     defer { host.close() }
     let field = host.byRole(.textField, name: "Tag")
     let add = host.byRole(.button, name: "Add tag")
@@ -17,6 +20,7 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     try add.exactlyOne().press(requiringCenterHit: true)
     let errorMessage = try host.byRole(.staticText, name: "Enter a tag").read()
     #expect(errorMessage.value == "Enter a tag")
+    #expect(try recorder.messages(in: host) == ["Enter a tag"])
     let rejectedText = try field.read().value
     #expect(rejectedText == "")
     // Refocusing here could hide a validation error.
@@ -43,5 +47,6 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     #expect(confirmation.value == "Added gold")
     let remainingText = try field.read().value
     #expect(remainingText == "")
+    #expect(try recorder.messages(in: host) == ["Enter a tag", "Added gold"])
     try host.checkIsolation()
 }

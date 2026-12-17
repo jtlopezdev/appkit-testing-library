@@ -105,12 +105,14 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-host.expectUI("Find to retain focus", try host.searchField("Find in Terminal").isFocused)
+host.expectUI("Find to retain focus after feedback", try field.isFocused, on: field)
 ```
 
 <!-- SPDX-SnippetEnd -->
 
-This evaluates the expression once. It records a nonfatal issue at the caller with a short tree preview and attaches the full report on failure. It leaves ordinary `#expect` and `#require` unchanged. For a precondition that must stop the test, use `#require`. In XCTest capture `try host.failureReport()` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
+This evaluates the expression once. A failed check records a nonfatal issue at the caller with a short tree preview and attaches the full report. The optional `on:` argument puts the captured target’s state or lookup failure near the top. Match its row number to the actual focus in that report. If the lookup itself might fail, use `host.expectUI("Find to retain focus", try host.searchField("Find in Terminal").isFocused)`.
+
+The helper leaves ordinary `#expect` and `#require` unchanged. For a precondition that must stop the test, use `#require`. In XCTest capture `try host.failureReport(for: field)` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
 
 The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames, clipped rectangles and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages. Run `./Verification/test-diagnostics.sh` here to verify a deliberate failure in a disposable consumer.
 

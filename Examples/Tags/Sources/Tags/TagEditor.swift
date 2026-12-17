@@ -6,6 +6,11 @@ public final class TagEditor: NSViewController {
     private let field = NSTextField(string: "")
     private let feedback = NSTextField(labelWithString: "No tags yet")
 
+    /// Tests can observe requests before the key-window and system delivery checks.
+    public var announce: @MainActor (NSWindow, String) -> Void = { window, message in
+        window.announceFeedback(message)
+    }
+
     public override func loadView() {
         let content = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 160))
         field.setAccessibilityLabel("Tag")
@@ -23,15 +28,14 @@ public final class TagEditor: NSViewController {
 
     @objc private func addTag() {
         let tag = field.stringValue.trimmingCharacters(in: .whitespaces)
-        guard !tag.isEmpty else {
+        if tag.isEmpty {
             feedback.stringValue = "Enter a tag"
             view.window?.makeFirstResponder(field)
-            view.window?.announceFeedback(feedback.stringValue)
-            return
+        } else {
+            feedback.stringValue = "Added \(tag)"
+            field.stringValue = ""
         }
-        feedback.stringValue = "Added \(tag)"
-        field.stringValue = ""
-        view.window?.announceFeedback(feedback.stringValue)
+        if let window = view.window { announce(window, feedback.stringValue) }
     }
 }
 

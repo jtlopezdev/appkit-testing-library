@@ -119,7 +119,7 @@
   "mouse": "Opt a custom button view into LocalMouseEventTarget in the test target only. sendMouse(_:modifiers:) calls handlers directly. Use .click for one centered left click. .drag(through:) requires a nonempty path in host coordinates and sends one drag per point. .linearDrag(to:steps:) generates 1 to 256 evenly spaced moves from the center to a different point. These steps specify positions only. Drag points must remain inside the host at their original window positions. .doubleClick delivers two pairs with counts 1, 1, 2, 2 at the same center. Shift, Command and Option are supported. Each mouse-down checks gesture recognizers and the original query between two center hits. Every event requires a window that accepts mouse input. Requires nonblocking handler overrides, no gesture recognizers in the content view chain and no NSControl. No event posting, cursor motion, tracking loop or focus transfer. Never repeat an action after an error.",
   "keys": ["tab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
   "diagnostics": [
-    "host.failureReport()", "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
+    "host.failureReport()", "host.failureReport(for:)", "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
     "AppKitTestError.reason", "AppKitTestError.candidates", "AppKitTestError.Candidate.suggestedQuery",
     "AppKitTestError.Candidate.path", "AppKitTestError.Candidate.snapshot",
     "AccessibilitySnapshot.role", "AccessibilitySnapshot.subrole"
@@ -223,7 +223,7 @@
       },
       {
         "covers": ["element.customActionNames", "diagnostics", "errorReasons"],
-        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. failureReport omits names, custom role strings, identifiers, values and arguments and includes recent interaction attempts, native frames and clipped rectangles. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
+        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. failureReport omits names, custom role strings, identifiers, values and arguments and includes recent interaction attempts, native frames and clipped rectangles. An optional target identifies its numbered row or lookup failure. Numbers are local to a single report. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
         "platformDependent": "Names, available actions and suggested queries depend on the exposed hierarchy and permissions.",
         "unsupported": "Invoking named custom actions or establishing VoiceOver speech and navigation."
       },

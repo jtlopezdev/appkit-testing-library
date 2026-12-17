@@ -68,13 +68,13 @@ extension Element {
                 guard first.placement == LabelPlacement(label, in: root) else {
                     throw AppKitTestError(.stale, "The label moved during the final scope check.")
                 }
-                // Reading an overridden intrinsicContentSize may change the tree.
+                // Both intrinsicContentSize and visibleRect can change the tree.
                 _ = try live()
-                guard first.placement?.region == ViewRegion(label, in: root) else {
-                    throw AppKitTestError(.stale, "The label moved after intrinsic sizing.")
-                }
             }
             try first.confirm(label, cell: cell, item: item)
+            if let root, first.placement?.region.stillApplies(to: label, in: root) != true {
+                throw AppKitTestError(.stale, "The label or its clipping changed after intrinsic sizing.")
+            }
             return first
         }
     }

@@ -4,12 +4,13 @@ import Testing
 
 private final class ChangingClip: NSTextField {
     var reads = 0
+    var trigger = 2
     var onRead: (() -> Void)?
 
     override var visibleRect: NSRect {
         let rect = super.visibleRect
         reads += 1
-        if reads == 2 { onRead?() }
+        if reads == trigger { onRead?() }
         return rect
     }
 }
@@ -18,6 +19,18 @@ private final class RestrictedArea: NSTextView {
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         if selector == #selector(NSAccessibilityProtocol.accessibilityValue) { return false }
         return super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
+private final class ChangingLayoutManager: NSLayoutManager {
+    var reads = 0
+    var onSecondRead: (@MainActor () -> Void)?
+
+    override func truncatedGlyphRange(inLineFragmentForGlyphAt glyphIndex: Int) -> NSRange {
+        let range = super.truncatedGlyphRange(inLineFragmentForGlyphAt: glyphIndex)
+        reads += 1
+        if reads == 2, let onSecondRead { MainActor.assumeIsolated { onSecondRead() } }
+        return range
     }
 }
 
@@ -58,6 +71,23 @@ struct CallbackTests {
         expectFailure(.unsupported) { _ = try area.hasTruncatedGlyphs }
     }
 
+    @Test func glyphInspectionRechecksTheViewAfterTheLayoutManagerRuns() throws {
+        let text = NSTextView(usingTextLayoutManager: false)
+        text.string = "One line"
+        let manager = ChangingLayoutManager()
+        try #require(text.textContainer).replaceLayoutManager(manager)
+        let root = NSView()
+        text.frame = NSRect(x: 0, y: 0, width: 280, height: 80)
+        root.addSubview(text)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let area = try host.byRole(.textArea).exactlyOne()
+        manager.reads = 0
+        manager.onSecondRead = { [weak text] in text?.removeFromSuperview() }
+        expectFailure(.stale) { _ = try area.hasTruncatedGlyphs }
+        #expect(text.superview == nil)
+    }
+
     @Test func neitherReflectionNorNewWindowsExposePreviousRequests() throws {
         let recorder = AnnouncementRecorder()
         weak var original: NSWindow?
@@ -77,6 +107,47 @@ struct CallbackTests {
 }
 
 extension CallbackTests {
+    @Test func aNeighborCanChangeClippingWithoutMovingEitherControl() throws {
+        let label = NSTextField(labelWithString: "Status")
+        let neighbor = ChangingClip(labelWithString: "Folder")
+        let root = NSView()
+        let wrapper = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 48))
+        wrapper.clipsToBounds = true
+        wrapper.autoresizesSubviews = false
+        root.addSubview(wrapper)
+        wrapper.addSubview(label)
+        root.addSubview(neighbor)
+        label.frame = NSRect(x: 20, y: 4, width: 80, height: 32)
+        neighbor.frame = label.frame
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let status = try host.staticText("Status")
+        let folder = try host.staticText("Folder")
+        #expect(try status.overlaps(folder))
+        neighbor.reads = 0
+        neighbor.onRead = { wrapper.frame.size.width = 10 }
+        expectFailure(.stale) { _ = try status.overlaps(folder) }
+        #expect(label.frame == neighbor.frame)
+        #expect(try !status.overlaps(folder))
+    }
+
+    @Test func theFinalClipReadCanHideAnOtherwiseFittingLabel() throws {
+        let label = ChangingClip(labelWithString: "Status")
+        label.sizeToFit()
+        let root = NSView()
+        root.addSubview(label)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let status = try host.staticText("Status")
+        label.reads = 0
+        #expect(try status.textLayout.isFullyVisible)
+        label.trigger = label.reads
+        label.reads = 0
+        label.onRead = { [weak label] in label?.isHidden = true }
+        expectFailure(.stale) { _ = try status.textLayout }
+        #expect(label.isHidden)
+    }
+
     @Test func aClippedFrameExplainsAResizeFailureWithoutDisclosingItsLabel() throws {
         let root = NSView()
         let label = NSTextField(labelWithString: "secret")

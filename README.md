@@ -13,7 +13,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 [Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
-**Planning a migration?** Start with the [migration cookbook](Migration.md), [release evidence](Releases/README.md) and [Moon Rabbit study](Verification/MoonRabbit/README.md). In that study five defects affected isolated components. Two more needed the running application to catch them.
+**Which tests can I retire?** In [Moon Rabbit](Verification/MoonRabbit/README.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
 
 The short queries, layout details, announcement recorder and failure reports below are available in the development checkout. Use the [local dependency](#use-a-checkout-next-to-your-package) to try them before the next release.
 
@@ -308,7 +308,9 @@ The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s na
 
 Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
 
-Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target to use `host.expectUI("Find to retain focus", try field.isFocused)`. A false or throwing condition records an issue at the call site and attaches a redacted `AppKit.txt`. For XCTest, use `try host.failureReport()` in your failure handler. [See the cookbook](Migration.md#diagnose-a-failure) for privacy limits and CI capture.
+For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the full ordered list from `try recorder.messages(in: host)` to catch duplicate requests even if the status label looks right. The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
+
+Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target to use `host.expectUI("Find to retain focus", try field.isFocused, on: field)`. A false or throwing condition records an issue at the call site and attaches a redacted `AppKit.txt`. For XCTest, use `try host.failureReport(for: field)` in your failure handler. [See the cookbook](Migration.md#diagnose-a-failure) for privacy limits and CI capture.
 
 ## Compatibility contracts
 
