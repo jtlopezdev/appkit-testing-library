@@ -21,15 +21,15 @@ struct LinearDragTests {
         }
         let host = try AppKitHost(root, size: NSSize(width: 560, height: 320))
         defer { host.close() }
-        let source = try host.getByRole(.button, name: "Track A")
-        let destination = try host.getByRole(.button, name: "Track B").geometry().frame
+        let source = try host.byRole(.button, name: "Track A").exactlyOne()
+        let destination = try host.byRole(.button, name: "Track B").exactlyOne().geometry.frame
         let end = NSPoint(x: destination.midX, y: destination.midY)
         try #require(end == NSPoint(x: 448, y: 196))
 
         if singlePoint {
-            try source.sendMouseSequence(draggingThrough: [end], modifiers: .option)
+            try source.sendMouse(.drag(through: [end]), modifiers: .option)
         } else {
-            try source.sendLinearDrag(to: end, steps: 12, modifiers: .option)
+            try source.sendMouse(.linearDrag(to: end, steps: 12), modifiers: .option)
         }
 
         #expect(first.result == (singlePoint ? "Cancelled" : "Copied"))
@@ -59,18 +59,20 @@ struct LinearDragTests {
         root.addSubview(view)
         let host = try AppKitHost(root, size: NSSize(width: 300, height: 200))
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         let end = NSPoint(x: 280, y: 155)
         for steps in [Int.min, -1, 0, 257, Int.max] {
-            expectFailure(.unsupported) { try item.sendLinearDrag(to: end, steps: steps) }
+            expectFailure(.unsupported) { try item.sendMouse(.linearDrag(to: end, steps: steps)) }
         }
         for point in [
             NSPoint(x: -1, y: 30), NSPoint(x: 70, y: 40), NSPoint(x: 21, y: 230),
             NSPoint(x: CGFloat.nan, y: 20), NSPoint(x: 30, y: CGFloat.infinity),
         ] {
-            expectFailure(.unsupported) { try item.sendLinearDrag(to: point, steps: 3) }
+            expectFailure(.unsupported) { try item.sendMouse(.linearDrag(to: point, steps: 3)) }
         }
-        expectFailure(.unsupported) { try item.sendLinearDrag(to: end, steps: 4, modifiers: .control) }
+        expectFailure(.unsupported) {
+            try item.sendMouse(.linearDrag(to: end, steps: 4), modifiers: .control)
+        }
         #expect(view.events.isEmpty && !view.armed)
         try host.checkIsolation()
     }
@@ -82,9 +84,9 @@ struct LinearDragTests {
         root.addSubview(view)
         let host = try AppKitHost(root, size: NSSize(width: 320, height: 220))
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         let end = NSPoint(x: 10.25, y: 20.625)
-        try item.sendLinearDrag(to: end, steps: steps, modifiers: [.shift, .option])
+        try item.sendMouse(.linearDrag(to: end, steps: steps), modifiers: [.shift, .option])
         try #require(view.events.count == steps + 2)
         #expect(view.events.allSatisfy { $0.modifierFlags == [.shift, .option] })
         #expect(view.events.suffix(2).allSatisfy { root.convert($0.locationInWindow, from: nil) == end })
@@ -104,7 +106,7 @@ struct LinearDragTests {
         let host = try AppKitHost(root, size: size)
         defer { host.close() }
         root.setBoundsSize(NSSize(width: size.width / scale, height: size.height / scale))
-        let source = try host.getByRole(.button)
+        let source = try host.byRole(.button).exactlyOne()
         for end in [
             NSPoint(x: 0.1, y: 1.3), NSPoint(x: 120.1, y: 0.3),
             NSPoint(x: root.bounds.maxX.nextDown, y: root.bounds.maxY.nextDown),
@@ -113,7 +115,7 @@ struct LinearDragTests {
             // coordinate. Compare with the requested point converted once.
             let expected = root.convert(end, to: nil)
             button.events.removeAll()
-            try source.sendLinearDrag(to: end, steps: 4)
+            try source.sendMouse(.linearDrag(to: end, steps: 4))
             try #require(button.events.count == 6)
             let tail = button.events.suffix(2)
             #expect(tail.map(\.type) == [.leftMouseDragged, .leftMouseUp])
@@ -130,11 +132,11 @@ struct LinearDragTests {
         root.addSubview(view)
         let host = try AppKitHost(root, size: NSSize(width: 300, height: 200))
         defer { host.close() }
-        let item = try host.getByRole(.button)
+        let item = try host.byRole(.button).exactlyOne()
         view.didReceive = { [weak root] type in
             if type == .leftMouseDragged { root?.setBoundsOrigin(NSPoint(x: 8, y: 0)) }
         }
-        expectFailure(.stale) { try item.sendLinearDrag(to: NSPoint(x: 250, y: 70), steps: 6) }
+        expectFailure(.stale) { try item.sendMouse(.linearDrag(to: NSPoint(x: 250, y: 70), steps: 6)) }
         #expect(view.events.map(\.type) == [.leftMouseDown, .leftMouseDragged])
         #expect(view.actions == 0)
         try host.checkIsolation()

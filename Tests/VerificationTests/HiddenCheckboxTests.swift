@@ -41,10 +41,10 @@ extension ReferenceStudies.HiddenCheckboxTests {
         var observations = [Result]()
         for row in group.widths.indices {
             let target = host.byRole(.checkBox, name: group.title, identifier: group.identifier(row))
-            let box = try target.get()
-            try #require(box.isEnabled && box.checkState == .off)
+            let box = try target.exactlyOne()
+            try #require(box.atLookup.isEnabled && box.atLookup.checkState == .off)
             try #require(panel.buttons[row].state == .off && panel.reading(row).actions == 0)
-            let hit = try box.geometry().isCenterHittable
+            let hit = try box.geometry.centerHit == .target
             var accepted = true
             do {
                 try box.press(requiringCenterHit: strict)
@@ -52,7 +52,7 @@ extension ReferenceStudies.HiddenCheckboxTests {
                 accepted = false
             }
             let after = panel.reading(row)
-            try #require(try target.get().value == String(after.state))
+            try #require(try target.read().value == String(after.state))
             try host.checkIsolation()
             observations.append(Result(hit: hit, accepted: accepted, reading: after))
         }

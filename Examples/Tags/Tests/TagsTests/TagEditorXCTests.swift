@@ -8,11 +8,11 @@ final class TagEditorXCTests: XCTestCase {
         do {
             let host = try AppKitHost(TagEditor())
             defer { host.close() }
-            try host.getByRole(.button, name: "Add tag").press(requiringCenterHit: true)
-            let error = try host.getByRole(.staticText, name: "Enter a tag")
+            try host.byRole(.button, name: "Add tag").exactlyOne().press(requiringCenterHit: true)
+            let error = try host.byRole(.staticText, name: "Enter a tag").read()
             XCTAssertEqual(error.value, "Enter a tag")
-            let field = try host.getByRole(.textField, name: "Tag")
-            XCTAssertTrue(try field.hasFocus())
+            let field = try host.byRole(.textField, name: "Tag").exactlyOne()
+            XCTAssertTrue(try field.isFocused)
         } catch {
             // Report the original error even if AppKit runs other work during teardown.
             XCTFail(String(describing: error))

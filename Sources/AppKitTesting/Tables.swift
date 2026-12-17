@@ -3,80 +3,84 @@
 
 import AppKit
 
-/// A read-only comparison of table accessibility and native selection. A mismatch
-/// is evidence for the caller to assert, never repaired by the harness.
-public struct TableSnapshot: Equatable, Sendable {
-    /// Count and indexes in AXRows order. An index match alone does not
-    /// establish that AX and the native table refer to the same record.
-    public let axRowCount: Int
-    /// Selection reported by accessibility in AXRows order, independent of the native table.
-    public let axSelectedRowIndexes: IndexSet
-    /// AppKit's data-source count and native selection, independent of AX.
-    public let nativeRowCount: Int
-    /// Native selected indexes, including selected rows outside the viewport.
-    public let nativeSelectedRowIndexes: IndexSet
-    /// Only currently mounted row views intersecting the viewport. A clipped
-    /// table can have no visible rows while a record is still selected.
-    public let visibleRows: [Row]
-
-    var summary: String {
-        func selection(_ indexes: IndexSet) -> String {
-            let prefix = Array(indexes.prefix(10))
-            return "\(prefix)" + (indexes.count > 10 ? "…" : "")
-        }
-        return "AX \(axRowCount) rows, selected \(selection(axSelectedRowIndexes)), "
-            + "native \(nativeRowCount) rows, selected \(selection(nativeSelectedRowIndexes))"
-    }
-
-    /// A mounted native row captured with its visible contents during one table read.
-    public struct Row: Equatable, Sendable {
-        /// Zero-based index reported by the native table.
-        public let index: Int
-        /// Whether the visible table rectangle contained the entire native row rectangle.
-        public let isFullyVisible: Bool
-        /// Accessible descendants of the mounted row view. This does not
-        /// assert that an external AX client sees the same hierarchy.
-        public let contents: [AccessibilitySnapshot]
-
-        /// Accessible names of static text elements in this mounted row.
-        public var staticTexts: [String] {
-            func collect(_ node: AccessibilitySnapshot) -> [String] {
-                let local =
-                    node.role == NSAccessibility.Role.staticText.rawValue ? [node.name].compactMap { $0 } : []
-                return local + node.children.flatMap(collect)
-            }
-            return contents.flatMap(collect)
-        }
-    }
-}
-
 extension Element {
+    /// A read-only comparison of table accessibility and native selection. A mismatch
+    /// is evidence for the caller to assert, never repaired by the harness.
+    public struct TableSnapshot: Equatable, Sendable {
+        /// Count and indexes in AXRows order. An index match alone does not
+        /// establish that AX and the native table refer to the same record.
+        public let axRowCount: Int
+        /// Selection reported by accessibility in AXRows order, independent of the native table.
+        public let axSelectedRowIndexes: IndexSet
+        /// AppKit's data-source count and native selection, independent of AX.
+        public let nativeRowCount: Int
+        /// Native selected indexes, including selected rows outside the viewport.
+        public let nativeSelectedRowIndexes: IndexSet
+        /// Only currently mounted row views intersecting the viewport. A clipped
+        /// table can have no visible rows while a record is still selected.
+        public let visibleRows: [Row]
+
+        var summary: String {
+            func selection(_ indexes: IndexSet) -> String {
+                let prefix = Array(indexes.prefix(10))
+                return "\(prefix)" + (indexes.count > 10 ? "…" : "")
+            }
+            return "AX \(axRowCount) rows, selected \(selection(axSelectedRowIndexes)), "
+                + "native \(nativeRowCount) rows, selected \(selection(nativeSelectedRowIndexes))"
+        }
+
+        /// A mounted native row captured with its visible contents during one table read.
+        public struct Row: Equatable, Sendable {
+            /// Zero-based index reported by the native table.
+            public let index: Int
+            /// Whether the visible table rectangle contained the entire native row rectangle.
+            public let isFullyVisible: Bool
+            /// Accessible descendants of the mounted row view. This does not
+            /// assert that an external AX client sees the same hierarchy.
+            public let contents: [AccessibilitySnapshot]
+
+            /// Accessible names of static text elements in this mounted row.
+            public var staticTexts: [String] {
+                func collect(_ node: AccessibilitySnapshot) -> [String] {
+                    let local =
+                        node.role == .staticText ? [node.name].compactMap { $0 } : []
+                    return local + node.children.flatMap(collect)
+                }
+                return contents.flatMap(collect)
+            }
+        }
+    }
+
     /// Reads a view-based NSTableView without scrolling it or creating offscreen
     /// cells. Selection comes from accessibility, even if the native view disagrees.
     /// Reads mounted contents twice and compares AX rows and selection across
     /// the read. Observed changes throw `.stale`. Stable AX/native disagreements
     /// stay visible. This is a consistency check, not an atomic snapshot.
-    public func tableSnapshot() throws -> TableSnapshot {
-        let (_, node) = try live()
-        guard let table = node.item as? NSTableView, role == .table || role == .outline else {
-            throw AppKitTestError(.unsupported, "tableSnapshot() needs a native table or outline view.")
-        }
-        // Reloading a short list can leave the viewport unchanged and every
-        // row unmounted in an unordered window. Let AppKit lay out that
-        // viewport. Never request a new cell or scroll to find a row.
-        var viewport = try TableViewport(table)
-        if try viewport.indexes.contains(where: { try viewport.view(at: $0, in: table) == nil }) {
-            table.needsLayout = true
-            table.layoutSubtreeIfNeeded()
+    /// Each access rechecks the live tree. Bind the result to reuse one reading.
+    public var tableSnapshot: TableSnapshot {
+        get throws {
+            let (_, node) = try live()
+            guard let table = node.item as? NSTableView, atLookup.role == .table || atLookup.role == .outline
+            else {
+                throw AppKitTestError(.unsupported, "tableSnapshot needs a native table or outline view.")
+            }
+            // Reloading a short list can leave the viewport unchanged and every
+            // row unmounted in an unordered window. Let AppKit lay out that
+            // viewport. Never request a new cell or scroll to find a row.
+            var viewport = try TableViewport(table)
+            if try viewport.indexes.contains(where: { try viewport.view(at: $0, in: table) == nil }) {
+                table.needsLayout = true
+                table.layoutSubtreeIfNeeded()
+                _ = try live()
+                viewport = try TableViewport(table)
+            }
+            let observation = try TableSnapshot(reading: table, viewport: viewport)
+            // Reading AX rows or a mounted cell may run app code that removes,
+            // hides or replaces the table. Keep the original scope authoritative.
             _ = try live()
-            viewport = try TableViewport(table)
+            try viewport.requireUnchanged(in: table)
+            return observation
         }
-        let observation = try TableSnapshot(reading: table, viewport: viewport)
-        // Reading AX rows or a mounted cell may run app code that removes,
-        // hides or replaces the table. Keep the original scope authoritative.
-        _ = try live()
-        try viewport.requireUnchanged(in: table)
-        return observation
     }
 }
 
@@ -134,7 +138,7 @@ private struct TableViewport {
     }
 }
 
-extension TableSnapshot {
+extension Element.TableSnapshot {
     @MainActor
     private static func accessibilityState(_ table: NSTableView) throws -> (rows: NSArray, selected: NSArray)
     {
@@ -194,7 +198,7 @@ extension TableSnapshot {
 }
 
 extension TableViewport {
-    func mountedRows(in table: NSTableView) throws -> [TableSnapshot.Row] {
+    func mountedRows(in table: NSTableView) throws -> [Element.TableSnapshot.Row] {
         try indexes.compactMap { index in
             guard let view = try self.view(at: index, in: table),
                 !view.isHiddenOrHasHiddenAncestor
@@ -204,7 +208,7 @@ extension TableViewport {
                 throw AppKitTestError(.stale, "A mounted table row changed while it was being read.")
             }
             try requireUnchanged(in: table)
-            return TableSnapshot.Row(
+            return Element.TableSnapshot.Row(
                 index: index, isFullyVisible: rect.contains(table.rect(ofRow: index)),
                 contents: contents)
         }

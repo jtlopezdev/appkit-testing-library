@@ -12,10 +12,10 @@ extension HiddenDriver {
         let apply = host.byRole(.button, name: "Apply")
         let copies = host.byRole(.incrementor, name: "Copies")
         let audience = host.byRole(.radioGroup, name: "Audience")
-        let mine = host.byRole(.radioButton, name: "Mine", within: try audience.get())
-        let team = host.byRole(.radioButton, name: "Team", within: try audience.get())
+        let mine = host.byRole(.radioButton, name: "Mine", within: try audience.exactlyOne())
+        let team = host.byRole(.radioButton, name: "Team", within: try audience.exactlyOne())
         func status(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
 
         var run = Run(fault: fault)
@@ -26,31 +26,31 @@ extension HiddenDriver {
         run.record("apply.count", String(try apply.all().count))
         run.record("copies.count", String(try copies.all().count))
         run.record("audience.count", String(try audience.all().count))
-        let stepper = try copies.get()
-        let up = try host.getByRole(.button, subrole: .incrementArrow, within: stepper)
-        let down = try host.getByRole(.button, subrole: .decrementArrow, within: stepper)
-        run.record("copies.enabled", String(stepper.isEnabled))
-        run.record("up.enabled", String(up.isEnabled))
-        run.record("down.enabled", String(down.isEnabled))
-        run.record("copies.value", try copies.get().value)
-        run.record("mine.value", try mine.get().value)
-        run.record("team.value", try team.get().value)
-        run.record("initial.daily", try daily.get().value)
-        run.record("initial.weekly", try weekly.get().value)
-        run.record("initial.notify", try notify.get().value)
+        let stepper = try copies.exactlyOne()
+        let up = try host.byRole(.button, subrole: .incrementArrow, within: stepper).exactlyOne()
+        let down = try host.byRole(.button, subrole: .decrementArrow, within: stepper).exactlyOne()
+        run.record("copies.enabled", String(stepper.atLookup.isEnabled))
+        run.record("up.enabled", String(up.atLookup.isEnabled))
+        run.record("down.enabled", String(down.atLookup.isEnabled))
+        run.record("copies.value", try copies.read().value)
+        run.record("mine.value", try mine.read().value)
+        run.record("team.value", try team.read().value)
+        run.record("initial.daily", try daily.read().value)
+        run.record("initial.weekly", try weekly.read().value)
+        run.record("initial.notify", try notify.read().value)
         run.record("initial.changes", try status("changes"))
-        try weekly.get().press(requiringCenterHit: true)
-        run.record("weekly.daily", try daily.get().value)
-        run.record("weekly.weekly", try weekly.get().value)
+        try weekly.exactlyOne().press(requiringCenterHit: true)
+        run.record("weekly.daily", try daily.read().value)
+        run.record("weekly.weekly", try weekly.read().value)
         run.record("weekly.change", try status("changes"))
         for step in ["first", "second", "third"] {
             try monitor.check()
-            try notify.get().press(requiringCenterHit: true)
-            run.record(step + ".notify", try notify.get().value)
+            try notify.exactlyOne().press(requiringCenterHit: true)
+            run.record(step + ".notify", try notify.read().value)
             run.record(step + ".change", try status("changes"))
         }
         run.record("before.apply", try status("receipt"))
-        try apply.get().press(requiringCenterHit: true)
+        try apply.exactlyOne().press(requiringCenterHit: true)
         run.record("schedule.receipt", try status("receipt"))
         run.mouseDowns = try status("pointer")
 
@@ -64,14 +64,14 @@ extension HiddenDriver {
                 }
             }
             run.nativeControls = try [
-                Check("increment", refusal { try copies.get().adjust(.increment) }),
-                Check("copies.afterUp", copies.get().value),
+                Check("increment", refusal { try copies.exactlyOne().requestAdjustment(.increment) }),
+                Check("copies.afterUp", copies.read().value),
                 Check("effect.afterUp", status("effects")),
-                Check("decrement", refusal { try copies.get().adjust(.decrement) }),
-                Check("copies.afterDown", copies.get().value),
+                Check("decrement", refusal { try copies.exactlyOne().requestAdjustment(.decrement) }),
+                Check("copies.afterDown", copies.read().value),
                 Check("effect.afterDown", status("effects")),
-                Check("chooseTeam", refusal { try team.get().press() }),
-                Check("mine", mine.get().value), Check("team", team.get().value),
+                Check("chooseTeam", refusal { try team.exactlyOne().press() }),
+                Check("mine", mine.read().value), Check("team", team.read().value),
                 Check("effect.afterTeam", status("effects")),
                 Check("pointer.afterTeam", status("nativeMouse")),
             ]

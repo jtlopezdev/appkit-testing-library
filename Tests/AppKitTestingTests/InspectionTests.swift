@@ -8,7 +8,7 @@ struct InspectionTests {
         let button = PresentingButton(checkboxWithTitle: "Share", target: nil, action: nil)
         let host = try AppKitHost(button)
         defer { host.close() }
-        let share = try host.getByRole(.checkBox)
+        let share = try host.byRole(.checkBox).exactlyOne()
         button.present = true
         expectFailure(.isolation) { try share.press() }
         #expect(button.state == .off)
@@ -19,9 +19,9 @@ struct InspectionTests {
         let slider = PresentingSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
         let host = try AppKitHost(slider)
         defer { host.close() }
-        let volume = try host.getByRole(.slider)
+        let volume = try host.byRole(.slider).exactlyOne()
         slider.present = true
-        expectFailure(.isolation) { try volume.adjust(.increment) }
+        expectFailure(.isolation) { try volume.requestAdjustment(.increment) }
         #expect(slider.doubleValue == 5)
         #expect(slider.window?.isVisible == false)
     }
@@ -31,7 +31,7 @@ struct InspectionTests {
         let host = try AppKitHost(button)
         defer { host.close() }
         let flag = host.byRole(.checkBox, name: "Flag")
-        let before = try flag.get()
+        let before = try flag.exactlyOne()
         for selector in [
             #selector(NSAccessibilityProtocol.accessibilityRole),
             #selector(NSAccessibilityProtocol.accessibilitySubrole),
@@ -47,7 +47,7 @@ struct InspectionTests {
             #expect(button.state == .off)
         }
         button.denied = nil
-        try flag.get().press()
+        try flag.exactlyOne().press()
         #expect(button.state == .on)
     }
 }
@@ -87,7 +87,7 @@ extension InspectionTests {
         let view = PresentingView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let send = try host.getByRole(.button)
+        let send = try host.byRole(.button).exactlyOne()
         view.present = true
         expectFailure(.isolation) { try send.performAccessibilityPress() }
         #expect(view.deliveries == 0)
@@ -99,12 +99,12 @@ extension InspectionTests {
             let field = PresentingField(string: "")
             let host = try AppKitHost(field)
             defer { host.close() }
-            try host.getByRole(.textField).focus()
+            try host.byRole(.textField).exactlyOne().focus()
             field.present = true
             if commit {
                 expectFailure(.isolation) { try host.insertText("π") }
             } else {
-                expectFailure(.isolation) { try host.typeText("x") }
+                expectFailure(.isolation) { try host.typePrintableASCII("x") }
             }
             #expect(field.currentEditor()?.string == "")
             #expect(field.window?.isVisible == false)
@@ -121,7 +121,7 @@ extension InspectionTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         withExtendedLifetime(parent) {
-            _ = expectFailure(.unsupported) { _ = try host.queryByRole(.button) }
+            _ = expectFailure(.unsupported) { _ = try host.byRole(.button).atMostOne() }
         }
     }
 }

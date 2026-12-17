@@ -7,36 +7,25 @@ import Testing
 
 @MainActor
 struct ButtonTabBoundaryTests {
-    enum Stroke: CaseIterable {
-        case tab, shiftedTab, backTab, shiftedBackTab
-
-        var key: Key {
-            self == .tab || self == .shiftedTab ? .tab : .shiftTab
-        }
-
-        var flags: NSEvent.ModifierFlags {
-            self == .shiftedTab || self == .shiftedBackTab ? .shift : []
-        }
-    }
-
-    @Test(arguments: Stroke.allCases, [false, true])
-    func buttonNavigationIsRefusedBeforeDelivery(_ stroke: Stroke, option: Bool) throws {
-        let flags = option ? stroke.flags.union(.option) : stroke.flags
+    @Test(arguments: [false, true], [false, true])
+    func buttonNavigationIsRefusedBeforeDelivery(_ backward: Bool, option: Bool) throws {
+        var flags: NSEvent.ModifierFlags = backward ? .shift : []
+        if option { flags.insert(.option) }
         let button = TabReceipt(title: "Add task", target: nil, action: nil)
         let host = try AppKitHost(button)
         defer { host.close() }
         let window = try #require(button.window)
         try #require(window.makeFirstResponder(button))
         try #require(window.firstResponder === button)
-        let reason = expectFailure(.unsupported) { try host.pressKey(stroke.key, modifiers: flags) }
+        let reason = expectFailure(.unsupported) { try host.pressKey(.tab, modifiers: flags) }
         #expect(reason.contains("Tab") && reason.contains("button"))
         #expect(button.events.isEmpty)
         #expect(window.firstResponder === button)
         try host.checkIsolation()
     }
 
-    @Test(arguments: Stroke.allCases)
-    func aButtonStillGetsTheReleaseWhenTheFieldYieldsFocus(_ stroke: Stroke) throws {
+    @Test(arguments: [false, true])
+    func aButtonStillGetsTheReleaseWhenTheFieldYieldsFocus(_ backward: Bool) throws {
         let root = NSView()
         let field = NSTextField(string: "")
         field.frame = NSRect(x: 20, y: 100, width: 160, height: 24)
@@ -49,15 +38,15 @@ struct ButtonTabBoundaryTests {
         defer { host.close() }
         field.nextKeyView = button
         button.nextKeyView = field
-        try host.getByRole(.textField, name: "Task").focus()
-        try host.typeText("zz")
-        try #require(try host.getByRole(.textField, name: "Task").hasFocus())
-        try host.pressKey(stroke.key, modifiers: stroke.flags)
+        try host.byRole(.textField, name: "Task").exactlyOne().focus()
+        try host.typePrintableASCII("zz")
+        try #require(try host.byRole(.textField, name: "Task").exactlyOne().isFocused)
+        try host.pressKey(.tab, modifiers: backward ? .shift : [])
         #expect(button.window?.firstResponder === button)
         #expect(field.stringValue == "zz")
         #expect(button.events.map(\.type) == [.keyUp])
         #expect(button.events.first?.keyCode == 48)
-        #expect(button.events.first?.modifierFlags.contains(.shift) == (stroke != .tab))
+        #expect(button.events.first?.modifierFlags.contains(.shift) == backward)
         try host.checkIsolation()
     }
 
@@ -65,23 +54,24 @@ struct ButtonTabBoundaryTests {
         case host, element, hostOption, elementOption
     }
 
-    @Test(arguments: Shortcut.allCases, Stroke.allCases)
-    func shortcutResponsesRemainDistinct(route: Shortcut, stroke: Stroke) throws {
+    @Test(arguments: Shortcut.allCases, [false, true])
+    func shortcutResponsesRemainDistinct(route: Shortcut, backward: Bool) throws {
         let option = route == .hostOption || route == .elementOption
-        let flags = option ? stroke.flags.union(.option) : stroke.flags
+        var flags: NSEvent.ModifierFlags = backward ? .shift : []
+        if option { flags.insert(.option) }
         let button = TabReceipt(title: "Add task", target: nil, action: nil)
         let host = try AppKitHost(button)
         defer { host.close() }
         try #require(button.window?.makeFirstResponder(button) == true)
         if route == .host || route == .hostOption {
-            #expect(try host.performKeyEquivalent(stroke.key, modifiers: flags))
+            #expect(try host.performKeyEquivalent(.tab, modifiers: flags))
         } else {
-            let add = try host.getByRole(.button, name: "Add task")
-            #expect(try add.performKeyEquivalent(stroke.key, modifiers: flags))
+            let add = try host.byRole(.button, name: "Add task").exactlyOne()
+            #expect(try add.performKeyEquivalent(.tab, modifiers: flags))
         }
         #expect(button.events.map(\.type) == [.keyDown])
         #expect(button.events.first?.keyCode == 48)
-        #expect(button.events.first?.modifierFlags.contains(.shift) == (stroke != .tab))
+        #expect(button.events.first?.modifierFlags.contains(.shift) == backward)
         #expect(button.events.first?.modifierFlags.contains(.option) == option)
         #expect(button.shortcuts == 1)
         try host.checkIsolation()
@@ -92,7 +82,7 @@ struct ButtonTabBoundaryTests {
         let host = try AppKitHost(button)
         defer { host.close() }
         try #require(button.window?.makeFirstResponder(button) == true)
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         #expect(button.events.map(\.type) == [.keyDown, .keyUp])
         #expect(button.events.first?.characters == "x")
         try host.checkIsolation()

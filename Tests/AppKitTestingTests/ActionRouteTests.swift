@@ -18,7 +18,7 @@ struct ActionRouteTests {
         root.setAccessibilityChildren([try #require(button.cell), status])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let send = try host.getByRole(.checkBox, name: "Send")
+        let send = try host.byRole(.checkBox, name: "Send").exactlyOne()
         button.duringRevalidation = {
             status.update = {
                 switch change {
@@ -39,9 +39,9 @@ struct ActionRouteTests {
         #expect(button.state == .off)
         #expect(root.calls == 0)
         if change == .denyState {
-            expectFailure(.unsupported) { _ = try host.queryByRole(.checkBox) }
+            expectFailure(.unsupported) { _ = try host.byRole(.checkBox).atMostOne() }
         } else {
-            #expect(try (host.queryByRole(.checkBox) == nil) == (change == .hide))
+            #expect(try (host.byRole(.checkBox).atMostOne() == nil) == (change == .hide))
         }
         try host.checkIsolation()
     }
@@ -75,12 +75,12 @@ struct ActionRouteTests {
             first.close()
             other.close()
         }
-        let saveButton = try first.getByRole(.button, name: "Save")
+        let saveButton = try first.byRole(.button, name: "Save").exactlyOne()
         save.onCheck = { status.update = { save.setAccessibilityParent(foreign) } }
         expectFailure(.stale) { try saveButton.performAccessibilityPress() }
         #expect(save.accessibilityParent() as? NSView === foreign)
         #expect(save.calls == 0)
-        #expect(try first.queryByRole(.button) == nil)
+        #expect(try first.byRole(.button).atMostOne() == nil)
         try first.checkIsolation()
         try other.checkIsolation()
     }
@@ -97,7 +97,7 @@ struct ActionRouteTests {
         root.setAccessibilityChildren([save, status])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         save.onCheck = {
             status.update = {
                 if change == .disable { save.setAccessibilityEnabled(false) }
@@ -129,18 +129,18 @@ struct ActionRouteTests {
             host.close()
             other.close()
         }
-        let original = try host.getAllByRole(.textField)
-        try #require(original.map(\.value) == ["First", "Last"])
+        let original = try host.byRole(.textField).oneOrMore()
+        try #require(original.map(\.atLookup.value) == ["First", "Last"])
         let moving = fields[moveNext ? 1 : 0]
         cells[0].onValue = {
             destination.addSubview(moving)
             moving.stringValue = "foreign"
             cells[1].reads = 0
         }
-        expectFailure(.stale) { _ = try host.getAllByRole(.textField) }
+        expectFailure(.stale) { _ = try host.byRole(.textField).oneOrMore() }
         #expect(moving.window === destination.window)
         #expect(cells[1].reads == 0)
-        #expect(try other.getByRole(.textField).value == "foreign")
+        #expect(try other.byRole(.textField).read().value == "foreign")
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -163,17 +163,17 @@ struct ActionRouteTests {
             local.close()
             other.close()
         }
-        #expect(try local.getByRole(.textField, name: "Account").value == "local")
+        #expect(try local.byRole(.textField, name: "Account").read().value == "local")
         status.update = {
             second.addSubview(field)
             field.stringValue = "other"
             cell.reads = 0
         }
-        expectFailure(.stale) { _ = try local.getByRole(.textField, name: "Account") }
+        expectFailure(.stale) { _ = try local.byRole(.textField, name: "Account").exactlyOne() }
         #expect(field.window === second.window)
         #expect(cell.reads == 0)
-        #expect(try local.queryByRole(.textField) == nil)
-        #expect(try other.getByRole(.textField, name: "Account").value == "other")
+        #expect(try local.byRole(.textField).atMostOne() == nil)
+        #expect(try other.byRole(.textField, name: "Account").read().value == "other")
         try local.checkIsolation()
         try other.checkIsolation()
     }
@@ -191,7 +191,7 @@ struct ActionRouteTests {
             host.close()
             other.close()
         }
-        let send = try host.getByRole(.checkBox, name: "Send")
+        let send = try host.byRole(.checkBox, name: "Send").exactlyOne()
         button.duringRevalidation = { button.target = remote }
         expectFailure(.stale) { try send.press(requiringCenterHit: true) }
         #expect(button.target === remote)
@@ -208,7 +208,7 @@ struct ActionRouteTests {
         local.addSubview(button)
         let host = try AppKitHost(local)
         defer { host.close() }
-        let send = try host.getByRole(.checkBox)
+        let send = try host.byRole(.checkBox).exactlyOne()
         button.duringRevalidation = { button.action = #selector(ActionReceiver.receive) }
         expectFailure(.stale) { try send.press() }
         #expect(button.action == #selector(ActionReceiver.receive))
@@ -231,7 +231,7 @@ struct ActionRouteTests {
             first.close()
             other.close()
         }
-        let send = try first.getByRole(.checkBox)
+        let send = try first.byRole(.checkBox).exactlyOne()
         button.duringRevalidation = { second.addSubview(receiver) }
         expectFailure(.isolation) { try send.press() }
         #expect(receiver.window === second.window)
@@ -252,21 +252,21 @@ struct ActionRouteTests {
         let field = NSTextField(string: "")
         let host = try AppKitHost(NSStackView(views: [button, slider, field]))
         defer { host.close() }
-        let input = try host.getByRole(.textField)
+        let input = try host.byRole(.textField).exactlyOne()
         try input.focus()
         field.target = NSApplication.shared
         field.action = #selector(NSApplication.appKitTestingCountCommand)
         defer { field.action = nil }
         for control in [button as NSControl, slider, field] { control.tag = 0 }
-        expectFailure(.isolation) { try host.getByRole(.checkBox).press() }
-        expectFailure(.isolation) { try host.getByRole(.slider).adjust(.increment) }
+        expectFailure(.isolation) { try host.byRole(.checkBox).exactlyOne().press() }
+        expectFailure(.isolation) { try host.byRole(.slider).exactlyOne().requestAdjustment(.increment) }
         expectFailure(.isolation) { try host.pressKey(.return) }
         #expect(button.tag == 0)
         #expect(slider.tag == 0)
         #expect(field.tag == 0)
         #expect(button.state == .off)
         #expect(slider.doubleValue == 5)
-        #expect(try input.hasFocus())
+        #expect(try input.isFocused)
         try host.checkIsolation()
     }
 }
@@ -356,9 +356,9 @@ extension ActionRouteTests {
         root.setAccessibilityChildren([try #require(slider.cell), status])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let volume = try host.getByRole(.slider)
+        let volume = try host.byRole(.slider).exactlyOne()
         slider.duringRevalidation = { status.update = { slider.allowIncrement = false } }
-        expectFailure(.unsupported) { try volume.adjust(.increment) }
+        expectFailure(.unsupported) { try volume.requestAdjustment(.increment) }
         #expect(!slider.allowIncrement)
         #expect(slider.doubleValue == 5)
         #expect(root.calls == 0)
@@ -377,9 +377,9 @@ extension ActionRouteTests {
             first.close()
             second.close()
         }
-        let volume = try first.getByRole(.slider)
+        let volume = try first.byRole(.slider).exactlyOne()
         slider.duringRevalidation = { slider.target = remote }
-        expectFailure(.stale) { try volume.adjust(.increment) }
+        expectFailure(.stale) { try volume.requestAdjustment(.increment) }
         #expect(slider.target === remote)
         #expect(slider.doubleValue == 5)
         #expect(local.calls == 0)

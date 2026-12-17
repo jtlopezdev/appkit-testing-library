@@ -17,11 +17,11 @@ struct ForwardedReceiverTests {
         defer { host.close() }
 
         let options = host.byRole(.checkBox, name: "Options")
-        let message = expectFailure(.unsupported) { try options.get().press() }
+        let message = expectFailure(.unsupported) { try options.exactlyOne().press() }
         #expect(message.contains("menu"))
         #expect(menu.calls == 0)
         #expect(trigger.state == .off)
-        #expect(try options.get().checkState == .off)
+        #expect(try options.read().checkState == .off)
         try host.checkIsolation()
     }
 
@@ -47,21 +47,21 @@ struct ForwardedReceiverTests {
         defer { host.close() }
         let apply = host.byRole(.checkBox, name: "Apply")
         let updates = host.byRole(.button, name: "Updates", subrole: .switch)
-        try #require(try updates.get().isEnabled == (destination != .disabled))
-        try #require(try updates.get().checkState == .off)
-        try #require(try apply.get().checkState == .off)
+        try #require(try updates.read().isEnabled == (destination != .disabled))
+        try #require(try updates.read().checkState == .off)
+        try #require(try apply.read().checkState == .off)
 
         if destination == .foreign {
-            expectFailure(.isolation) { try apply.get().press() }
+            expectFailure(.isolation) { try apply.exactlyOne().press() }
         } else {
-            try apply.get().press()
+            try apply.exactlyOne().press()
         }
         #expect(source.state == (destination == .foreign ? .off : .on))
-        #expect(try apply.get().checkState == (destination == .foreign ? .off : .on))
+        #expect(try apply.read().checkState == (destination == .foreign ? .off : .on))
         // The enabled source sends performClick: even to a disabled NSSwitch.
         #expect(toggle.isEnabled == (destination != .disabled))
         #expect(toggle.state == (destination == .foreign ? .off : .on))
-        #expect(try updates.get().checkState == (destination == .foreign ? .off : .on))
+        #expect(try updates.read().checkState == (destination == .foreign ? .off : .on))
         #expect(root.states == (destination == .foreign ? [] : [.on]))
         #expect(remote.states.isEmpty)
         try host.checkIsolation()

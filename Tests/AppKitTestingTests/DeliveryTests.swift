@@ -11,13 +11,13 @@ struct DeliveryTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let send = try host.getByRole(.checkBox, name: "Send")
-        try #require(try send.geometry().isCenterHittable)
+        let send = try host.byRole(.checkBox, name: "Send").exactlyOne()
+        try #require(try send.geometry.centerHit == .target)
         let cover = NSView(frame: button.frame)
         button.onHit = { root.addSubview(cover) }
         expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
         #expect(cover.superview === root)
-        #expect(try send.geometry().centerHit == .missed)
+        #expect(try send.geometry.centerHit == .missed)
         #expect(button.clicks == 0)
         #expect(button.state == .off)
         try host.checkIsolation()
@@ -35,9 +35,9 @@ struct DeliveryTests {
         root.addSubview(group)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let draft = try host.getByRole(.group, name: "Draft")
-        let send = try host.getByRole(.checkBox, name: "Send", within: draft)
-        try #require(try send.geometry().isCenterHittable)
+        let draft = try host.byRole(.group, name: "Draft").exactlyOne()
+        let send = try host.byRole(.checkBox, name: "Send", within: draft).exactlyOne()
+        try #require(try send.geometry.centerHit == .target)
         button.onHit = { root.addSubview(button) }
         expectFailure(.stale) { try send.press(requiringCenterHit: true) }
         #expect(button.superview === root)
@@ -50,7 +50,7 @@ struct DeliveryTests {
         let view = DisablingView()
         let host = try AppKitHost(view)
         defer { host.close() }
-        let button = try host.getByRole(.button)
+        let button = try host.byRole(.button).exactlyOne()
         view.disableDuringCheck = true
         expectFailure(.disabled) { try button.performAccessibilityPress() }
         #expect(!view.isAccessibilityEnabled())
@@ -66,16 +66,16 @@ struct DeliveryTests {
             next.setAccessibilityLabel("Destination")
             let host = try AppKitHost(NSStackView(views: [first, next]))
             defer { host.close() }
-            let source = try host.getByRole(.textField, name: "Source")
-            let destination = try host.getByRole(.textField, name: "Destination")
+            let source = try host.byRole(.textField, name: "Source").exactlyOne()
+            let destination = try host.byRole(.textField, name: "Destination").exactlyOne()
             try source.focus()
             let editor = try #require(first.currentEditor())
             first.redirect = next
             expectFailure(.noFocus) {
-                if commit { try host.insertText("¥") } else { try host.typeText("x") }
+                if commit { try host.insertText("¥") } else { try host.typePrintableASCII("x") }
             }
-            #expect(try !source.hasFocus())
-            #expect(try destination.hasFocus())
+            #expect(try !source.isFocused)
+            #expect(try destination.isFocused)
             #expect(next.currentEditor() === editor)
             #expect(editor.string.isEmpty)
             #expect(first.stringValue.isEmpty)
@@ -87,14 +87,14 @@ struct DeliveryTests {
         let field = NSTextField(string: "")
         let host = try AppKitHost(field)
         defer { host.close() }
-        let element = try host.getByRole(.textField)
+        let element = try host.byRole(.textField).exactlyOne()
         try element.focus()
-        try host.typeText("abc")
+        try host.typePrintableASCII("abc")
         field.isEditable = false
         let editor = try #require(field.currentEditor())
         try #require(field.window?.firstResponder === editor)
         try #require(!field.isEditable)
-        expectFailure(.disabled) { try host.typeText("z") }
+        expectFailure(.disabled) { try host.typePrintableASCII("z") }
         expectFailure(.disabled) { try host.insertText("Ω") }
         expectFailure(.disabled) { try host.pressKey(.delete) }
         #expect(field.currentEditor()?.string == "abc")
@@ -105,13 +105,13 @@ struct DeliveryTests {
         let field = NSTextField(string: "")
         let host = try AppKitHost(field)
         defer { host.close() }
-        let element = try host.getByRole(.textField)
+        let element = try host.byRole(.textField).exactlyOne()
         try element.focus()
         field.action = #selector(RedirectingField.receive)
         defer { field.action = nil }
-        expectFailure(.unsupported) { try host.typeText("x") }
+        expectFailure(.unsupported) { try host.typePrintableASCII("x") }
         #expect(field.currentEditor()?.string == "")
-        #expect(try element.hasFocus())
+        #expect(try element.isFocused)
         try host.checkIsolation()
     }
 }
@@ -178,7 +178,7 @@ extension DeliveryTests {
             first.close()
             second.close()
         }
-        let pin = try first.getByRole(.checkBox, name: "Pin")
+        let pin = try first.byRole(.checkBox, name: "Pin").exactlyOne()
         button.destination = other
         expectFailure(.stale) { try pin.press() }
         #expect(button.window === other.window)
@@ -207,15 +207,15 @@ extension DeliveryTests {
         next.setAccessibilityLabel("Next")
         let host = try AppKitHost(NSStackView(views: [first, next]))
         defer { host.close() }
-        let source = try host.getByRole(.textField, name: "First")
-        let target = try host.getByRole(.textField, name: "Next")
+        let source = try host.byRole(.textField, name: "First").exactlyOne()
+        let target = try host.byRole(.textField, name: "Next").exactlyOne()
         try source.focus()
-        try host.typeText("draft")
+        try host.typePrintableASCII("draft")
         next.changeOnFocus = true
         // A read-only field changes its exposed role to static text.
         expectFailure(.stale) { try target.focus() }
-        #expect(try source.hasFocus())
-        #expect(try host.getByRole(.staticText, name: "Next").isFocused == false)
+        #expect(try source.isFocused)
+        #expect(try host.byRole(.staticText, name: "Next").read().isFocused == false)
         #expect(first.currentEditor()?.string == "draft")
         try host.checkIsolation()
     }

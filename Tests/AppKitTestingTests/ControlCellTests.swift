@@ -22,14 +22,14 @@ struct ControlCellTests {
         }
         let host = try AppKitHost(form)
         defer { host.close() }
-        let apply = try host.getByRole(.button, name: "Apply")
-        #expect(apply.isEnabled)
-        #expect(try apply.geometry().frame == button.frame)
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
+        #expect(apply.atLookup.isEnabled)
+        #expect(try apply.geometry.frame == button.frame)
         #expect(cell.controlView === button)
         #expect(form.window?.defaultButtonCell === cell)
         #expect(try apply.performKeyEquivalent(.return))
         #expect(form.calls == 1)
-        #expect(try host.getByRole(.button, name: "Apply").isEnabled)
+        #expect(try host.byRole(.button, name: "Apply").read().isEnabled)
         #expect(cell.controlView === button)
         try host.checkIsolation()
     }
@@ -54,10 +54,10 @@ struct ControlCellTests {
             control.frame = NSRect(x: 20, y: 20 + i * 50, width: 180, height: 26)
             local.addSubview(control)
         }
-        let entry = try host.getByRole(.textField, name: "Entry")
+        let entry = try host.byRole(.textField, name: "Entry").exactlyOne()
         if operation != .adjust {
             try entry.focus()
-            try host.typeText("draft")
+            try host.typePrintableASCII("draft")
         }
         let control: NSControl = operation == .adjust ? slider : field
         control.target = remote
@@ -70,14 +70,14 @@ struct ControlCellTests {
         expectFailure(.isolation) {
             switch operation {
             case .submit: try host.pressKey(.return)
-            case .focus: try host.getByRole(.textField, name: "Next").focus()
-            case .adjust: try host.getByRole(.slider).adjust(.increment)
+            case .focus: try host.byRole(.textField, name: "Next").exactlyOne().focus()
+            case .adjust: try host.byRole(.slider).exactlyOne().requestAdjustment(.increment)
             }
         }
         #expect(local.calls == 0 && remote.calls == 0)
         #expect(slider.doubleValue == 5)
         if operation != .adjust {
-            #expect(try entry.hasFocus())
+            #expect(try entry.isFocused)
             #expect(field.currentEditor()?.string == "draft")
         }
         try host.checkIsolation()
@@ -92,8 +92,8 @@ struct ControlCellTests {
         field.cell?.sendsActionOnEndEditing = true
         let host = try AppKitHost(field)
         defer { host.close() }
-        try host.getByRole(.textField).focus()
-        try host.typeText("pending")
+        try host.byRole(.textField).exactlyOne().focus()
+        try host.typePrintableASCII("pending")
         field.target = remote
         field.action = #selector(Receiver.receive)
         field.hideAction = true
@@ -135,7 +135,7 @@ struct ControlCellTests {
         local.addSubview(start)
         local.addSubview(finish)
         try #require(finish.target === local && cell.target === remote)
-        let button = try host.getByRole(.checkBox, name: path == .direct ? "Finish" : "Start")
+        let button = try host.byRole(.checkBox, name: path == .direct ? "Finish" : "Start").exactlyOne()
         expectFailure(.isolation) {
             if shortcut {
                 _ = try button.performKeyEquivalent(command: path == .direct ? "f" : "s")
@@ -159,7 +159,7 @@ struct ControlCellTests {
         local.addSubview(button)
         let host = try AppKitHost(local)
         defer { host.close() }
-        let send = try host.getByRole(.checkBox)
+        let send = try host.byRole(.checkBox).exactlyOne()
         try #require(button.action != button.cell?.action || button.target !== button.cell?.target)
         expectFailure(.unsupported) { try send.press() }
         #expect(local.calls == 0 && alternate.calls == 0)
@@ -184,7 +184,7 @@ struct ControlCellTests {
             checkboxWithTitle: "Start", target: finish, action: #selector(NSControl.performClick(_:)))
         local.addSubview(start)
         local.addSubview(finish)
-        let check = try host.getByRole(.checkBox, name: forwarded ? "Start" : "Finish")
+        let check = try host.byRole(.checkBox, name: forwarded ? "Start" : "Finish").exactlyOne()
         let cell = try #require(finish.cell)
         local.onCheck = { cell.target = remote }
         expectFailure(.stale) { try check.press() }

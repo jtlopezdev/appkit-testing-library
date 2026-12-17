@@ -41,9 +41,9 @@ struct EditingHistoryTests {
             let substring = (native.view.string as NSString).substring(with: reference)
             if let range { #expect(reference == range, "\(phase)") }
             for editor in editors {
-                let current = try editor.host.getByRole(.textArea)
-                let selection = try current.textSelection()
-                #expect(editor.view.string == expected && current.value == expected, "\(phase)")
+                let current = try editor.host.byRole(.textArea).exactlyOne()
+                let selection = try current.textSelection
+                #expect(editor.view.string == expected && current.atLookup.value == expected, "\(phase)")
                 #expect(editor.view.selectedRange() == reference && selection.range == reference, "\(phase)")
                 #expect(selection.text == substring, "\(phase)")
                 #expect(editor.changes == native.changes, "\(phase)")
@@ -51,7 +51,7 @@ struct EditingHistoryTests {
                 #expect(editor.manager.groupingLevel == native.manager.groupingLevel, "\(phase)")
                 #expect(editor.manager.canUndo == native.manager.canUndo, "\(phase)")
                 #expect(editor.manager.canRedo == native.manager.canRedo, "\(phase)")
-                try #require(current.isFocused && editor.view.window?.firstResponder === editor.view)
+                try #require(current.atLookup.isFocused && editor.view.window?.firstResponder === editor.view)
                 try #require((editor.view.textLayoutManager != nil) == textKit2)
                 try editor.host.checkIsolation()
             }
@@ -76,7 +76,7 @@ struct EditingHistoryTests {
                 try input.host.pressKey(.delete)
                 native.view.deleteBackward(nil)
             default:
-                try input.host.typeText(key.0)
+                try input.host.typePrintableASCII(key.0)
                 native.view.insertText(key.0, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
             try events.sendToWindow(key.0, code: key.1, flags: key.2)
@@ -135,7 +135,7 @@ private final class Editor: NSObject, NSTextViewDelegate {
         host = try AppKitHost(view)
         super.init()
         view.delegate = self
-        try host.getByRole(.textArea).focus()
+        try host.byRole(.textArea).exactlyOne().focus()
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(changed), name: name, object: manager)

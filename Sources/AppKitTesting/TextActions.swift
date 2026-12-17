@@ -28,15 +28,11 @@ extension Element {
     /// and after resolving the final query.
     /// On failure the editor may already have committed an earlier edit
     /// or received the selection request.
-    /// Check textSelection() and the effect of subsequent input. Use visible
+    /// Check textSelection and the effect of subsequent input. Use visible
     /// tests for mouse handlers, tracking, rich text and input methods.
     /// A real click can resolve a character or line boundary differently.
-    /// Use `placeCaretAtCenterIfStable()` to check nearby points.
-    public func placeCaretAtCenter() throws {
-        try requestCenterCaret(requiringStableIndex: false)
-    }
-
-    /// Places the caret as in `placeCaretAtCenter()` after checking the
+    ///
+    /// With `requiringStableIndex: true`, the editor also checks the
     /// four side midpoints and four corners of a one-point
     /// square centered on the hit in window coordinates. Each point must be
     /// visible in the active editor, fall within the insertion line's vertical
@@ -46,22 +42,7 @@ extension Element {
     /// Ambiguity throws `.notHittable` before the selection request.
     /// Obtaining focus can already have selected text or committed a prior edit.
     /// This samples layout. It cannot predict mouse handling or window routing.
-    public func placeCaretAtCenterIfStable() throws {
-        try requestCenterCaret(requiringStableIndex: true)
-    }
-
-    // A visual boundary can have two logical positions. Digits can form a
-    // separate run among right-to-left letters even without a Latin letter.
-    // Use Unicode bidirectional classes to include letters across scripts.
-    private func hasCompetingDirections(_ text: String) -> Bool {
-        if text.unicodeScalars.contains(where: { $0.properties.isBidiControl }) { return true }
-        guard text.range(of: #"[\p{bc=R}\p{bc=AL}]"#, options: .regularExpression) != nil else {
-            return false
-        }
-        return text.range(of: #"[\p{bc=L}\p{bc=EN}\p{bc=AN}]"#, options: .regularExpression) != nil
-    }
-
-    private func requestCenterCaret(requiringStableIndex: Bool) throws {
+    public func placeCaretAtCenter(requiringStableIndex: Bool = false) throws {
         let (host, node) = try activationTarget()
         try requireSelectionAccess(to: node, in: host)
         let view = try node.editableView()
@@ -177,6 +158,17 @@ extension Element {
             editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false)
         }
         try verifySelection(range, in: editor, text: original)
+    }
+
+    // A visual boundary can have two logical positions. Digits can form a
+    // separate run among right-to-left letters even without a Latin letter.
+    // Use Unicode bidirectional classes to include letters across scripts.
+    private func hasCompetingDirections(_ text: String) -> Bool {
+        if text.unicodeScalars.contains(where: { $0.properties.isBidiControl }) { return true }
+        guard text.range(of: #"[\p{bc=R}\p{bc=AL}]"#, options: .regularExpression) != nil else {
+            return false
+        }
+        return text.range(of: #"[\p{bc=L}\p{bc=EN}\p{bc=AN}]"#, options: .regularExpression) != nil
     }
 
     private func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {

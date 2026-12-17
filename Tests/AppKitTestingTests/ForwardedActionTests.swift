@@ -21,7 +21,7 @@ struct ForwardedActionTests {
         defer { host.close() }
         let cell = try #require(relay.cell)
         defer { cell.controlView = relay }
-        let trigger = try host.getByRole(.checkBox, name: "Start")
+        let trigger = try host.byRole(.checkBox, name: "Start").exactlyOne()
         relay.onCheck = { cell.controlView = replacement }
         expectFailure(.stale) { try trigger.press() }
         #expect(relay.cell === cell && cell.controlView === replacement)
@@ -62,7 +62,7 @@ struct ForwardedActionTests {
             try #require(target.responds(to: action))
             relay.target = target
             relay.action = action
-            let check = try host.getByRole(.checkBox, name: "Start")
+            let check = try host.byRole(.checkBox, name: "Start").exactlyOne()
             expectFailure(.unsupported) { try check.press() }
             #expect(start.state == .off && relay.clicks == 0)
             #expect(!controller.isWindowLoaded)
@@ -90,7 +90,7 @@ struct ForwardedActionTests {
         ] {
             try #require(notes.responds(to: action))
             relay.action = action
-            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            expectFailure(.unsupported) { try host.byRole(.checkBox, name: "Start").exactlyOne().press() }
             #expect(start.state == .off && relay.clicks == 0)
             try host.checkIsolation()
         }
@@ -102,7 +102,7 @@ struct ForwardedActionTests {
         form.install([start])
         let host = try AppKitHost(form)
         defer { host.close() }
-        try host.getByRole(.checkBox, name: "Start").press()
+        try host.byRole(.checkBox, name: "Start").exactlyOne().press()
         #expect(form.received == ["Start"])
         #expect(start.state == .on)
         try host.checkIsolation()
@@ -115,9 +115,9 @@ struct ForwardedActionTests {
         form.install([copy, open])
         let host = try AppKitHost(form)
         defer { host.close() }
-        try host.getByRole(.checkBox, name: "Copy").press()
+        try host.byRole(.checkBox, name: "Copy").exactlyOne().press()
         #expect(form.received == ["Copy"])
-        try host.getByRole(.checkBox, name: "Open").press()
+        try host.byRole(.checkBox, name: "Open").exactlyOne().press()
         #expect(form.received == ["Copy", "Open"])
         try host.checkIsolation()
     }
@@ -133,7 +133,7 @@ struct ForwardedActionTests {
         }
         let start = NSButton(checkboxWithTitle: "Start", target: remote, action: #selector(Form.receive))
         panel.install([start])
-        let check = try host.getByRole(.checkBox, name: "Start")
+        let check = try host.byRole(.checkBox, name: "Start").exactlyOne()
         remote.queries = 0
         expectFailure(.isolation) { try check.press() }
         #expect(remote.queries == 0 && remote.received.isEmpty)
@@ -151,7 +151,7 @@ struct ForwardedActionTests {
         form.install([start, relay])
         let host = try AppKitHost(form)
         defer { host.close() }
-        try host.getByRole(.checkBox, name: "Start").press()
+        try host.byRole(.checkBox, name: "Start").exactlyOne().press()
         #expect(start.state == .on && relay.state == .off)
         #expect(form.received.isEmpty)
         try host.checkIsolation()
@@ -174,9 +174,9 @@ struct ForwardedActionTests {
             checkboxWithTitle: "Finish", target: remote ? destination : local, action: #selector(Form.receive)
         )
         local.install([search, relay])
-        let field = try host.getByRole(.textField, name: "Find")
+        let field = try host.byRole(.textField, name: "Find").exactlyOne()
         try field.focus()
-        try host.typeText("sample")
+        try host.typePrintableASCII("sample")
         let cancel = try #require((search.cell as? NSSearchFieldCell)?.cancelButtonCell)
         cancel.target = relay
         cancel.action = #selector(NSControl.performClick(_:))
@@ -189,7 +189,7 @@ struct ForwardedActionTests {
         }
         #expect(destination.received.isEmpty)
         #expect(search.currentEditor()?.string == "sample")
-        #expect(try field.hasFocus())
+        #expect(try field.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -209,7 +209,7 @@ struct ForwardedActionTests {
         let start = NSButton(
             checkboxWithTitle: "Start", target: relay, action: #selector(NSControl.performClick(_:)))
         local.install([start, relay])
-        let button = try host.getByRole(.checkBox, name: "Start")
+        let button = try host.byRole(.checkBox, name: "Start").exactlyOne()
         let original = try #require(relay.cell)
         relay.onCheck = {
             switch change {
@@ -238,7 +238,7 @@ struct ForwardedActionTests {
             local.install([start, relay])
             relay.action = cycle ? #selector(NSControl.performClick(_:)) : #selector(Form.receive)
             if cycle { relay.target = start }
-            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            expectFailure(.unsupported) { try host.byRole(.checkBox, name: "Start").exactlyOne().press() }
             #expect(start.state == .off && relay.clicks == 0)
             #expect(local.received.isEmpty)
             try host.checkIsolation()
@@ -257,7 +257,7 @@ struct ForwardedActionTests {
             relay.action = #selector(NSControl.performClick(_:))
             let host = try AppKitHost(panel)
             defer { host.close() }
-            expectFailure(.unsupported) { try host.getByRole(.checkBox, name: "Start").press() }
+            expectFailure(.unsupported) { try host.byRole(.checkBox, name: "Start").exactlyOne().press() }
             #expect(relay.clicks == 0 && start.state == .off)
             try host.checkIsolation()
         }
@@ -287,17 +287,17 @@ struct ForwardedActionTests {
             notes.setAccessibilityLabel("Notes")
             let slider = NSSlider(value: 5, minValue: 0, maxValue: 10, target: nil, action: nil)
             panel.install([source, via, finish, title, notes, slider])
-            let start = try host.getByRole(.checkBox, name: "Start")
-            let volume = try host.getByRole(.slider)
-            let field = try host.getByRole(.textField, name: "Title")
-            let next = try host.getByRole(.textField, name: "Notes")
+            let start = try host.byRole(.checkBox, name: "Start").exactlyOne()
+            let volume = try host.byRole(.slider).exactlyOne()
+            let field = try host.byRole(.textField, name: "Title").exactlyOne()
+            let next = try host.byRole(.textField, name: "Notes").exactlyOne()
             let control: NSControl
             switch input {
             case .adjust: control = slider
             case .focus, .submit:
                 title.cell?.sendsActionOnEndEditing = true
                 try field.focus()
-                try host.typeText("draft")
+                try host.typePrintableASCII("draft")
                 control = title
             default: control = source
             }
@@ -320,7 +320,7 @@ struct ForwardedActionTests {
                 switch input {
                 case .press: try start.press(requiringCenterHit: true)
                 case .shortcut: #expect(try start.performKeyEquivalent(command: "s"))
-                case .adjust: try volume.adjust(.increment)
+                case .adjust: try volume.requestAdjustment(.increment)
                 case .submit: try host.pressKey(.return)
                 case .focus: try next.focus()
                 }
@@ -331,7 +331,7 @@ struct ForwardedActionTests {
                 #expect(source.state == .off && via.state == .off && finish.state == .off)
                 #expect(slider.doubleValue == 5)
                 if control === title {
-                    #expect(try field.hasFocus())
+                    #expect(try field.isFocused)
                     #expect(title.currentEditor()?.string == "draft")
                 }
             } else {
@@ -341,16 +341,16 @@ struct ForwardedActionTests {
                 #expect(via.state == (link == .twoButtons ? .on : .off))
                 #expect(source.state == (control === source ? .on : .off))
                 if control === slider { #expect(slider.doubleValue > 5) }
-                if input == .focus { #expect(try next.hasFocus()) }
+                if input == .focus { #expect(try next.isFocused) }
             }
             try host.checkIsolation()
             try other.checkIsolation()
         }
     }
 
-    @Test(arguments: Adjustment.allCases, [true, false])
+    @Test(arguments: Element.Adjustment.allCases, [true, false])
     func aButtonCanForwardAnAXAdjustmentToASliderOrItsCell(
-        _ direction: Adjustment, useCell: Bool
+        _ direction: Element.Adjustment, useCell: Bool
     ) throws {
         for crossWindow in [true, false] {
             let local = Form()
@@ -376,7 +376,7 @@ struct ForwardedActionTests {
                 direction == .increment
                 ? #selector(NSAccessibilityProtocol.accessibilityPerformIncrement)
                 : #selector(NSAccessibilityProtocol.accessibilityPerformDecrement)
-            let slide = try host.getByRole(.checkBox, name: "Slide")
+            let slide = try host.byRole(.checkBox, name: "Slide").exactlyOne()
             if crossWindow {
                 expectFailure(.isolation) { try slide.press() }
                 #expect(slider.doubleValue == 5 && button.state == .off)

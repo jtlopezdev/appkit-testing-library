@@ -12,12 +12,12 @@ struct HostTests {
         #expect(window.contentViewController === controller)
         #expect(controller.view.bounds.size == NSSize(width: 500, height: 320))
         try host.checkIsolation()
-        _ = try host.getByRole(.button, name: "Continue")
+        _ = try host.byRole(.button, name: "Continue").exactlyOne()
         host.close()
         host.close()
         #expect(controller.view.window == nil)
         #expect(window.contentViewController == nil)
-        expectFailure(.closed) { _ = try host.getByRole(.button) }
+        expectFailure(.closed) { _ = try host.byRole(.button).exactlyOne() }
     }
 
     @Test func releasesFixtureOnThrowWithoutExplicitClose() throws {
@@ -53,8 +53,8 @@ struct HostTests {
         let controller = TestController()
         window.contentViewController = controller
         let host = try AppKitHost(window: window)
-        _ = try host.getByRole(.button, name: "Continue")
-        #expect(try host.queryAllByRole(.button).count == 1)
+        _ = try host.byRole(.button, name: "Continue").exactlyOne()
+        #expect(try host.byRole(.button).all().count == 1)
         host.close()
         #expect(window.contentViewController === controller)
         #expect(window.contentView === controller.view)
@@ -100,8 +100,8 @@ struct HostTests {
         defer { a.close() }
         let b = try AppKitHost(NSButton(title: "Save", target: nil, action: nil))
         defer { b.close() }
-        let foreign = try a.getByRole(.button)
-        expectFailure(.stale) { _ = try b.queryByRole(.button, within: foreign) }
+        let foreign = try a.byRole(.button).exactlyOne()
+        expectFailure(.stale) { _ = try b.byRole(.button, within: foreign).atMostOne() }
     }
 }
 
@@ -140,11 +140,11 @@ extension HostTests {
         second.nextKeyView = first
         let host = try AppKitHost(root)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Field 0").focus()
-        try host.pressKey(.shiftTab)
-        try host.typeText("x")
-        #expect(try host.getByRole(.textField, name: "Field 2").value == "x")
-        #expect(try host.getByRole(.textField, name: "Field 1").value == "")
+        try host.byRole(.textField, name: "Field 0").exactlyOne().focus()
+        try host.pressKey(.tab, modifiers: .shift)
+        try host.typePrintableASCII("x")
+        #expect(try host.byRole(.textField, name: "Field 2").read().value == "x")
+        #expect(try host.byRole(.textField, name: "Field 1").read().value == "")
     }
 
     @Test func aBorrowedWindowKeepsItsOwnersKeyLoop() throws {
@@ -162,10 +162,10 @@ extension HostTests {
         second.nextKeyView = first
         let host = try AppKitHost(window: window)
         defer { host.close() }
-        try host.getByRole(.textField, name: "Field 0").focus()
-        try host.pressKey(.shiftTab)
-        try host.typeText("x")
-        #expect(try host.getByRole(.textField, name: "Field 1").value == "x")
-        #expect(try host.getByRole(.textField, name: "Field 2").value == "")
+        try host.byRole(.textField, name: "Field 0").exactlyOne().focus()
+        try host.pressKey(.tab, modifiers: .shift)
+        try host.typePrintableASCII("x")
+        #expect(try host.byRole(.textField, name: "Field 1").read().value == "x")
+        #expect(try host.byRole(.textField, name: "Field 2").read().value == "")
     }
 }

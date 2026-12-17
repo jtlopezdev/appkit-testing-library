@@ -37,35 +37,41 @@ struct TreeTests {
         let host = try AppKitHost(root)
         defer { host.close() }
 
-        let matches = try host.getAllByRole(.button, name: "Save")
-        #expect(Set(matches.compactMap(\.identifier)) == ["Toolbar", "Footer"])
-        let area = try host.getByRole(.group, name: "Footer")
-        let button = try host.getByRole(.button, name: "Save", within: area)
-        #expect(button.identifier == "Footer")
-        #expect(try host.getByRole(.button, identifier: "Toolbar").name == "Save")
-        #expect(try host.queryByRole(.group, name: "Footer", within: area) == nil)
+        let matches = try host.byRole(.button, name: "Save").oneOrMore()
+        #expect(Set(matches.compactMap(\.atLookup.identifier)) == ["Toolbar", "Footer"])
+        let area = try host.byRole(.group, name: "Footer").exactlyOne()
+        let button = try host.byRole(.button, name: "Save", within: area).exactlyOne()
+        #expect(button.atLookup.identifier == "Footer")
+        #expect(try host.byRole(.button, identifier: "Toolbar").read().name == "Save")
+        #expect(try host.byRole(.group, name: "Footer", within: area).atMostOne() == nil)
 
-        let message = expectFailure(.ambiguous) { _ = try host.queryByRole(.button, name: "Save") }
+        let message = expectFailure(.ambiguous) { _ = try host.byRole(.button, name: "Save").atMostOne() }
         #expect(message.contains("2"))
         #expect(message.contains("within"))
         #expect(message.contains("Footer"))
-        expectFailure(.ambiguous) { _ = try host.getByRole(.button) }
-        expectFailure(.missing) { _ = try host.getAllByRole(.checkBox) }
+        expectFailure(.ambiguous) { _ = try host.byRole(.button).exactlyOne() }
+        expectFailure(.missing) { _ = try host.byRole(.checkBox).oneOrMore() }
     }
 
-    @Test func hiddenAncestorsAndHiddenRootsAreExcluded() throws {
+    @Test func hiddenChildIsAbsentButAHiddenRootCannotProveAbsence() throws {
         let row = NSView()
         let root = NSView()
         row.addSubview(NSButton(title: "Remove", target: nil, action: nil))
         root.addSubview(row)
         let host = try AppKitHost(root)
         defer { host.close() }
-        _ = try host.getByRole(.button, name: "Remove")
+        _ = try host.byRole(.button, name: "Remove").exactlyOne()
         row.isHidden = true
-        #expect(try host.queryByRole(.button) == nil)
+        #expect(try host.byRole(.button).atMostOne() == nil)
         row.isHidden = false
         root.isHidden = true
-        #expect(try host.queryByRole(.button) == nil)
+        let buttons = host.byRole(.button)
+        expectFailure(.unsupported) { _ = try buttons.atMostOne() }
+        expectFailure(.unsupported) { _ = try buttons.all() }
+        expectFailure(.unsupported) { try host.requireCompleteTree() }
+        #expect(try host.snapshot().isEmpty)
+        root.isHidden = false
+        #expect(try buttons.exactlyOne().atLookup.name == "Remove")
     }
 
     @Test func followsVirtualAccessibilityChildrenInsteadOfWalkingSubviews() throws {
@@ -78,10 +84,10 @@ struct TreeTests {
         root.setAccessibilityChildren([approve, approve])
         let host = try AppKitHost(root)
         defer { host.close() }
-        #expect(try host.getByRole(.button).name == "Approve")
-        #expect(try host.queryByRole(.button, name: "Decoy") == nil)
+        #expect(try host.byRole(.button).read().name == "Approve")
+        #expect(try host.byRole(.button, name: "Decoy").atMostOne() == nil)
         let snapshot = try host.snapshot()
-        #expect(snapshot.first?.children.first?.role == "AXButton")
+        #expect(snapshot.first?.children.first?.role == .button)
         let data = try JSONEncoder().encode(snapshot)
         #expect(try JSONDecoder().decode([AccessibilitySnapshot].self, from: data) == snapshot)
         #expect(try host.debugTree().contains("Receipt"))
@@ -97,11 +103,11 @@ struct TreeTests {
         let root = NSStackView(views: [instructions, field, unlabeled])
         let host = try AppKitHost(root)
         defer { host.close() }
-        #expect(try host.getByRole(.textField, name: "Email address").value == "private@example.com")
-        #expect(try host.getByRole(.staticText, name: "Email address").value == "Email address")
-        #expect(try host.getByRole(.textField, identifier: "Identification").name == nil)
+        #expect(try host.byRole(.textField, name: "Email address").read().value == "private@example.com")
+        #expect(try host.byRole(.staticText, name: "Email address").read().value == "Email address")
+        #expect(try host.byRole(.textField, identifier: "Identification").read().name == nil)
         for decoy in ["User", "private@example.com", "Identification", "secret"] {
-            #expect(try host.queryByRole(.textField, name: decoy) == nil)
+            #expect(try host.byRole(.textField, name: decoy).atMostOne() == nil)
         }
     }
 
@@ -112,9 +118,9 @@ struct TreeTests {
         let regular = NSTextField(string: "PRIVATE")
         let host = try AppKitHost(NSStackView(views: [field, regular]))
         defer { host.close() }
-        let match = try host.getByRole(.textField, name: "Login")
-        #expect(match.value == nil)
-        let message = expectFailure(.missing) { _ = try host.getByRole(.button, name: "Wrong") }
+        let match = try host.byRole(.textField, name: "Login").exactlyOne()
+        #expect(match.atLookup.value == nil)
+        let message = expectFailure(.missing) { _ = try host.byRole(.button, name: "Wrong").exactlyOne() }
         #expect(message.contains("Wrong"))
         #expect(message.contains("Login"))
         #expect(message.contains("AXTextField"))
@@ -131,10 +137,10 @@ struct TreeTests {
         check.isEnabled = false
         let host = try AppKitHost(check)
         defer { host.close() }
-        let element = try host.getByRole(.checkBox, name: "Remember")
-        #expect(!element.isEnabled)
-        #expect(element.value == "0")
-        #expect(try host.queryByRole(.checkBox, name: "remember") == nil)
+        let element = try host.byRole(.checkBox, name: "Remember").exactlyOne()
+        #expect(!element.atLookup.isEnabled)
+        #expect(element.atLookup.value == "0")
+        #expect(try host.byRole(.checkBox, name: "remember").atMostOne() == nil)
     }
 
     private func group(_ name: String) -> NSView {
@@ -156,8 +162,8 @@ extension TreeTests {
         root.setAccessibilityChildren([item])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let match = try host.getByRole(.textField, name: "Password")
-        #expect(match.value == nil)
+        let match = try host.byRole(.textField, name: "Password").exactlyOne()
+        #expect(match.atLookup.value == nil)
         #expect(item.reads == 0)
     }
 }
@@ -178,7 +184,7 @@ extension TreeTests {
     @Test func aCustomGroupWithOpaqueChildrenFailsExplicitly() throws {
         let host = try AppKitHost(UnsupportedGroup())
         defer { host.close() }
-        expectFailure(.unsupported) { _ = try host.queryByRole(.button) }
+        expectFailure(.unsupported) { _ = try host.byRole(.button).atMostOne() }
     }
 
     @Test func aCycleDoesNotDuplicateAnAccessibleObjectOrLoop() throws {
@@ -187,7 +193,7 @@ extension TreeTests {
         group.setAccessibilityRole(.group)
         let host = try AppKitHost(group)
         defer { host.close() }
-        #expect(try host.getAllByRole(.group).count == 1)
+        #expect(try host.byRole(.group).oneOrMore().count == 1)
     }
 }
 
@@ -205,8 +211,8 @@ extension TreeTests {
         button.setAccessibilityEnabled(false)
         let host = try AppKitHost(button)
         defer { host.close() }
-        let match = try host.getByRole(.checkBox, name: "Pin")
-        #expect(!match.isEnabled)
+        let match = try host.byRole(.checkBox, name: "Pin").exactlyOne()
+        #expect(!match.atLookup.isEnabled)
         let message = expectFailure(.disabled) { try match.press() }
         #expect(message.contains("Pin"))
         #expect(button.state == .off)
@@ -220,9 +226,9 @@ extension TreeTests {
         root.setAccessibilityChildren([item])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let match = try host.getByRole(.button)
-        #expect(match.name == nil)
-        #expect(match.identifier == nil)
+        let match = try host.byRole(.button).exactlyOne()
+        #expect(match.atLookup.name == nil)
+        #expect(match.atLookup.identifier == nil)
         #expect(try !host.debugTree().contains("redact"))
         #expect(item.reads == 0)
     }
@@ -234,7 +240,7 @@ extension TreeTests {
         }
         let host = try AppKitHost(root)
         defer { host.close() }
-        let error = expectFailure(.ambiguous) { _ = try host.getByRole(.button) }
+        let error = expectFailure(.ambiguous) { _ = try host.byRole(.button).exactlyOne() }
         #expect(error.contains("65 matches"))
         #expect(error.contains("debugTree"))
         #expect(error.split(separator: "\n").count < 40)

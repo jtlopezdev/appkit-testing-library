@@ -12,6 +12,8 @@ make check
 
 This runs lint, the library and example tests, a Release build of the tests and a replay. To check just the hidden workflows, run `./Verification/test.sh --filter HiddenDriver`. The [Transmission controller tests](Independent/README.md) are optional and run separately.
 
+`make swiftlint` runs the [strict rule set](../.swiftlint.yml) on the library, tests, verification code and Tags package. The first run needs network access to fetch the checksum-pinned tool in the [Makefile](../Makefile). `make lint` also checks layout with `swift format` and exercises the verification scripts. Keep reference inputs byte-identical when reviewing lint findings.
+
 The recorded [task form](#task-form) assumes Tab cycles between text fields. When Keyboard navigation includes buttons, the deliberate focus defect can route Tab through **Add task**. The quiet driver refuses that action. Record the setting and failure, and use a separate field-only session to reproduce the recordings. The test commands leave keyboard preferences alone.
 
 ### Check multiple macOS versions
@@ -68,7 +70,11 @@ The [previous row-target pair](Evidence/Previous/) at `03fbcdd` used explicit cl
 
 ### Stress the editors and tables
 
-`make stress` exercises editing, navigation, interleaved windows, selections and drag paths in Release. Use `make measure` for timing by form size and `make measure-components` for complete component tests.
+`make stress` exercises scoped queries, editing, navigation, interleaved windows, selections and drag paths in Release. Use `make measure` for timing by form size and `make measure-components` for complete component tests.
+
+[QuerySequenceTests](../Tests/AppKitTestingTests/QuerySequenceTests.swift) checks all subsets of eight same-named buttons in both accessibility orders, with a ninth match outside the scope. It also replaces a field between focus and value waits. To require both properties on the same match, resolve the locator once per sample. A single lookup can still span a state change. In the third test a field disables itself while reporting its new value. The matching handle must refuse focus.
+
+Run just these checks with `APPKIT_TESTING_STRESS=1 ./Verification/test.sh -c release --filter QuerySequenceTests`.
 
 ### Challenge the comparison
 

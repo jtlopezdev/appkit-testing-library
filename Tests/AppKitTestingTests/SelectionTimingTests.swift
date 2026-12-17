@@ -21,8 +21,8 @@ struct SelectionTimingTests {
             panel.addSubview(field)
             let host = try AppKitHost(panel, size: NSSize(width: 1040, height: 60 + 20 * (count / 8)))
             defer { host.close() }
-            try #require(try host.getAllByRole(.staticText).count == count)
-            let item = try host.getByRole(.textField)
+            try #require(try host.byRole(.staticText).oneOrMore().count == count)
+            let item = try host.byRole(.textField).exactlyOne()
             try item.focus()
             let editor = try #require(field.currentEditor() as? NSTextView)
             var times: [String: [Double]] = [:]
@@ -30,7 +30,7 @@ struct SelectionTimingTests {
             let caret = NSRange(location: 3, length: 0)
             let operations: [(String, NSRange, () throws -> Void)] = [
                 ("center caret", caret, { try item.placeCaretAtCenter() }),
-                ("stable center caret", caret, { try item.placeCaretAtCenterIfStable() }),
+                ("stable center caret", caret, { try item.placeCaretAtCenter(requiringStableIndex: true) }),
                 ("Select All", full, { try item.selectAllText() }),
             ]
             for round in 0...(extended ? 21 : 2) {
@@ -46,7 +46,7 @@ struct SelectionTimingTests {
                         let ms = Double(duration.seconds) * 1000 + Double(duration.attoseconds) / 1e15
                         times[operation, default: []].append(ms)
                     }
-                    try #require(try item.textSelection().range == expected)
+                    try #require(try item.textSelection.range == expected)
                     try #require(editor.selectedRange() == expected && editor.string == "A🌙🌙A")
                     try #require(field.currentEditor() === editor && panel.window?.firstResponder === editor)
                     try host.checkIsolation()

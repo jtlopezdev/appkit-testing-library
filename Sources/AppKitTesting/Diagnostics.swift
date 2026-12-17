@@ -3,45 +3,27 @@
 
 import AppKit
 
-/// A match or nearby alternative from the same traversal that failed. No
-/// editable values, object addresses, selection text or live handles are stored.
-public struct QueryCandidate: Equatable, Codable, Sendable {
-    /// Nearest named or identified ancestors in outer-to-inner order.
-    /// Empty when the hierarchy has cycles or conflicting parent links.
-    public let path: [String]
-    /// The raw accessibility role, such as `AXButton`.
-    public let role: String
-    /// The role refinement, if exposed, such as `AXSearchField`.
-    public let subrole: String?
-    /// The accessible name used for matching. Editable text is excluded.
-    public let name: String?
-    /// An optional accessibility identifier. Multiple elements can share it.
-    public let identifier: String?
-    /// The enabled state at lookup. An editable text view can report false.
-    public let isEnabled: Bool
-    /// Whether the native field or text view accepts edits. Nil for other elements.
-    public let isEditable: Bool?
-    /// Whether the view or its active field editor held keyboard focus at lookup.
-    public let isFocused: Bool
-    /// The reported state of a checkbox, switch or radio button, if available.
-    public let checkState: CheckState?
-    /// A unique refinement for a duplicate, checked against the same traversal.
-    /// A distinguishing subrole takes precedence over a new identifier.
-    /// No code is proposed for a missing control, an indistinguishable
-    /// duplicate or an unverified scope.
-    public let suggestedQuery: String?
+extension AppKitTestError {
+    /// A match or nearby alternative from the same traversal that failed. No
+    /// editable values, object addresses, selection text or live handles are stored.
+    public struct Candidate: Equatable, Codable, Sendable {
+        /// Nearest named or identified ancestors in outer-to-inner order.
+        /// Empty when the hierarchy has cycles or conflicting parent links.
+        public let path: [String]
+        /// The candidate alone. Its direct children count toward `omittedChildren`.
+        /// No descendant values are read to build this snapshot.
+        public let snapshot: AccessibilitySnapshot
+        /// A unique refinement for a duplicate, checked against the same traversal.
+        /// A distinguishing subrole takes precedence over a new identifier.
+        /// No code is proposed for a missing control, an indistinguishable
+        /// duplicate or an unverified scope.
+        public let suggestedQuery: String?
 
-    fileprivate var line: String {
-        var label = role
-        if let subrole { label += " (\(subrole))" }
-        label += " " + (name?.debugDescription ?? "<unnamed>")
-        if let identifier { label += " id=" + identifier.debugDescription }
-        if !isEnabled { label += " [disabled]" }
-        if isFocused { label += " [focused]" }
-        if let checkState { label += " [" + checkState.rawValue + "]" }
-        let full = (path + [label]).joined(separator: " / ")
-        let text = full.count > 216 ? "…" + full.suffix(215) : full
-        return "  " + text + (suggestedQuery.map { "\n    " + $0 } ?? "")
+        fileprivate var line: String {
+            let full = (path + [snapshot.diagnosticLabel]).joined(separator: " / ")
+            let text = full.count > 216 ? "…" + full.suffix(215) : full
+            return "  " + text + (suggestedQuery.map { "\n    " + $0 } ?? "")
+        }
     }
 }
 
@@ -61,7 +43,7 @@ extension Query {
     }
 
     private func candidates(for nodes: [Node], tree: Node.Traversal, suggesting: Bool) throws
-        -> [QueryCandidate]
+        -> [AppKitTestError.Candidate]
     {
         let all = tree.nodes.flattened
         return try nodes.prefix(5).map { node in
@@ -73,10 +55,8 @@ extension Query {
                     .description
             }
             let code = suggesting ? refinement(for: node, ancestors: parents, all: all) : nil
-            return QueryCandidate(
-                path: path, role: node.role.rawValue, subrole: node.subrole?.rawValue,
-                name: node.name, identifier: node.identifier, isEnabled: node.enabled,
-                isEditable: node.editable, isFocused: node.focused, checkState: try node.checkState(),
+            return AppKitTestError.Candidate(
+                path: path, snapshot: try node.snapshot(includingChildren: false),
                 suggestedQuery: code.flatMap { $0.count <= 240 ? $0 : nil })
         }
     }
@@ -162,7 +142,7 @@ extension Pattern {
         }
         if let identifier { arguments.append("identifier: " + identifier.debugDescription) }
         if let group { arguments.append("within: " + group) }
-        return "host.getByRole(" + arguments.joined(separator: ", ") + ")"
+        return "host.byRole(" + arguments.joined(separator: ", ") + ").exactlyOne()"
     }
 }
 

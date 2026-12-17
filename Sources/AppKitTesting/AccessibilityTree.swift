@@ -3,14 +3,18 @@
 
 import AppKit
 
-/// Semantic AXValue of a checkbox, switch or radio button. Unavailable values stay nil.
-public enum CheckState: String, Codable, CaseIterable, Sendable {
-    /// The control reports an unchecked state.
-    case off
-    /// The control reports a checked state.
-    case on
-    /// The control reports a mixed state, such as a partially checked group.
-    case mixed
+// AX reports mixed as 2, while NSControl.StateValue.mixed is -1.
+// Store the semantic name in snapshots, independent of both raw representations.
+enum CheckState: String, Codable, Sendable {
+    case off, on, mixed
+
+    var native: NSControl.StateValue {
+        switch self {
+        case .off: .off
+        case .on: .on
+        case .mixed: .mixed
+        }
+    }
 
     init?(value: String?) {
         switch value {
@@ -24,17 +28,29 @@ public enum CheckState: String, Codable, CaseIterable, Sendable {
 
 /// A serializable view of an accessibility node. It omits editable values.
 public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
-    /// The raw accessibility role, such as `AXButton`.
-    public let role: String
-    /// The role refinement, if exposed, such as `AXSearchField`.
-    public let subrole: String?
+    // Store the underlying strings so Codable also preserves custom AppKit roles.
+    let rawRole: String
+    let rawSubrole: String?
+    private enum CodingKeys: String, CodingKey {
+        case rawRole = "role"
+        case rawSubrole = "subrole"
+        case encodedCheckState = "checkState"
+        case isEditable, isFocused, omittedChildren, name, identifier, isEnabled, children
+    }
+
+    /// The accessibility role, such as `.button`.
+    public var role: NSAccessibility.Role { .init(rawValue: rawRole) }
+    /// The role refinement, if exposed, such as `.searchField`.
+    public var subrole: NSAccessibility.Subrole? { rawSubrole.map { .init(rawValue: $0) } }
     /// Whether the native field or text view accepts edits. Nil for other elements.
     public let isEditable: Bool?
     /// Whether the view or its active field editor held keyboard focus at lookup.
     public let isFocused: Bool
+    let encodedCheckState: CheckState?
     /// The reported state of a checkbox, switch or radio button, if available.
-    public let checkState: CheckState?
-    /// Opaque AppKit children unavailable through the public in-process protocol.
+    public var checkState: NSControl.StateValue? { encodedCheckState?.native }
+    /// Direct children excluded from this snapshot. This includes opaque AppKit
+    /// children and the descendants intentionally skipped for a query candidate.
     public let omittedChildren: Int
     /// The accessible name used for matching. Editable text is excluded.
     public let name: String?
@@ -45,9 +61,9 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
     /// Included children in traversal order. Check `omittedChildren` before inferring absence.
     public let children: [Self]
 
-    func lines(depth: Int = 0) -> [String] {
-        var line = String(repeating: "  ", count: depth) + role
-        if let subrole { line += " (" + subrole + ")" }
+    var diagnosticLabel: String {
+        var line = rawRole
+        if let subrole = rawSubrole { line += " (" + subrole + ")" }
         line += " " + (name?.debugDescription ?? "<unnamed>")
         if let identifier { line += " id=" + identifier.debugDescription }
         if isEditable == true && !isEnabled {
@@ -57,7 +73,12 @@ public struct AccessibilitySnapshot: Codable, Equatable, Sendable {
         }
         if isEditable == false { line += " [read-only]" }
         if isFocused { line += " [focused]" }
-        if let checkState { line += " [" + checkState.rawValue + "]" }
+        if let encodedCheckState { line += " [" + encodedCheckState.rawValue + "]" }
+        return line
+    }
+
+    func lines(depth: Int = 0) -> [String] {
+        var line = String(repeating: "  ", count: depth) + diagnosticLabel
         if omittedChildren > 0 { line += " [\(omittedChildren) opaque children]" }
         return [line] + children.flatMap { $0.lines(depth: depth + 1) }
     }
@@ -131,12 +152,13 @@ struct Node {
         hasCheckState ? CheckState(value: try readValue()) : nil
     }
 
-    func snapshot() throws -> AccessibilitySnapshot {
+    func snapshot(includingChildren: Bool = true) throws -> AccessibilitySnapshot {
         AccessibilitySnapshot(
-            role: role.rawValue, subrole: subrole?.rawValue, isEditable: editable,
-            isFocused: focused, checkState: try checkState(),
-            omittedChildren: omittedChildren, name: name, identifier: identifier,
-            isEnabled: enabled, children: try children.map { try $0.snapshot() })
+            rawRole: role.rawValue, rawSubrole: subrole?.rawValue, isEditable: editable,
+            isFocused: focused, encodedCheckState: try checkState(),
+            omittedChildren: omittedChildren + (includingChildren ? 0 : children.count),
+            name: name, identifier: identifier, isEnabled: enabled,
+            children: includingChildren ? try children.map { try $0.snapshot() } : [])
     }
 
     private init(
@@ -417,12 +439,23 @@ struct Node {
     @MainActor
     struct Traversal {
         let nodes: [Node]
+        let rootIsHidden: Bool
         let hasConflictingParents: Bool
         let readOnly: Set<ObjectIdentifier>
 
         func requiresVisibleActivation(_ node: Node) -> Bool {
             node.subrole == .incrementArrow || node.subrole == .decrementArrow
                 || readOnly.contains(ObjectIdentifier(node.item))
+        }
+
+        // A visible, empty container is a valid search space. A hidden
+        // fixture exposes no tree at all, even when its controls still exist.
+        func requireReadableRoot() throws {
+            guard !rootIsHidden else {
+                throw AppKitTestError(
+                    .unsupported,
+                    "Cannot verify absence or completeness while the hosted root view is hidden.")
+            }
         }
 
         func requireTree() throws {
@@ -435,7 +468,7 @@ struct Node {
 
     static func tree(_ root: NSView) throws -> Traversal {
         guard !root.isHiddenOrHasHiddenAncestor else {
-            return Traversal(nodes: [], hasConflictingParents: false, readOnly: [])
+            return Traversal(nodes: [], rootIsHidden: true, hasConflictingParents: false, readOnly: [])
         }
         // A mounted table cell can refer to a caption outside its subtree.
         let content = root.window?.contentView ?? root
@@ -530,7 +563,8 @@ struct Node {
                 pending.append(contentsOf: entry.children)
             }
         }
-        return Traversal(nodes: nodes, hasConflictingParents: conflict, readOnly: readOnly)
+        return Traversal(
+            nodes: nodes, rootIsHidden: false, hasConflictingParents: conflict, readOnly: readOnly)
     }
 }
 

@@ -19,12 +19,12 @@ struct NameTests {
             first.close()
             second.close()
         }
-        #expect(try first.getByRole(.textField).name == "Account")
+        #expect(try first.byRole(.textField).read().name == "Account")
         field.reads = 0
         field.onSecondRead = { destination.addSubview(label) }
-        expectFailure(.stale) { _ = try first.getByRole(.textField) }
+        expectFailure(.stale) { _ = try first.byRole(.textField).exactlyOne() }
         #expect(label.window === destination.window)
-        #expect(try first.getByRole(.textField).name == nil)
+        #expect(try first.byRole(.textField).read().name == nil)
         try first.checkIsolation()
         try second.checkIsolation()
     }
@@ -43,12 +43,12 @@ struct NameTests {
             host.close()
             second.close()
         }
-        let named = try host.getByRole(.textField, name: "Delivery instructions")
+        let named = try host.byRole(.textField, name: "Delivery instructions").exactlyOne()
         other.addSubview(caption)
         try #require(field.accessibilityTitleUIElement() as? NSView === caption)
         try #require(field.window !== caption.window)
         caption.reads = 0
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(try !host.debugTree().contains("Delivery instructions"))
         expectFailure(.unlabeled) { try host.requireAccessibleNames(for: .textField) }
         expectFailure(.stale) { try named.focus() }
@@ -74,9 +74,9 @@ struct NameTests {
         let field = NSTextField(string: "")
         field.setAccessibilityTitleUIElement(title)
         local.addSubview(field)
-        #expect(try host.getByRole(.textField).name == "Billing")
+        #expect(try host.byRole(.textField).read().name == "Billing")
         title.setAccessibilityParent(other)
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(try !host.debugTree().contains("Billing"))
         try host.checkIsolation()
         try second.checkIsolation()
@@ -97,15 +97,15 @@ struct NameTests {
             host.close()
             second.close()
         }
-        let named = try host.getByRole(.textField, name: "Delivery instructions")
+        let named = try host.byRole(.textField, name: "Delivery instructions").exactlyOne()
         caption.onRead = { other.addSubview(caption) }
         expectFailure(.stale) { try named.focus() }
         #expect(caption.window === other.window)
         #expect(field.currentEditor() == nil)
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         root.addSubview(caption)
         caption.onRead = { other.addSubview(caption) }
-        expectFailure(.stale) { _ = try host.getByRole(.textField) }
+        expectFailure(.stale) { _ = try host.byRole(.textField).exactlyOne() }
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -122,7 +122,7 @@ struct NameTests {
         let remote = try #require(root.window)
         remote.title = "Another order"
         field.setAccessibilityTitleUIElement(remote)
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(try !host.debugTree().contains("Another order"))
         try host.checkIsolation()
         try second.checkIsolation()
@@ -141,16 +141,16 @@ struct NameTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let fields = host.byRole(.textField)
-        try #require(try fields.get().name == "Address line")
+        try #require(try fields.read().name == "Address line")
         group.isHidden = true
-        #expect(try fields.get().name == nil)
+        #expect(try fields.read().name == nil)
         group.isHidden = false
-        #expect(try fields.get().name == "Address line")
+        #expect(try fields.read().name == "Address line")
         caption.removeFromSuperview()
-        #expect(try fields.get().name == nil)
+        #expect(try fields.read().name == nil)
         cell.controlView = nil
         try #require(cell.controlView == nil)
-        #expect(try fields.get().name == nil)
+        #expect(try fields.read().name == nil)
         try host.checkIsolation()
     }
 
@@ -161,7 +161,7 @@ struct NameTests {
         target.setAccessibilityTitleUIElement(source)
         let host = try AppKitHost(NSStackView(views: [target, source]))
         defer { host.close() }
-        #expect(try host.getByRole(.textField, identifier: "target").name == nil)
+        #expect(try host.byRole(.textField, identifier: "target").read().name == nil)
         #expect(try !host.debugTree().contains("private reference"))
         try host.checkIsolation()
     }
@@ -181,12 +181,12 @@ struct NameTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         try #require(field.isEditable && editor.isEditable)
-        let labels = try host.getAllByRole(.staticText)
+        let labels = try host.byRole(.staticText).oneOrMore()
         try #require(labels.count == 2)
-        #expect(labels.compactMap(\.name).isEmpty)
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(labels.compactMap(\.atLookup.name).isEmpty)
+        #expect(try host.byRole(.textField).read().name == nil)
         let json = String(decoding: try JSONEncoder().encode(host.snapshot()), as: UTF8.self)
-        let failure = expectFailure(.missing) { _ = try host.getByRole(.button) }
+        let failure = expectFailure(.missing) { _ = try host.byRole(.button).exactlyOne() }
         for line in [json, failure, try host.debugTree()] {
             #expect(!line.contains("reference number"))
             #expect(!line.contains("draft contents"))
@@ -200,9 +200,9 @@ struct NameTests {
         field.setAccessibilityTitleUIElement(caption)
         let host = try AppKitHost(NSStackView(views: [caption, field]))
         defer { host.close() }
-        #expect(try host.getByRole(.textField).name == "Postal code")
+        #expect(try host.byRole(.textField).read().name == "Postal code")
         caption.deny = true
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         try host.checkIsolation()
     }
 
@@ -211,7 +211,7 @@ struct NameTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         field.reads = 0
-        #expect(try host.getByRole(.textField).name == nil)
+        #expect(try host.byRole(.textField).read().name == nil)
         #expect(field.reads == 0)
         try host.checkIsolation()
     }
@@ -226,10 +226,10 @@ struct NameTests {
         root.setAccessibilityChildren([try #require(field.cell)])
         let host = try AppKitHost(root)
         defer { host.close() }
-        #expect(try host.getByRole(.textField).name == "Delivery instructions")
+        #expect(try host.byRole(.textField).read().name == "Delivery instructions")
         first.onRead = { field.setAccessibilityTitleUIElement(second) }
-        expectFailure(.stale) { _ = try host.getByRole(.textField) }
-        #expect(try host.getByRole(.textField).name == "Billing instructions")
+        expectFailure(.stale) { _ = try host.byRole(.textField).exactlyOne() }
+        #expect(try host.byRole(.textField).read().name == "Billing instructions")
         try host.checkIsolation()
     }
 
@@ -242,7 +242,7 @@ struct NameTests {
         let cell = try #require(button.cell)
         root.exposed = [cell, cell]
         try first.requireCompleteTree()
-        #expect(try first.getByRole(.button).name == "Shuffle")
+        #expect(try first.byRole(.button).read().name == "Shuffle")
         root.exposed = [root]
         defer { root.exposed = [] }
         expectFailure(.unsupported) { try first.requireCompleteTree() }
@@ -266,7 +266,8 @@ struct NameTests {
         } catch let error as AppKitTestError {
             #expect(error.reason == .unlabeled)
             #expect(error.candidates.count == 2)
-            #expect(error.candidates.contains { $0.identifier == "billing" && !$0.isEnabled })
+            #expect(
+                error.candidates.contains { $0.snapshot.identifier == "billing" && !$0.snapshot.isEnabled })
             #expect(!error.description.contains("address"))
             #expect(!error.description.contains("token"))
         }
@@ -288,7 +289,7 @@ struct NameTests {
         root.addSubview(opaque)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let settings = try host.getByRole(.group, name: "Settings")
+        let settings = try host.byRole(.group, name: "Settings").exactlyOne()
         try host.requireAccessibleNames(for: .button, within: settings)
         if try host.snapshot().contains(where: { $0.omittedChildren > 0 }) {
             expectFailure(.unsupported) { try host.requireAccessibleNames(for: .button) }

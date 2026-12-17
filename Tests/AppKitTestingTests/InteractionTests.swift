@@ -10,7 +10,7 @@ struct InteractionTests {
         let button = CountingButton(title: "Go", target: receiver, action: #selector(Receiver.receive))
         let host = try AppKitHost(button)
         defer { host.close() }
-        try host.getByRole(.button, name: "Go").press()
+        try host.byRole(.button, name: "Go").exactlyOne().press()
         #expect(button.performances == 1)
         #expect(receiver.senders.count == 1)
         #expect(receiver.senders.first === button)
@@ -21,12 +21,12 @@ struct InteractionTests {
         let button = NSButton(checkboxWithTitle: "Subscribe", target: nil, action: nil)
         let host = try AppKitHost(button)
         defer { host.close() }
-        let before = try host.getByRole(.checkBox, name: "Subscribe")
+        let before = try host.byRole(.checkBox, name: "Subscribe").exactlyOne()
         try before.press()
-        #expect(before.value == "0")
-        #expect(try host.getByRole(.checkBox).value == "1")
+        #expect(before.atLookup.value == "0")
+        #expect(try host.byRole(.checkBox).read().value == "1")
         try before.press()
-        #expect(try host.getByRole(.checkBox).value == "0")
+        #expect(try host.byRole(.checkBox).read().value == "0")
     }
 
     @Test func anActionThatOrdersAWindowFailsTheInteraction() throws {
@@ -34,7 +34,7 @@ struct InteractionTests {
         let button = NSButton(title: "Open", target: receiver, action: #selector(Receiver.open))
         let host = try AppKitHost(button)
         defer { host.close() }
-        expectFailure(.isolation) { try host.getByRole(.button).press() }
+        expectFailure(.isolation) { try host.byRole(.button).exactlyOne().press() }
         #expect(button.window?.isVisible == false)
     }
 
@@ -45,7 +45,7 @@ struct InteractionTests {
         root.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let save = try host.getByRole(.button)
+        let save = try host.byRole(.button).exactlyOne()
         button.isEnabled = false
         expectFailure(.disabled) { try save.press() }
         button.isEnabled = true
@@ -67,9 +67,9 @@ struct InteractionTests {
         let root = NSStackView(views: [nilTarget, NSTextField(labelWithString: "hello")])
         let host = try AppKitHost(root)
         defer { host.close() }
-        expectFailure(.unsupported) { try host.getByRole(.button).press() }
-        expectFailure(.unsupported) { try host.getByRole(.staticText).press() }
-        expectFailure(.unsupported) { try host.getByRole(.staticText).focus() }
+        expectFailure(.unsupported) { try host.byRole(.button).exactlyOne().press() }
+        expectFailure(.unsupported) { try host.byRole(.staticText).exactlyOne().press() }
+        expectFailure(.unsupported) { try host.byRole(.staticText).exactlyOne().focus() }
     }
 
     @Test func rejectsFailedVirtualPressWithoutRetrying() throws {
@@ -82,7 +82,7 @@ struct InteractionTests {
         root.setAccessibilityChildren([element])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let button = try host.getByRole(.button, name: "Find")
+        let button = try host.byRole(.button, name: "Find").exactlyOne()
         expectFailure(.rejected) { try button.press() }
         #expect(element.attempts == 1)
         element.accepts = true
@@ -106,11 +106,11 @@ struct InteractionTests {
         window.contentView = text
         let host = try AppKitHost(window: window)
         defer { host.close() }
-        let field = try host.getByRole(.textField, name: "Task")
-        expectFailure(.noFocus) { try host.typeText("a") }
+        let field = try host.byRole(.textField, name: "Task").exactlyOne()
+        expectFailure(.noFocus) { try host.typePrintableASCII("a") }
         try field.focus()
-        #expect(try field.hasFocus())
-        try host.typeText("aaB!")
+        #expect(try field.isFocused)
+        try host.typePrintableASCII("aaB!")
         try host.pressKey(.delete)
         #expect(window.types.isEmpty)
         #expect(receiver.editor.codes == [0, 0, 0, 0, 11, 11, 18, 18, 51, 51])
@@ -119,7 +119,7 @@ struct InteractionTests {
                 == Array(repeating: [NSEvent.EventType.keyDown, .keyUp], count: 5).flatMap { $0 })
         #expect(receiver.editor.shift == [false, false, false, false, true, true, true, true, false, false])
         #expect(receiver.changes == ["a", "aa", "aaB", "aaB!", "aaB"])
-        #expect(try host.getByRole(.textField, name: "Task").value == "aaB")
+        #expect(try host.byRole(.textField, name: "Task").read().value == "aaB")
         #expect(text.currentEditor() === window.firstResponder)
         try host.checkIsolation()
     }
@@ -131,16 +131,16 @@ struct InteractionTests {
         second.setAccessibilityLabel("Second")
         let host = try AppKitHost(NSStackView(views: [first, second]))
         defer { host.close() }
-        let a = try host.getByRole(.textField, name: "First")
-        let b = try host.getByRole(.textField, name: "Second")
+        let a = try host.byRole(.textField, name: "First").exactlyOne()
+        let b = try host.byRole(.textField, name: "Second").exactlyOne()
         try a.focus()
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         try b.focus()
-        #expect(try !a.hasFocus())
-        #expect(try b.hasFocus())
-        try host.typeText("yy")
-        expectFailure(.unsupported) { try host.typeText("zz🔥") }
-        expectFailure(.unsupported) { try host.typeText("abc\n") }
+        #expect(try !a.isFocused)
+        #expect(try b.isFocused)
+        try host.typePrintableASCII("yy")
+        expectFailure(.unsupported) { try host.typePrintableASCII("zz🔥") }
+        expectFailure(.unsupported) { try host.typePrintableASCII("abc\n") }
         #expect(first.stringValue == "x")
         #expect(second.currentEditor()?.string == "yy")
     }
@@ -149,9 +149,9 @@ struct InteractionTests {
         let text = RefusingField(string: "")
         let host = try AppKitHost(text)
         defer { host.close() }
-        let field = try host.getByRole(.textField)
+        let field = try host.byRole(.textField).exactlyOne()
         expectFailure(.rejected) { try field.focus() }
-        #expect(try !field.hasFocus())
+        #expect(try !field.isFocused)
         expectFailure(.noFocus) { try host.pressKey(.return) }
     }
 }
@@ -244,8 +244,8 @@ extension InteractionTests {
         footer.addSubview(button)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let original = try host.getByRole(.group, name: "Footer")
-        let match = try host.getByRole(.button, name: "Send", within: original)
+        let original = try host.byRole(.group, name: "Footer").exactlyOne()
+        let match = try host.byRole(.button, name: "Send", within: original).exactlyOne()
         button.removeFromSuperview()
         toolbar.addSubview(button)
         let error = expectFailure(.stale) { try match.press() }
@@ -253,11 +253,11 @@ extension InteractionTests {
         #expect(error.contains("Send"))
         #expect(receiver.senders.isEmpty)
         let missing = expectFailure(.missing) {
-            _ = try host.getByRole(.button, name: "Send", within: original)
+            _ = try host.byRole(.button, name: "Send", within: original).exactlyOne()
         }
         #expect(missing.contains("Footer"))
-        let area = try host.getByRole(.group, name: "Toolbar")
-        try host.getByRole(.button, name: "Send", within: area).press()
+        let area = try host.byRole(.group, name: "Toolbar").exactlyOne()
+        try host.byRole(.button, name: "Send", within: area).exactlyOne().press()
         #expect(receiver.senders.count == 1)
     }
 
@@ -268,11 +268,11 @@ extension InteractionTests {
         root.addSubview(first)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let match = try host.getByRole(.checkBox, name: "Copy")
+        let match = try host.byRole(.checkBox, name: "Copy").exactlyOne()
         root.addSubview(second)
         expectFailure(.ambiguous) { try match.press() }
         #expect(first.state == .off)
-        for item in try host.getAllByRole(.checkBox) { try item.press() }
+        for item in try host.byRole(.checkBox).oneOrMore() { try item.press() }
         #expect(first.state == .on)
         #expect(second.state == .on)
     }
@@ -290,7 +290,7 @@ extension InteractionTests {
         try #require(window.makeFirstResponder(field))
         let editor = try #require(field.currentEditor())
         #expect(window.firstResponder === editor)
-        expectFailure(.noFocus) { try host.typeText("z") }
+        expectFailure(.noFocus) { try host.typePrintableASCII("z") }
         #expect(editor.string.isEmpty)
     }
 
@@ -298,11 +298,11 @@ extension InteractionTests {
         let text = NSTextField(string: "")
         let host = try AppKitHost(text)
         defer { host.close() }
-        try host.getByRole(.textField).focus()
-        expectFailure(.unsupported) { try host.typeText("xy\u{212A}") }
+        try host.byRole(.textField).exactlyOne().focus()
+        expectFailure(.unsupported) { try host.typePrintableASCII("xy\u{212A}") }
         #expect(text.currentEditor()?.string == "")
         host.close()
-        expectFailure(.closed) { try host.typeText("") }
+        expectFailure(.closed) { try host.typePrintableASCII("") }
     }
 }
 
@@ -314,7 +314,7 @@ extension InteractionTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         check.frame = NSRect(x: 24, y: 98, width: 100, height: 26)
-        let pin = try host.getByRole(.checkBox, name: "Pin")
+        let pin = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         expectFailure(.notHittable) { try pin.press(requiringCenterHit: true) }
         #expect(check.state == .off)
         check.sizeToFit()
@@ -332,7 +332,7 @@ extension InteractionTests {
         root.addSubview(blocker)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let send = try host.getByRole(.button, name: "Send")
+        let send = try host.byRole(.button, name: "Send").exactlyOne()
         expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
         blocker.removeFromSuperview()
         button.setFrameOrigin(NSPoint(x: -100, y: 20))
@@ -350,7 +350,7 @@ extension InteractionTests {
         let button = DenyingButton(title: "Send", target: receiver, action: #selector(Receiver.receive))
         let host = try AppKitHost(button)
         defer { host.close() }
-        let match = try host.getByRole(.button)
+        let match = try host.byRole(.button).exactlyOne()
         expectFailure(.unsupported) { try match.press() }
         #expect(receiver.senders.isEmpty)
     }
@@ -373,7 +373,7 @@ extension InteractionTests {
         let host = try AppKitHost(window: window)
         defer { host.close() }
         try #require(window.makeFirstResponder(redirect))
-        expectFailure(.noFocus) { try host.typeText("a") }
+        expectFailure(.noFocus) { try host.typePrintableASCII("a") }
         #expect(field.currentEditor() === window.firstResponder)
         #expect(window.types.isEmpty)
     }
@@ -399,8 +399,8 @@ extension InteractionTests {
             radioButtonWithTitle: "Daily", target: receiver, action: #selector(Receiver.receive))
         let host = try AppKitHost(choice)
         defer { host.close() }
-        try host.getByRole(.radioButton, name: "Daily").press()
-        #expect(try host.getByRole(.radioButton).value == "1")
+        try host.byRole(.radioButton, name: "Daily").exactlyOne().press()
+        #expect(try host.byRole(.radioButton).read().value == "1")
         #expect(receiver.senders.count == 1)
     }
 }

@@ -10,22 +10,22 @@ struct WaitingTests {
         let host = try AppKitHost(message)
         defer { host.close() }
         Task { @MainActor in message.stringValue = "Saved" }
-        let match = try await host.findByRole(.staticText, name: "Saved", timeout: .seconds(2))
-        #expect(match.value == "Saved")
+        let match = try await host.byRole(.staticText, name: "Saved").wait(timeout: .seconds(2))
+        #expect(match.atLookup.value == "Saved")
     }
 
     @Test func immediateMatchNeedsNoSleep() async throws {
         let host = try AppKitHost(NSButton(title: "Save", target: nil, action: nil))
         defer { host.close() }
-        let result = try await host.findByRole(.button, name: "Save", timeout: .zero)
-        #expect(result.name == "Save")
+        let result = try await host.byRole(.button, name: "Save").wait(timeout: .zero)
+        #expect(result.atLookup.name == "Save")
     }
 
     @Test func timeoutDescribesTheLastTree() async throws {
         let host = try AppKitHost(NSTextField(labelWithString: "Still pending"))
         defer { host.close() }
         do {
-            _ = try await host.findByRole(.button, name: "Continue", timeout: .zero)
+            _ = try await host.byRole(.button, name: "Continue").wait(timeout: .zero)
             Issue.record("Unexpected success")
         } catch let error as AppKitTestError {
             #expect(error.reason == .timedOut)
@@ -41,7 +41,7 @@ struct WaitingTests {
         defer { host.close() }
         Task { @MainActor in first.isHidden = true }
         do {
-            _ = try await host.findByRole(.button, name: "Save")
+            _ = try await host.byRole(.button, name: "Save").wait()
             Issue.record("A duplicate was silently skipped")
         } catch let error as AppKitTestError {
             #expect(error.reason == .ambiguous)
@@ -52,7 +52,7 @@ struct WaitingTests {
         let host = try AppKitHost(NSButton(title: "Done", target: nil, action: nil))
         defer { host.close() }
         let task = Task { @MainActor in
-            _ = try await host.findByRole(.button)
+            _ = try await host.byRole(.button).wait()
         }
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
@@ -65,7 +65,7 @@ struct WaitingTests {
         defer { host.close() }
         Task { @MainActor in button.isEnabled = true }
         try await host.waitUntil("Send becomes enabled") {
-            try host.getByRole(.button, name: "Send").isEnabled
+            try host.byRole(.button, name: "Send").read().isEnabled
         }
         enum Problem: Error { case unexpected }
         await #expect(throws: Problem.unexpected) {

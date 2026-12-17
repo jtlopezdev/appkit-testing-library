@@ -30,15 +30,15 @@ extension ButtonTrackingTests {
             button.activation = screen
         }
 
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         try #require(button.visibleRect.contains(center))
         try #require(button.visibleRect.contains(activation) != clipped)
         for point in [center, activation] {
             try #require(panel.hitTest(button.convert(point, to: parent)) === button)
         }
-        let geometry = try item.geometry()
+        let geometry = try item.geometry
         #expect(geometry.visibleRect.contains(button.convert(activation, to: panel)) != clipped)
-        #expect(geometry.isCenterHittable != clipped)
+        #expect(geometry.centerHit == (clipped ? .missed : .target))
         if clipped {
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(cellCount(cell.points, at: location) == 0)

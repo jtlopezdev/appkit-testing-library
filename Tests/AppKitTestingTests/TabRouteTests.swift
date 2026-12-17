@@ -7,14 +7,13 @@ struct TabRouteTests {
     enum Field: CaseIterable { case text, search, combo }
     enum Link: CaseIterable { case direct, disabled, hidden }
     enum Direction: CaseIterable {
-        case forward, backward, shifted
+        case forward, backward
 
         @MainActor
         func send(to host: AppKitHost) throws {
             switch self {
             case .forward: try host.pressKey(.tab)
-            case .backward: try host.pressKey(.shiftTab)
-            case .shifted: try host.pressKey(.tab, modifiers: .shift)
+            case .backward: try host.pressKey(.tab, modifiers: .shift)
             }
         }
     }
@@ -53,12 +52,12 @@ struct TabRouteTests {
             defer { form.close() }
             form.connect(to: form.destination, via: link, direction: direction)
             try direction.send(to: form.host)
-            let destination = try form.host.getByRole(.textField, name: "Quantity")
-            #expect(try destination.hasFocus())
+            let destination = try form.host.byRole(.textField, name: "Quantity").exactlyOne()
+            #expect(try destination.isFocused)
             #expect(form.receiver.commits == 1)
             #expect(form.source.stringValue == "8")
             #expect(form.foreign.consulted == 0)
-            try form.host.typeText("3")
+            try form.host.typePrintableASCII("3")
             #expect(form.destination.currentEditor()?.string == "3")
             try form.host.checkIsolation()
             try form.other.checkIsolation()
@@ -93,7 +92,7 @@ struct TabRouteTests {
             #expect(form.foreign.consulted == 0)
             #expect(form.receiver.commits == 1)
             #expect(form.destination.currentEditor() === form.source.window?.firstResponder)
-            try form.host.typeText("3")
+            try form.host.typePrintableASCII("3")
             #expect(form.destination.currentEditor()?.string == "3")
             #expect(form.foreign.window?.firstResponder === form.originalResponder)
             try form.host.checkIsolation()
@@ -105,7 +104,7 @@ struct TabRouteTests {
         let form = try TabForm(.text)
         defer { form.close() }
         form.connect(to: form.foreign, via: .direct)
-        try form.host.typeText("7")
+        try form.host.typePrintableASCII("7")
         try form.host.pressKey(.tab, modifiers: .option)
         #expect(form.editor.string == "87\t")
         #expect(form.source.currentEditor() === form.editor)
@@ -152,7 +151,7 @@ private final class TabForm {
         originalResponder = foreign.window?.firstResponder
         // Use the actual shared editor, including the combo box's native client.
         try #require(source.window?.makeFirstResponder(source) == true)
-        try host.typeText("8")
+        try host.typePrintableASCII("8")
         editor = try #require(source.currentEditor())
         try #require(editor.string == "8" && receiver.commits == 0)
         foreign.consulted = 0

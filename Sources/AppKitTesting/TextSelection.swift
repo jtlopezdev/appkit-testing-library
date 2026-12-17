@@ -3,12 +3,14 @@
 
 import AppKit
 
-/// The primary selection exposed through AppKit accessibility at the time of the read.
-public struct TextSelection: Equatable, Sendable {
-    /// UTF-16 offsets in the element's text. A zero length indicates a caret.
-    public let range: NSRange
-    /// The selected text, or the empty string at a caret.
-    public let text: String
+extension Element {
+    /// The primary selection exposed through AppKit accessibility at the time of the read.
+    public struct TextSelection: Equatable, Sendable {
+        /// UTF-16 offsets in the element's text. A zero length indicates a caret.
+        public let range: NSRange
+        /// The selected text, or the empty string at a caret.
+        public let text: String
+    }
 }
 
 @MainActor
@@ -29,7 +31,7 @@ struct SelectionRequest {
 extension Element {
     func requireSelectionAccess(to node: Node, in host: AppKitHost) throws {
         let attributes = AccessibilityAttributes(node.item)
-        guard role == .textField || role == .textArea, subrole != .secureTextField,
+        guard atLookup.role == .textField || atLookup.role == .textArea, atLookup.subrole != .secureTextField,
             attributes.allowsValue,
             attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange)),
             attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedText))
@@ -45,8 +47,11 @@ extension Element {
     /// Rechecks the original query and focus, including a shared field editor's
     /// client. A changed element, focus, range or value can throw `.stale`.
     /// A new second match can throw `.ambiguous`. This is a sampled observation.
-    public func textSelection() throws -> TextSelection {
-        try readTextSelection()
+    /// Each access rechecks the live tree. Bind the result to reuse one reading.
+    public var textSelection: TextSelection {
+        get throws {
+            try readTextSelection()
+        }
     }
 
     func readTextSelection(verifying request: SelectionRequest? = nil) throws -> TextSelection {

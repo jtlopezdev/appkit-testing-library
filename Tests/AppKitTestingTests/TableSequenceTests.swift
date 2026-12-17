@@ -11,9 +11,9 @@ struct TableSequenceTests {
         let seeds: Range<UInt64> = 1000..<(extended ? 1020 : 1001)
         let start = ContinuousClock.now
         var steps = 0
-        for flags in ArrowKeyFlags.allCases {
+        for includeNumericPad in [true, false] {
             for seed in seeds {
-                try await run(seed, flags: flags, count: 150)
+                try await run(seed, includeNumericPad: includeNumericPad, count: 150)
                 steps += 150
             }
         }
@@ -21,19 +21,19 @@ struct TableSequenceTests {
         print("MEASURE  \(steps) verified table moves in \(start.duration(to: .now))")
     }
 
-    private func run(_ seed: UInt64, flags: ArrowKeyFlags, count: Int) async throws {
+    private func run(_ seed: UInt64, includeNumericPad: Bool, count: Int) async throws {
         let source = Records()
         let host = try AppKitHost(source)
         defer { host.close() }
-        host.arrowKeyFlags = flags
-        let table = try host.getByRole(.table, name: "Records")
+        host.arrowKeysIncludeNumericPad = includeNumericPad
+        let table = try host.byRole(.table, name: "Records").exactlyOne()
         let result = host.byRole(.staticText, identifier: "picked")
-        try table.requestFirstResponder()
+        try table.focus()
 
         func read(_ expected: IndexSet, at index: Int, step: Int) throws {
-            let state = try table.tableSnapshot()
+            let state = try table.tableSnapshot
             let cursor = state.visibleRows.first { $0.index == index }
-            let receipt = try result.get().value
+            let receipt = try result.read().value
             let wanted = expected.map { "R\($0 + 10_000)" }.joined(separator: " ")
             let correct =
                 state.axRowCount == 401 && state.nativeRowCount == 401
@@ -43,11 +43,11 @@ struct TableSequenceTests {
             try #require(
                 correct,
                 """
-                \(flags), seed \(seed), step \(step), expected \(wanted) at \(index), got \(receipt ?? "nil").
+                numericPad=\(includeNumericPad), seed \(seed), step \(step), expected \(wanted) at \(index), got \(receipt ?? "nil").
                 AX \(Array(state.axSelectedRowIndexes)), native \(Array(state.nativeSelectedRowIndexes)),
                 viewport \(state.visibleRows.map(\.index)), row \(String(describing: cursor?.staticTexts)).
                 """)
-            try #require(try table.hasFocus())
+            try #require(try table.isFocused)
         }
 
         // Home and End scroll independently of selection. Native type-select
@@ -57,7 +57,7 @@ struct TableSequenceTests {
         try read([0], at: 400, step: -2)
         try host.pressKey(.home)
         try read([0], at: 0, step: -1)
-        try host.typeText("z")
+        try host.typePrintableASCII("z")
         try read([200], at: 200, step: 0)
 
         var random = seed

@@ -16,14 +16,14 @@ struct CenterValidationTests {
         panel.addSubview(cover)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         panel.hits.removeAll(keepingCapacity: true)
         let pass = try panel.unobstructedPass(for: box)
         panel.onHit = { cover.isHidden = true }
         expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
         #expect(panel.hits == [pass[0]] && cover.isHidden)
         #expect(panel.commits == 0 && box.state == .off)
-        #expect(try share.geometry().isCenterHittable)
+        #expect(try share.geometry.centerHit == .target)
         #expect(panel.hits == [pass[0]] + pass + pass)
         try host.checkIsolation()
     }
@@ -48,7 +48,7 @@ struct CenterValidationTests {
             cell.test = nil
             host.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         cell.test = { _ in
             if cell.points.count == probe {
                 switch change {
@@ -64,7 +64,7 @@ struct CenterValidationTests {
         expectFailure(.notHittable) { try apply.press(requiringCenterHit: true) }
         #expect(cell.points.count == probe)
         #expect(!cover.isHidden && panel.commits == 0)
-        #expect(try apply.geometry().centerHit == .missed)
+        #expect(try apply.geometry.centerHit == .missed)
         try host.checkIsolation()
     }
 
@@ -89,7 +89,7 @@ struct CenterValidationTests {
             panel.onHit = nil
             host.close()
         }
-        let apply = try host.getByRole(.button, name: "Apply")
+        let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         var changed = false
         cell.test = { _ in
             if cell.points.count == 2 {
@@ -130,7 +130,7 @@ struct CenterValidationTests {
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         let origin = NSPoint(x: 120, y: 90)
         panel.onHit = { [unowned panel] in
             panel.nextLayout = { box.setFrameOrigin(origin) }
@@ -139,7 +139,7 @@ struct CenterValidationTests {
         expectFailure(.notHittable) { try share.press(requiringCenterHit: true) }
         #expect(box.frame.origin == origin)
         #expect(panel.commits == 0 && box.state == .off)
-        #expect(try share.geometry().isCenterHittable)
+        #expect(try share.geometry.centerHit == .target)
         try host.checkIsolation()
     }
 
@@ -177,11 +177,11 @@ struct CenterValidationTests {
 
         let item: Element
         switch operation {
-        case .geometry, .press: item = try host.getByRole(.checkBox, name: "Share")
-        case .focus: item = try host.getByRole(.textField, name: "Title")
-        default: item = try host.getByRole(.button, name: "Open")
+        case .geometry, .press: item = try host.byRole(.checkBox, name: "Share").exactlyOne()
+        case .focus: item = try host.byRole(.textField, name: "Title").exactlyOne()
+        default: item = try host.byRole(.button, name: "Open").exactlyOne()
         }
-        try #require(try item.geometry().isCenterHittable)
+        try #require(try item.geometry.centerHit == .target)
 
         // Both immediate hits can succeed. AppKit applies the pending layout
         // or reads the neighboring status during the next tree inspection.
@@ -207,18 +207,18 @@ struct CenterValidationTests {
         }
         expectFailure(.notHittable) {
             switch operation {
-            case .geometry: _ = try item.geometry()
+            case .geometry: _ = try item.geometry
             case .press: try item.press(requiringCenterHit: true)
             case .focus: try item.focus(requiringCenterHit: true)
-            case .click: try item.sendMouseSequence()
-            case .doubleClick, .secondClick: try item.sendDoubleClick()
+            case .click: try item.sendMouse(.click)
+            case .doubleClick, .secondClick: try item.sendMouse(.doubleClick)
             }
         }
         #expect(!cover.isHidden)
         #expect(panel.commits == 0 && box.state == .off)
         #expect(field.currentEditor() == nil)
         #expect(custom.counts == (operation == .secondClick ? [1, 1] : []))
-        #expect(try item.geometry().centerHit == .missed)
+        #expect(try item.geometry.centerHit == .missed)
         try host.checkIsolation()
     }
 }
@@ -297,10 +297,10 @@ extension CenterValidationTests {
             let size = NSSize(width: 1040, height: 60 + 20 * (count / 8))
             let host = try AppKitHost(panel, size: size)
             defer { host.close() }
-            try #require(try host.getAllByRole(.staticText).count == count)
+            try #require(try host.byRole(.staticText).oneOrMore().count == count)
             let share = host.byRole(.checkBox, name: "Share")
-            let retained = try share.get()
-            try #require(try retained.geometry().isCenterHittable)
+            let retained = try share.exactlyOne()
+            try #require(try retained.geometry.centerHit == .target)
             let pass = try panel.unobstructedPass(for: box)
             var times: [Bool: [Duration]] = [:]
             for round in 0...(extended ? 21 : 2) {
@@ -315,7 +315,7 @@ extension CenterValidationTests {
                     try #require(panel.hits == (strict ? pass + pass : []))
                     let checked = !expected.isMultiple(of: 2)
                     try #require(box.state == (checked ? .on : .off))
-                    try #require(try share.get().checkState == (checked ? .on : .off))
+                    try #require(try share.read().checkState == (checked ? .on : .off))
                     try host.checkIsolation()
                     await Task.yield()
                 }
@@ -375,8 +375,8 @@ extension CenterValidationTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let window = try #require(panel.window)
-        let share = try host.getByRole(.checkBox, name: "Share")
-        try #require(try share.geometry().isCenterHittable)
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
+        try #require(try share.geometry.centerHit == .target)
         panel.hits.removeAll(keepingCapacity: true)
         let pass = try panel.unobstructedPass(for: box)
         let ignoreMouse = { window.ignoresMouseEvents = true }
@@ -402,7 +402,7 @@ extension CenterValidationTests {
         case .confirmation: #expect(panel.hits == pass + [pass[0]])
         }
         #expect(panel.commits == 0 && box.state == .off)
-        #expect(try share.geometry().centerHit == .missed)
+        #expect(try share.geometry.centerHit == .missed)
         try host.checkIsolation()
     }
 
@@ -417,12 +417,12 @@ extension CenterValidationTests {
         panel.addSubview(box)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let title = try host.getByRole(.textField, name: "Title")
-        let share = try host.getByRole(.checkBox, name: "Share")
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        let share = try host.byRole(.checkBox, name: "Share").exactlyOne()
         let window = try #require(panel.window)
         window.ignoresMouseEvents = true
         expectFailure(.notHittable) { try title.focus(requiringCenterHit: true) }
-        #expect(try !title.hasFocus())
+        #expect(try !title.isFocused)
         try share.press()
         #expect(panel.commits == 1 && box.state == .on)
         try title.focus()
@@ -431,7 +431,7 @@ extension CenterValidationTests {
         expectFailure(.notHittable) { try title.placeCaretAtCenter() }
         #expect(editor.selectedRange == before)
         try title.selectAllText()
-        try host.typeText("New")
+        try host.typePrintableASCII("New")
         #expect(editor.string == "New")
         #expect(window.ignoresMouseEvents && window.firstResponder === editor)
         try host.checkIsolation()
@@ -447,14 +447,14 @@ extension CenterValidationTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let window = try #require(view.window)
-        let open = try host.getByRole(.button, name: "Open")
+        let open = try host.byRole(.button, name: "Open").exactlyOne()
         if afterUp {
             view.onRelease = { window.ignoresMouseEvents = true }
         } else {
             window.ignoresMouseEvents = true
         }
         defer { view.onRelease = nil }
-        expectFailure(.notHittable) { try open.sendDoubleClick() }
+        expectFailure(.notHittable) { try open.sendMouse(.doubleClick) }
         #expect(view.counts == (afterUp ? [1, 1] : []))
         #expect(window.ignoresMouseEvents)
         try host.checkIsolation()

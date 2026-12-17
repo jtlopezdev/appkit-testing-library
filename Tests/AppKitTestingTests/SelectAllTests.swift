@@ -24,20 +24,20 @@ struct SelectAllTests {
         defer { host.close() }
         let role: NSAccessibility.Role = view is NSTextView ? .textArea : .textField
         let name = host.byRole(role, name: "Name")
-        let handle = try name.get()
+        let handle = try name.exactlyOne()
         try handle.focus()
         let editor = try #require(view.window?.firstResponder as? NSTextView)
         try host.pressKey(.rightArrow, modifiers: .command)
         try #require(editor.selectedRange() == NSRange(location: 5, length: 0))
         try handle.selectAllText()
-        #expect(try handle.textSelection().text.utf8.elementsEqual(input.utf8))
+        #expect(try handle.textSelection.text.utf8.elementsEqual(input.utf8))
         #expect(editor.selectedRange() == NSRange(location: 0, length: 5))
-        try host.typeText("New")
+        try host.typePrintableASCII("New")
         #expect(editor.string == "New")
-        #expect(try name.get().value == "New")
-        #expect(try handle.textSelection().range == NSRange(location: 3, length: 0))
+        #expect(try name.read().value == "New")
+        #expect(try handle.textSelection.range == NSRange(location: 3, length: 0))
         #expect(view.window?.firstResponder === editor)
-        #expect(try handle.hasFocus())
+        #expect(try handle.isFocused)
         try host.checkIsolation()
     }
 }
@@ -50,17 +50,17 @@ extension SelectAllTests {
         editor.string = "abc"
         let host = try AppKitHost(editor)
         defer { host.close() }
-        let text = try host.getByRole(.textArea)
+        let text = try host.byRole(.textArea).exactlyOne()
         try text.focus()
         editor.setSelectedRange(NSRange(location: 2, length: 0))
         editor.outcome = outcome
         switch outcome {
         case .native:
             try text.selectAllText()
-            #expect(try text.textSelection().text == "abc")
+            #expect(try text.textSelection.text == "abc")
         case .partial, .refuses:
             expectFailure(.rejected) { try text.selectAllText() }
-            #expect(try text.textSelection().text == (outcome == .partial ? "a" : ""))
+            #expect(try text.textSelection.text == (outcome == .partial ? "a" : ""))
         case .marked:
             editor.setMarkedText(
                 "東", selectedRange: NSRange(location: 1, length: 0),
@@ -74,7 +74,7 @@ extension SelectAllTests {
         }
         #expect(editor.calls == (outcome == .marked || outcome == .readOnly ? 0 : 1))
         #expect(editor.string == (outcome == .marked ? "ab東c" : "abc"))
-        #expect(try text.hasFocus())
+        #expect(try text.isFocused)
         try host.checkIsolation()
     }
 
@@ -85,11 +85,11 @@ extension SelectAllTests {
         second.setAccessibilityLabel("Second")
         let host = try AppKitHost(NSStackView(views: [first, second]))
         defer { host.close() }
-        let name = try host.getByRole(.textField, name: "First")
+        let name = try host.byRole(.textField, name: "First").exactlyOne()
         expectFailure(.noFocus) { try name.selectAllText() }
         try name.focus()
         let editor = try #require(first.currentEditor())
-        try host.getByRole(.textField, name: "Second").focus()
+        try host.byRole(.textField, name: "Second").exactlyOne().focus()
         try host.pressKey(.rightArrow)
         try #require(second.currentEditor() === editor)
         expectFailure(.noFocus) { try name.selectAllText() }
@@ -109,7 +109,7 @@ extension SelectAllTests {
         root.addSubview(next)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let handle = try host.getByRole(.textArea)
+        let handle = try host.byRole(.textArea).exactlyOne()
         try handle.focus()
         let window = try #require(root.window)
         first.onMark = { _ = window.makeFirstResponder(next) }
@@ -131,8 +131,8 @@ extension SelectAllTests {
         _ = try root.begin(in: host)
         root.setAccessibilityChildren([group])
         group.setAccessibilityChildren([try #require(root.field.cell)])
-        let scope = try host.getByRole(.group)
-        let search = try host.getByRole(.textField, name: "Find", within: scope)
+        let scope = try host.byRole(.group).exactlyOne()
+        let search = try host.byRole(.textField, name: "Find", within: scope).exactlyOne()
         let editor = try #require(root.field.currentEditor())
         try #require(editor.selectedRange == NSRange(location: 3, length: 0))
         root.duringSearchCheck = { group.setAccessibilityChildren([]) }
@@ -160,7 +160,7 @@ extension SelectAllTests {
         #expect(editor.hasMarkedText() && editor.string == "abc東")
         #expect(editor.markedRange() == NSRange(location: 3, length: 1))
         #expect(editor.selectedRange() == NSRange(location: 4, length: 0))
-        #expect(try search.hasFocus())
+        #expect(try search.isFocused)
         try host.checkIsolation()
     }
 
@@ -170,7 +170,7 @@ extension SelectAllTests {
         text.string = "a b c"
         let host = try AppKitHost(text)
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
+        let item = try host.byRole(.textArea).exactlyOne()
         try item.focus()
         let ranges = [0, 4].map { NSValue(range: NSRange(location: $0, length: 1)) }
         text.selectedRanges = ranges
@@ -178,7 +178,7 @@ extension SelectAllTests {
         expectFailure(.unsupported) { try item.placeCaretAtCenter() }
         expectFailure(.unsupported) { try item.selectAllText() }
         #expect(text.selectedRanges == ranges)
-        #expect(try item.hasFocus())
+        #expect(try item.isFocused)
         try host.checkIsolation()
     }
 
@@ -187,9 +187,9 @@ extension SelectAllTests {
             let field: NSTextField = secure ? NSSecureTextField() : NSTextField()
             let host = try AppKitHost(field)
             defer { host.close() }
-            let handle = try host.getByRole(.textField)
+            let handle = try host.byRole(.textField).exactlyOne()
             try handle.focus()
-            try host.typeText("sample")
+            try host.typePrintableASCII("sample")
             let editor = try #require(field.currentEditor())
             if !secure { field.isEnabled = false }
             let diagnostic = expectFailure(secure ? .unsupported : .disabled) {
@@ -237,7 +237,7 @@ extension SelectAllTests {
         #expect(root.duringSearchCheck == nil)
         #expect(editor.string == "new")
         #expect(editor.selectedRange() == NSRange(location: 3, length: 0))
-        #expect(try search.hasFocus())
+        #expect(try search.isFocused)
         #expect(root.searches.isEmpty)
         try host.checkIsolation()
     }
@@ -249,10 +249,10 @@ extension SelectAllTests {
         text.string = "a\u{212B}c"
         let host = try AppKitHost(text, size: NSSize(width: 250, height: 28))
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
+        let item = try host.byRole(.textArea).exactlyOne()
         try item.focus()
         text.setSelectedRange(NSRange(location: 1, length: 0))
-        let reported = try #require(item.value)
+        let reported = try #require(item.atLookup.value)
         try #require(reported == text.string && !reported.utf16.elementsEqual(text.string.utf16))
         let message = expectFailure(.stale) {
             if selectAll { try item.selectAllText() } else { try item.placeCaretAtCenter() }
@@ -260,7 +260,7 @@ extension SelectAllTests {
         #expect(!message.contains(reported))
         #expect(text.selectedRange() == NSRange(location: 1, length: 0))
         #expect(text.commands == 0)
-        #expect(try item.hasFocus())
+        #expect(try item.isFocused)
         try host.checkIsolation()
     }
 }

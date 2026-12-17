@@ -23,38 +23,41 @@ func undoingATagCorrectionPreservesTheOriginalTag(textKit2: Bool) async throws {
     let host = try AppKitHost(panel)
     defer { host.close() }
     let tags = host.byRole(.textArea, name: "Tags")
-    try tags.get().focus()
+    try tags.exactlyOne().focus()
     try #require(editor.undoManager === history.manager && history.manager.groupsByEvent)
-    try host.typeText("cat")
-    #expect(try tags.get().value == "cat")
+    try host.typePrintableASCII("cat")
+    let original = try tags.read()
+    #expect(original.value == "cat")
 
     // Let AppKit finish the first undo group before replacing a character.
     try await host.waitUntil("the initial typing group closes") {
         history.manager.groupingLevel == 0
     }
     try host.pressKey(.leftArrow, modifiers: .shift)
-    #expect(try tags.get().textSelection().text == "t")
-    try host.typeText("r")
-    #expect(try tags.get().value == "car")
+    #expect(try tags.exactlyOne().textSelection.text == "t")
+    try host.typePrintableASCII("r")
+    let corrected = try tags.read()
+    #expect(corrected.value == "car")
     try #require(history.manager.canUndo)
-    try host.getByRole(.button, name: "Undo").press(requiringCenterHit: true)
-    let restored = try tags.get()
-    #expect(restored.value == "cat")
+    try host.byRole(.button, name: "Undo").exactlyOne().press(requiringCenterHit: true)
+    let restored = try tags.exactlyOne()
+    #expect(restored.atLookup.value == "cat")
     // In this unordered window TextKit 2 leaves a caret. In the
     // foreground key window both engines selected the restored letter.
-    let selection = try restored.textSelection()
+    let selection = try restored.textSelection
     let range = textKit2 ? NSRange(location: 3, length: 0) : NSRange(location: 2, length: 1)
     #expect(selection.range == range)
     #expect(selection.text == (textKit2 ? "" : "t"))
     #expect(editor.selectedRange() == range)
-    #expect(try restored.hasFocus())
+    #expect(try restored.isFocused)
     #expect(history.manager.canUndo && history.manager.canRedo)
-    try host.getByRole(.button, name: "Redo").press(requiringCenterHit: true)
-    #expect(try tags.get().value == "car")
-    #expect(try tags.get().textSelection().range == NSRange(location: 3, length: 0))
+    try host.byRole(.button, name: "Redo").exactlyOne().press(requiringCenterHit: true)
+    let redone = try tags.read()
+    #expect(redone.value == "car")
+    #expect(try tags.exactlyOne().textSelection.range == NSRange(location: 3, length: 0))
     #expect(!history.manager.canRedo)
     #expect((editor.textLayoutManager != nil) == textKit2)
-    #expect(try tags.get().hasFocus())
+    #expect(try tags.exactlyOne().isFocused)
     try host.checkIsolation()
 }
 

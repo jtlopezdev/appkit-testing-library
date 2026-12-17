@@ -43,15 +43,15 @@ extension ReferenceStudies.HiddenCaretTests {
         try #require(window.makeFirstResponder(pane.start))
         let query = host.byRole(
             layout.control == .field ? .textField : .textArea, name: "Local note", identifier: "note")
-        let target = try query.get()
-        try #require(!target.isFocused && window.firstResponder === pane.start)
-        try #require(target.value?.utf16.elementsEqual(layout.initial.utf16) == true)
+        let target = try query.exactlyOne()
+        try #require(!target.atLookup.isFocused && window.firstResponder === pane.start)
+        try #require(target.atLookup.value?.utf16.elementsEqual(layout.initial.utf16) == true)
         func observe() throws -> (Int, String) {
             let editor = try #require(pane.editor)
-            let value = try #require(try query.get().value)
-            let selection = try target.textSelection()
+            let value = try #require(try query.read().value)
+            let selection = try target.textSelection
             try #require(window.firstResponder === editor)
-            try #require(try target.hasFocus())
+            try #require(try target.isFocused)
             try #require(!editor.hasMarkedText() && editor.selectedRanges.count == 1)
             try #require(selection.range == editor.selectedRange() && selection.range.length == 0)
             try #require(value.utf16.elementsEqual(editor.string.utf16))
@@ -63,15 +63,15 @@ extension ReferenceStudies.HiddenCaretTests {
             return (selection.range.location, value)
         }
         if stable {
-            do { try target.placeCaretAtCenterIfStable() } catch let error
+            do { try target.placeCaretAtCenter(requiringStableIndex: true) } catch let error
                 as AppKitTestError where error.reason == .notHittable
             {
                 // A refusal does not justify a new request or a following key.
                 let editor = try #require(pane.editor)
                 try #require(window.firstResponder === editor && !editor.hasMarkedText())
-                try #require(try target.hasFocus())
+                try #require(try target.isFocused)
                 try #require(editor.string.utf16.elementsEqual(layout.initial.utf16))
-                try #require(try query.get().value?.utf16.elementsEqual(layout.initial.utf16) == true)
+                try #require(try query.read().value?.utf16.elementsEqual(layout.initial.utf16) == true)
                 try host.checkIsolation()
                 return .refused
             }
@@ -80,7 +80,7 @@ extension ReferenceStudies.HiddenCaretTests {
         }
         let (offset, original) = try observe()
         try #require(original.utf16.elementsEqual(layout.initial.utf16))
-        try host.typeText("x")
+        try host.typePrintableASCII("x")
         let (end, edited) = try observe()
         return .accepted(CaretEdit(offset: offset, value: edited, end: end))
     }

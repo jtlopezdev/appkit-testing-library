@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+included:
+  - Package.swift
+  - Sources
+  - Tests
+  - Verification
+  - Examples/Tags/Package.swift
+  - Examples/Tags/Sources
+  - Examples/Tags/Tests
+
+# swift format owns layout. Keep long test descriptions, AppKit overrides
+# and numeric action counters (count == 0) valid without local exceptions.
+only_rules:
+  # Failures should be reported to the test runner, even in fixture code.
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - fatal_error_message
+  - unhandled_throwing_task
+  - discarded_notification_center_observer
+  - weak_delegate
+  - self_in_property_initialization
+  - balanced_xctest_lifecycle
+  - empty_xctest_method
+  - private_unit_test
+  - xctfail_message
+
+  # Logic and declarations.
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - duplicate_imports
+  - duplicated_key_in_dictionary_literal
+  - identical_operands
+  - orphaned_doc_comment
+  - redundant_nil_coalescing
+  - return_value_from_void_function
+  - unneeded_escaping
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_enumerated
+  - unused_setter_value
+
+  # Avoid unnecessary collection passes and intermediate arrays.
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - first_where
+  - is_disjoint
+  - last_where
+  - reduce_into
+  - sorted_first_last
+
+  - blanket_disable_command
+  - invalid_swiftlint_command
+  - superfluous_disable_command

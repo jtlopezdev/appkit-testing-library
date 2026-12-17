@@ -2,18 +2,22 @@
 # SPDX-License-Identifier: MPL-2.0
 
 SWIFT_TEST = ./Verification/test.sh
+SWIFTLINT_VERSION = 0.65.1
+SWIFTLINT_SHA256 = c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0
+SWIFTLINT_BIN = .build/swiftlint/$(SWIFTLINT_VERSION)/swiftlint
 SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
 	@echo "make test-default  Check library and examples using swift test’s default scheduling"
 	@echo "make release       Run the quiet suite with optimization"
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
-	@echo "make lint          Check Swift formatting and lint"
+	@echo "make swiftlint     Run strict SwiftLint checks (downloads the pinned tool on first use)"
+	@echo "make lint          Check Swift formatting, SwiftLint and verification scripts"
 	@echo "make check         Run all quiet checks above"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
@@ -22,7 +26,7 @@ help:
 	@echo "make measure-windows  Compare hidden window lifetime in plain AppKit and AppKitTesting"
 	@echo "make measure       Measure Release presses, clicks, double-clicks, drags, selection, editing and table snapshots"
 	@echo "make sampling      Compare transient warnings with sampled absence in 2,800 quiet trials"
-	@echo "make stress        Check editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 alterations per stepper configuration"
+	@echo "make stress        Check scoped queries, editor sequences, 16 active windows, table navigation, 64 drag paths and 90,959 alterations per stepper configuration"
 	@echo "make capabilities  Print machine-readable commands and limits"
 	@echo "make replay        Compare a fresh hidden run with recorded results and platform contracts"
 	@echo "make compatibility Run the same comparison and require both historical Git commits"
@@ -50,7 +54,21 @@ release:
 examples:
 	$(SWIFT_TEST) --package-path $(EXAMPLE)
 
-lint:
+# Keep the tool out of both package manifests. Publish only a verified binary.
+$(SWIFTLINT_BIN):
+	@mkdir -p "$(@D)"
+	@set -eu; \
+	tmp=$$(mktemp -d "$(@D)/download.XXXXXXXX"); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	curl -fsSL --retry 3 "https://github.com/realm/SwiftLint/releases/download/$(SWIFTLINT_VERSION)/portable_swiftlint.zip" -o "$$tmp/tool.zip"; \
+	echo "$(SWIFTLINT_SHA256)  $$tmp/tool.zip" | shasum -a 256 -c -; \
+	unzip -q "$$tmp/tool.zip" -d "$$tmp"; \
+	mv "$$tmp/swiftlint" "$@"
+
+swiftlint: $(SWIFTLINT_BIN)
+	$(SWIFTLINT_BIN) lint --strict --quiet --no-cache --config .swiftlint.yml
+
+lint: swiftlint
 	swift format lint --strict --recursive $(SWIFT_FILES)
 	python3 -B Verification/test_runtime_warnings.py
 	python3 -B Verification/test_ci_guards.py
@@ -81,7 +99,7 @@ sampling:
 	APPKIT_TESTING_SAMPLING=1 $(SWIFT_TEST) -c release --filter AbsenceSamplingTests
 
 stress:
-	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'EditingSequenceTests|DirectionalEditingTests|CaretLayoutTests|FieldHandoffTests|InterleavedEditorTests|TableSequenceTests|dragSpacingCanSkipTheTuesdayPreview|ComparisonStressTests|StepperContractTests'
+	APPKIT_TESTING_STRESS=1 $(SWIFT_TEST) -c release --filter 'QuerySequenceTests|EditingSequenceTests|DirectionalEditingTests|CaretLayoutTests|FieldHandoffTests|InterleavedEditorTests|TableSequenceTests|dragSpacingCanSkipTheTuesdayPreview|ComparisonStressTests|StepperContractTests'
 
 replay:
 	./Verification/replay.sh

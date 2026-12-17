@@ -20,18 +20,18 @@ struct CaretNeighborhoodTests {
         editor.string = "note"
         let host = try AppKitHost(editor, size: NSSize(width: 240, height: 28))
         defer { host.close() }
-        let handle = try host.getByRole(.textArea)
+        let handle = try host.byRole(.textArea).exactlyOne()
         try handle.focus(requiringCenterHit: true)
         editor.setSelectedRange(NSRange(location: 0, length: 2))
         let center = editor.convert(NSPoint(x: editor.bounds.midX, y: editor.bounds.midY), to: nil)
         editor.prepare()
         editor.different = NSPoint(x: center.x + difference.x, y: center.y + difference.y)
         editor.waitForProposal = afterProposal
-        expectFailure(.notHittable) { try handle.placeCaretAtCenterIfStable() }
+        expectFailure(.notHittable) { try handle.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.conflicts == 1)
         #expect(editor.requests == 0)
-        #expect(try handle.hasFocus())
-        #expect(try handle.textSelection().text == "no")
+        #expect(try handle.isFocused)
+        #expect(try handle.textSelection.text == "no")
         #expect(editor.selectedRange() == NSRange(location: 0, length: 2))
         #expect(editor.string == "note")
         try host.checkIsolation()
@@ -50,7 +50,7 @@ struct CaretNeighborhoodTests {
         parent.addSubview(editor)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let target = try host.getByRole(.textArea)
+        let target = try host.byRole(.textArea).exactlyOne()
         try target.focus(requiringCenterHit: true)
         let local = NSPoint(x: editor.bounds.midX, y: editor.bounds.midY)
         let center = editor.convert(local, to: nil)
@@ -59,11 +59,11 @@ struct CaretNeighborhoodTests {
         let initial = editor.selectedRange()
         editor.different = nearby
         editor.prepare()
-        expectFailure(.notHittable) { try target.placeCaretAtCenterIfStable() }
+        expectFailure(.notHittable) { try target.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.conflicts == 1)
         #expect(editor.requests == 0)
         #expect(editor.selectedRange() == initial)
-        #expect(try target.hasFocus())
+        #expect(try target.isFocused)
         try host.checkIsolation()
     }
 
@@ -81,7 +81,7 @@ struct CaretNeighborhoodTests {
         crop.addSubview(editor)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let target = try host.getByRole(.textArea)
+        let target = try host.byRole(.textArea).exactlyOne()
         try target.focus(requiringCenterHit: true)
         let mid = NSPoint(x: editor.bounds.midX, y: editor.bounds.midY)
         let left = NSPoint(x: mid.x - 0.5, y: mid.y)
@@ -89,9 +89,9 @@ struct CaretNeighborhoodTests {
         try #require(
             editor.characterIndexForInsertion(at: mid) == editor.characterIndexForInsertion(at: left))
         let initial = editor.selectedRange()
-        expectFailure(.notHittable) { try target.placeCaretAtCenterIfStable() }
+        expectFailure(.notHittable) { try target.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.selectedRange() == initial)
-        #expect(try target.hasFocus())
+        #expect(try target.isFocused)
         try host.checkIsolation()
     }
 
@@ -102,15 +102,15 @@ struct CaretNeighborhoodTests {
         editor.string = "note"
         let host = try AppKitHost(editor, size: NSSize(width: 240, height: 28))
         defer { host.close() }
-        let field = try host.getByRole(.textArea)
+        let field = try host.byRole(.textArea).exactlyOne()
         try field.focus()
         let initial = editor.selectedRange()
         editor.prepare()
         editor.lowerReportedLine = true
-        expectFailure(.notHittable) { try field.placeCaretAtCenterIfStable() }
+        expectFailure(.notHittable) { try field.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.requests == 0)
         #expect(editor.selectedRange() == initial)
-        #expect(try field.hasFocus())
+        #expect(try field.isFocused)
         try host.checkIsolation()
     }
 
@@ -140,8 +140,8 @@ struct CaretNeighborhoodTests {
         root.addSubview(group)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let parent = try host.getByRole(.group)
-        let handle = try host.getByRole(.textArea, within: parent)
+        let parent = try host.byRole(.group).exactlyOne()
+        let handle = try host.byRole(.textArea, within: parent).exactlyOne()
         try handle.focus()
         let initial = NSRange(location: 0, length: 0)
         editor.setSelectedRange(initial)
@@ -162,7 +162,7 @@ struct CaretNeighborhoodTests {
                     "note", selectedRange: initial, replacementRange: NSRange(location: 0, length: 4))
             }
         }
-        expectFailure(change.reason) { try handle.placeCaretAtCenterIfStable() }
+        expectFailure(change.reason) { try handle.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.onNeighbor == nil)
         #expect(editor.readsAfterChange == 0)
         #expect(editor.requests == 0)

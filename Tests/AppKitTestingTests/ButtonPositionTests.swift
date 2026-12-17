@@ -16,7 +16,7 @@ extension ButtonTrackingTests {
         let destination = NSView()
         let other = try AppKitHost(destination)
         defer { other.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         cell.activation = window.convertToScreen(NSRect(x: 46, y: 28, width: 0, height: 0)).origin
         button.originalRoot = panel
         panel.onHit = {
@@ -43,7 +43,7 @@ extension ButtonTrackingTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let window = try #require(panel.window)
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let original = window.frame.origin
         button.fixedFrame = button.accessibilityFrame()
         cell.test = { _ in
@@ -64,7 +64,7 @@ extension ButtonTrackingTests {
         let button = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14, y: 16))
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         var read = false
         let selector =
             frame
@@ -79,7 +79,7 @@ extension ButtonTrackingTests {
             cell.onActivation = { read = true }
         }
         cell.test = { _ in true }
-        expectFailure(.unsupported) { _ = try item.geometry() }
+        expectFailure(.unsupported) { _ = try item.geometry }
         expectFailure(.unsupported) { try item.press(requiringCenterHit: true) }
         #expect(!read && cell.points.isEmpty)
         #expect(panel.actions == 0)
@@ -98,7 +98,7 @@ extension ButtonTrackingTests {
         let other = NSButton()
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         var updated = false
         var read = false
         cell.test = { _ in true }
@@ -143,7 +143,7 @@ extension ButtonTrackingTests {
         button.activation = toScreen(duplicate ? center : control)
         cell.activation = toScreen(duplicate ? frame : indicator)
         cell.test = { _ in true }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         try item.press(requiringCenterHit: true)
         let pass = duplicate ? [center, frame] : [center, frame, control, indicator]
         #expect(cell.points == pass + pass)
@@ -165,7 +165,7 @@ extension ButtonTrackingTests {
         defer { host.close() }
         let pin = host.byRole(.checkBox, name: "Pin")
         let window = try #require(button.window)
-        try #require(try pin.get().checkState == .off && button.state == .off)
+        try #require(try pin.read().checkState == .off && button.state == .off)
         let visual = button.convert(button.bounds, to: nil)
         let reported = window.convertFromScreen(button.accessibilityFrame())
         let center = NSPoint(x: visual.midX, y: visual.midY)
@@ -176,16 +176,16 @@ extension ButtonTrackingTests {
         try #require(try tracks(button, at: NSPoint(x: center.x.rounded(), y: center.y)))
         try #require(try tracks(button, at: shifted) == (width < 80))
         try #require(try tracks(button, at: rounded) == (width < 79))
-        let item = try pin.get()
+        let item = try pin.exactlyOne()
         if width < 79 {
-            #expect(try item.geometry().isCenterHittable)
+            #expect(try item.geometry.centerHit == .target)
             try item.press(requiringCenterHit: true)
-            #expect(try pin.get().checkState == .on)
+            #expect(try pin.read().checkState == .on)
             #expect(panel.actions == 1 && button.state == .on)
         } else {
-            #expect(try item.geometry().centerHit == .missed)
+            #expect(try item.geometry.centerHit == .missed)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
-            #expect(try pin.get().checkState == .off)
+            #expect(try pin.read().checkState == .off)
             #expect(panel.actions == 0 && button.state == .off)
         }
         try host.checkIsolation()
@@ -199,7 +199,7 @@ extension ButtonTrackingTests {
         button.reportedShift = NSPoint(x: 2, y: -1)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let window = try #require(button.window)
         let reported = window.convertFromScreen(button.accessibilityFrame())
         let shifted = NSPoint(x: reported.midX, y: reported.midY)
@@ -227,7 +227,7 @@ extension ButtonTrackingTests {
         button.reportedShift = NSPoint(x: -1.5, y: 1.5)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let center = button.convert(NSPoint(x: 50, y: 12), to: nil)
         let shifted = NSPoint(x: center.x - 1.5, y: center.y + 1.5)
         let blocked = NSPoint(
@@ -262,7 +262,7 @@ extension ButtonTrackingTests {
             host.close()
             second.close()
         }
-        let item = try host.getByRole(.checkBox, name: "Pin")
+        let item = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         var changed = false
         button.onRead = {
             changed = true
@@ -294,7 +294,7 @@ extension ButtonTrackingTests {
         panel.addSubview(cover)
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.checkBox, name: "Pin")
+        let item = try host.byRole(.checkBox, name: "Pin").exactlyOne()
         let parent = try #require(panel.superview)
         let center = button.convert(NSPoint(x: 24, y: 10), to: nil)
         let shifted = NSPoint(x: center.x + 1, y: center.y)
@@ -303,7 +303,7 @@ extension ButtonTrackingTests {
         try #require(try tracks(button, at: center))
         try #require(try tracks(button, at: shifted))
         if strict {
-            #expect(try !item.geometry().isCenterHittable)
+            #expect(try item.geometry.centerHit != .target)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(button.state == .off && panel.actions == 0)
         } else {
@@ -321,7 +321,7 @@ extension ButtonTrackingTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let window = try #require(panel.window)
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let center = button.convert(NSPoint(x: 50, y: 12), to: nil)
         let activation = NSPoint(x: center.x + 2.5, y: center.y + 1)
         let screen = window.convertToScreen(NSRect(origin: activation, size: .zero)).origin
@@ -338,7 +338,7 @@ extension ButtonTrackingTests {
         let parent = try #require(panel.superview)
         try #require(panel.hitTest(parent.convert(center, from: nil)) === button)
         try #require((panel.hitTest(parent.convert(activation, from: nil)) === button) != covered)
-        #expect(try !item.geometry().isCenterHittable)
+        #expect(try item.geometry.centerHit != .target)
         if covered {
             #expect(cellCount(cell.points, at: activation) == 0)
             // Probing through an overlay could remove it before the final hit.
@@ -364,7 +364,7 @@ extension ButtonTrackingTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let window = try #require(panel.window)
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let first = button.convert(NSPoint(x: 52, y: 13), to: nil)
         let second = button.convert(NSPoint(x: 48, y: 12), to: nil)
         func set(_ point: NSPoint) {
@@ -405,7 +405,7 @@ extension ButtonTrackingTests {
         let other = TrackingPanel()
         let second = try AppKitHost(other)
         defer { second.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         cell.test = { _ in true }
         replacement.test = { _ in true }
         button.originalRoot = panel
@@ -450,7 +450,7 @@ extension ButtonTrackingTests {
         let button = makeButton(in: panel, cell: cell, origin: NSPoint(x: 14, y: 16))
         let host = try AppKitHost(panel)
         defer { host.close() }
-        let item = try host.getByRole(.button, name: "Apply")
+        let item = try host.byRole(.button, name: "Apply").exactlyOne()
         let invalid = NSPoint(x: CGFloat.infinity, y: 30)
         cell.test = { _ in true }
         switch source {
@@ -458,7 +458,7 @@ extension ButtonTrackingTests {
         case .buttonPoint: button.activation = invalid
         case .cellPoint: cell.activation = invalid
         }
-        #expect(try item.geometry().centerHit == .missed)
+        #expect(try item.geometry.centerHit == .missed)
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
         #expect(panel.actions == 0 && cell.points.isEmpty)
         try host.checkIsolation()

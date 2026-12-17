@@ -13,7 +13,7 @@ struct ObservationTests {
         defer { host.close() }
         box.onValue = { [weak host] in host?.close() }
         expectFailure(.closed) {
-            _ = try host.getByRole(missing ? .button : .checkBox)
+            _ = try host.byRole(missing ? .button : .checkBox).exactlyOne()
         }
         #expect(box.window == nil)
     }
@@ -33,7 +33,7 @@ struct ObservationTests {
             host.close()
             other.close()
         }
-        #expect(try host.getByRole(.checkBox).checkState == .off)
+        #expect(try host.byRole(.checkBox).read().checkState == .off)
         box.destination = second
         expectFailure(.stale) {
             if dump { _ = try host.debugTree() } else { _ = try host.snapshot() }
@@ -54,7 +54,7 @@ struct ObservationTests {
         root.setAccessibilityChildren([editor])
         let host = try AppKitHost(root)
         defer { host.close() }
-        #expect(try host.getByRole(.textArea).value == nil)
+        #expect(try host.byRole(.textArea).read().value == nil)
     }
 
     @Test func reportingStateChecksIsolationAfterTheLastGetter() throws {

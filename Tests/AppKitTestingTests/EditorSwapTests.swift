@@ -23,7 +23,7 @@ struct EditorSwapTests {
             first.afterIndex = nil
             window.delegate = nil
         }
-        let source = try host.getByRole(.textField, name: "Title")
+        let source = try host.byRole(.textField, name: "Title").exactlyOne()
         try source.focus()
         try #require(field.currentEditor() === first && window.firstResponder === first)
         let next = LocalEditor()
@@ -51,7 +51,7 @@ struct EditorSwapTests {
         #expect(first.selectedRange() == previous && next.selectedRange() == replacement)
         #expect(field.currentEditor() === next && window.firstResponder === next)
         #expect(field.stringValue == "draft" && next.string == "draft")
-        #expect(try host.getByRole(.textField, name: "Title").hasFocus())
+        #expect(try host.byRole(.textField, name: "Title").exactlyOne().isFocused)
         try host.checkIsolation()
     }
 
@@ -70,7 +70,7 @@ struct EditorSwapTests {
             host.close()
         }
         let window = try #require(form.window)
-        let source = try host.getByRole(.textField, name: "draft")
+        let source = try host.byRole(.textField, name: "draft").exactlyOne()
         try source.focus()
         let editor = try #require(first.currentEditor() as? NSTextView)
         try #require(window.firstResponder === editor)
@@ -87,7 +87,7 @@ struct EditorSwapTests {
         #expect(window.firstResponder === editor)
         #expect(first.stringValue == "draft" && next.stringValue == "target" && editor.string == "target")
         #expect(editor.selectedRange() == local)
-        #expect(try host.getByRole(.textField, name: "target").hasFocus())
+        #expect(try host.byRole(.textField, name: "target").exactlyOne().isFocused)
         try host.checkIsolation()
     }
 }

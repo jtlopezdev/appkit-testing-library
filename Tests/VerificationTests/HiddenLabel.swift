@@ -14,13 +14,13 @@ extension HiddenDriver {
         defer { host.close() }
         var run = Run(fault: fault)
         func status(_ id: String) throws -> String? {
-            try host.getByRole(.staticText, identifier: id).value
+            try host.byRole(.staticText, identifier: id).read().value
         }
         func position(_ id: String, in editor: Element) throws -> String {
-            let range = try editor.textSelection().range
+            let range = try editor.textSelection.range
             let text = "\(range.location)+\(range.length)"
             let readout = try status("position")
-            guard editor.isFocused, readout == text else {
+            guard editor.atLookup.isFocused, readout == text else {
                 throw Discrepancy(
                     "\(fault) at \(id), AX reported \(text), readout \(readout.debugDescription).")
             }
@@ -31,56 +31,56 @@ extension HiddenDriver {
             let field = host.byRole(.textField, name: name)
             let prefix = name.lowercased() + "."
             run.record(prefix + "count", String(try field.all().count))
-            run.record(prefix + "initial", try field.get().value)
-            try field.get().placeCaretAtCenterIfStable()
-            run.record(prefix + "caret", try position(name, in: field.get()))
-            try host.typeText(key)
-            run.record(prefix + "edited", try field.get().value)
-            run.record(prefix + "after", try position(name, in: field.get()))
+            run.record(prefix + "initial", try field.read().value)
+            try field.exactlyOne().placeCaretAtCenter(requiringStableIndex: true)
+            run.record(prefix + "caret", try position(name, in: field.exactlyOne()))
+            try host.typePrintableASCII(key)
+            run.record(prefix + "edited", try field.read().value)
+            run.record(prefix + "after", try position(name, in: field.exactlyOne()))
             run.record(prefix + "changes", try status("edits"))
         }
         run.record("unit.preview", try status("preview"))
         let note = host.byRole(.textArea, name: "Note")
         run.record("note.count", String(try note.all().count))
-        run.record("note.initial", try note.get().value)
-        try note.get().placeCaretAtCenterIfStable()
-        run.record("note.caret", try position("note", in: note.get()))
-        try host.typeText("!")
-        run.record("note.edited", try note.get().value)
-        run.record("note.after", try position("note.after", in: note.get()))
+        run.record("note.initial", try note.read().value)
+        try note.exactlyOne().placeCaretAtCenter(requiringStableIndex: true)
+        run.record("note.caret", try position("note", in: note.exactlyOne()))
+        try host.typePrintableASCII("!")
+        run.record("note.edited", try note.read().value)
+        run.record("note.after", try position("note.after", in: note.exactlyOne()))
         run.record("note.changes", try status("noteEdits"))
         var delivery: String
         do {
-            try note.get().selectAllText()
+            try note.exactlyOne().selectAllText()
             delivery = "selected"
         } catch let error as AppKitTestError where error.reason == .rejected {
             // The command may have left a partial selection. Measure it once.
             delivery = "rejected"
         }
         var route = [Check("delivery", delivery)]
-        run.record("note.selection", try position("note.selection", in: note.get()))
+        run.record("note.selection", try position("note.selection", in: note.exactlyOne()))
         run.record("note.commands", try status("commands"))
-        try host.typeText("ok")
-        run.record("note.replaced", try note.get().value)
-        run.record("note.end", try position("note.end", in: note.get()))
+        try host.typePrintableASCII("ok")
+        run.record("note.replaced", try note.read().value)
+        run.record("note.end", try position("note.end", in: note.exactlyOne()))
         run.record("note.total", try status("noteEdits"))
         run.record("label.before", try status("receipt"))
-        try host.getByRole(.button, name: "Create label").press(requiringCenterHit: true)
+        try host.byRole(.button, name: "Create label").exactlyOne().press(requiringCenterHit: true)
         run.record("label.receipt", try status("receipt"))
         run.mouseDowns = try status("pointer")
         run.windowMouseDowns = try status("windowDowns")
         if fault == .labelHealthy {
             let sender = host.byRole(.textField, name: "Sender")
-            try sender.get().placeCaretAtCenterIfStable()
+            try sender.exactlyOne().placeCaretAtCenter(requiringStableIndex: true)
             route.append(Check("sender.overrides", try status("overrides")))
-            route.append(Check("sender.position", try position("sender", in: sender.get())))
-            try host.typeText("q")
-            route.append(Check("sender.insert", try sender.get().value))
-            try sender.get().selectAllText()
+            route.append(Check("sender.position", try position("sender", in: sender.exactlyOne())))
+            try host.typePrintableASCII("q")
+            route.append(Check("sender.insert", try sender.read().value))
+            try sender.exactlyOne().selectAllText()
             route.append(Check("sender.intercepts", try status("intercepts")))
-            route.append(Check("sender.selection", try position("sender.all", in: sender.get())))
-            try host.typeText("n")
-            route.append(Check("sender.result", try sender.get().value))
+            route.append(Check("sender.selection", try position("sender.all", in: sender.exactlyOne())))
+            try host.typePrintableASCII("n")
+            route.append(Check("sender.result", try sender.read().value))
         }
         run.labelRoute = route
         try host.checkIsolation()

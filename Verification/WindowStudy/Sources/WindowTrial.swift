@@ -145,7 +145,7 @@ private final class WindowTrial: NSObject {
             first.nextKeyView = field
             field.nextKeyView = first
             #if HOSTED
-                try panel.host.getByRole(.textField, name: "Before").focus()
+                try panel.host.byRole(.textField, name: "Before").exactlyOne().focus()
             #else
                 guard panel.window.makeFirstResponder(first) else { throw Invalid.failedFocus }
             #endif

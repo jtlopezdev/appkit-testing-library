@@ -14,7 +14,7 @@ struct BoundaryTests {
 
     private func detachedHandle(_ button: NSButton) throws -> Element {
         let host = try AppKitHost(button)
-        return try host.getByRole(.checkBox, name: "Flag")
+        return try host.byRole(.checkBox, name: "Flag").exactlyOne()
     }
 
     @Test func aBorrowedWindowWithoutContentCannotBeQueried() {
@@ -34,8 +34,8 @@ struct BoundaryTests {
         root.setAccessibilityChildren([child])
         let host = try AppKitHost(root)
         defer { host.close() }
-        let confirm = try host.getByRole(.button, name: "Confirm")
-        #expect(try !confirm.hasFocus())
+        let confirm = try host.byRole(.button, name: "Confirm").exactlyOne()
+        #expect(try !confirm.isFocused)
         expectFailure(.unsupported) { try confirm.press(requiringCenterHit: true) }
     }
 
@@ -47,7 +47,7 @@ struct BoundaryTests {
         view.setAccessibilityLabel("Custom")
         let host = try AppKitHost(view)
         defer { host.close() }
-        expectFailure(.unsupported) { try host.getByRole(.button, name: "Custom").press() }
+        expectFailure(.unsupported) { try host.byRole(.button, name: "Custom").exactlyOne().press() }
     }
 
     @Test func aForeignControlCannotEnterTheTreeViaItsCell() throws {
@@ -57,7 +57,7 @@ struct BoundaryTests {
         root.setAccessibilityChildren([cell])
         let host = try AppKitHost(root)
         defer { host.close() }
-        #expect(try host.queryByRole(.button) == nil)
+        #expect(try host.byRole(.button).atMostOne() == nil)
         #expect(try host.debugTree().contains("empty"))
     }
 
@@ -71,7 +71,7 @@ struct BoundaryTests {
         view.setAccessibilityChildren([elements[0]])
         let host = try AppKitHost(view)
         defer { host.close() }
-        expectFailure(.unsupported) { _ = try host.queryByRole(.button) }
+        expectFailure(.unsupported) { _ = try host.byRole(.button).atMostOne() }
     }
 
     @Test func aKeyThatEndsEditingCannotSendFurtherTextWithoutFocus() throws {
@@ -80,9 +80,9 @@ struct BoundaryTests {
         defer { host.close() }
         let window = try #require(view.window)
         try #require(window.makeFirstResponder(view))
-        try host.typeText("a")
+        try host.typePrintableASCII("a")
         #expect(window.firstResponder === window)
-        expectFailure(.noFocus) { try host.typeText("b") }
+        expectFailure(.noFocus) { try host.typePrintableASCII("b") }
         #expect(view.downs == ["a"])
         #expect(view.ups.isEmpty)
     }

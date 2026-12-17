@@ -10,9 +10,9 @@ final class ResponsivenessTests: XCTestCase {
         do {
             let host = try AppKitHost(TagEditor())
             defer { host.close() }
-            try host.getByRole(.textField, name: "Tag").focus()
-            try host.typeText("swift")
-            let add = try host.getByRole(.button, name: "Add tag")
+            try host.byRole(.textField, name: "Tag").exactlyOne().focus()
+            try host.typePrintableASCII("swift")
+            let add = try host.byRole(.button, name: "Add tag").exactlyOne()
             let error = host.byRole(.staticText, name: "Enter a tag")
 
             try await host.requireResponsiveness(maximumGap: .milliseconds(500)) {
@@ -20,7 +20,7 @@ final class ResponsivenessTests: XCTestCase {
                 // Limit gaps in the actual UI reads as well as main-actor scheduling.
                 try await error.requireAbsence(for: .milliseconds(550), maximumSampleGap: .milliseconds(250))
             }
-            XCTAssertEqual(try host.getByRole(.staticText, name: "Added swift").value, "Added swift")
+            XCTAssertEqual(try host.byRole(.staticText, name: "Added swift").read().value, "Added swift")
         } catch {
             // Report the original error even if AppKit runs other work during teardown.
             XCTFail(String(describing: error))

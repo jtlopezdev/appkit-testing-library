@@ -16,12 +16,12 @@ struct TextObservationTests {
         view.alignment = .center
         let host = try AppKitHost(view, size: NSSize(width: 240, height: 28))
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
+        let item = try host.byRole(.textArea).exactlyOne()
         try item.focus()
         let start = NSRange(location: 1, length: 0)
         view.setSelectedRange(start)
-        try #require(item.value == "MMMM")
-        try #require(try item.textSelection().range == start)
+        try #require(item.atLookup.value == "MMMM")
+        try #require(try item.textSelection.range == start)
 
         // The getter fails just once. A retry or a fallback to item.value
         // would hide the lost observation and replace the wrong characters.
@@ -37,10 +37,10 @@ struct TextObservationTests {
         #expect(view.omittedValue)
         #expect(view.selectionCalls == 0)
         #expect(view.selectedRange() == start && view.string == "MMMM")
-        #expect(try item.hasFocus())
-        #expect(try item.textSelection().range == start)
+        #expect(try item.isFocused)
+        #expect(try item.textSelection.range == start)
         try host.insertText("!")
-        #expect(try host.getByRole(.textArea).value == "M!MMM")
+        #expect(try host.byRole(.textArea).read().value == "M!MMM")
         try host.checkIsolation()
     }
 
@@ -55,21 +55,21 @@ struct TextObservationTests {
         root.addSubview(view)
         let host = try AppKitHost(root)
         defer { host.close() }
-        let item = try host.getByRole(.textArea)
-        try #require(try !item.hasFocus())
-        try #require(try item.geometry().isCenterHittable)
+        let item = try host.byRole(.textArea).exactlyOne()
+        try #require(try !item.isFocused)
+        try #require(try item.geometry.centerHit == .target)
 
         // Both points are still inside the editor, but the original point
         // can now refer to a different character.
         view.moveOnFocus = true
         expectFailure(.notHittable) { try item.placeCaretAtCenter() }
         #expect(view.moved && view.frame.minX == 60)
-        #expect(try item.hasFocus())
+        #expect(try item.isFocused)
         #expect(view.indexLookups == 0 && view.selectionCalls == 0)
         #expect(view.selectedRange() == NSRange(location: 1, length: 0))
-        #expect(try item.geometry().isCenterHittable)
+        #expect(try item.geometry.centerHit == .target)
         try host.insertText("!")
-        #expect(try host.getByRole(.textArea).value == "M!MMM")
+        #expect(try host.byRole(.textArea).read().value == "M!MMM")
         try host.checkIsolation()
     }
 }

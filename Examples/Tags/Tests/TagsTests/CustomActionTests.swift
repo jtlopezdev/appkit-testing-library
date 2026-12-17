@@ -19,8 +19,8 @@ func aDisabledNoteStillAdvertisesItsCustomActions() throws {
 
     let host = try AppKitHost(note)
     defer { host.close() }
-    let button = try host.getByRole(.button, name: "Note")
-    #expect(!button.isEnabled)
-    #expect(try button.customActionNames() == ["Archive", "Pin"])
+    let button = try host.byRole(.button, name: "Note").exactlyOne()
+    #expect(!button.atLookup.isEnabled)
+    #expect(try button.customActionNames == ["Archive", "Pin"])
     #expect(calls == 0)
 }

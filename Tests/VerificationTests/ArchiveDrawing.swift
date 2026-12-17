@@ -8,15 +8,15 @@ final class ArchiveDrawing {
     private(set) var samples: [ArchiveSample] = []
 
     func observe(_ step: String, fault: Fault, in host: AppKitHost, window: NSWindow) throws {
-        let action = try host.getByRole(.button, identifier: "archiveAction")
-        let frame = try action.geometry().frame
+        let action = try host.byRole(.button, identifier: "archiveAction").exactlyOne()
+        let frame = try action.geometry.frame
         guard let root = window.contentView, root.bounds.contains(frame), !frame.isEmpty,
             let image = root.bitmapImageRepForCachingDisplay(in: frame)
         else { throw Discrepancy("Missing archive drawing area at \(step).") }
         // Drawing the button alone would ignore non-interactive covers.
         root.cacheDisplay(in: frame, to: image)
         try host.checkIsolation()
-        guard try action.geometry().frame == frame, window.contentView === root else {
+        guard try action.geometry.frame == frame, window.contentView === root else {
             throw Discrepancy("Archive geometry changed while drawing at \(step).")
         }
         samples.append(ArchiveSample(fault: fault, step: step, fill: try Self.classify(image)))
