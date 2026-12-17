@@ -29,6 +29,10 @@ Counts are per run under serial Debug, default scheduling and Release. All six j
 
 On 17 December 2026 UTC, two independent foreground runs at **each original tag** passed strict same-revision review on arm64 macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4. Each run reported one priority-inversion warning. The stacks included pending text checking and first-responder resignation. That evidence alone cannot identify a cause.
 
+## Check a release download
+
+Keep the original `report.json` and `report.sha256` together. From this package with the measured commit in local Git history, run `./Verification/replay.sh --report /path/to/report.json`. This checks the manifest, reference sources and a fresh hidden run against one saved comparison. It leaves the desktop alone. A separate foreground collection is needed to check repeatability.
+
 ## Recheck a pair
 
 Use a checkout with the measured commit in local Git history. From the package root, run the following for 0.1.0. Substitute `bc14801` for 0.2.0. This checks the original manifests and compares a fresh hidden run with both saved reports, including the separate probes. It leaves the desktop alone.

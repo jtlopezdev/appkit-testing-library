@@ -110,6 +110,20 @@ sleep() {
         for count in range(4):
             self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
 
+    def test_one_release_asset_requires_review_and_a_single_json_path(self):
+        script = (ROOT / "Verification/replay.sh").read_text()
+        parse = between(script, 'cd "$(dirname "$0")/.."\n', 'mkdir -p .build/replays')
+        verify = """
+test "$review" = 1
+test "${#reports[@]}" = 1
+test "${reports[0]}" = 'saved run.json'
+"""
+        for args, allowed in [("--report 'saved run.json'", True), ("--report", False),
+                              ("--report 'saved run.txt'", False),
+                              ("--report 'saved run.json' extra.json", False)]:
+            with self.subTest(args=args):
+                self.run_guard("set -u\nset -- " + args + "\n" + parse + verify, allowed)
+
     def test_release_rejects_duplicate_and_empty_reports(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         guard = between(workflow, '          reports=(', '          report="')
@@ -157,6 +171,7 @@ gh() {
             calls.write_text("")
             self.run_guard(commands, tag_rc == "0", TAG_RC=tag_rc, **fresh)
             self.assertIn("**Fresh comparisons** measured", (self.root / "notes.md").read_text())
+            self.assertIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
             steps = calls.read_text().splitlines()
             self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
             self.assertIn("run download 42", steps[1])
@@ -175,6 +190,7 @@ gh() {
         self.run_guard(commands, True, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
                        VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="false", FRESH="")
         self.assertIn("No foreground comparison requested", (self.root / "notes.md").read_text())
+        self.assertNotIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
         self.assertNotIn("paired/", calls.read_text())
 
     def test_runner(self):

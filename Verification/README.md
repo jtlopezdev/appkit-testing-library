@@ -80,6 +80,8 @@ Check for `VERIFIED` and the expected number of completed tests. AppKit can stop
 
 `make replay` checks one fresh quiet run against [six XCUITest recordings at `32336a8`](Evidence/) and [six at `f70d386`](Evidence/f70d386/). Each set includes two runs per macOS version. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
 
+For one release asset, keep the original `report.json` and `report.sha256` together. Run `./Verification/replay.sh --report /path/to/report.json` from the package checkout. This requires the measured Git commit locally. It checks a fresh hidden run against that recording, including the separate probes. It cannot establish repeatability or a fresh visible result.
+
 To check repeatability with the tested commit in the local Git history, run the following command.
 
 ```sh

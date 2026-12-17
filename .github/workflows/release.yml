@@ -155,6 +155,9 @@ jobs:
             echo
             echo "- **Fresh comparisons** $FRESH"
             echo "- **Replay** [Exact-commit macOS checks]($REPLAY) against saved visible evidence."
+            if [[ "$REQUESTED" == true ]]; then
+              echo '- **Check this report** Save both assets together. From the package checkout with this commit in Git history, run `./Verification/replay.sh --report /path/to/report.json`.'
+            fi
           } >> notes.md
           # Create only. A pre-existing tag must never be moved or reused.
           gh api --method POST "$repo/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"

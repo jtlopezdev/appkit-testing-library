@@ -92,7 +92,10 @@ struct ConsumerTests {
         recorder.record(window, "No matches")
         recorder.record(try #require(second.window), "Other")
         recorder.record(window, "No matches")
-        #expect(try recorder.messages(in: host) == ["No matches", "No matches"])
+        recorder.record(window, "No matches")
+        recorder.record(window, "Result Ready")
+        let messages = try recorder.messages(in: host)
+        #expect(messages == ["No matches", "No matches", "No matches", "Result Ready"])
         #expect(try recorder.messages(in: neighbor) == ["Other"])
         host.close()
         expectFailure(.closed) { _ = try recorder.messages(in: host) }
@@ -255,5 +258,35 @@ extension ConsumerTests {
         #expect(report.components(separatedBy: "performKeyEquivalent").count == 4)
         #expect(!report.contains("Secret"))
         #expect(!report.contains("é"))
+    }
+}
+
+extension ConsumerTests {
+    @Test func commonQueriesRejectMissingAndDuplicateNamesAndKeepTheOriginalIdentity() throws {
+        let button = NSButton(title: "Save", target: nil, action: nil)
+        let label = NSTextField(labelWithString: "Save")
+        let root = NSView()
+        root.addSubview(button)
+        root.addSubview(label)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let save = try host.button("Save")
+        let status = try host.staticText("Save")
+        #expect(save.atLookup.role == .button)
+        #expect(status.atLookup.role == .staticText)
+        expectFailure(.missing) { _ = try host.button("save") }
+        expectFailure(.missing) { _ = try host.staticText("save") }
+        root.addSubview(NSButton(title: "Save", target: nil, action: nil))
+        root.addSubview(NSTextField(labelWithString: "Save"))
+        expectFailure(.ambiguous) { _ = try host.button("Save") }
+        expectFailure(.ambiguous) { _ = try host.staticText("Save") }
+        expectFailure(.ambiguous) { _ = try save.isFocused }
+        expectFailure(.ambiguous) { _ = try status.textLayout }
+        button.removeFromSuperview()
+        label.removeFromSuperview()
+        expectFailure(.stale) { _ = try save.isFocused }
+        expectFailure(.stale) { _ = try status.textLayout }
+        #expect(try host.button("Save").atLookup.name == "Save")
+        #expect(try host.staticText("Save").atLookup.name == "Save")
     }
 }

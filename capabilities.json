@@ -48,6 +48,7 @@
     { "command": "make fitted-study", "usesDesktop": true, "purpose": "Compare 512 clicks with checked presses on 32 panels of fitted buttons and switches. Verify the whole group during and after each action. Uses the desktop and creates no paired report." },
     { "command": "make compare", "usesDesktop": true, "purpose": "Opt-in fresh paired comparison. XCUITest controls the screen, keyboard and pointer. Afterwards, require rejection of 77,838 main and 13,121 supporting changes on the raw exports." }
   ],
+  "releaseReplay": "./Verification/replay.sh --report REPORT.json",
   "repeatability": "./Verification/replay.sh --pair EARLIER.json LATER.json",
   "runtimeComparison": "./Verification/replay.sh --across-os A1.json A2.json B1.json B2.json",
   "compatibilityComparison": "./Verification/replay.sh --compatibility A1.json A2.json B1.json B2.json",
