@@ -145,7 +145,7 @@ Run just these checks with `APPKIT_TESTING_STRESS=1 ./Verification/test.sh -c re
 
 **These commands use the screen, keyboard and pointer.** Run them only with permission on an exclusive, unlocked Mac configured for XCUITest. Use English (US), left-to-right layout and a US keyboard. Keep private content off screen and leave the keyboard and pointer alone during each run.
 
-1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted.
+1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted. A timeout while enabling automation means XCUITest did not start. Resolve any local authentication prompt before beginning a new probe. Do not count an incomplete launch as a comparison.
 2. From a clean, committed checkout in the same session, run `make compare`. A successful comparison writes `report.json` and `report.sha256` under `.build/comparisons/run.*/`. Keep them together. Review Xcode warnings locally and keep screenshots, logs and result bundles private.
 
 For keyboard, menus, sheets, saved data and a rendered color sample, see the [Notebook journeys and hands-on checklist](Integration/README.md). The offline build does not open a window. Only the opt-in journey command drives the app. Use the separate [Transmission study](Independent/README.md) for two upstream controllers with in-memory models.

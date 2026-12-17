@@ -49,6 +49,17 @@ class SummaryTests(unittest.TestCase):
             for key in ["operatingSystem", "architecture", "xcode", "swift", "runtimeWarningCount", "audit", "proof"]:
                 self.assertEqual(first[key], second[key], key)
 
+    def test_development_recording_preserves_the_measured_commit_and_inputs(self):
+        evidence = Path(__file__).with_name("Evidence")
+        raw = (evidence / "8ef839a/a.json").read_bytes()
+        manifest = (evidence / "8ef839a/a.sha256").read_text().splitlines()
+        original = (evidence / "f70d386/macos-26.7.3-xcode-26.3-a.sha256").read_text().splitlines()
+        self.assertEqual(manifest[0], hashlib.sha256(raw).hexdigest() + "  -")
+        self.assertEqual(manifest[1:], original[1:])
+        report = json.loads(raw)
+        self.assertIn("121 both", summary(report, "8ef839afcece4e662fb0397352c1dec7774dc2b7"))
+        self.assertEqual(report["runtimeWarningCount"], 1)
+
     def test_wrong_revision_or_dirty(self):
         with self.assertRaises(ValueError):
             summary(self.report, "0" * 40)

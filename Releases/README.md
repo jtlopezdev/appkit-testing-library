@@ -43,6 +43,10 @@ Use a checkout with the measured commit in local Git history. From the package r
 
 Expect `REPEAT  All ordered steps and separate probes match in both reports.` The standard `make replay` matrix continues to use the 12 recordings from the two original input revisions.
 
+## Development build
+
+[The development report](Next.md) separates the foreground comparison at `8ef839a` from the hidden replay at `5d43b75`. In the separate [Moon Rabbit study](../Verification/MoonRabbit/README.md), XCUITest alone caught 2 of 7 deliberately chosen regressions, both in application routing. Both paths caught the five isolated component regressions. Keep those denominators separate from the reference workflows.
+
 ## Where the shared cases stop
 
 A direct accessibility press missed a mouse-specific failure. A local shortcut could not exercise application menu fallback. Window routing changed Undo. The supplementary TextKit 2 Undo study had 16 differences in 288 observations. A center click can place the caret where focusing alone selects the entire field. Keep visible tests for these paths, actual rendering, pointer tracking, gestures, complex input, system accessibility and window management. Stepper parent hits and audit findings differed across systems. Missing warning counts on macOS 15 prevent strict repeatability. No OS pair has passed strict cross-version review.

@@ -118,6 +118,35 @@ The report omits values, names, identifiers, arbitrary roles and action argument
 
 Run `make diagnostics` here to check two deliberate failures in a disposable SwiftPM consumer. Use `./Verification/test-diagnostics.sh --xcode` to check the same cases in an Xcode result bundle. Each probe requires the expected failures at the caller and both redacted attachments.
 
+### Keep the failure report in GitHub Actions
+
+In a macOS job with Swift Testing and the helper installed, use these two steps. Give each job in a matrix a distinct artifact name. This keeps only files matching the helper’s naming pattern. Reserve that prefix for redacted reports and review artifact access before enabling uploads.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```yaml
+- name: Run component tests
+  run: |
+    mkdir -p "$RUNNER_TEMP/appkit-reports"
+    swift test --attachments-path "$RUNNER_TEMP/appkit-reports"
+- name: Keep AppKit failure reports
+  if: failure()
+  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+  with:
+    name: appkit-reports-${{ github.run_attempt }}
+    path: ${{ runner.temp }}/appkit-reports/AppKit*.txt
+    if-no-files-found: ignore
+    retention-days: 7
+```
+
+<!-- SPDX-SnippetEnd -->
+
+The test step must fail for a false or throwing check. Keep your existing test completion checks too. A test process that stops early can exit successfully without reaching the assertion.
+
 ## Decide whether to retire the old test
 
 Compare a healthy run and a one-defect run for each claim. Require completed assertions in both. Count visible failures that the component test missed, including any more specific assertion in the original test. Retire only the redundant portion. Keep visible coverage for unsupported routes and pixels even if the component assertions all pass. The [evidence index](Releases/README.md) separates measured cases from migration advice.

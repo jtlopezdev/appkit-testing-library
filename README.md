@@ -13,7 +13,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 [Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
-**Which tests can I retire?** In [Moon Rabbit](Verification/MoonRabbit/README.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
+**Which tests can I retire?** In [Moon Rabbit](Releases/Next.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
 
 The short queries, layout details, announcement recorder and failure reports below are available in the development checkout. Use the [local dependency](#use-a-checkout-next-to-your-package) to try them before the next release.
 
