@@ -56,22 +56,24 @@ struct RecipeTests {
         let remoteProduct = try snippet(#"package: "appkit-testing-library""#)
         let expected = """
             .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-                     .upToNextMinor(from: "0.1.0"))
+                     .upToNextMinor(from: "0.2.0"))
             """
         #expect(remote == expected)
         #expect(
             remoteProduct
                 == product.replacingOccurrences(of: "AppKitTestingLibrary", with: "appkit-testing-library"))
 
-        for (file, marker) in [
-            ("CheckboxTests", "func togglingPin"),
-            ("TagEditorTests", "func addingATag"),
-            ("ScopedEditTests", "func recordRow"),
+        for (file, marker, indentation) in [
+            ("CheckboxTests", "func togglingPin", ""),
+            ("TagEditorTests", "func addingATag", ""),
+            ("ScopedEditTests", "func recordRow", ""),
+            ("SearchSubmissionTests", "let layout = try result.geometry", "    "),
         ] {
             let block = try snippet(marker)
             let path = example.appendingPathComponent("Tests/TagsTests/\(file).swift")
             let test = try String(contentsOf: path, encoding: .utf8)
-            #expect(test.contains(block))
+            let sample = block.replacingOccurrences(of: "\n", with: "\n" + indentation)
+            #expect(test.contains(indentation + sample))
         }
     }
 

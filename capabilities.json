@@ -104,7 +104,7 @@
   "observations": [
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
     "observation.value", "observation.isEnabled", "observation.isEditable", "observation.checkState", "observation.isFocused",
-    "element.textSelection", "element.geometry", "element.tableSnapshot",
+    "element.textSelection", "element.geometry", "element.textFits", "element.tableSnapshot",
     "element.customActionNames"
   ],
   "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
@@ -158,6 +158,12 @@
         "guaranteed": "For an eligible target the library checks the route and requests performClick, accessibility Press or slider adjustment once. A strict press also requires a confirmed local center hit. requestAdjustment returns AppKit’s raw answer as appKitReportedSuccess.",
         "platformDependent": "Tracking checks can refuse a working click. AppKit can report refusal after a callback ran.",
         "unsupported": "Physical tracking or activation of steppers, segments and pop-up buttons."
+      },
+      {
+        "covers": ["element.textFits"],
+        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks the element and measurements.",
+        "platformDependent": "AppKit measures the current font, content and wrapping. Text tightening can make the estimate conservative.",
+        "unsupported": "Custom cells, editable controls, ancestor clipping, occlusion or proof of rendered pixels."
       },
       {
         "covers": ["element.geometry"],

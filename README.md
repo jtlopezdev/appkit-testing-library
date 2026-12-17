@@ -52,7 +52,7 @@ Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need 
 
 Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.isFocused` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
 
-On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
+On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits`](#check-whether-a-label-fits), `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
 An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
 
@@ -62,7 +62,7 @@ Give the test target access to your AppKit view or controller. Choose one of the
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.1.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.1.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.1 series. In Xcode, use **Up to Next Minor Version** starting at **0.1.0**.
+Add [AppKit Testing Library 0.2.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.2.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.2 series. In Xcode, use **Up to Next Minor Version** starting at **0.2.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -72,7 +72,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.1.0"))
+         .upToNextMinor(from: "0.2.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -275,6 +275,27 @@ _ = try host.byRole(.group, name: "AppKit").exactlyOne()
 
 If a long pause between reads would invalidate the result, set a sample budget as in the [tag example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift). `try await warning.requireAbsence(for: .seconds(1), maximumSampleGap: .milliseconds(50))` rejects an otherwise clear run when the time from one read's start through the next read's end exceeds 50 ms. A single slow read also counts. A timing overrun throws `.unresponsive` at the end. A match still throws `.unexpectedMatch` immediately. A shorter warning can still escape both reads. Choose a budget that works on your test machine.
 
+## Check whether a label fits
+
+A fully visible label can still truncate its text. Starting in 0.2.0, check both conditions at the narrowest width your view supports.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let result = try host.byRole(.staticText, name: "Found red").exactlyOne()
+let layout = try result.geometry
+#expect(layout.visibleRect == layout.frame)
+#expect(try result.textFits)
+```
+
+<!-- SPDX-SnippetEnd -->
+
+The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. Use a rendering check for exact glyph appearance or an overlapping sibling.
+
 ## Compatibility contracts
 
 Choose an assertion by asking what the library controls. For example, consider `try save.press(requiringCenterHit: true)` on a native button in a hidden host.
@@ -428,6 +449,8 @@ The [sampler](Tests/AppKitTestingTests/ResponsivenessTests.swift) checks schedul
 
 ## Decide which tests to keep visible
 
+For Find, [pair the hidden search test with a short keyboard journey](Verification/README.md#pair-a-search-test-with-a-keyboard-journey). Check selection and duplicate feedback locally. Let the running app route ⌘F and the first key after dismissal.
+
 Use a quiet test for the behavior your component owns. Check the visible state and the value sent to the model. A correct confirmation can hide an uncleared field or a change to the wrong record.
 
 Use XCUITest for application launch, key windows, menus, shortcuts, sheets, real clicks and gestures, input methods and rendering. Verify keyboard navigation and VoiceOver in the running app.
@@ -447,6 +470,8 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 ## Publishing a release
 
 Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
+
+Include the three verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
 
 Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. It waits up to an hour for success without starting another Mac job. A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
 

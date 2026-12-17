@@ -50,6 +50,13 @@ class Guards(unittest.TestCase):
         self.run_guard(guard, False, VERSION="0.1.0", GITHUB_REF="refs/heads/topic")
         self.run_guard(guard, False, VERSION="0.1.1", GITHUB_REF="refs/heads/main")
 
+    def test_release_notes_distinguish_comparisons_from_replay(self):
+        for path in (ROOT / "Releases").glob("[0-9]*.md"):
+            notes = path.read_text()
+            for heading in ("Fresh comparisons", "Replay", "Differences"):
+                with self.subTest(release=path.stem, section=heading):
+                    self.assertRegex(notes, rf"(?m)^- \*\*{heading}\*\* \S")
+
     def test_release_reuses_the_main_push_for_the_exact_commit(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertNotIn("uses: ./.github/workflows/macos.yml", workflow)
