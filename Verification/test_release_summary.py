@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AppKitTesting contributors
 # SPDX-License-Identifier: MPL-2.0
 
+import hashlib
 import json
 from pathlib import Path
 import unittest
@@ -24,6 +25,29 @@ class SummaryTests(unittest.TestCase):
             self.assertIn(report["operatingSystem"], line)
             self.assertNotIn("\n", line)
         self.assertIn("warnings unknown", summary(self.report, self.revision))
+
+    def test_published_pairs_preserve_the_verified_results(self):
+        evidence = Path(__file__).with_name("Evidence")
+        sources = (evidence / "f70d386/macos-26.7.3-xcode-26.3-a.sha256").read_text().splitlines()[1:]
+        for revision in [
+            "bc1480144fb94843f67d88e0e52010b2409f045c",
+            "92e6625c0f0b3800172f211cd676857991620ff7",
+        ]:
+            directory = evidence / revision[:7]
+            reports = []
+            for name in ["a", "b"]:
+                raw = (directory / f"{name}.json").read_bytes()
+                manifest = (directory / f"{name}.sha256").read_text().splitlines()
+                self.assertEqual(manifest[0], hashlib.sha256(raw).hexdigest() + "  -")
+                self.assertEqual(manifest[1:], sources)
+                report = json.loads(raw)
+                self.assertIn("121 both", summary(report, revision))
+                reports.append(report)
+            first, second = reports
+            self.assertLess(first["date"], second["date"])
+            self.assertEqual(first["runtimeWarningCount"], 1)
+            for key in ["operatingSystem", "architecture", "xcode", "swift", "runtimeWarningCount", "audit", "proof"]:
+                self.assertEqual(first[key], second[key], key)
 
     def test_wrong_revision_or_dirty(self):
         with self.assertRaises(ValueError):
