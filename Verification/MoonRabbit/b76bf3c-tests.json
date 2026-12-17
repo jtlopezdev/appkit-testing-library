@@ -1,0 +1,79 @@
+{
+  "revision": "b76bf3c805af9829415c62b063ce4062f0f9ff37",
+  "moonRabbit": "c6e126d2bb9e1882566f7e7d26ea17a366a7e8c2",
+  "earlierTests": "a742d450f007f6c779cc9742d4cf3f197e8389ba",
+  "swiftTerm": "ba1640d6417e5878fd41c653e4ccc60a6b375e39",
+  "architecture": "arm64",
+  "macOS": "27.3",
+  "build": "26C62",
+  "xcode": "Xcode 27.3\nBuild version 27C47",
+  "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+  "date": "2026-12-17T20:42:02+00:00",
+  "observations": [
+    {
+      "change": "healthy",
+      "failed": [],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "name",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "duplicate",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "selection",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "picker",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "badge",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "destination",
+      "failed": [
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "extraDestination",
+      "failed": [
+        "Earlier",
+        "Converted"
+      ],
+      "runtimeWarningCount": 1
+    },
+    {
+      "change": "restored",
+      "failed": [],
+      "runtimeWarningCount": 1
+    }
+  ]
+}

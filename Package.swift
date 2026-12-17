@@ -8,10 +8,12 @@ let package = Package(
     name: "AppKitTestingLibrary",
     platforms: [.macOS(.v15)],
     products: [
-        .library(name: "AppKitTesting", targets: ["AppKitTesting"])
+        .library(name: "AppKitTesting", targets: ["AppKitTesting"]),
+        .library(name: "AppKitTestingAssertions", targets: ["AppKitTestingAssertions"]),
     ],
     targets: [
         .target(name: "AppKitTesting"),
+        .target(name: "AppKitTestingAssertions", dependencies: ["AppKitTesting"]),
         .testTarget(name: "AppKitTestingTests", dependencies: ["AppKitTesting"]),
         .testTarget(name: "VerificationTests", dependencies: ["AppKitTesting"]),
     ]

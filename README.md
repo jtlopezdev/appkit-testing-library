@@ -11,11 +11,11 @@ Use **XCUITest** for end-to-end journeys through the running app. For example, t
 
 This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+ and macOS 15+. It has no third-party dependencies. Use it with Swift Testing or XCTest.
 
-[Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
+[Six comparisons at the 0.3.0 tag](Releases/README.md#foreground-runs-at-the-030-tag) and [twelve earlier comparisons](Verification/README.md#scope-of-the-evidence) covered macOS 15, 26 and 27. In every completed run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
-**Which tests can I retire?** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
+**[Which tests can I retire?](Migration.md#choose-what-to-migrate)** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. See the [per-workflow results](Verification/README.md#defects-caught-by-workflow) and [release evidence](Releases/README.md).
 
-[Version 0.3.0](Releases/0.3.0.md) adds short queries, text layout observations, an announcement recorder and redacted failure reports. The [latest release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) includes the tested commit and its verification results.
+[Version 0.4.0](Releases/0.4.0.md) adds size negotiation, text fit estimates, announcement totals and priorities, and optional Swift Testing assertions with redacted attachments. See the [release report](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) for the tested commit and results. [Build the searchable API reference](#search-the-api-reference) with `make docs`.
 
 ## A first test
 
@@ -54,7 +54,15 @@ A checkbox stretched to fill the host can have a center outside its clickable ar
 
 Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need to act on a specific control. Its `Element` handle keeps the original identity and the values captured in `atLookup`. A replacement button cannot inherit a pending press.
 
-Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.isFocused` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
+### Choose which control to observe
+
+| Expression | Question |
+| --- | --- |
+| `element.atLookup.isFocused` | Was this control focused when I found it? |
+| `try element.isFocused` | Is that same control focused now? |
+| `try locator.read().isFocused` | Is the unique current match focused, even if it replaced the original? |
+
+Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. If preserving a user's editing session matters, keep the original element and check its selection after the update. A replacement field with the same text can pass a fresh query.
 
 On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits` and `textLayout`](#check-whether-a-label-fits), `hasTruncatedGlyphs`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
@@ -66,7 +74,7 @@ Give the test target access to your AppKit view or controller. Choose one of the
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.3 series. In Xcode, use **Up to Next Minor Version** starting at **0.3.0**.
+Add [AppKit Testing Library 0.4.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.4 series. In Xcode, use **Up to Next Minor Version** starting at **0.4.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -76,7 +84,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.3.0"))
+         .upToNextMinor(from: "0.4.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -94,6 +102,8 @@ SPDX-License-Identifier: MIT-0
 ```
 
 <!-- SPDX-SnippetEnd -->
+
+For [Swift Testing attachments](Migration.md#diagnose-a-failure), also add `.product(name: "AppKitTestingAssertions", package: "appkit-testing-library")` to the test target and import both modules. XCTest users only need `AppKitTesting`.
 
 ### API compatibility
 
@@ -176,7 +186,17 @@ You can run your component tests without writing a matching visible test for eac
 
 ### Set up and close the host
 
-Mount one detached view or controller per test on the main actor. Set `size:` to override the 640 × 480 point canvas. Call `try host.resize(to:)` to exercise another layout with the same editing session. For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
+Mount one detached view or controller per test on the main actor. The initial `size:` (default 640 × 480 points) is a request. AppKit can adjust it during layout. [Choose the contract first](Migration.md#choose-a-size-contract).
+
+| What you need to test | How to exercise it |
+| --- | --- |
+| An imposed frame, including a size below the minimum | Keep a detached view test. Call `setFrameSize`, run layout and assert the actual frame before checking children. |
+| A component in a hidden window | Check `try host.contentSize` after mounting. Use `try host.resize(to: size)` for an exact result or assert the size returned by `try host.requestContentSize(size)` to test negotiation. |
+| How a window responds to the user | Retain a visible test for edge drags, live resizing, screen limits and focus restoration. |
+
+The size APIs finish pending view and window layout and measure the hosted root frame. An exact resize throws `.rejected` if AppKit chose another size. That size can already be in effect. Read it without repeating the request. Verify the original field's focus, selection and next edit if they must survive a resize.
+
+For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
 
 Create a borrowed window with `defer: false` for keyboard or mouse input. A deferred window can have no window number. A text view accepted a whole string even though none of the key events identified the correct window. The host now refuses those keys. A button cell’s tracking test also needs an event that identifies the hosted window. Without one, geometry reports a missed center and a checked press fails. A host that creates its own window handles this setup for you. For an existing nib, see the [test-only window setting](Verification/Independent/README.md) we used to keep the same controller and connections.
 
@@ -281,7 +301,7 @@ If a long pause between reads would invalidate the result, set a sample budget a
 
 ## Check whether a label fits
 
-A label’s frame can stay unchanged while its text truncates at every tested width. Use one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width. If you’re still on 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading.
+A label’s frame can stay unchanged while its text truncates at every tested width. An inline `#expect(try result.textLayout.isFullyVisible)` can report only `false`. Bind one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width and include it in the failure message. If you’re still on 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading.
 
 <!--
 SPDX-SnippetBegin
@@ -292,27 +312,35 @@ SPDX-License-Identifier: MIT-0
 ```swift
 let result = try host.staticText("Found red")
 let layout = try result.textLayout
-#expect(layout.isFullyVisible)
-#expect(layout.isTruncated == false)
+#expect(layout.isFullyVisible, "\(layout)")
 ```
 
 <!-- SPDX-SnippetEnd -->
 
 The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. If a callback changes the border or preferred wrapping width during inspection, a detected change throws `.stale`. Finish the update before checking the new layout.
 
+- `fitEstimate` reports `.fits`, `.exceedsLineLimit` or `.exceedsAvailableSpace`. The line limit is checked first. Unsupported or unstable reads throw. Compare intrinsic and required sizes with `availableSize` in label points. The frame is in host points. The snapshot description includes these sizes and clipping without the label text.
 - `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
 - `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
 - `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
 
 Keep the fit assertion even when the frame is as wide as the intrinsic content. In a [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing), “Result Ready” had an intrinsic width of 81 points. The drawing still differed from the roomy reference at widths of 81, 82 and 84 points.
 
+In a [paired layout check](Verification/README.md#migration-comparison-results), two labels each passed `isFullyVisible` while their views overlapped by one point. XCUITest measured a one-point gap between their accessibility frames. Use `overlaps(_:)` for the view rectangles and a rendering test for obscured text.
+
 ## Short queries and failure reports
 
 Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
 
-For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the full ordered list from `try recorder.messages(in: host)` to catch duplicate requests even if the status label looks right. The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
+For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the ordered list from `try recorder.messages(in: host)` and the total `recorder.requestCount`. The list excludes other windows. The count includes them, even after release. If the callback supplies an AppKit priority, pass `recorder.recordWithPriority` and inspect `try recorder.requests(in: host)`. A two-argument callback leaves priority nil.
 
-Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target to use `host.expectUI("Find to retain focus", try field.isFocused, on: field)`. A false or throwing condition records an issue at the call site and attaches a redacted `AppKit.txt`. For XCTest, use `try host.failureReport(for: field)` in your failure handler. [See the cookbook](Migration.md#diagnose-a-failure) for privacy limits and CI capture.
+The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
+
+For Swift Testing, add the optional `AppKitTestingAssertions` product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
+
+## Search the API reference
+
+Run `make docs` at the package root. Open `.build/documentation/AppKitTesting.doccarchive` in Xcode to search the public API by name or browse by task. The optional assertions live in `.build/documentation/AppKitTestingAssertions.doccarchive`. Both archives use the sources in your checkout. See the [guarantees and limitations](Sources/AppKitTesting/AppKitTesting.docc/Guarantees.md) before moving a journey into a component test.
 
 ## Compatibility contracts
 
@@ -489,10 +517,10 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 Choose at most one [release label](https://github.com/jtlopezdev/appkit-testing-library/labels?q=release%3A) on the PR. Compatible package fixes default to a patch. The **Release** check previews the choice and updates when labels change.
 
-| PR label | Example after 0.3.0 | Use for |
+| PR label | Example after 0.4.0 | Use for |
 | --- | --- | --- |
-| `release:patch` or no label | 0.3.1 | Compatible fixes |
-| `release:minor` | 0.4.0 | Features or changes to the 0.x contract |
+| `release:patch` or no label | 0.4.1 | Compatible fixes |
+| `release:minor` | 0.5.0 | Features or changes to the 0.x contract |
 | `release:major` | 1.0.0 | An intentional first stable release, then breaking changes |
 | `release:none` | No release | CI, maintenance or a change to defer |
 

@@ -102,6 +102,7 @@ enum Compare {
         let hidden: [Run] = try read("hidden.json")
         let stepper = StepperContract(
             operatingSystem: args[4], architecture: args[5], xcode: args[6], swift: args[7])
+        for row in faultCounts(hidden: hidden, visible: visible) { print(row) }
         let proof: Proof
         do {
             proof = try Proof(hidden: hidden, visible: visible, stepper: stepper)

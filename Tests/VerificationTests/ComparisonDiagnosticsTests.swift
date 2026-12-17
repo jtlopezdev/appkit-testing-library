@@ -9,6 +9,10 @@ struct ComparisonDiagnosticsTests {
         decoder.dateDecodingStrategy = .iso8601
         let file = root.appendingPathComponent("Verification/Evidence/Previous/macos-27.2.1-xcode-27.2.json")
         let recorded = try decoder.decode(Report.self, from: Data(contentsOf: file)).proof.visibleRuns()
+        let counts = faultCounts(hidden: simulated(.hidden), visible: recorded)
+        #expect(counts.map(\.workflow) == Workflow.allCases)
+        #expect(counts.reduce(0) { $0 + $1.both } == 121)
+        #expect(counts.allSatisfy { $0.visibleOnly + $0.hiddenOnly + $0.neither + $0.unassessed == 0 })
         for lane in [Lane.hidden, .visible] {
             let lines = comparisonDiagnostics(simulated(lane), lane: lane)
             #expect(
@@ -128,5 +132,39 @@ struct ComparisonDiagnosticsTests {
             #expect(lines.first?.hasPrefix("DIAGNOSTIC  visible invalid scenario order") == true)
             #expect(lines.last?.contains("indistinguishable=0") == true)
         }
+    }
+}
+
+extension ComparisonDiagnosticsTests {
+    @Test func pairedCountsSeparateMissesFromIncompleteOrUnexpectedEvidence() throws {
+        var hidden = simulated(.hidden)
+        var visible = simulated(.visible)
+        let healthy = expected(.healthy).checks
+        func miss(_ fault: Fault, in runs: inout [Run]) throws {
+            let index = try #require(runs.firstIndex { $0.fault == fault })
+            runs[index].checks = Array(healthy.prefix(runs[index].checks.count))
+        }
+        try miss(.duplicate, in: &hidden)
+        try miss(.wrongRole, in: &visible)
+        try miss(.disabled, in: &hidden)
+        try miss(.disabled, in: &visible)
+        hidden.removeAll { $0.fault == .resetToggle }
+        visible.append(expected(.renamed))
+        let wrong = try #require(hidden.firstIndex { $0.fault == .wrongFocus })
+        hidden[wrong].checks[0] = Check("ready", "private")
+        let malformed = try #require(visible.firstIndex { $0.fault == .ignoredSubmit })
+        visible[malformed].checks.removeFirst()
+        let form = try #require(faultCounts(hidden: hidden, visible: visible).first)
+        #expect(form.workflow == .form)
+        #expect(form.both == 4)
+        #expect(form.visibleOnly == 1)
+        #expect(form.hiddenOnly == 1)
+        #expect(form.neither == 1)
+        #expect(form.unassessed == 4)
+        #expect(!form.description.contains("private"))
+        // An invalid healthy control cannot establish a catch or a miss.
+        hidden[0].checks[0] = Check("ready", nil)
+        #expect(faultCounts(hidden: hidden, visible: visible).first?.unassessed == 11)
+        #expect(throws: Discrepancy.self) { try validate(visible, lane: .visible) }
     }
 }

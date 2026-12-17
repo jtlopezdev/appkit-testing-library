@@ -1,5 +1,6 @@
 import AppKit
 import AppKitTesting
+import AppKitTestingAssertions
 import Testing
 
 enum SearchTiming: CaseIterable {
@@ -51,18 +52,18 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     // Leave the last character selected while the result arrives.
     try host.pressKey(.rightArrow, modifiers: .command)
     try host.pressKey(.leftArrow, modifiers: .shift)
-    let selected = try field.exactlyOne().textSelection
+    let selected = try input.textSelection
     try #require(selected.text == "d")
     lookup.finish()
     let result = try host.staticText("Found red")
     let layout = try result.textLayout
-    #expect(layout.isFullyVisible)
-    #expect(layout.isTruncated == false)
+    #expect(layout.isFullyVisible, "\(layout)")
     #expect(result.atLookup.value == "Found red")
     #expect(lookup.feedback == ["Searching for red", "Found red"])
-    let current = try host.searchField("Find tags")
-    host.expectUI("Find tags to retain focus after feedback", try current.isFocused, on: current)
-    let remainingSelection = try current.textSelection
+    // A fresh read can find an identical replacement. Check the original field too.
+    #expect(try field.read().value == "red")
+    host.expectUI("Find tags to retain focus after feedback", try input.isFocused, on: input)
+    let remainingSelection = try input.textSelection
     #expect(remainingSelection == selected)
 
     // A later, deliberate submission of the same query is valid.

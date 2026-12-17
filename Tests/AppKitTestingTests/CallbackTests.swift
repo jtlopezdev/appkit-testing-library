@@ -125,9 +125,11 @@ struct CallbackTests {
             #expect(Mirror(reflecting: recorder).children.isEmpty)
         }
         #expect(original == nil)
+        #expect(recorder.requestCount == 1)
         let next = try AppKitHost(NSView())
         defer { next.close() }
         #expect(try recorder.messages(in: next).isEmpty)
+        #expect(try recorder.requests(in: next).isEmpty)
     }
 }
 

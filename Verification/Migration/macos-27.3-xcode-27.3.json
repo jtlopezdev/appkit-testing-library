@@ -1,0 +1,120 @@
+{
+  "hiddenPassed": {
+    "completingASearchCanReplaceTheFieldWithoutChangingItsValue(replace:)": [
+      "false",
+      "true"
+    ],
+    "focusCanSurviveAResizeThatCollapsesTheSelection(collapse:)": [
+      "false",
+      "true"
+    ],
+    "savingOneOfSeveralIdenticallyNamedControls(_:)": [
+      ".healthy",
+      ".otherRow",
+      ".otherWindow",
+      ".extraDestination",
+      ".wrongPriority"
+    ],
+    "individuallyFittingLabelsCanOverlap(overlap:)": [
+      "false",
+      "true"
+    ],
+    "aMinimumWidthRegressionCanLeaveTheRequestedBoundaryUnchanged(tooSmall:)": [
+      "false",
+      "true"
+    ]
+  },
+  "visible": [
+    [
+      "complete",
+      "x"
+    ],
+    [
+      "replace",
+      "blue"
+    ],
+    [
+      "resize",
+      "x"
+    ],
+    [
+      "collapse",
+      "bluex"
+    ],
+    [
+      "healthy",
+      "Records|Ada||left-Saved-high"
+    ],
+    [
+      "otherRow",
+      "Records|Grace||left-Saved-high"
+    ],
+    [
+      "otherWindow",
+      "Records||Ada|left-Saved-high"
+    ],
+    [
+      "extraDestination",
+      "Records|Ada||left-Saved-high,right-Saved-high"
+    ],
+    [
+      "wrongPriority",
+      "Records|Ada||left-Saved-low"
+    ],
+    [
+      "touch",
+      "0.0"
+    ],
+    [
+      "overlap",
+      "0.0"
+    ],
+    [
+      "minimum",
+      "124.0"
+    ],
+    [
+      "lower",
+      "123.0"
+    ]
+  ],
+  "counts": {
+    "complete": {
+      "both": 1,
+      "visibleOnly": 0,
+      "hiddenOnly": 0,
+      "neither": 0
+    },
+    "resize": {
+      "both": 1,
+      "visibleOnly": 0,
+      "hiddenOnly": 0,
+      "neither": 0
+    },
+    "healthy": {
+      "both": 4,
+      "visibleOnly": 0,
+      "hiddenOnly": 0,
+      "neither": 0
+    },
+    "touch": {
+      "both": 0,
+      "visibleOnly": 0,
+      "hiddenOnly": 1,
+      "neither": 0
+    },
+    "minimum": {
+      "both": 1,
+      "visibleOnly": 0,
+      "hiddenOnly": 0,
+      "neither": 0
+    }
+  },
+  "visibleRuntimeWarnings": 1,
+  "macOS": "27.3",
+  "build": "26C62",
+  "architecture": "arm64",
+  "xcode": "Xcode 27.3\nBuild version 27C47",
+  "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+  "date": "2026-12-17T23:18:38+00:00"
+}

@@ -59,7 +59,7 @@ enum Replay {
             let center = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
             let order = try decoder.decode(Run.self, from: center)
             let hidden = try decoder.decode([Run].self, from: fresh)
-            for path in paths {
+            for (index, path) in paths.enumerated() {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
                 let report = try decoder.decode(Report.self, from: data)
                 if mode == .compatibility || mode == .matrix {
@@ -68,6 +68,12 @@ enum Replay {
                     try report.replayCurrent(hidden: hidden)
                 }
                 try report.proof.verifyCenterOrder(order)
+                if index == 0 {
+                    print("Fresh hidden versus the first saved visible run, shared observations only")
+                    for row in try faultCounts(hidden: hidden, visible: report.proof.visibleRuns()) {
+                        print(row)
+                    }
+                }
                 if mode == .pair || mode == .acrossOS { compared.append(report) }
                 print("CARET  A fresh order matched the saved Note click with zero mouse-downs.")
                 if let drawing {

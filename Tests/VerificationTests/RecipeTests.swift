@@ -56,7 +56,7 @@ struct RecipeTests {
         let remoteProduct = try snippet(#"package: "appkit-testing-library""#)
         let expected = """
             .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-                     .upToNextMinor(from: "0.3.0"))
+                     .upToNextMinor(from: "0.4.0"))
             """
         #expect(remote == expected)
         #expect(

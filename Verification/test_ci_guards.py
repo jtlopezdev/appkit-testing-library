@@ -192,7 +192,7 @@ tee() { /usr/bin/tee "$@"; }
             self.run_guard(commands, status == "0", STATUS=status, RUNNER_TEMP=str(self.root))
             self.assertEqual((self.root / "diagnostics.log").read_text(), "marker\n")
 
-    def test_diagnostics_require_a_failing_exit_and_two_attachments(self):
+    def test_diagnostics_require_a_failing_exit_and_four_attachments(self):
         script = (ROOT / "Verification/test-diagnostics.sh").read_text()
         check = between(script, 'files=("$out"/attachments/*)\n', "for heading in")
         for runner, required in [("swift test --package-path", "1"), ("xcodebuild test", "65")]:
@@ -200,10 +200,10 @@ tee() { /usr/bin/tee "$@"; }
             result = script.split(runner, 1)[1].split("|| code=$?\n", 1)[1].splitlines()[0]
             for code in ("0", "1", "2", "65"):
                 self.run_guard(result, code == required, code=code)
-        for count in range(4):
-            self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
+        for count in range(6):
+            self.run_guard(f"files=({'x ' * count})\n" + check, count == 4)
 
-    def test_diagnostics_require_both_specific_issues_and_completed_run(self):
+    def test_diagnostics_require_specific_issues_and_completed_run(self):
         script = (ROOT / "Verification/test-diagnostics.sh").read_text()
         guard = script.split('test "$code" = 1\nfi\n')[1]
         missing = "Expected missing field to be focused (missing)."
@@ -212,26 +212,34 @@ tee() { /usr/bin/tee "$@"; }
         row = "AXSearchField #1 enabled=true focused=true editable=true frame=(0,0) visible=(0,0)\n"
         first = missing + "\n" + common + row
         second = unfocused + "\n" + common + "Target: " + row + row
-        issues = ["Test probeFailure() recorded an issue at Probe.swift:13:18: Issue recorded\n" + first,
-                  "Test probeFailure() recorded an issue at Probe.swift:14:18: Issue recorded\n" + second]
-        log = "".join(issues) + "PROBE completed\nTest run with 1 test in 0 suites failed after 0.1 seconds with 2 issues.\n"
+        third = ("Expected status to fit (condition was false).\n" + common + row
+                 + "Target: AXStaticText #2\navailable=(16.0, 28.0) estimate=exceedsAvailableSpace truncated=unknown\n")
+        fourth = "Expected status callback to succeed (observation threw).\n" + common + row + "Target: stale\n"
+        attachments = [first, second, third, fourth]
+        issues = [f"Test probeFailure() recorded an issue at Probe.swift:{line}:18: Issue recorded\n" + report
+                  for line, report in zip((20, 21, 30, 37), attachments)]
+        log = "".join(issues) + "PROBE completed\nTest run with 1 test in 0 suites failed after 0.1 seconds with 4 issues.\n"
         reports = self.root / "attachments"
         reports.mkdir()
-        for case, output, a, b in [
-            ("good", log, first, second),
-            ("reordered files", log, second, first),
-            ("stopped early", log.split("Test run")[0], first, second),
-            ("extra failure", log.replace("2 issues", "3 issues"), first, second),
-            ("unrelated source line", log.replace("recorded an issue at Probe.swift:14", "see Probe.swift:14"), first, second),
-            ("two headings in one report", log, first + second, common + row),
-            ("private value", log, first, second + "sensitive-name"),
+        for case, output, files in [
+            ("good", log, attachments),
+            ("reordered files", log, attachments[::-1]),
+            ("stopped early", log.split("Test run")[0], attachments),
+            ("extra failure", log.replace("4 issues", "5 issues"), attachments),
+            ("unrelated line", log.replace("recorded an issue at Probe.swift:21", "see Probe.swift:21"), attachments),
+            ("two headings in one report", log, [first + second, common + row, third, fourth]),
+            ("private value", log, [first, second + "sensitive-name", third, fourth]),
+            ("remeasured label", log, [first, second, third.replace("16.0", "128.0"), fourth]),
+            ("missing estimate", log, [first, second, third.replace("estimate=", ""), fourth]),
+            ("private error", log, [first, second, third, fourth + "sensitive-error"]),
+            ("missing stale target", log, [first, second, third, fourth.replace("Target: stale", "")]),
         ]:
             with self.subTest(case=case):
                 (self.root / "log").write_text(output)
-                (reports / "a.txt").write_text(a)
-                (reports / "b.txt").write_text(b)
+                for index, contents in enumerate(files):
+                    (reports / f"{index}.txt").write_text(contents)
                 result = self.run_guard(guard, case in ("good", "reordered files"), out=str(self.root))
-                if case == "private value":
+                if case in ("private value", "private error"):
                     self.assertIn("private fixture data", result.stderr)
                     self.assertNotIn("sensitive-", result.stdout + result.stderr)
 

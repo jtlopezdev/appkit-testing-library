@@ -25,7 +25,7 @@ These deliberately chosen examples cannot predict a general miss rate. The stand
 
 - `button`, `searchField` and `staticText` return one captured element. Use the existing locator for a fresh read after a replacement.
 - `textLayout` measures intrinsic size, required size, fit and ancestor clipping. Check neighboring rectangles with `overlaps`. Label truncation is uncertain on overflow. `hasTruncatedGlyphs` inspects a TextKit 1 view without switching a TextKit 2 view to compatibility mode.
-- `failureReport()` captures focus, state, frames, clipping and recent interaction attempts while omitting fixture strings. Use `failureReport(for: field)` to identify the target by row number. The optional [Swift Testing helper](../Examples/Tags/Tests/TagsTests/ExpectUI.swift) attaches this report for a false or throwing check.
+- `failureReport()` captures focus, state, frames, clipping and recent interaction attempts while omitting fixture strings. Use `failureReport(for: field)` to identify the target by row number. The optional [Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift) attaches this report for a false or throwing check.
 - `AnnouncementRecorder` provides a window callback and preserves duplicate requests. It cannot intercept system posts or verify speech.
 
 ## Text fit
@@ -65,7 +65,7 @@ A later accessibility sibling could rename a label or text view, withdraw access
 
 - **Moon Rabbit** The [hidden study at `ed047db`](../Verification/MoonRabbit/ed047db.json) reproduced the eight component rows. The three original tests and two cookbook tests passed. Each of these three Xcode runs logged one priority inversion. The last visible Moon Rabbit comparison was at `1e5c6eb`.
 - **Development checks** On the macOS 27.3 system above, `ed047db` passed all 746 tests in serial Debug, default scheduling, Release, coverage, the explicit SDK build and both sanitizers. Tags passed 21/21 tests per schedule. The 17 stress checks passed. The [appearance and drawing checks](../Verification/README.md#check-appearance-and-teardown) matched all 12 recordings in each of four appearances.
-- **Diagnostics** [SwiftPM and Xcode](../Migration.md#diagnose-a-failure) each recorded two deliberate failures at the caller with two redacted attachments. Xcode logged one priority inversion. The probe rejects an incomplete run, an extra issue, a wrong caller or two headings in one report.
+- **Diagnostics** [SwiftPM and Xcode](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md#diagnose-a-failure) each recorded two deliberate failures at the caller with two redacted attachments. Xcode logged one priority inversion. The probe rejects an incomplete run, an extra issue, a wrong caller or two headings in one report.
 - **Compatibility** Swift’s API digester found no breaking changes. The symbol graph retained all 181 public symbols from 0.1.0 and all 182 from 0.2.0.
 - **Further tests** At `53140e8`, four new tests cover editing, focus, virtual geometry and inconsistent glyph ranges. Library sources, reference fixtures and drivers match `ed047db`. All 750 tests passed under Address Sanitizer, Thread Sanitizer, the explicit SDK build and coverage. Line coverage reached 99.50% for the library.
 
