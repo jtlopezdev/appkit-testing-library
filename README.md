@@ -485,9 +485,9 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
 
-Include the three verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
+Include the five verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
 
-Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. It waits up to an hour for success without starting another Mac job. A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
+Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. The validation job has a two-hour limit. Select **compare** to authorize a fresh foreground run on an exclusive hosted Mac. The workflow appends the tested SHA, replay link and either the measured counts or an explicit statement that no fresh run was requested. See [publishing a report](Releases/README.md#publishing-a-report). A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
 
 Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
 
@@ -495,6 +495,6 @@ Published tags stay fixed. If publication fails after tagging, verify the tag po
 
 Copyright (c) 2026 AppKitTesting contributors.
 
-The library, tests, verification tools and documentation are licensed under the Mozilla Public License 2.0 ([MPL-2.0](LICENSE)), with one exception. The [Tags example package](Examples/Tags/Package.swift) and the code examples in this README are licensed under [MIT-0](Examples/Tags/LICENSE). You can copy and adapt those examples without attribution.
+The library, tests, verification tools and documentation are licensed under the Mozilla Public License 2.0 ([MPL-2.0](LICENSE)), with one exception. The [Tags example package](Examples/Tags/Package.swift) and the code examples in this README and the [migration cookbook](Migration.md) are licensed under [MIT-0](Examples/Tags/LICENSE). You can copy and adapt those examples without attribution.
 
 You can use the library to test a private or commercial app. If you distribute the library or a modified version, follow the [MPL distribution requirements](https://www.mozilla.org/en-US/MPL/2.0/FAQ/). [REUSE.toml](REUSE.toml) records the license for files without inline notices, including the reference fixtures.

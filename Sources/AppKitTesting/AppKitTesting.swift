@@ -73,6 +73,7 @@ public final class AppKitHost {
     /// component and its state. This also changes a borrowed window's size.
     /// Throws if AppKit or the fixture constrains the requested dimensions.
     public func resize(to size: NSSize) throws {
+        remember("resize")
         let mount = try context()
         try Self.validate(size, style: mount.window.styleMask)
         mount.window.setContentSize(size)

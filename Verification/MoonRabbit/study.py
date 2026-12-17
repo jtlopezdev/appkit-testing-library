@@ -162,7 +162,7 @@ def environment():
         return subprocess.check_output(command, text=True).strip()
     return dict(revision=revision(), moonRabbit=MOON, swiftTerm=TERM, architecture=platform.machine(),
                 macOS=read("sw_vers", "-productVersion"), build=read("sw_vers", "-buildVersion"),
-                xcode=read("xcodebuild", "-version"), swift=read("swift", "--version").splitlines()[0])
+                xcode=read("xcodebuild", "-version"), swift=read("xcrun", "swiftc", "--version").splitlines()[0])
 
 
 if __name__ == "__main__":

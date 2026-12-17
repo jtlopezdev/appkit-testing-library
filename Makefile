@@ -9,11 +9,12 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples diagnostics swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
 	@echo "make test-default  Check library and examples using swift test’s default scheduling"
+	@echo "make diagnostics   Check caller locations and attachments in a disposable failing consumer"
 	@echo "make release       Run the quiet suite with optimization"
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
 	@echo "make swiftlint     Run strict SwiftLint checks (downloads the pinned tool on first use)"
@@ -53,6 +54,9 @@ release:
 
 examples:
 	$(SWIFT_TEST) --package-path $(EXAMPLE)
+
+diagnostics:
+	./Verification/test-diagnostics.sh
 
 # Keep the tool out of both package manifests. Publish only a verified binary.
 $(SWIFTLINT_BIN):

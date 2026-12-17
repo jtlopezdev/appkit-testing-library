@@ -25,6 +25,7 @@
     { "command": "make test", "usesDesktop": false, "purpose": "Serial unit tests and local reference traces with independent completion checks" },
     { "command": "make test-default", "usesDesktop": false, "purpose": "Test the library and the consumer with SwiftPM default scheduling and verify completion against discovery" },
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
+    { "command": "make diagnostics", "usesDesktop": false, "purpose": "Verify issue locations and redacted attachments in an intentionally failing Swift Testing consumer" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
     { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
     { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
@@ -222,7 +223,7 @@
       },
       {
         "covers": ["element.customActionNames", "diagnostics", "errorReasons"],
-        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. failureReport omits names, custom role strings, identifiers, values and arguments and includes recent interaction attempts and native frames. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
+        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. failureReport omits names, custom role strings, identifiers, values and arguments and includes recent interaction attempts, native frames and clipped rectangles. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
         "platformDependent": "Names, available actions and suggested queries depend on the exposed hierarchy and permissions.",
         "unsupported": "Invoking named custom actions or establishing VoiceOver speech and navigation."
       },
@@ -252,6 +253,11 @@
     "Examples/Tags/Tests/TagsTests/BoundFieldTests.swift",
     "Examples/Tags/Tests/TagsTests/UndoTests.swift",
     "Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift",
+    "Examples/Tags/Tests/TagsTests/ExpectUI.swift",
+    "Tests/AppKitTestingTests/ConsumerTests.swift",
+    "Tests/AppKitTestingTests/LabelFitTests.swift",
+    "Tests/AppKitTestingTests/CallbackTests.swift",
+    "Verification/MoonRabbit/Hidden.swift",
     "Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift",
     "Examples/Tags/Tests/TagsTests/CustomActionTests.swift",
     "Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift",
@@ -325,7 +331,16 @@
     "Tests/VerificationTests/HiddenRoster.swift"
   ],
   "comparison": "Verification/README.md",
+  "migration": {
+    "guide": "Migration.md",
+    "evidence": "Releases/README.md",
+    "diagnosticsProbe": "./Verification/test-diagnostics.sh",
+    "moonRabbit": "Verification/MoonRabbit/README.md",
+    "study": "python3 -B Verification/MoonRabbit/study.py /path/to/moon-rabbit",
+    "usesDesktopWithVisibleFlag": true
+  },
   "visibleExamples": [
+    "Verification/MoonRabbit/Visible.swift",
     "Verification/UITests/VisibleDriver.swift",
     "Verification/UITests/VisiblePicker.swift",
     "Verification/UITests/VisibleSettings.swift",

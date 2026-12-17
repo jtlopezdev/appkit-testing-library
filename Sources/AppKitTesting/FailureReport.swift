@@ -27,7 +27,8 @@ extension AppKitHost {
                     if let view = node.view, view.window === root.window,
                         view === root || view.isDescendant(of: root)
                     {
-                        row += " frame=\(view.convert(view.bounds, to: root))"
+                        let region = ViewRegion(view, in: root)
+                        row += " frame=\(region.frame) visible=\(region.visible)"
                         if focused { focus.append(role) }
                     }
                     if node.omittedChildren > 0 { row += " omitted=\(node.omittedChildren)" }

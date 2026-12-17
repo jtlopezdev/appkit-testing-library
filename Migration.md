@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 AppKitTesting contributors
-SPDX-License-Identifier: MIT-0
+SPDX-License-Identifier: MPL-2.0
 -->
 
 # Migrating AppKit tests
@@ -20,6 +20,12 @@ Use the development checkout for the new helpers. Start with one observable outc
 
 Mount the real picker cell with long titles and paths. In an isolated test, use a fresh host per fixture. Make the deliberately compressible path a control for the test itself.
 
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
 ```swift
 let host = try AppKitHost(cell, size: NSSize(width: 520, height: 46))
 defer { host.close() }
@@ -38,6 +44,8 @@ for width in [280, 296, 336] {
 }
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 The one-point allowance comes from [Moon Rabbit’s picker](Verification/MoonRabbit/Hidden.swift). It applies only to its width comparison. Keep the fit assertion independent. For a wrapping label check `requiredHeight`, height and line limit together. Intrinsic size can depend on wrapping. Compare host points with label points only for unscaled, unrotated views. A nil truncation reading means the control cannot establish whether it drew an ellipsis.
 
 ## Replace a direct action
@@ -49,6 +57,12 @@ If two rows both expose Save, inspect `AppKitTestError.candidates` locally with 
 ## Split a Find journey
 
 For a component that accepts a window announcement callback, pass a fresh recorder at construction. This replaces the system posting boundary in the hidden fixture. An app that calls `NSAccessibility.post` directly needs a local adapter at that boundary.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
 
 ```swift
 let recorder = AnnouncementRecorder()
@@ -72,6 +86,8 @@ try host.typePrintableASCII("oo")
 #expect(bar.searchText == "oo")
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 The setup selects a query through the component’s entry point. The replacement goes through the native editor. The key-window condition is simulated, so retain [the real split-window journey](Verification/MoonRabbit/Visible.swift). Verify which terminal receives the next line after dismissal. For delayed callbacks, finish the controlled request or wait for the actual completion signal before checking the final count. A single snapshot cannot exclude later feedback.
 
 ## Replace a table assertion
@@ -82,13 +98,21 @@ The setup selects a query through the component’s entry point. The replacement
 
 Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target. Use a literal expectation and pass the throwing expression directly so the helper can catch a failed query.
 
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
 ```swift
 host.expectUI("Find to retain focus", try host.searchField("Find in Terminal").isFocused)
 ```
 
+<!-- SPDX-SnippetEnd -->
+
 This evaluates the expression once. It records a nonfatal issue at the caller with a short tree preview and attaches the full report on failure. It leaves ordinary `#expect` and `#require` unchanged. For a precondition that must stop the test, use `#require`. In XCTest capture `try host.failureReport()` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
 
-The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages. Run `./Verification/test-diagnostics.sh` here to verify a deliberate failure in a disposable consumer.
+The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames, clipped rectangles and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages. Run `./Verification/test-diagnostics.sh` here to verify a deliberate failure in a disposable consumer.
 
 ## Decide whether to retire the old test
 

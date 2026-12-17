@@ -333,24 +333,34 @@ extension Element {
         }
         return try host.checkedObservation {
             let root = try host.context().root
-            @MainActor func regions() throws -> [ViewRegion] {
+            @MainActor func views() throws -> (NSView, NSView) {
                 let tree = try host.traversal()
-                return try [self, other].map { element in
-                    let node = try element.resolve(in: host, traversal: tree)
-                    guard let view = node.view, node.item === view || node.item === (view as? NSControl)?.cell
-                    else {
-                        throw AppKitTestError(
-                            .unsupported, "Overlap requires native views or their primary cells.")
-                    }
-                    return ViewRegion(view, in: root)
-                }
+                return try (nativeView(in: host, tree: tree), other.nativeView(in: host, tree: tree))
             }
-            let first = try regions()
-            guard try regions() == first else {
+            let (left, right) = try views()
+            let first = ViewRegion(left, in: root)
+            let second = ViewRegion(right, in: root)
+            _ = try views()
+            guard ViewRegion(left, in: root) == first, ViewRegion(right, in: root) == second else {
                 throw AppKitTestError(.stale, "The layout changed while checking overlap.")
             }
-            let intersection = first[0].visible.intersection(first[1].visible)
+            // A visibleRect override on either view can remove or move its peer.
+            _ = try views()
+            guard left.convert(left.bounds, to: root) == first.frame,
+                right.convert(right.bounds, to: root) == second.frame
+            else {
+                throw AppKitTestError(.stale, "A view moved during the final overlap check.")
+            }
+            let intersection = first.visible.intersection(second.visible)
             return !intersection.isEmpty
         }
+    }
+
+    private func nativeView(in host: AppKitHost, tree: Node.Traversal) throws -> NSView {
+        let node = try resolve(in: host, traversal: tree)
+        guard let view = node.view, node.item === view || node.item === (view as? NSControl)?.cell else {
+            throw AppKitTestError(.unsupported, "Overlap requires native views or their primary cells.")
+        }
+        return view
     }
 }

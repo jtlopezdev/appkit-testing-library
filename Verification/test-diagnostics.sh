@@ -24,6 +24,7 @@ import Testing
     try host.searchField("sensitive-name").focus()
     try host.typePrintableASCII("sensitive-value")
     host.expectUI("missing field to be focused", try host.searchField("sensitive-query").isFocused)
+    host.expectUI("field to be unfocused", try !host.searchField("sensitive-name").isFocused)
     print("PROBE completed")
 }
 SWIFT
@@ -32,14 +33,18 @@ code=0
 swift test --package-path "$out" --attachments-path "$out/attachments" > "$out/log" 2>&1 || code=$?
 [[ "$code" == 1 ]]
 grep -Fq 'PROBE completed' "$out/log"
-grep -Fq 'Probe.swift:12' "$out/log"
+grep -Fq 'Probe.swift:12:' "$out/log"
+grep -Fq 'Probe.swift:13:' "$out/log"
 files=("$out"/attachments/*)
-[[ ${#files[@]} == 1 && -s "${files[0]}" ]]
-for path in "$out/log" "${files[0]}"; do
-    grep -Fq 'Expected missing field to be focused (missing)' "$path"
+[[ ${#files[@]} == 2 ]]
+for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)'; do
+    grep -Fq "$heading" "$out/log"
+    grep -Fq "$heading" "${files[@]}"
+done
+for path in "$out/log" "${files[@]}"; do
     grep -Fq 'Actual focus: AXSearchField' "$path"
     grep -Fq 'focus, typePrintableASCII' "$path"
-    grep -Fq 'frame=' "$path"
+    grep -Fq 'visible=' "$path"
     if grep -q 'sensitive-' "$path"; then exit 1; fi
 done
-echo 'VERIFIED  Redacted issue and attachment at the caller.'
+echo 'VERIFIED  Redacted issues and attachments for false and throwing conditions at the caller.'
