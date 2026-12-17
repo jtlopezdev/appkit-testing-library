@@ -16,7 +16,7 @@ The Find component uses a simulated key-window predicate. The visible fixture re
 
 ## Measured result
 
-In [the study at `1e5c6eb`](1e5c6eb.json), both paths caught five defects. XCUITest alone caught two. The component tests caught no additional defects. XCUITest caught all seven. The healthy picker screenshot showed the full “Result Ready” text. The 24-point variant showed only an ellipsis. See [the per-defect results](../../Releases/Next.md).
+In [the study at `1e5c6eb`](1e5c6eb.json), both paths caught five defects. XCUITest alone caught two. The component tests caught no additional defects. XCUITest caught all seven. The healthy picker screenshot showed the full “Result Ready” text. The 24-point variant showed only an ellipsis. See [the per-defect results](../../Releases/Development-0.3.0.md).
 
 The study ran on arm64 macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4. Each driver completed one test with no failures or skips. The visible driver reported zero runtime warnings. Xcode flagged one priority inversion at `abortEditing()` during hidden field-editor teardown. The stack included pending text checking and first-responder resignation. This does not establish a cause.
 

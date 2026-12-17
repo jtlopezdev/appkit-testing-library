@@ -3,7 +3,9 @@ SPDX-FileCopyrightText: 2026 AppKitTesting contributors
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# Development evidence
+# Development evidence for 0.3.0
+
+These measurements identify the development commits they exercised. For the exact tagged revision, see the [published 0.3.0 report](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0).
 
 **In the Moon Rabbit study at `1e5c6eb`, the component tests missed two of seven defects that XCUITest caught.** Both required the running app. Keep ⌘F and a check that the first line typed after Escape reaches the original terminal. All five shared checks failed on their intended defect. See the [observations](../Verification/MoonRabbit/1e5c6eb.json), [drivers and instrumentation](../Verification/MoonRabbit/README.md) and [migration cookbook](../Migration.md).
 

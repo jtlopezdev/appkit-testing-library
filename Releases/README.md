@@ -7,6 +7,14 @@ SPDX-License-Identifier: MPL-2.0
 
 **How often did a hidden test stay green when a visible test caught a defect?** In the [17 paired reference workflows](../Verification/README.md#scope-of-the-evidence), zero of 121 injected defects. This is a count for a fixed set of shared assertions. It excludes the supplementary probes and cannot predict an arbitrary application’s miss rate.
 
+## 0.3.0
+
+The [release notes](0.3.0.md) explain what the new checks cover. The [published release](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) lists the exact commit, foreground results and defect counts under **Release commit**. Follow its replay link for the macOS 15, 26 and 27 jobs and their Xcode versions. Download the report and manifest together to [check the recording](#check-a-release-download).
+
+The [development comparisons](Development-0.3.0.md) identify the earlier commits tested with Moon Rabbit and the reference application. They are separate from the release measurement.
+
+## Earlier releases
+
 | Revision | Fresh foreground at that revision | Hidden replay against older foreground runs | Both caught | Visible only | Hidden only | Neither |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | Reference inputs `32336a8`, `f70d386` | 12 runs total | — | 121 | 0 | 0 | 0 |
@@ -15,7 +23,7 @@ SPDX-License-Identifier: MPL-2.0
 
 Each row counts the same cases once. A replay compares new hidden output to recorded visible output. A release with only replay has **no measured fresh miss rate**. Each paired run covers 5,165 ordered observations per driver.
 
-## Tested systems
+### Tested systems for 0.1.0 and 0.2.0
 
 The original release jobs ran hidden tests. Each job verified all selected tests, all 12 replays and six compatibility comparisons. The jobs used the same three configurations as the [original visible recordings](../Verification/README.md#scope-of-the-evidence).
 
@@ -43,9 +51,9 @@ Use a checkout with the measured commit in local Git history. From the package r
 
 Expect `REPEAT  All ordered steps and separate probes match in both reports.` The standard `make replay` matrix continues to use the 12 recordings from the two original input revisions.
 
-## Development build
+## Development builds for 0.3.0
 
-[The development report](Next.md#fresh-foreground-comparisons) includes two fresh foreground comparisons on macOS 26 at `ed047db` after review and two on macOS 27 at `1e5c6eb` before review. Both pairs passed strict repeatability within their own environment. To recheck either pair, substitute its commit prefix in the [pair command](#recheck-a-pair).
+[The development report](Development-0.3.0.md#fresh-foreground-comparisons) includes two fresh foreground comparisons on macOS 26 at `ed047db` after review and two on macOS 27 at `1e5c6eb` before review. Both pairs passed strict repeatability within their own environment. To recheck either pair, substitute its commit prefix in the [pair command](#recheck-a-pair).
 
 In [Moon Rabbit](../Verification/MoonRabbit/README.md) at `1e5c6eb`, XCUITest alone caught 2 of 7 deliberately chosen defects. Both involved application routing. Both drivers caught the five isolated component defects. The hidden rerun at `ed047db` reproduced all eight component rows, including the healthy control. These counts are separate from the reference workflows.
 
