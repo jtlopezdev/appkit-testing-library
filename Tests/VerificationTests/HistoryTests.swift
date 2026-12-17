@@ -14,11 +14,11 @@ struct HistoryTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let caption = host.byRole(.textArea, name: "Caption")
-        try caption.exactlyOne().focusForEditing()
+        try caption.exactlyOne().focus()
         let manager = try #require(view.undoManager)
         func state(_ text: String, _ start: Int, _ count: Int, undo: Bool, redo: Bool) throws {
             let item = try caption.exactlyOne()
-            let selection = try item.textSelection()
+            let selection = try item.textSelection
             #expect(item.atLookup.value == text)
             #expect(selection.range == NSRange(location: start, length: count))
             #expect(manager.canUndo == undo)

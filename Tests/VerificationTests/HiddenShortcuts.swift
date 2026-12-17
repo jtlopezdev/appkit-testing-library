@@ -26,7 +26,7 @@ extension HiddenDriver {
         run.record("save.count", String(try save.all().count))
         run.record("copy.count", String(try copy.all().count))
         run.record("dismiss.count", String(try dismiss.all().count))
-        try title.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try title.exactlyOne().focus(requiringCenterHit: true)
         try host.typePrintableASCII("memo")
         run.record("typed.title", try title.read().value)
 

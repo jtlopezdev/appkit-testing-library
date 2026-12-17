@@ -59,7 +59,7 @@ struct ControlValueTests {
         defer { host.close() }
         let target = host.byRole(.textField)
         let original = try target.exactlyOne()
-        try original.focusForEditing()
+        try original.focus()
         try host.pressKey(.rightArrow, modifiers: .command)
         try host.typePrintableASCII("x")
         let editor = try #require(field.currentEditor() as? NSTextView)
@@ -68,12 +68,12 @@ struct ControlValueTests {
         #expect(try target.read().value == "Saved")
         expectFailure(.stale) { try original.selectAllText() }
         #expect(editor.selectedRange() == range)
-        #expect(try original.hasFocusNow())
+        #expect(try original.isFocused)
         field.reported = "Notex"
         #expect(original.atLookup.value == "Saved")
         #expect(try target.read().value == "Notex")
         try original.selectAllText()
-        #expect(try original.textSelection().text == "Notex")
+        #expect(try original.textSelection.text == "Notex")
         try host.checkIsolation()
     }
 
@@ -180,11 +180,11 @@ struct ControlValueTests {
         cell.denyValue = !owner
         field.reads = 0
         cell.ranges = 0
-        expectFailure(.unsupported) { _ = try entry.textSelection() }
+        expectFailure(.unsupported) { _ = try entry.textSelection }
         #expect(cell.ranges == 0)
         #expect(field.reads == 0)
         #expect(field.currentEditor() == nil)
-        #expect(try !entry.hasFocusNow())
+        #expect(try !entry.isFocused)
         try host.checkIsolation()
     }
 
@@ -265,12 +265,12 @@ struct ControlValueTests {
         defer { host.close() }
         let element = try host.byRole(.textField).exactlyOne()
         cell.ranges = 0
-        expectFailure(.unsupported) { _ = try element.textSelection() }
+        expectFailure(.unsupported) { _ = try element.textSelection }
         #expect(cell.ranges == 0)
         expectFailure(.unsupported) { try element.selectAllText() }
         expectFailure(.unsupported) { try element.placeCaretAtCenter() }
         #expect(field.currentEditor() == nil)
-        #expect(try !element.hasFocusNow())
+        #expect(try !element.isFocused)
         try host.checkIsolation()
     }
 
@@ -352,7 +352,7 @@ struct ControlValueTests {
         let candidate = try host.byRole(.textField).exactlyOne()
         #expect(candidate.atLookup.subrole == .secureTextField)
         #expect(candidate.atLookup.value == nil)
-        expectFailure(.unsupported) { _ = try candidate.textSelection() }
+        expectFailure(.unsupported) { _ = try candidate.textSelection }
         #expect(try !host.debugTree().contains("Entry"))
         try host.checkIsolation()
     }

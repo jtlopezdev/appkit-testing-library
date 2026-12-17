@@ -11,7 +11,7 @@ extension HiddenDriver {
             try host.byRole(.staticText, identifier: id).read().value
         }
         func observe(_ id: String, _ field: Element) throws {
-            let range = try field.textSelection().range
+            let range = try field.textSelection.range
             let text = "\(range.location)+\(range.length)"
             let readout = try status("position")
             guard field.atLookup.isFocused, readout == text else {
@@ -49,7 +49,7 @@ extension HiddenDriver {
             try observe("fee.\(step).position", fee.exactlyOne())
             run.record("fee.\(step).cents", try status("amounts"))
         }
-        try host.pressKey(.shiftTab)
+        try host.pressKey(.tab, modifiers: .shift)
         run.record("fee.committed", try fee.read().value)
         try observe("back.selection", base.exactlyOne())
         run.record("back.cents", try status("amounts"))

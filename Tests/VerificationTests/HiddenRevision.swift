@@ -5,7 +5,7 @@ extension HiddenDriver {
     func exerciseRevision(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
         let host = try monitor.mount(RevisionPane(fault: fault), size: RevisionPane.size)
         defer { host.close() }
-        host.arrowKeyFlags = .functionOnly
+        host.arrowKeysIncludeNumericPad = false
         let heading = host.byRole(.textField, name: "Heading")
         let find = host.byRole(.textField, name: "Find", subrole: .searchField)
         let body = host.byRole(.textArea, name: "Note")
@@ -15,7 +15,7 @@ extension HiddenDriver {
             try host.byRole(.staticText, identifier: id).read().value
         }
         func observe(_ id: String, _ editor: Element) throws {
-            let range = try editor.textSelection().range
+            let range = try editor.textSelection.range
             let text = "\(range.location)+\(range.length)"
             guard editor.atLookup.isFocused, try status("position") == text else {
                 throw Discrepancy(
@@ -31,8 +31,8 @@ extension HiddenDriver {
         run.record("heading.initial", try heading.read().value)
         run.record("find.initial", try find.read().value)
         run.record("doc.initial", try body.read().value)
-        try heading.exactlyOne().focusForEditing(requiringCenterHit: true)
-        let moves: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
+        try heading.exactlyOne().focus(requiringCenterHit: true)
+        let moves: [(String, AppKitHost.Key, NSEvent.ModifierFlags)] = [
             ("left", .leftArrow, .command), ("first", .rightArrow, .shift),
             ("collapse", .upArrow, [.command, .shift]), ("end", .rightArrow, .command),
             ("full", .leftArrow, [.command, .shift]), ("down", .downArrow, .command),
@@ -54,8 +54,8 @@ extension HiddenDriver {
         run.record("find.query", try find.read().value)
         run.record("find.preview", try status("matches"))
         run.record("heading.unchanged", try heading.read().value)
-        try body.exactlyOne().focusForEditing(requiringCenterHit: true)
-        let lines: [(String, AppKitTesting.Key, Bool)] = [
+        try body.exactlyOne().focus(requiringCenterHit: true)
+        let lines: [(String, AppKitHost.Key, Bool)] = [
             ("end", .downArrow, false), ("line", .leftArrow, false), ("last", .rightArrow, true),
             ("start", .upArrow, false), ("all", .downArrow, true), ("right", .rightArrow, false),
             ("word", .leftArrow, true), ("reverse", .upArrow, true),
@@ -83,7 +83,7 @@ extension HiddenDriver {
             Check("heading.commands", commands),
         ]
         if fault == .revisionHealthy {
-            try heading.exactlyOne().focusForEditing(requiringCenterHit: true)
+            try heading.exactlyOne().focus(requiringCenterHit: true)
             try host.pressKey(.rightArrow)
             route.append(Check("heading.start", try status("position")))
             try host.pressKey(.leftArrow, modifiers: .command)

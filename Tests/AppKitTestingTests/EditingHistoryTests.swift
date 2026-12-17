@@ -42,7 +42,7 @@ struct EditingHistoryTests {
             if let range { #expect(reference == range, "\(phase)") }
             for editor in editors {
                 let current = try editor.host.byRole(.textArea).exactlyOne()
-                let selection = try current.textSelection()
+                let selection = try current.textSelection
                 #expect(editor.view.string == expected && current.atLookup.value == expected, "\(phase)")
                 #expect(editor.view.selectedRange() == reference && selection.range == reference, "\(phase)")
                 #expect(selection.text == substring, "\(phase)")
@@ -135,7 +135,7 @@ private final class Editor: NSObject, NSTextViewDelegate {
         host = try AppKitHost(view)
         super.init()
         view.delegate = self
-        try host.byRole(.textArea).exactlyOne().focusForEditing()
+        try host.byRole(.textArea).exactlyOne().focus()
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(changed), name: name, object: manager)

@@ -3,44 +3,40 @@
 
 import AppKit
 
-/// A local view measurement in the hosted content view's coordinate system.
-/// Rectangles use points. Scrolling or changing the layout requires another read.
-public struct ElementGeometry: Equatable, Sendable {
-    /// Bounds of the whole native view, converted to content coordinates.
-    public let frame: NSRect
-    /// The part inside the view and host after clipping, or zero if fully clipped.
-    /// Overlapping siblings do not change this rect.
-    public let visibleRect: NSRect
-    /// A descendant can be AppKit's implementation view or an intercepting
-    /// overlay. Treat it as inconclusive until a visible pointer test.
-    public enum CenterHit: String, Sendable {
-        /// The view or its active editor received the hit. Button cells must allow tracking
-        /// at the locations described by `isCenterHittable`.
-        case target
-        /// A subview received the hit. A strict action cannot assume it forwards the event.
-        case descendant
-        /// The midpoint failed local clipping, window, view or button tracking checks.
-        case missed
-    }
-    /// The local result at the midpoint of the full view bounds, including
-    /// button tracking checks when applicable.
-    public let centerHit: CenterHit
-
-    /// Whether the window accepts mouse input and the center hits this view
-    /// or its active field editor. For an `NSButton`, the view must also
-    /// receive the center of its accessibility frame, its nonzero activation
-    /// point and any nonzero cell activation point inside the button.
-    /// At each location, including the native center, the cell must track
-    /// the point and all nearest whole points in window coordinates.
-    /// If all the nearest points miss the view, at least one other corner
-    /// of the enclosing one-point rectangle must reach the button.
-    /// The cell must track every such corner that reaches it. Its test
-    /// event must identify the hosted window. The original view locations
-    /// are checked again after tracking and the last tree update.
-    public var isCenterHittable: Bool { centerHit == .target }
-}
-
 extension Element {
+    /// A local view measurement in the hosted content view's coordinate system.
+    /// Rectangles use points. Scrolling or changing the layout requires another read.
+    public struct Geometry: Equatable, Sendable {
+        /// Bounds of the whole native view, converted to content coordinates.
+        public let frame: NSRect
+        /// The part inside the view and host after clipping, or zero if fully clipped.
+        /// Overlapping siblings do not change this rect.
+        public let visibleRect: NSRect
+        /// A descendant can be AppKit's implementation view or an intercepting
+        /// overlay. Treat it as inconclusive until a visible pointer test.
+        public enum CenterHit: String, Sendable {
+            /// The view or its active editor received the hit. Button cells must allow tracking
+            /// at the locations described by `centerHit`.
+            case target
+            /// A subview received the hit. A strict action cannot assume it forwards the event.
+            case descendant
+            /// The midpoint failed local clipping, window, view or button tracking checks.
+            case missed
+        }
+        /// A target hit requires a window accepting mouse input and a hit on the view
+        /// or its active field editor. For an `NSButton`, the view must also
+        /// receive the center of its accessibility frame, its nonzero activation
+        /// point and any nonzero cell activation point inside the button.
+        /// At each location, including the native center, the cell must track
+        /// the point and all nearest whole points in window coordinates.
+        /// If all the nearest points miss the view, at least one other corner
+        /// of the enclosing one-point rectangle must reach the button.
+        /// The cell must track every such corner that reaches it. Its test
+        /// event must identify the hosted window. The original view locations
+        /// are checked again after tracking and the last tree update.
+        public let centerHit: CenterHit
+    }
+
     /// Measures a native view or its primary cell after laying out the current tree.
     /// A button can deny accessibility position inspection, which throws
     /// `.unsupported`. Virtual elements have no backing view.
@@ -48,16 +44,19 @@ extension Element {
     /// a control is enabled. An unstable center hit or a change in the view's
     /// geometry throws `.notHittable`. Rechecks layout, identity and scope
     /// between a positive hit and its confirmation.
-    public func geometry() throws -> ElementGeometry {
-        let (host, node) = try live()
-        return try measure(node, in: host, forActivation: false)
+    /// Each access rechecks the live tree. Bind the result to reuse one reading.
+    public var geometry: Geometry {
+        get throws {
+            let (host, node) = try live()
+            return try measure(node, in: host, forActivation: false)
+        }
     }
 
     func requireCenterHit(
         of node: Node, in host: AppKitHost, beforeConfirmation check: () throws -> Void = {}
     ) throws {
         let measurement = try measure(node, in: host, forActivation: true, beforeConfirmation: check)
-        guard measurement.isCenterHittable else {
+        guard measurement.centerHit == .target else {
             throw AppKitTestError(
                 .notHittable,
                 "The center of \(atLookup.role.rawValue) \(atLookup.name?.debugDescription ?? "<unnamed>") does not hit its target."
@@ -68,7 +67,7 @@ extension Element {
     private func measure(
         _ node: Node, in host: AppKitHost, forActivation: Bool,
         beforeConfirmation check: () throws -> Void = {}
-    ) throws -> ElementGeometry {
+    ) throws -> Geometry {
         let measurement = try node.geometry(in: host.context()) {
             // A hit can schedule layout. A neighboring getter can also install
             // an overlay without moving or reparenting the original control.
@@ -152,7 +151,7 @@ private struct ButtonPositions: Equatable {
 
 extension Node {
     fileprivate func geometry(in mount: AppKitHost.Mount, revalidate: () throws -> Void) throws
-        -> ElementGeometry
+        -> Element.Geometry
     {
         guard let view, item === view || item === (view as? NSControl)?.cell else {
             throw AppKitTestError(.unsupported, "Geometry requires a native view or its primary cell.")
@@ -199,7 +198,7 @@ extension Node {
             }
         }
 
-        func centerHit(confirming: Bool = false) throws -> ElementGeometry.CenterHit {
+        func centerHit(confirming: Bool = false) throws -> Element.Geometry.CenterHit {
             let point = view.convert(center, to: mount.root.superview)
             guard let hit = mount.root.hitTest(point) else { return .missed }
             if hit !== view {
@@ -262,7 +261,7 @@ extension Node {
             }
             try checkPosition()
         }
-        return ElementGeometry(
+        return Element.Geometry(
             frame: frame, visibleRect: visible.isEmpty ? .zero : visible, centerHit: hit)
     }
 

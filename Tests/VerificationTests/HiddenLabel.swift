@@ -17,7 +17,7 @@ extension HiddenDriver {
             try host.byRole(.staticText, identifier: id).read().value
         }
         func position(_ id: String, in editor: Element) throws -> String {
-            let range = try editor.textSelection().range
+            let range = try editor.textSelection.range
             let text = "\(range.location)+\(range.length)"
             let readout = try status("position")
             guard editor.atLookup.isFocused, readout == text else {

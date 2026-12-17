@@ -27,7 +27,7 @@ extension HiddenDriver {
         window.setContentSize(HistoryPane.size)
         let host = try monitor.mount(window: window)
         defer { host.close() }
-        host.arrowKeyFlags = .functionOnly
+        host.arrowKeysIncludeNumericPad = false
         var run = Run(fault: fault)
         let caption = host.byRole(.textArea, name: "Caption")
         func text(_ id: String) throws -> String? {
@@ -35,7 +35,7 @@ extension HiddenDriver {
         }
         func observe(_ step: String) throws {
             let field = try caption.exactlyOne()
-            let selection = try field.textSelection().range
+            let selection = try field.textSelection.range
             let actual = "\(selection.location)+\(selection.length)"
             guard field.atLookup.isFocused, try text("position") == actual else {
                 throw Discrepancy("\(fault) lost its editor or selection at \(step).")
@@ -52,7 +52,7 @@ extension HiddenDriver {
         run.record("caption.count", String(try caption.all().count))
         run.record("caption.initial", try caption.read().value)
         run.record("history.before", try text("receipt"))
-        try caption.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try caption.exactlyOne().focus(requiringCenterHit: true)
         try host.typePrintableASCII("cat")
         try await host.waitUntil("the typing group closes") { controller.finishedGrouping }
         try observe("typed")
@@ -78,12 +78,12 @@ extension HiddenDriver {
         func repaint() throws -> String {
             let fills = try ["Current", "Delayed"].map { name in
                 let item = try host.byRole(.image, name: name).exactlyOne()
-                let frame = try item.geometry().frame
+                let frame = try item.geometry.frame
                 guard let root = window.contentView, !frame.isEmpty, root.bounds.contains(frame),
                     let bitmap = root.bitmapImageRepForCachingDisplay(in: frame)
                 else { throw Discrepancy("Missing save indicator.") }
                 root.cacheDisplay(in: frame, to: bitmap)
-                guard try item.geometry().frame == frame, window.contentView === root else {
+                guard try item.geometry.frame == frame, window.contentView === root else {
                     throw Discrepancy("Save indicator moved during drawing.")
                 }
                 return try ArchiveDrawing.classify(bitmap)

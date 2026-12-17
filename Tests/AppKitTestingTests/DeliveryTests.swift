@@ -12,12 +12,12 @@ struct DeliveryTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let send = try host.byRole(.checkBox, name: "Send").exactlyOne()
-        try #require(try send.geometry().isCenterHittable)
+        try #require(try send.geometry.centerHit == .target)
         let cover = NSView(frame: button.frame)
         button.onHit = { root.addSubview(cover) }
         expectFailure(.notHittable) { try send.press(requiringCenterHit: true) }
         #expect(cover.superview === root)
-        #expect(try send.geometry().centerHit == .missed)
+        #expect(try send.geometry.centerHit == .missed)
         #expect(button.clicks == 0)
         #expect(button.state == .off)
         try host.checkIsolation()
@@ -37,7 +37,7 @@ struct DeliveryTests {
         defer { host.close() }
         let draft = try host.byRole(.group, name: "Draft").exactlyOne()
         let send = try host.byRole(.checkBox, name: "Send", within: draft).exactlyOne()
-        try #require(try send.geometry().isCenterHittable)
+        try #require(try send.geometry.centerHit == .target)
         button.onHit = { root.addSubview(button) }
         expectFailure(.stale) { try send.press(requiringCenterHit: true) }
         #expect(button.superview === root)
@@ -68,14 +68,14 @@ struct DeliveryTests {
             defer { host.close() }
             let source = try host.byRole(.textField, name: "Source").exactlyOne()
             let destination = try host.byRole(.textField, name: "Destination").exactlyOne()
-            try source.focusForEditing()
+            try source.focus()
             let editor = try #require(first.currentEditor())
             first.redirect = next
             expectFailure(.noFocus) {
                 if commit { try host.insertText("¥") } else { try host.typePrintableASCII("x") }
             }
-            #expect(try !source.hasFocusNow())
-            #expect(try destination.hasFocusNow())
+            #expect(try !source.isFocused)
+            #expect(try destination.isFocused)
             #expect(next.currentEditor() === editor)
             #expect(editor.string.isEmpty)
             #expect(first.stringValue.isEmpty)
@@ -88,7 +88,7 @@ struct DeliveryTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let element = try host.byRole(.textField).exactlyOne()
-        try element.focusForEditing()
+        try element.focus()
         try host.typePrintableASCII("abc")
         field.isEditable = false
         let editor = try #require(field.currentEditor())
@@ -106,12 +106,12 @@ struct DeliveryTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let element = try host.byRole(.textField).exactlyOne()
-        try element.focusForEditing()
+        try element.focus()
         field.action = #selector(RedirectingField.receive)
         defer { field.action = nil }
         expectFailure(.unsupported) { try host.typePrintableASCII("x") }
         #expect(field.currentEditor()?.string == "")
-        #expect(try element.hasFocusNow())
+        #expect(try element.isFocused)
         try host.checkIsolation()
     }
 }
@@ -209,12 +209,12 @@ extension DeliveryTests {
         defer { host.close() }
         let source = try host.byRole(.textField, name: "First").exactlyOne()
         let target = try host.byRole(.textField, name: "Next").exactlyOne()
-        try source.focusForEditing()
+        try source.focus()
         try host.typePrintableASCII("draft")
         next.changeOnFocus = true
         // A read-only field changes its exposed role to static text.
-        expectFailure(.stale) { try target.focusForEditing() }
-        #expect(try source.hasFocusNow())
+        expectFailure(.stale) { try target.focus() }
+        #expect(try source.isFocused)
         #expect(try host.byRole(.staticText, name: "Next").read().isFocused == false)
         #expect(first.currentEditor()?.string == "draft")
         try host.checkIsolation()

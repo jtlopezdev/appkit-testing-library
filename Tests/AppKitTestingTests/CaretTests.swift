@@ -37,13 +37,13 @@ struct CaretTests {
         let point = field.convert(NSPoint(x: field.bounds.midX, y: field.bounds.midY), to: editor)
         let hit = editor.characterIndexForInsertion(at: point)
         #expect(hit == offset)
-        #expect(try original.textSelection().range == NSRange(location: offset, length: 0))
+        #expect(try original.textSelection.range == NSRange(location: offset, length: 0))
         #expect(editor.selectedRange() == NSRange(location: offset, length: 0))
-        #expect(try original.hasFocusNow())
+        #expect(try original.isFocused)
         try host.typePrintableASCII("x")
         #expect(editor.string.utf8.elementsEqual(expected.utf8))
         #expect(try note.read().value?.utf8.elementsEqual(expected.utf8) == true)
-        #expect(try original.textSelection().range == NSRange(location: offset + 1, length: 0))
+        #expect(try original.textSelection.range == NSRange(location: offset + 1, length: 0))
         #expect(field.currentEditor() === editor && root.window?.firstResponder === editor)
         #expect(original.atLookup.value == initial)
         try host.checkIsolation()
@@ -64,8 +64,8 @@ extension CaretTests {
         let text = try host.byRole(.textArea).exactlyOne()
         try text.placeCaretAtCenter(requiringStableIndex: stable)
         #expect(editor.selectedRange() == NSRange(location: 8, length: 0))
-        #expect(try text.textSelection().range == editor.selectedRange())
-        #expect(try text.hasFocusNow())
+        #expect(try text.textSelection.range == editor.selectedRange())
+        #expect(try text.isFocused)
         try host.typePrintableASCII("X")
         #expect(editor.string == "one\nab🌙X🌙cd\nend")
         #expect(try host.byRole(.textArea).read().value == editor.string)
@@ -92,7 +92,7 @@ extension CaretTests {
             host.close()
         }
         let source = try host.byRole(.textField, name: "first").exactlyOne()
-        try source.focusForEditing()
+        try source.focus()
         let editor = owner.editor
         try #require(first.currentEditor() === editor)
         let transfer = {
@@ -120,7 +120,7 @@ extension CaretTests {
         #expect(first.stringValue == "first")
         #expect(next.currentEditor() === editor && window.firstResponder === editor)
         #expect(editor.string == "next" && editor.selectedRange() == NSRange(location: 0, length: 4))
-        #expect(try host.byRole(.textField, name: "next").exactlyOne().hasFocusNow())
+        #expect(try host.byRole(.textField, name: "next").exactlyOne().isFocused)
         try host.checkIsolation()
     }
 
@@ -141,7 +141,7 @@ extension CaretTests {
             second.close()
         }
         let draft = try host.byRole(.textField, name: "Draft").exactlyOne()
-        try draft.focusForEditing()
+        try draft.focus()
         try host.typePrintableASCII("new")
         let editor = try #require(first.currentEditor())
         first.target = other
@@ -151,7 +151,7 @@ extension CaretTests {
             try host.byRole(.textField, name: "Next").exactlyOne().placeCaretAtCenter()
         }
         #expect(other.cancels == 0)
-        #expect(try draft.hasFocusNow())
+        #expect(try draft.isFocused)
         #expect(first.currentEditor() === editor && editor.string == "new")
         #expect(next.stringValue == "Next")
         try host.checkIsolation()
@@ -167,7 +167,7 @@ extension CaretTests {
             let message = expectFailure(.unsupported) { try element.placeCaretAtCenter() }
             #expect(!message.contains("hidden data"))
             #expect(field.currentEditor() == nil)
-            #expect(try !element.hasFocusNow())
+            #expect(try !element.isFocused)
             try host.checkIsolation()
         }
     }
@@ -180,7 +180,7 @@ extension CaretTests {
         let item = try host.byRole(.textField).exactlyOne()
         expectFailure(.unsupported) { try item.placeCaretAtCenter() }
         #expect(field.currentEditor() == nil)
-        #expect(try !item.hasFocusNow())
+        #expect(try !item.isFocused)
         #expect(field.stringValue == "formatted")
         try host.checkIsolation()
     }
@@ -215,7 +215,7 @@ extension CaretTests {
         defer { host.close() }
         let group = try host.byRole(.group).exactlyOne()
         let handle = try host.byRole(.textArea, within: group).exactlyOne()
-        try handle.focusForEditing()
+        try handle.focus()
         editor.setSelectedRange(NSRange(location: 0, length: 0))
         if change == .marked {
             editor.setMarkedText(
@@ -267,13 +267,13 @@ extension CaretTests {
         let host = try AppKitHost(editor)
         defer { host.close() }
         let handle = try host.byRole(.textArea).exactlyOne()
-        try handle.focusForEditing()
+        try handle.focus()
         let original = editor.selectedRange()
         editor.reportedIndex = index
         expectFailure(.rejected) { try handle.placeCaretAtCenter() }
         #expect(editor.selectedRange() == original)
         #expect(editor.string == "🌙e\u{301}")
-        #expect(try handle.hasFocusNow())
+        #expect(try handle.isFocused)
         try host.checkIsolation()
     }
 }

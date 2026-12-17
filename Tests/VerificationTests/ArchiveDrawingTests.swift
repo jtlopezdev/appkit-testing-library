@@ -10,11 +10,11 @@ struct ArchiveDrawingTests {
         defer { host.close() }
         let window = try #require(pane.view.window)
         let action = try host.byRole(.button, name: "Archive invoice").exactlyOne()
-        let frame = try action.geometry().frame
+        let frame = try action.geometry.frame
         let cover = Cover(frame: frame)
         pane.view.addSubview(cover)
-        try #require(try action.geometry().isCenterHittable)
-        try action.sendMouseSequence()
+        try #require(try action.geometry.centerHit == .target)
+        try action.sendMouse(.click)
         #expect(try host.byRole(.staticText, identifier: "status").read().value == "Archived 1 Invoice")
         #expect(try host.byRole(.staticText, identifier: "highlight").read().value == "Idle")
         let drawing = ArchiveDrawing()
@@ -34,12 +34,12 @@ struct ArchiveDrawingTests {
         defer { host.close() }
         let window = try #require(pane.view.window)
         let action = try host.byRole(.button, identifier: "archiveAction").exactlyOne()
-        let frame = try action.geometry().frame
+        let frame = try action.geometry.frame
         let button = try #require(
             pane.view.subviews.compactMap { $0 as? ArchiveButton }.first { $0.frame == frame })
         // Drop the label update only in this local test fixture.
         button.changed = nil
-        try action.sendMouseSequence()
+        try action.sendMouse(.click)
         #expect(try host.byRole(.staticText, identifier: "highlight").read().value == "Idle")
         let drawing = ArchiveDrawing()
         try drawing.observe("click", fault: .stuckHighlight, in: host, window: window)
@@ -61,7 +61,7 @@ struct ArchiveDrawingTests {
         try drawing.observe("initial", fault: .archiveHealthy, in: host, window: window)
         let before = button.paints
         try #require(before > 0)
-        try host.byRole(.button, name: "Flag").exactlyOne().sendMouseSequence()
+        try host.byRole(.button, name: "Flag").exactlyOne().sendMouse(.click)
         try #require(button.selected && button.paints == before)
         #expect(button.redrawRequests == 0)
         try drawing.observe("click", fault: .archiveHealthy, in: host, window: window)

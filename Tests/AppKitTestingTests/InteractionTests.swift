@@ -69,7 +69,7 @@ struct InteractionTests {
         defer { host.close() }
         expectFailure(.unsupported) { try host.byRole(.button).exactlyOne().press() }
         expectFailure(.unsupported) { try host.byRole(.staticText).exactlyOne().press() }
-        expectFailure(.unsupported) { try host.byRole(.staticText).exactlyOne().focusForEditing() }
+        expectFailure(.unsupported) { try host.byRole(.staticText).exactlyOne().focus() }
     }
 
     @Test func rejectsFailedVirtualPressWithoutRetrying() throws {
@@ -108,8 +108,8 @@ struct InteractionTests {
         defer { host.close() }
         let field = try host.byRole(.textField, name: "Task").exactlyOne()
         expectFailure(.noFocus) { try host.typePrintableASCII("a") }
-        try field.focusForEditing()
-        #expect(try field.hasFocusNow())
+        try field.focus()
+        #expect(try field.isFocused)
         try host.typePrintableASCII("aaB!")
         try host.pressKey(.delete)
         #expect(window.types.isEmpty)
@@ -133,11 +133,11 @@ struct InteractionTests {
         defer { host.close() }
         let a = try host.byRole(.textField, name: "First").exactlyOne()
         let b = try host.byRole(.textField, name: "Second").exactlyOne()
-        try a.focusForEditing()
+        try a.focus()
         try host.typePrintableASCII("x")
-        try b.focusForEditing()
-        #expect(try !a.hasFocusNow())
-        #expect(try b.hasFocusNow())
+        try b.focus()
+        #expect(try !a.isFocused)
+        #expect(try b.isFocused)
         try host.typePrintableASCII("yy")
         expectFailure(.unsupported) { try host.typePrintableASCII("zz🔥") }
         expectFailure(.unsupported) { try host.typePrintableASCII("abc\n") }
@@ -150,8 +150,8 @@ struct InteractionTests {
         let host = try AppKitHost(text)
         defer { host.close() }
         let field = try host.byRole(.textField).exactlyOne()
-        expectFailure(.rejected) { try field.focusForEditing() }
-        #expect(try !field.hasFocusNow())
+        expectFailure(.rejected) { try field.focus() }
+        #expect(try !field.isFocused)
         expectFailure(.noFocus) { try host.pressKey(.return) }
     }
 }
@@ -298,7 +298,7 @@ extension InteractionTests {
         let text = NSTextField(string: "")
         let host = try AppKitHost(text)
         defer { host.close() }
-        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.byRole(.textField).exactlyOne().focus()
         expectFailure(.unsupported) { try host.typePrintableASCII("xy\u{212A}") }
         #expect(text.currentEditor()?.string == "")
         host.close()

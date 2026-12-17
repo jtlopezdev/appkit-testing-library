@@ -35,7 +35,7 @@ func committingABoundTag(continuous: Bool) throws {
     let summary = host.byRole(.staticText, identifier: "preview")
     let submit = host.byRole(.button, name: "Add tag")
     #expect(try !submit.read().isEnabled)
-    try tag.exactlyOne().focusForEditing()
+    try tag.exactlyOne().focus()
     try host.typePrintableASCII("red")
     let typed = try tag.read()
     #expect(typed.value == "red")
@@ -45,7 +45,7 @@ func committingABoundTag(continuous: Bool) throws {
     #expect(draft.tags.isEmpty)
 
     try host.pressKey(.tab)
-    #expect(try host.byRole(.textField, name: "Notes").exactlyOne().hasFocusNow())
+    #expect(try host.byRole(.textField, name: "Notes").exactlyOne().isFocused)
     let previewAfterCommit = try summary.read()
     #expect(previewAfterCommit.value == "red")
     let button = try submit.exactlyOne()

@@ -34,7 +34,7 @@ struct InterleavedEditorTests {
                 for index in fixtures.indices.reversed() {
                     let fixture = fixtures[index]
                     let prior = round * 2 + field
-                    try fixture.host.pressKey(field == 0 ? .tab : .shiftTab)
+                    try fixture.host.pressKey(.tab, modifiers: field == 0 ? [] : .shift)
                     await Task.yield()
                     try #require(fixture.form.receipts.count == prior + 1)
                     try #require(fixture.form.receipts.last == "\(field)/\(values[index])")
@@ -77,7 +77,7 @@ private struct Fixture {
         form = root
         let mounted = try AppKitHost(root)
         host = mounted
-        try mounted.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try mounted.byRole(.textField, name: "Title").exactlyOne().focus()
         editor = try #require(root.fields[0].currentEditor())
         try mounted.checkIsolation()
     }
@@ -86,7 +86,7 @@ private struct Fixture {
         let item = try host.byRole(.textField, name: index == 0 ? "Title" : "Notes").exactlyOne()
         let caret = NSRange(location: value.utf16.count, length: 0)
         try #require(item.atLookup.isFocused && item.atLookup.value == value)
-        try #require(try item.textSelection().range == caret)
+        try #require(try item.textSelection.range == caret)
         try #require(form.fields[index].currentEditor() === editor)
         try #require(form.window?.firstResponder === editor && editor.string == value)
         try #require(form.receipts.count == commits)

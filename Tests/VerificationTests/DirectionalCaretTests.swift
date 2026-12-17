@@ -52,7 +52,7 @@ struct DirectionalCaretTests {
         try #require(window.makeFirstResponder(pane.start))
         let query = host.byRole(example.control == .field ? .textField : .textArea, name: "Local note")
         let note = try query.exactlyOne()
-        try note.focusForEditing(requiringCenterHit: true)
+        try note.focus(requiringCenterHit: true)
         let editor = try #require(pane.editor)
         let initial = editor.selectedRange()
         let control = pane.target
@@ -73,8 +73,8 @@ struct DirectionalCaretTests {
             #expect(failure.reason == .notHittable)
         }
         #expect(editor.selectedRange() == initial)
-        #expect(try note.textSelection().range == initial)
-        #expect(try note.hasFocusNow() && window.firstResponder === editor)
+        #expect(try note.textSelection.range == initial)
+        #expect(try note.isFocused && window.firstResponder === editor)
         #expect(try query.read().value?.utf16.elementsEqual(example.text.utf16) == true)
         if example.control != .field {
             #expect((editor.textLayoutManager != nil) == (example.control == .textKit2))

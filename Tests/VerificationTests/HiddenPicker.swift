@@ -29,7 +29,7 @@ extension HiddenDriver {
         let open = host.byRole(.button, name: "Open space", within: actions)
         func activate(_ element: Element) throws {
             if mouse {
-                try element.sendMouseSequence()
+                try element.sendMouse(.click)
             } else {
                 try element.performAccessibilityPress()
             }
@@ -37,8 +37,8 @@ extension HiddenDriver {
         func outcome() throws -> String? {
             try host.byRole(.staticText, identifier: "opened").read().value
         }
-        func snapshot() throws -> TableSnapshot {
-            let state = try results.exactlyOne().tableSnapshot()
+        func snapshot() throws -> Element.TableSnapshot {
+            let state = try results.exactlyOne().tableSnapshot
             guard state.axRowCount == state.nativeRowCount,
                 state.axSelectedRowIndexes == state.nativeSelectedRowIndexes,
                 state.visibleRows.map(\.index) == Array(0..<state.nativeRowCount)
@@ -49,7 +49,7 @@ extension HiddenDriver {
             }
             return state
         }
-        func selection(_ state: TableSnapshot) -> String {
+        func selection(_ state: Element.TableSnapshot) -> String {
             let indexes = state.axSelectedRowIndexes
             return indexes.isEmpty ? "none" : indexes.map(String.init).joined(separator: ",")
         }
@@ -77,10 +77,10 @@ extension HiddenDriver {
         let input = try field.exactlyOne()
         // Search fields may hit an internal descendant. The hidden observation
         // checks keyboard focus, while the visible driver must actually click.
-        guard try input.geometry().centerHit != .missed else {
+        guard try input.geometry.centerHit != .missed else {
             throw Discrepancy("Search field center missed the control hierarchy.")
         }
-        try input.focusForEditing()
+        try input.focus()
         try host.typePrintableASCII("xx")
         try observe("empty")
         run.record("empty.beforeReturn", try outcome())

@@ -7,7 +7,7 @@ func returnAddsTheCurrentTagThroughTheDefaultButton() throws {
     let host = try AppKitHost(TagEditor())
     defer { host.close() }
     let field = host.byRole(.textField, name: "Tag")
-    try field.exactlyOne().focusForEditing()
+    try field.exactlyOne().focus()
     try host.typePrintableASCII("appkit")
     let typed = try field.read()
     #expect(typed.value == "appkit")

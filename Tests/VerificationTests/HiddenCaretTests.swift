@@ -49,9 +49,9 @@ extension ReferenceStudies.HiddenCaretTests {
         func observe() throws -> (Int, String) {
             let editor = try #require(pane.editor)
             let value = try #require(try query.read().value)
-            let selection = try target.textSelection()
+            let selection = try target.textSelection
             try #require(window.firstResponder === editor)
-            try #require(try target.hasFocusNow())
+            try #require(try target.isFocused)
             try #require(!editor.hasMarkedText() && editor.selectedRanges.count == 1)
             try #require(selection.range == editor.selectedRange() && selection.range.length == 0)
             try #require(value.utf16.elementsEqual(editor.string.utf16))
@@ -69,7 +69,7 @@ extension ReferenceStudies.HiddenCaretTests {
                 // A refusal does not justify a new request or a following key.
                 let editor = try #require(pane.editor)
                 try #require(window.firstResponder === editor && !editor.hasMarkedText())
-                try #require(try target.hasFocusNow())
+                try #require(try target.isFocused)
                 try #require(editor.string.utf16.elementsEqual(layout.initial.utf16))
                 try #require(try query.read().value?.utf16.elementsEqual(layout.initial.utf16) == true)
                 try host.checkIsolation()

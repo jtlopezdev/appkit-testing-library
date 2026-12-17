@@ -16,13 +16,14 @@ struct EditingSequenceTests {
             seeds.append(contentsOf: navigationSeeds)
         }
         try #require(Set(seeds).count == seeds.count)
-        let modes = extended ? ArrowKeyFlags.allCases : [.functionAndNumericPad]
+        let modes = extended ? [true, false] : [true]
         var count = 0
-        for flags in modes {
+        for includeNumericPad in modes {
             for kind in EditorKind.allCases {
                 for seed in seeds {
                     try await exercise(
-                        kind, flags: flags, seed: seed, withJumps: navigationSeeds.contains(seed), steps: 150)
+                        kind, includeNumericPad: includeNumericPad, seed: seed,
+                        withJumps: navigationSeeds.contains(seed), steps: 150)
                     count += 150
                 }
             }
@@ -37,7 +38,7 @@ struct EditingSequenceTests {
     }
 
     private func exercise(
-        _ kind: EditorKind, flags: ArrowKeyFlags, seed: UInt64, withJumps: Bool, steps: Int
+        _ kind: EditorKind, includeNumericPad: Bool, seed: UInt64, withJumps: Bool, steps: Int
     ) async throws {
         let view: NSView =
             switch kind {
@@ -51,9 +52,9 @@ struct EditingSequenceTests {
         (view as? NSTextView)?.baseWritingDirection = .leftToRight
         let host = try AppKitHost(view, size: NSSize(width: 1200, height: 100))
         defer { host.close() }
-        host.arrowKeyFlags = flags
+        host.arrowKeysIncludeNumericPad = includeNumericPad
         let field = host.byRole(kind == .textView ? .textArea : .textField)
-        try field.exactlyOne().focusForEditing()
+        try field.exactlyOne().focus()
         let editor = try #require(
             (view as? NSTextView) ?? (view as? NSControl)?.currentEditor() as? NSTextView)
         editor.isAutomaticSpellingCorrectionEnabled = false
@@ -64,7 +65,7 @@ struct EditingSequenceTests {
             let input = model.next()
             try apply(input, to: host)
             let observed = try field.exactlyOne()
-            let selection = try observed.textSelection()
+            let selection = try observed.textSelection
             let matches =
                 observed.atLookup.isFocused && view.window?.firstResponder === editor
                 && editor.string.utf8.elementsEqual(model.value.utf8)
@@ -73,7 +74,7 @@ struct EditingSequenceTests {
                 && selection.text.utf8.elementsEqual(model.selected.utf8)
             try #require(
                 matches,
-                "\(kind), \(flags), seed \(seed), step \(step), \(input), expected \(model.utf16), got \(selection.range)"
+                "\(kind), numericPad=\(includeNumericPad), seed \(seed), step \(step), \(input), expected \(model.utf16), got \(selection.range)"
             )
             if step.isMultiple(of: 25) { await Task.yield() }
         }
@@ -189,8 +190,8 @@ private func apply(_ input: EditModel.Input, to host: AppKitHost) throws {
     case .move(let direction, let extending):
         try host.pressKey(direction == -1 ? .leftArrow : .rightArrow, modifiers: extending ? .shift : [])
     case .jump(let direction, let extending, let vertical):
-        let first: AppKitTesting.Key = vertical ? .upArrow : .leftArrow
-        let last: AppKitTesting.Key = vertical ? .downArrow : .rightArrow
+        let first: AppKitHost.Key = vertical ? .upArrow : .leftArrow
+        let last: AppKitHost.Key = vertical ? .downArrow : .rightArrow
         try host.pressKey(
             direction == -1 ? first : last, modifiers: extending ? [.command, .shift] : .command)
     case .remove(let backward): try host.pressKey(backward ? .delete : .forwardDelete)

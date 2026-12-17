@@ -24,17 +24,17 @@ func releasingOutsideCancelsRemoval(evenlySpaced: Bool) throws {
 
     let button = host.byRole(.button, name: "Remove tag")
     let outside = NSPoint(x: 150, y: 40)
-    if evenlySpaced {
-        // Visit intermediate positions that change the button's armed state.
-        try button.exactlyOne().sendLinearDrag(to: outside, steps: 5)
-    } else {
-        try button.exactlyOne().sendMouseSequence(draggingThrough: [outside])
-    }
+    // Only the linear drag visits intermediate positions inside the button.
+    let drag: Element.MouseAction =
+        evenlySpaced
+        ? .linearDrag(to: outside, steps: 5)
+        : .drag(through: [outside])
+    try button.exactlyOne().sendMouse(drag)
     #expect(remove.draggedInside == evenlySpaced)
     #expect(remove.cancellations == 1)
     let afterCancel = try host.byRole(.staticText).read()
     #expect(afterCancel.value == "Pinned")
-    try button.exactlyOne().sendMouseSequence()
+    try button.exactlyOne().sendMouse(.click)
     let afterRemoval = try host.byRole(.staticText).read()
     #expect(afterRemoval.value == "Removed")
     #expect(remove.cancellations == 1)
@@ -90,10 +90,10 @@ func commandClickPinsAndDoubleClickOpensTheTag() throws {
     defer { host.close() }
 
     let button = host.byRole(.button, name: "Swift")
-    try button.exactlyOne().sendMouseSequence(modifiers: .command)
+    try button.exactlyOne().sendMouse(.click, modifiers: .command)
     let afterClick = try host.byRole(.staticText).read()
     #expect(afterClick.value == "Pinned Swift")
-    try button.exactlyOne().sendDoubleClick()
+    try button.exactlyOne().sendMouse(.doubleClick)
     let afterDoubleClick = try host.byRole(.staticText).read()
     #expect(afterDoubleClick.value == "Opened Swift once")
     try host.checkIsolation()

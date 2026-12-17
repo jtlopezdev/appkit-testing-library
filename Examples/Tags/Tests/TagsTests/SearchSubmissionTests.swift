@@ -30,8 +30,9 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
 
     let field = host.byRole(.textField, name: "Find tags", subrole: .searchField)
     let pending = host.byRole(.staticText, name: "Searching for red")
-    let input = try await field.waitUntil { $0.isReadyForEditing && $0.value == "" }
-    try input.focusForEditing()
+    let input = try await field.wait { $0.isEligibleForEditing && $0.value == "" }
+    try input.focus()
+    try #require(try input.isFocused)
     try host.typePrintableASCII("red")
     let typed = try field.read()
     #expect(typed.value == "red")
@@ -51,7 +52,7 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     lookup.finish()
     let results = try host.byRole(.staticText, name: "Found red").read()
     #expect(results.value == "Found red")
-    #expect(try field.exactlyOne().hasFocusNow())
+    #expect(try field.exactlyOne().isFocused)
     try host.pressKey(.return)
     #expect(lookup.started == ["red", "red"])
     let secondSearch = try pending.read()

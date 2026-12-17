@@ -72,7 +72,7 @@ struct CaretLayoutTests {
         if let area { try #require(area.frame == frame) }
         func check(_ value: String, _ range: NSRange) throws {
             let current = try query.exactlyOne()
-            let selection = try item.textSelection()
+            let selection = try item.textSelection
             let expected = (value as NSString).substring(with: range)
             let matches =
                 current.atLookup.isFocused && editor.window?.firstResponder === editor
@@ -130,7 +130,7 @@ extension CaretLayoutTests {
             let inside = editor.bounds.midY < local.maxY
             #expect(caret == NSRange(location: inside ? 1 : 2, length: 0))
             #expect((editor.textLayoutManager != nil) == modern)
-            #expect(caret == (try item.textSelection()).range)
+            #expect(caret == (try item.textSelection).range)
             try host.typePrintableASCII("x")
             #expect(editor.string == (inside ? "MxM" : "MMx"))
             try host.checkIsolation()

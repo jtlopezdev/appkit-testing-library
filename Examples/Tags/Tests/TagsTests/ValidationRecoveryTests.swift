@@ -20,13 +20,13 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     let rejectedText = try field.read().value
     #expect(rejectedText == "")
     // Refocusing here could hide a validation error.
-    let focused = try field.exactlyOne().hasFocusNow()
+    let focused = try field.exactlyOne().isFocused
     try #require(focused)
     try host.typePrintableASCII(" goldx")
     let draft = try field.read()
     #expect(draft.value == " goldx")
     try host.pressKey(.leftArrow, modifiers: .shift)
-    try #require(try field.exactlyOne().textSelection().text == "x")
+    try #require(try field.exactlyOne().textSelection.text == "x")
     try host.typePrintableASCII(" ")
     let corrected = try field.read()
     #expect(corrected.value == " gold ")

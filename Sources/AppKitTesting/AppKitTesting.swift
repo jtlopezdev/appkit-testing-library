@@ -11,10 +11,10 @@ import AppKit
 public final class AppKitHost {
     private var mount: Mount?
 
-    /// Arrow metadata for `pressKey` and `performKeyEquivalent`. The default
-    /// includes the numeric pad flag. Use `.functionOnly` to exercise handlers
-    /// with the flag combination observed in the recorded XCUITest run.
-    public var arrowKeyFlags: ArrowKeyFlags = .functionAndNumericPad
+    /// Arrow events always include the function flag. Set this to false
+    /// to omit the numeric pad flag, as in the recorded XCUITest run.
+    /// Applies to both pressKey and performKeyEquivalent.
+    public var arrowKeysIncludeNumericPad = true
 
     /// Mounts a detached view on a canvas measured in points.
     public convenience init(_ view: NSView, size: NSSize = NSSize(width: 640, height: 480)) throws {
@@ -255,11 +255,11 @@ public struct AppKitTestError: LocalizedError, CustomStringConvertible {
     /// A diagnostic for the developer. Its wording can change.
     public let description: String
     /// Up to five matching or nearby controls from a failed query.
-    public let candidates: [QueryCandidate]
+    public let candidates: [Candidate]
     /// The same diagnostic when this error is presented as a localized error.
     public var errorDescription: String? { description }
 
-    init(_ reason: Reason, _ description: String, candidates: [QueryCandidate] = []) {
+    init(_ reason: Reason, _ description: String, candidates: [Candidate] = []) {
         self.candidates = candidates
         self.reason = reason
         self.description = description

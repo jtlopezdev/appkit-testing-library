@@ -2,15 +2,15 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@Test(arguments: ArrowKeyFlags.allCases)
+@Test(arguments: [true, false])
 @MainActor
-func selectingTagsWithTheKeyboard(flags: ArrowKeyFlags) throws {
+func selectingTagsWithTheKeyboard(includeNumericPad: Bool) throws {
     let source = TagList()
     let host = try AppKitHost(source)
     defer { host.close() }
-    host.arrowKeyFlags = flags
+    host.arrowKeysIncludeNumericPad = includeNumericPad
     let table = try host.byRole(.table, name: "Tags").exactlyOne()
-    try table.requestFirstResponder()
+    try table.focus()
     try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
     try host.pressKey(.downArrow)
     try checkSelection(in: table, host: host, rows: [1], titles: ["Review"])
@@ -23,7 +23,7 @@ func selectingATagByTypingItsPrefix() throws {
     let host = try AppKitHost(TagList())
     defer { host.close() }
     let table = try host.byRole(.table, name: "Tags").exactlyOne()
-    try table.requestFirstResponder()
+    try table.focus()
     try checkSelection(in: table, host: host, rows: [0], titles: ["Draft"])
     try host.typePrintableASCII("rea")
     try checkSelection(in: table, host: host, rows: [2], titles: ["Ready"])
@@ -35,7 +35,7 @@ private func checkSelection(
     in table: Element, host: AppKitHost, rows: [Int], titles: [String],
     sourceLocation: SourceLocation = #_sourceLocation
 ) throws {
-    let snapshot = try table.tableSnapshot()
+    let snapshot = try table.tableSnapshot
     let accessible = Array(snapshot.axSelectedRowIndexes)
     let native = Array(snapshot.nativeSelectedRowIndexes)
     #expect(accessible == rows, sourceLocation: sourceLocation)
@@ -48,7 +48,7 @@ private func checkSelection(
     #expect(labels == titles.map { [$0] }, sourceLocation: sourceLocation)
     let summary = try host.byRole(.staticText, identifier: "summary").read().value
     #expect(summary == titles.joined(separator: ", "), sourceLocation: sourceLocation)
-    let focused = try table.hasFocusNow()
+    let focused = try table.isFocused
     try #require(focused == true, sourceLocation: sourceLocation)
     try host.checkIsolation()
 }

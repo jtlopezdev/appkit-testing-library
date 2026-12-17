@@ -23,7 +23,7 @@ struct SelectionTimingTests {
             defer { host.close() }
             try #require(try host.byRole(.staticText).oneOrMore().count == count)
             let item = try host.byRole(.textField).exactlyOne()
-            try item.focusForEditing()
+            try item.focus()
             let editor = try #require(field.currentEditor() as? NSTextView)
             var times: [String: [Double]] = [:]
             let full = NSRange(location: 0, length: 6)
@@ -46,7 +46,7 @@ struct SelectionTimingTests {
                         let ms = Double(duration.seconds) * 1000 + Double(duration.attoseconds) / 1e15
                         times[operation, default: []].append(ms)
                     }
-                    try #require(try item.textSelection().range == expected)
+                    try #require(try item.textSelection.range == expected)
                     try #require(editor.selectedRange() == expected && editor.string == "A🌙🌙A")
                     try #require(field.currentEditor() === editor && panel.window?.firstResponder === editor)
                     try host.checkIsolation()

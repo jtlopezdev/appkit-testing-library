@@ -182,7 +182,7 @@ struct WindowEventTests {
         let clear = try host.byRole(.button, name: "Clear").exactlyOne()
         let cover = NSView(frame: button.frame)
         w.onNumber = { root.addSubview(cover) }
-        expectFailure(.notHittable) { try clear.sendDoubleClick() }
+        expectFailure(.notHittable) { try clear.sendMouse(.doubleClick) }
         #expect(cover.superview === root && button.events.isEmpty && button.actions == 0)
         try host.checkIsolation()
     }
@@ -227,7 +227,7 @@ struct WindowEventTests {
         button.didReceive = { _ in if button.events.count == delivered { arm() } }
         defer { button.didReceive = nil }
         expectFailure(.disabled) {
-            try clear.sendMouseSequence(draggingThrough: [NSPoint(x: 75, y: 60)])
+            try clear.sendMouse(.drag(through: [NSPoint(x: 75, y: 60)]))
         }
         #expect(!button.isAccessibilityEnabled())
         #expect(button.events.count == delivered)
@@ -274,9 +274,9 @@ struct WindowEventTests {
             func send() throws {
                 switch path {
                 case .drag:
-                    try clear.sendMouseSequence(draggingThrough: [NSPoint(x: 75, y: 60)])
+                    try clear.sendMouse(.drag(through: [NSPoint(x: 75, y: 60)]))
                 case .double:
-                    try clear.sendDoubleClick()
+                    try clear.sendMouse(.doubleClick)
                 }
             }
             if delivered == path.phases.count {
@@ -324,7 +324,7 @@ struct WindowEventTests {
         let available = (kind == .same || kind == .deferred) && w.windowNumber > 0
         if kind == .foreign { w.substitute = other.windowNumber }
         if kind == .missing { w.substitute = 0 }
-        let hit = try apply.geometry().isCenterHittable
+        let hit = try apply.geometry.centerHit == .target
         #expect(hit == available)
         if available {
             try apply.press(requiringCenterHit: true)

@@ -253,7 +253,7 @@ struct ActionRouteTests {
         let host = try AppKitHost(NSStackView(views: [button, slider, field]))
         defer { host.close() }
         let input = try host.byRole(.textField).exactlyOne()
-        try input.focusForEditing()
+        try input.focus()
         field.target = NSApplication.shared
         field.action = #selector(NSApplication.appKitTestingCountCommand)
         defer { field.action = nil }
@@ -266,7 +266,7 @@ struct ActionRouteTests {
         #expect(field.tag == 0)
         #expect(button.state == .off)
         #expect(slider.doubleValue == 5)
-        #expect(try input.hasFocusNow())
+        #expect(try input.isFocused)
         try host.checkIsolation()
     }
 }

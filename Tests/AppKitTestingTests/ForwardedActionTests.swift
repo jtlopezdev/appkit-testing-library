@@ -175,7 +175,7 @@ struct ForwardedActionTests {
         )
         local.install([search, relay])
         let field = try host.byRole(.textField, name: "Find").exactlyOne()
-        try field.focusForEditing()
+        try field.focus()
         try host.typePrintableASCII("sample")
         let cancel = try #require((search.cell as? NSSearchFieldCell)?.cancelButtonCell)
         cancel.target = relay
@@ -189,7 +189,7 @@ struct ForwardedActionTests {
         }
         #expect(destination.received.isEmpty)
         #expect(search.currentEditor()?.string == "sample")
-        #expect(try field.hasFocusNow())
+        #expect(try field.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -296,7 +296,7 @@ struct ForwardedActionTests {
             case .adjust: control = slider
             case .focus, .submit:
                 title.cell?.sendsActionOnEndEditing = true
-                try field.focusForEditing()
+                try field.focus()
                 try host.typePrintableASCII("draft")
                 control = title
             default: control = source
@@ -322,7 +322,7 @@ struct ForwardedActionTests {
                 case .shortcut: #expect(try start.performKeyEquivalent(command: "s"))
                 case .adjust: try volume.requestAdjustment(.increment)
                 case .submit: try host.pressKey(.return)
-                case .focus: try next.focusForEditing()
+                case .focus: try next.focus()
                 }
             }
             if crossWindow {
@@ -331,7 +331,7 @@ struct ForwardedActionTests {
                 #expect(source.state == .off && via.state == .off && finish.state == .off)
                 #expect(slider.doubleValue == 5)
                 if control === title {
-                    #expect(try field.hasFocusNow())
+                    #expect(try field.isFocused)
                     #expect(title.currentEditor()?.string == "draft")
                 }
             } else {
@@ -341,16 +341,16 @@ struct ForwardedActionTests {
                 #expect(via.state == (link == .twoButtons ? .on : .off))
                 #expect(source.state == (control === source ? .on : .off))
                 if control === slider { #expect(slider.doubleValue > 5) }
-                if input == .focus { #expect(try next.hasFocusNow()) }
+                if input == .focus { #expect(try next.isFocused) }
             }
             try host.checkIsolation()
             try other.checkIsolation()
         }
     }
 
-    @Test(arguments: Adjustment.allCases, [true, false])
+    @Test(arguments: Element.Adjustment.allCases, [true, false])
     func aButtonCanForwardAnAXAdjustmentToASliderOrItsCell(
-        _ direction: Adjustment, useCell: Bool
+        _ direction: Element.Adjustment, useCell: Bool
     ) throws {
         for crossWindow in [true, false] {
             let local = Form()

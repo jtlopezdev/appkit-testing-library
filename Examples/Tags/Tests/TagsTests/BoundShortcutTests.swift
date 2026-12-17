@@ -15,7 +15,7 @@ func theButtonReadsTheBoundValueAtTheTimeOfTheAction(continuous: Bool, input: Re
     let review = host.byRole(.button, name: "Review")
     let bound = host.byRole(.staticText, identifier: "boundName")
     let receipt = host.byRole(.staticText, identifier: "review")
-    try tag.exactlyOne().focusForEditing(requiringCenterHit: true)
+    try tag.exactlyOne().focus(requiringCenterHit: true)
     try host.typePrintableASCII("jade")
     let typed = try tag.read()
     #expect(typed.value == "jade")
@@ -23,11 +23,11 @@ func theButtonReadsTheBoundValueAtTheTimeOfTheAction(continuous: Bool, input: Re
     #expect(initialBoundValue.value == (continuous ? "jade" : ""))
     let initialReceipt = try receipt.read()
     #expect(initialReceipt.value == "No review")
-    try #require(try tag.exactlyOne().hasFocusNow())
+    try #require(try tag.exactlyOne().isFocused)
     let tab = input == .tabThenButton || input == .tabThenShortcut
     if tab {
         try host.pressKey(.tab)
-        try #require(try notes.exactlyOne().hasFocusNow())
+        try #require(try notes.exactlyOne().isFocused)
         let committedValue = try bound.read()
         try #require(committedValue.value == "jade")
         let receiptAfterTab = try receipt.read()
@@ -49,7 +49,7 @@ func theButtonReadsTheBoundValueAtTheTimeOfTheAction(continuous: Bool, input: Re
     #expect(finalBoundValue.value == expectedValue)
     let finalReceipt = try receipt.read()
     #expect(finalReceipt.value == (input == .editor ? "No review" : "Review 1 [\(expectedValue)]"))
-    #expect(try notes.exactlyOne().hasFocusNow() == tab)
-    #expect(try tag.exactlyOne().hasFocusNow() == !tab)
+    #expect(try notes.exactlyOne().isFocused == tab)
+    #expect(try tag.exactlyOne().isFocused == !tab)
     try host.checkIsolation()
 }

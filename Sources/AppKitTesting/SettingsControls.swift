@@ -3,22 +3,22 @@
 
 import AppKit
 
-/// One semantic adjustment. The control decides how large a step should be.
-public enum Adjustment: String, CaseIterable, Sendable {
-    /// Request one native increase. A slider can already be at its upper bound.
-    case increment
-    /// Request one native decrease. A slider can already be at its lower bound.
-    case decrement
-}
-
-/// AppKit’s answer to a single slider adjustment. Verify the actual value
-/// and application effect separately, even when the answer is false.
-public struct AdjustmentResult: Equatable, Sendable {
-    /// The native accessibility return flag. Never retry based on this flag.
-    public let appKitReportedSuccess: Bool
-}
-
 extension Element {
+    /// One semantic adjustment. The control decides how large a step should be.
+    public enum Adjustment: String, CaseIterable, Sendable {
+        /// Request one native increase. A slider can already be at its upper bound.
+        case increment
+        /// Request one native decrease. A slider can already be at its lower bound.
+        case decrement
+    }
+
+    /// AppKit’s answer to a single slider adjustment. Verify the actual value
+    /// and application effect separately, even when the answer is false.
+    public struct AdjustmentResult: Equatable, Sendable {
+        /// The native accessibility return flag. Never retry based on this flag.
+        public let appKitReportedSuccess: Bool
+    }
+
     /// Requests one adjustment and names AppKit’s raw response explicitly.
     /// The control may already have acted even if it reported failure.
     @discardableResult

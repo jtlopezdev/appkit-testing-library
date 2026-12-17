@@ -24,7 +24,7 @@ struct ControlCellTests {
         defer { host.close() }
         let apply = try host.byRole(.button, name: "Apply").exactlyOne()
         #expect(apply.atLookup.isEnabled)
-        #expect(try apply.geometry().frame == button.frame)
+        #expect(try apply.geometry.frame == button.frame)
         #expect(cell.controlView === button)
         #expect(form.window?.defaultButtonCell === cell)
         #expect(try apply.performKeyEquivalent(.return))
@@ -56,7 +56,7 @@ struct ControlCellTests {
         }
         let entry = try host.byRole(.textField, name: "Entry").exactlyOne()
         if operation != .adjust {
-            try entry.focusForEditing()
+            try entry.focus()
             try host.typePrintableASCII("draft")
         }
         let control: NSControl = operation == .adjust ? slider : field
@@ -70,14 +70,14 @@ struct ControlCellTests {
         expectFailure(.isolation) {
             switch operation {
             case .submit: try host.pressKey(.return)
-            case .focus: try host.byRole(.textField, name: "Next").exactlyOne().focusForEditing()
+            case .focus: try host.byRole(.textField, name: "Next").exactlyOne().focus()
             case .adjust: try host.byRole(.slider).exactlyOne().requestAdjustment(.increment)
             }
         }
         #expect(local.calls == 0 && remote.calls == 0)
         #expect(slider.doubleValue == 5)
         if operation != .adjust {
-            #expect(try entry.hasFocusNow())
+            #expect(try entry.isFocused)
             #expect(field.currentEditor()?.string == "draft")
         }
         try host.checkIsolation()
@@ -92,7 +92,7 @@ struct ControlCellTests {
         field.cell?.sendsActionOnEndEditing = true
         let host = try AppKitHost(field)
         defer { host.close() }
-        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.byRole(.textField).exactlyOne().focus()
         try host.typePrintableASCII("pending")
         field.target = remote
         field.action = #selector(Receiver.receive)

@@ -24,7 +24,7 @@ struct LocatorTests {
         let before = try destination.exactlyOne()
         #expect(before.atLookup.checkState == nil)
         #expect(!before.atLookup.isFocused)
-        try before.focusForEditing()
+        try before.focus()
         #expect(try destination.read().isFocused)
         #expect(!before.atLookup.isFocused)
         let tree = try host.snapshot()
@@ -34,6 +34,25 @@ struct LocatorTests {
         #expect(debug.contains("[mixed]"))
         #expect(debug.contains("[focused]"))
         #expect(!debug.contains("private address"))
+    }
+
+    @Test func checkStatesCompareDirectlyWithAppKitAndKeepTheirSerializedNames() throws {
+        let box = NSButton(checkboxWithTitle: "Publish", target: nil, action: nil)
+        box.allowsMixedState = true
+        let host = try AppKitHost(box)
+        defer { host.close() }
+        let publish = host.byRole(.checkBox, name: "Publish")
+        for (state, name) in [(NSControl.StateValue.off, "off"), (.on, "on"), (.mixed, "mixed")] {
+            box.state = state
+            let observed: NSControl.StateValue? = try publish.read().checkState
+            #expect(observed == box.state)
+            let snapshot = try #require(try host.snapshot().first)
+            let data = try JSONEncoder().encode(snapshot)
+            let fields = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(fields["checkState"] as? String == name)
+            let decoded = try JSONDecoder().decode(AccessibilitySnapshot.self, from: data)
+            #expect(decoded.checkState == box.state)
+        }
     }
 
     @Test func unavailableOrUnrelatedNumbersNeverBecomeCheckStates() throws {
@@ -118,12 +137,12 @@ struct LocatorTests {
         let input = host.byRole(.textField)
         #expect(try input.read().isEditable == true)
         do {
-            _ = try await input.wait(for: .readyForEditing, timeout: .zero)
+            _ = try await input.wait(timeout: .zero, until: \.isEligibleForEditing)
             Issue.record("A disabled field was offered for editing.")
         } catch let error as AppKitTestError {
             #expect(error.reason == .timedOut)
         }
-        try await host.byRole(.textArea).wait(for: .readyForEditing, timeout: .zero).focusForEditing()
+        try await host.byRole(.textArea).wait(timeout: .zero, until: \.isEligibleForEditing).focus()
         #expect(try host.byRole(.textArea).read().isFocused)
     }
 

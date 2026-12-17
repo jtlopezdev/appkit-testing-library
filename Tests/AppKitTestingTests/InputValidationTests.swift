@@ -15,7 +15,7 @@ struct InputValidationTests {
             let host = try AppKitHost(field)
             defer { host.close() }
             let name = try host.byRole(.textField, name: "Name").exactlyOne()
-            try name.focusForEditing()
+            try name.focus()
             try host.typePrintableASCII("a")
             let editor = try #require(field.currentEditor())
             receiver.duringCheck = { field.available = false }
@@ -29,7 +29,7 @@ struct InputValidationTests {
             }
             #expect(!field.available)
             #expect(receiver.calls == 0)
-            #expect(try name.hasFocusNow())
+            #expect(try name.isFocused)
             #expect(field.currentEditor() === editor)
             #expect(editor.string == "a")
             try host.checkIsolation()
@@ -48,23 +48,23 @@ struct InputValidationTests {
         let name = try host.byRole(.textField, name: "Name").exactlyOne()
         let invoice = try host.byRole(.group, name: "Invoice").exactlyOne()
         let memo = try host.byRole(.textField, name: "Memo", within: invoice).exactlyOne()
-        try name.focusForEditing()
+        try name.focus()
         try host.typePrintableASCII("Ana")
         let editor = try #require(first.currentEditor())
-        try #require(try memo.geometry().isCenterHittable)
+        try #require(try memo.geometry.centerHit == .target)
         receiver.duringCheck = {
             if covered { group.addSubview(NSView(frame: next.frame)) } else { root.addSubview(next) }
         }
         expectFailure(covered ? .notHittable : .stale) {
-            try memo.focusForEditing(requiringCenterHit: covered)
+            try memo.focus(requiringCenterHit: covered)
         }
         if covered {
-            #expect(try !memo.geometry().isCenterHittable)
+            #expect(try memo.geometry.centerHit != .target)
         } else {
             #expect(next.superview === root)
         }
         #expect(receiver.calls == 0)
-        #expect(try name.hasFocusNow())
+        #expect(try name.isFocused)
         #expect(first.currentEditor() === editor)
         #expect(editor.string == "Ana")
         #expect(next.currentEditor() == nil)
@@ -112,10 +112,10 @@ struct InputValidationTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let pin = try host.byRole(.checkBox, name: "Pin").exactlyOne()
-        try #require(try pin.geometry().isCenterHittable)
+        try #require(try pin.geometry.centerHit == .target)
         receiver.duringCheck = { root.addSubview(NSView(frame: button.frame)) }
         expectFailure(.notHittable) { try pin.press(requiringCenterHit: true) }
-        #expect(try !pin.geometry().isCenterHittable)
+        #expect(try pin.geometry.centerHit != .target)
         #expect(button.state == .off)
         #expect(receiver.calls == 0)
         try host.checkIsolation()
@@ -129,13 +129,13 @@ struct InputValidationTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        try item.focusForEditing()
+        try item.focus()
         let editor = try #require(field.currentEditor())
         field.available = false
         receiver.duringCheck = { field.available = true }
         expectFailure(.disabled) { try host.insertText("x") }
         #expect(!field.available)
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         #expect(receiver.calls == 0)
         #expect(editor.string.isEmpty)
         try host.checkIsolation()
@@ -172,13 +172,13 @@ struct InputValidationTests {
         defer { host.close() }
         let name = try host.byRole(.textField, name: "Name").exactlyOne()
         let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
-        try name.focusForEditing()
+        try name.focus()
         try host.typePrintableASCII("Ann")
-        try #require(try memo.geometry().isCenterHittable)
+        try #require(try memo.geometry.centerHit == .target)
         next.onHit = { first.cell?.sendsActionOnEndEditing = true }
-        expectFailure(.stale) { try memo.focusForEditing(requiringCenterHit: true) }
+        expectFailure(.stale) { try memo.focus(requiringCenterHit: true) }
         #expect(first.cell?.sendsActionOnEndEditing == true)
-        #expect(try name.hasFocusNow())
+        #expect(try name.isFocused)
         #expect(receiver.calls == 0)
         #expect(first.currentEditor()?.string == "Ann")
         #expect(next.currentEditor() == nil)
@@ -192,8 +192,8 @@ struct InputValidationTests {
         let name = try host.byRole(.textField, name: "Name").exactlyOne()
         let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
         next.onHit = { _ = root.window?.makeFirstResponder(first) }
-        expectFailure(.noFocus) { try memo.focusForEditing(requiringCenterHit: true) }
-        #expect(try name.hasFocusNow())
+        expectFailure(.noFocus) { try memo.focus(requiringCenterHit: true) }
+        #expect(try name.isFocused)
         #expect(next.currentEditor() == nil)
         try host.checkIsolation()
     }
@@ -204,13 +204,13 @@ struct InputValidationTests {
         defer { host.close() }
         let name = try host.byRole(.textField, name: "Name").exactlyOne()
         let memo = try host.byRole(.textField, name: "Memo").exactlyOne()
-        try name.focusForEditing()
+        try name.focus()
         try host.typePrintableASCII("abc")
         let editor = try #require(first.currentEditor())
         next.onHit = { group.addSubview(NSView(frame: next.frame)) }
-        expectFailure(.notHittable) { try memo.focusForEditing(requiringCenterHit: true) }
-        #expect(try memo.geometry().centerHit == .missed)
-        #expect(try name.hasFocusNow())
+        expectFailure(.notHittable) { try memo.focus(requiringCenterHit: true) }
+        #expect(try memo.geometry.centerHit == .missed)
+        #expect(try name.isFocused)
         #expect(first.currentEditor() === editor)
         #expect(editor.string == "abc")
         #expect(next.currentEditor() == nil)

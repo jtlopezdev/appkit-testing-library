@@ -5,6 +5,8 @@ import AppKit
 
 extension AppKitHost {
     /// Describes an exact, reusable query. The hierarchy is read only on resolution.
+    /// An explicit scope keeps its identity. Scoped timeout messages include
+    /// the child and descendant filters used to select that scope.
     public func byRole(
         _ role: NSAccessibility.Role, name: String? = nil, subrole: NSAccessibility.Subrole? = nil,
         identifier: String? = nil, within scope: Element? = nil
@@ -48,73 +50,21 @@ public struct Locator {
         return Locator(host: host, query: query)
     }
 
-    /// A state sampled from one fresh match. `enabled` uses the same AX and
-    /// native checks as `ElementObservation.isEnabled`. `readyForEditing` requires an editable,
-    /// enabled text field or an editable text view. Actual focus can still fail.
-    public enum State: Sendable {
-        /// Exactly one match is present, regardless of enabled state.
-        case present
-        /// The match reports that it is enabled.
-        case enabled
-        /// The match reports that it is disabled. Check editability separately for text views.
-        case disabled
-        /// The matched view or its active field editor holds keyboard focus.
-        case focused
-        /// The match is an editable text view or an enabled, editable text field.
-        case readyForEditing
-        /// The checkbox, switch or radio button reports the requested state.
-        case checkState(CheckState)
-        /// The exposed value equals the supplied string. Secure input omits its value.
-        case value(String)
-
-        fileprivate func matches(_ element: ElementObservation) -> Bool {
-            switch self {
-            case .present: true
-            case .enabled: element.isEnabled
-            case .disabled: !element.isEnabled
-            case .focused: element.isFocused
-            case .readyForEditing: element.isReadyForEditing
-            case .checkState(let state): element.checkState == state
-            case .value(let value): element.value == value
-            }
-        }
-
-        fileprivate var label: String {
-            switch self {
-            case .present: "present"
-            case .enabled: "enabled"
-            case .disabled: "disabled"
-            case .focused: "focused"
-            case .readyForEditing: "ready for editing"
-            case .checkState(let state): state.rawValue
-            case .value: "the requested value"
-            }
-        }
-    }
-
-    /// Waits across absence and state changes. Ambiguity, cancellation, a
-    /// stale parent and isolation failures stop the wait immediately.
-    public func wait(for state: State = .present, timeout: Duration = .seconds(1)) async throws -> Element {
-        try await waitForMatch(timeout: timeout, condition: state.label, until: state.matches)
-    }
-
-    /// Waits for exactly one match satisfying a read-only predicate. Returns
-    /// that handle without a second lookup. Its `atLookup` is the tested value.
-    /// AppKit can change during a read. Actions still revalidate the handle.
-    /// Absence and false retry. Ambiguity, stale scope, cancellation, loss of
-    /// isolation and thrown errors stop the wait. Keep the predicate free of effects.
-    public func waitUntil(
-        timeout: Duration = .seconds(1), _ predicate: @MainActor (ElementObservation) throws -> Bool
-    ) async throws -> Element {
-        try await waitForMatch(timeout: timeout, condition: "a match for the predicate", until: predicate)
-    }
-
-    private func waitForMatch(
-        timeout: Duration, condition: String, until predicate: @MainActor (ElementObservation) throws -> Bool
+    /// Waits for exactly one match. Pass a Boolean key path such as
+    /// `until: \.isEnabled` or a read-only predicate to require more than presence.
+    /// Absence and a false result retry. Ambiguity, a stale scope, cancellation,
+    /// lost isolation and predicate errors stop the wait immediately.
+    ///
+    /// Returns the satisfying handle without another lookup. Its `atLookup`
+    /// is the tested value. AppKit can change during a read, so actions still
+    /// revalidate the handle. Keep the predicate free of side effects.
+    public func wait(
+        timeout: Duration = .seconds(1),
+        until predicate: @MainActor (Element.Observation) throws -> Bool = { _ in true }
     ) async throws -> Element {
         var last = "absent"
         return try await host.poll(
-            for: "\(lookup.description) to be \(condition), last observed \(last)", timeout: timeout
+            for: "\(lookup.description) to match, last observed \(last)", timeout: timeout
         ) {
             guard let match = try host.matches(lookup, count: .optional, retryAbsence: true).first else {
                 last = "absent"
@@ -131,22 +81,28 @@ public struct Locator {
     /// Returns the exact table snapshot that satisfied the predicate. Read
     /// both AX and native state here. The predicate must be free of side effects.
     public func waitForTable(
-        timeout: Duration = .seconds(1), until predicate: @MainActor (TableSnapshot) throws -> Bool
-    ) async throws -> TableSnapshot {
+        timeout: Duration = .seconds(1), until predicate: @MainActor (Element.TableSnapshot) throws -> Bool
+    ) async throws -> Element.TableSnapshot {
         var last = "absent"
         return try await host.poll(for: "\(lookup.description), last observed \(last)", timeout: timeout) {
             guard let table = try host.matches(lookup, count: .optional, retryAbsence: true).first else {
                 last = "absent"
                 return nil
             }
-            let snapshot = try table.tableSnapshot()
+            let snapshot = try table.tableSnapshot
             last = snapshot.summary
             return try predicate(snapshot) ? snapshot : nil
         }
     }
 
-    /// Waits for exactly this many matches. Zero can succeed on the first read.
-    public func waitForCount(_ count: Int, timeout: Duration = .seconds(1)) async throws -> [Element] {
+    /// Returns observations from the first read with exactly this many matches.
+    /// Other counts retry, including duplicates while waiting for one. Use
+    /// `wait()` to act on a unique match and reject ambiguity immediately.
+    /// Zero can succeed on the first read. A hidden host root cannot prove absence.
+    @discardableResult
+    public func wait(
+        forCount count: Int, timeout: Duration = .seconds(1)
+    ) async throws -> [Element.Observation] {
         guard count >= 0 else { throw AppKitTestError(.unsupported, "A match count cannot be negative.") }
         var observed = 0
         return try await host.poll(
@@ -154,7 +110,7 @@ public struct Locator {
         ) {
             let matches = try host.matches(lookup, count: .any, retryAbsence: count > 0)
             observed = matches.count
-            return observed == count ? matches : nil
+            return observed == count ? matches.map(\.atLookup) : nil
         }
     }
 
@@ -163,13 +119,8 @@ public struct Locator {
     /// Changes between reads can be missed, especially if the main actor stalls.
     /// An empty tree or an incomplete scope cannot establish absence.
     /// A single match or duplicates throw an unexpectedMatch error immediately.
-    public func requireAbsence(for duration: Duration) async throws {
-        if let failure = try await host.sample(for: duration, until: { try host.unexpectedMatch(lookup) }) {
-            throw failure
-        }
-    }
-
-    /// Checks sampled absence with a positive limit on gaps in observation.
+    ///
+    /// Set a positive `maximumSampleGap` to reject long gaps between observations.
     /// Sleeps for a quarter of the limit, clamped to 1–10 ms, or the remaining
     /// time if shorter. Measures from the start of each read to the end of
     /// the next, including both tree traversals. A single read counts too.
@@ -178,7 +129,14 @@ public struct Locator {
     /// Otherwise an overrun throws `.unresponsive` at the end of the interval.
     /// Shorter changes between samples can still be missed. Record application
     /// events directly if every appearance matters.
-    public func requireAbsence(for duration: Duration, maximumSampleGap: Duration) async throws {
+    public func requireAbsence(for duration: Duration, maximumSampleGap: Duration? = nil) async throws {
+        guard let maximumSampleGap else {
+            if let failure = try await host.sample(for: duration, until: { try host.unexpectedMatch(lookup) })
+            {
+                throw failure
+            }
+            return
+        }
         try Task.checkCancellation()
         let interval = try AppKitHost.samplingInterval(maximumGap: maximumSampleGap)
         var previousStart = ContinuousClock.now
@@ -200,11 +158,22 @@ public struct Locator {
         }
     }
 
-    /// Requires exactly one match now and waits for zero matches. A replacement
-    /// with the same attributes still counts as present.
-    public func waitForRemoval(timeout: Duration = .seconds(1)) async throws {
+    /// Resolves exactly one match, runs the action once, then waits for no
+    /// matches. Synchronous removal succeeds. A replacement still counts as
+    /// present. Ambiguity, a lost scope or a hidden host root ends the wait.
+    ///
+    /// The timeout applies after the action. Errors propagate without retrying
+    /// the action. For a condition that may already hold use `wait(forCount: 0)`.
+    public func waitForRemoval(
+        timeout: Duration = .seconds(1), after action: @MainActor (Element) throws -> Void
+    ) async throws {
         try Task.checkCancellation()
-        _ = try exactlyOne()
+        guard timeout >= .zero else {
+            throw AppKitTestError(.unsupported, "A removal timeout cannot be negative.")
+        }
+        let match = try exactlyOne()
+        try Task.checkCancellation()
+        try action(match)
         let _: Void = try await host.poll(for: "\(lookup.description) to disappear", timeout: timeout) {
             try atMostOne() == nil ? () : nil
         }
@@ -213,23 +182,25 @@ public struct Locator {
     /// Returns exactly one match. Both absence and ambiguity are errors.
     public func exactlyOne() throws -> Element { try host.matches(lookup, count: .one)[0] }
 
-    /// Returns nil for absence and throws for ambiguity.
+    /// Returns nil for verified absence. Throws on ambiguity, a hidden host
+    /// root or an unreadable scope.
     public func atMostOne() throws -> Element? { try host.matches(lookup, count: .optional).first }
 
     /// Returns all matches in accessibility order. Throws if none are found.
     public func oneOrMore() throws -> [Element] { try host.matches(lookup, count: .some) }
 
-    /// Returns zero or more matches in accessibility order.
+    /// Returns matches in accessibility order. A hidden host root or an
+    /// incomplete search cannot establish an empty result.
     public func all() throws -> [Element] { try host.matches(lookup, count: .any) }
 
     /// Reads a fresh, immutable observation of exactly one match.
-    public func read() throws -> ElementObservation { try exactlyOne().atLookup }
+    public func read() throws -> Element.Observation { try exactlyOne().atLookup }
 }
 
-extension ElementObservation {
+extension Element.Observation {
     fileprivate var stateDescription: String {
         var traits = [isEnabled ? "enabled" : "disabled"]
-        if let checkState { traits.append(checkState.rawValue) }
+        if let reportedState { traits.append(reportedState.rawValue) }
         if let isEditable { traits.append(isEditable ? "editable" : "read-only") }
         traits.append(isFocused ? "focused" : "unfocused")
         return traits.joined(separator: ", ")

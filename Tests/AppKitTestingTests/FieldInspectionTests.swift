@@ -27,7 +27,7 @@ struct FieldInspectionTests {
             host.close()
         }
         let input = try host.byRole(.textField, name: "first").exactlyOne()
-        try input.focusForEditing()
+        try input.focus()
         let editor = owner.editor
         try #require(first.currentEditor() === editor && editor === window.firstResponder)
         // The first read checks the field alone. On the next read the
@@ -53,7 +53,7 @@ struct FieldInspectionTests {
         #expect(other.currentEditor() === editor && editor === window.firstResponder)
         #expect(first.stringValue == "first" && editor.string == "other")
         #expect(editor.selectedRange() == NSRange(location: 0, length: 5))
-        #expect(try host.byRole(.textField, name: "other").exactlyOne().hasFocusNow())
+        #expect(try host.byRole(.textField, name: "other").exactlyOne().isFocused)
         try host.checkIsolation()
     }
 }

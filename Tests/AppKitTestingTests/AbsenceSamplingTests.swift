@@ -81,15 +81,12 @@ struct AbsenceSamplingTests {
         var failure: AppKitTestError?
         do {
             switch mode {
-            case .ordinary:
-                try await warning.requireAbsence(for: interval)
             case .responsiveness:
                 try await host.requireResponsiveness(maximumGap: .milliseconds(8)) {
                     try await warning.requireAbsence(for: interval)
                 }
-            case .bounded16, .bounded8, .bounded4:
-                let budget = try #require(mode.sampleBudget)
-                try await warning.requireAbsence(for: interval, maximumSampleGap: budget)
+            case .ordinary, .bounded16, .bounded8, .bounded4:
+                try await warning.requireAbsence(for: interval, maximumSampleGap: mode.sampleBudget)
             }
         } catch let error as AppKitTestError {
             guard error.reason == .unresponsive || error.reason == .unexpectedMatch else { throw error }
@@ -106,7 +103,7 @@ struct AbsenceSamplingTests {
         let observed = samples.contains { panel.lifetime?.contains($0) == true }
         try #require((failure?.reason == .unexpectedMatch) == observed)
         if observed {
-            try #require(failure?.candidates.map(\.name) == ["Problem"])
+            try #require(failure?.candidates.map(\.snapshot.name) == ["Problem"])
             return .detected
         }
         try #require(samples.count >= 2)

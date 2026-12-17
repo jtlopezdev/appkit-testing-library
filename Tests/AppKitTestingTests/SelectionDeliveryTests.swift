@@ -17,7 +17,7 @@ struct SelectionDeliveryTests {
         let host = try AppKitHost(editor, size: NSSize(width: 280, height: 20))
         defer { host.close() }
         let title = try host.byRole(.textArea).exactlyOne()
-        try title.focusForEditing()
+        try title.focus()
         editor.setSelectedRange(NSRange(location: 0, length: 0))
         editor.pending = change
         let diagnostic = expectFailure(.rejected) {
@@ -31,8 +31,8 @@ struct SelectionDeliveryTests {
         #expect(try host.byRole(.textArea).read().value == reported)
         let expected = change == .markAll ? NSRange(location: 0, length: 4) : NSRange(location: 2, length: 0)
         #expect(editor.selectedRange() == expected)
-        #expect(try title.textSelection().range == expected)
-        #expect(try title.hasFocusNow())
+        #expect(try title.textSelection.range == expected)
+        #expect(try title.isFocused)
         try host.checkIsolation()
     }
 
@@ -44,12 +44,12 @@ struct SelectionDeliveryTests {
         let host = try AppKitHost(view)
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
-        try item.focusForEditing()
+        try item.focus()
         view.setMarkedText(
             "MM", selectedRange: NSRange(location: 0, length: 0),
             replacementRange: NSRange(location: 2, length: 2))
         try #require(view.hasMarkedText())
-        #expect(try item.textSelection().range == NSRange(location: 2, length: 0))
+        #expect(try item.textSelection.range == NSRange(location: 2, length: 0))
         try host.insertText("x")
         #expect(view.string == "MMx")
         #expect(!view.hasMarkedText())

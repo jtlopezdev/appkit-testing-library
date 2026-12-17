@@ -24,7 +24,7 @@ struct SearchCancelTests {
         #expect(local.searches.isEmpty)
         #expect(local.field.currentEditor() === editor)
         #expect(editor.string == "abc")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -44,7 +44,7 @@ struct SearchCancelTests {
         #expect(local.cancels == 1)
         #expect(local.searches.isEmpty)
         #expect(local.field.stringValue == "abc")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
     }
 
@@ -69,7 +69,7 @@ struct SearchCancelTests {
         #expect(local.cancels == 0)
         #expect(local.searches.isEmpty)
         #expect(local.field.stringValue == "abc")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -93,7 +93,7 @@ struct SearchCancelTests {
         #expect(local.cancels == 0)
         #expect(local.searches.isEmpty)
         #expect(local.field.stringValue == "abc")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
     }
 
@@ -118,7 +118,7 @@ struct SearchCancelTests {
         button.target = nil
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.escape) }
         #expect(local.field.currentEditor()?.string == "abcd")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         #expect(local.cancels == 0)
         #expect(local.searches.isEmpty)
         try host.checkIsolation()
@@ -144,7 +144,7 @@ struct SearchCancelTests {
         #expect(!local.searches.isEmpty)
         #expect(local.searches.allSatisfy { $0.isEmpty })
         print("MEASURE  One Escape key-down and release, \(local.searches.count) search actions")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
     }
 }
@@ -162,7 +162,7 @@ final class SearchReceiver: NSView {
         field.sendsWholeSearchString = whole
         addSubview(field)
         let result = try host.byRole(.textField, name: "Find", subrole: .searchField).exactlyOne()
-        try result.focusForEditing()
+        try result.focus()
         try host.typePrintableASCII("abc")
         try #require(field.currentEditor()?.string == "abc")
         try #require(searches.isEmpty)

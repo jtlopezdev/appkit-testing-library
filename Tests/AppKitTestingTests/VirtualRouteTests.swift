@@ -591,7 +591,7 @@ struct VirtualRouteTests {
         #expect(cancel.target === foreign)
         #expect(receiver.actions == 0 && local.cancels == 0 && foreign.cancels == 0)
         #expect(editor.string == "abc" && local.field.currentEditor() === editor)
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -655,7 +655,7 @@ struct VirtualRouteTests {
             second.close()
         }
         field.nextKeyView = next
-        try host.byRole(.textField, name: "Tag").exactlyOne().focusForEditing()
+        try host.byRole(.textField, name: "Tag").exactlyOne().focus()
         try host.typePrintableASCII("A")
         let editor = try #require(field.currentEditor())
         try #require(editor.string == "A")
@@ -669,7 +669,7 @@ struct VirtualRouteTests {
             case .slider: try host.byRole(.slider).exactlyOne().requestAdjustment(.increment)
             case .text: try host.insertText("冬")
             case .tab: try host.pressKey(.tab)
-            case .focus: try host.byRole(.textField, name: "Notes").exactlyOne().focusForEditing()
+            case .focus: try host.byRole(.textField, name: "Notes").exactlyOne().focus()
             }
         }
         #expect(receiver.actions == 0)
@@ -785,7 +785,7 @@ extension VirtualRouteTests {
             second.close()
         }
         let item = try host.byRole(.textField).exactlyOne()
-        try item.focusForEditing()
+        try item.focus()
         try host.typePrintableASCII("sample")
         let editor = try #require(field.currentEditor())
         let initial = editor.nextResponder
@@ -814,7 +814,7 @@ extension VirtualRouteTests {
         #expect(receiver.actions == 0)
         #expect(recipient.actions == 0)
         #expect(editor.string == "sample" && field.currentEditor() === editor)
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         try host.checkIsolation()
         try second.checkIsolation()
     }
@@ -868,7 +868,7 @@ extension VirtualRouteTests {
         #expect(native.cancels == 0)
         #expect(recipient.actions == 0)
         #expect(editor.string == "abc" && local.field.currentEditor() === editor)
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         try host.checkIsolation()
         try second.checkIsolation()
     }

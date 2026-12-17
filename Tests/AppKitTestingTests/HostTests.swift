@@ -140,8 +140,8 @@ extension HostTests {
         second.nextKeyView = first
         let host = try AppKitHost(root)
         defer { host.close() }
-        try host.byRole(.textField, name: "Field 0").exactlyOne().focusForEditing()
-        try host.pressKey(.shiftTab)
+        try host.byRole(.textField, name: "Field 0").exactlyOne().focus()
+        try host.pressKey(.tab, modifiers: .shift)
         try host.typePrintableASCII("x")
         #expect(try host.byRole(.textField, name: "Field 2").read().value == "x")
         #expect(try host.byRole(.textField, name: "Field 1").read().value == "")
@@ -162,8 +162,8 @@ extension HostTests {
         second.nextKeyView = first
         let host = try AppKitHost(window: window)
         defer { host.close() }
-        try host.byRole(.textField, name: "Field 0").exactlyOne().focusForEditing()
-        try host.pressKey(.shiftTab)
+        try host.byRole(.textField, name: "Field 0").exactlyOne().focus()
+        try host.pressKey(.tab, modifiers: .shift)
         try host.typePrintableASCII("x")
         #expect(try host.byRole(.textField, name: "Field 1").read().value == "x")
         #expect(try host.byRole(.textField, name: "Field 2").read().value == "")

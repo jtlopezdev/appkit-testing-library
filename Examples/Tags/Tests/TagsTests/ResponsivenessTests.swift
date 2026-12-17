@@ -10,7 +10,7 @@ final class ResponsivenessTests: XCTestCase {
         do {
             let host = try AppKitHost(TagEditor())
             defer { host.close() }
-            try host.byRole(.textField, name: "Tag").exactlyOne().focusForEditing()
+            try host.byRole(.textField, name: "Tag").exactlyOne().focus()
             try host.typePrintableASCII("swift")
             let add = try host.byRole(.button, name: "Add tag").exactlyOne()
             let error = host.byRole(.staticText, name: "Enter a tag")

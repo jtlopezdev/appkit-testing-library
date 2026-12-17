@@ -14,21 +14,21 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let match = try host.byRole(.textField).exactlyOne()
-        let covered = try match.geometry()
+        let covered = try match.geometry
         #expect(covered.frame == field.frame)
         #expect(covered.visibleRect == field.frame)
-        #expect(!covered.isCenterHittable)
-        expectFailure(.notHittable) { try match.focusForEditing(requiringCenterHit: true) }
-        #expect(try !match.hasFocusNow())
+        #expect(covered.centerHit != .target)
+        expectFailure(.notHittable) { try match.focus(requiringCenterHit: true) }
+        #expect(try !match.isFocused)
         #expect(field.currentEditor() == nil)
         cover.removeFromSuperview()
-        #expect(try match.geometry().isCenterHittable)
-        try match.focusForEditing(requiringCenterHit: true)
-        #expect(try match.hasFocusNow())
-        #expect(try match.geometry().isCenterHittable)
+        #expect(try match.geometry.centerHit == .target)
+        try match.focus(requiringCenterHit: true)
+        #expect(try match.isFocused)
+        #expect(try match.geometry.centerHit == .target)
         try host.typePrintableASCII("x")
         #expect(field.currentEditor()?.string == "x")
-        #expect(!covered.isCenterHittable)
+        #expect(covered.centerHit != .target)
     }
 
     @Test func aChildHitIsInconclusiveEvenInsideAStockSearchField() throws {
@@ -38,16 +38,15 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let match = try host.byRole(.textField, subrole: .searchField).exactlyOne()
-        #expect(try match.geometry().centerHit != .missed)
+        #expect(try match.geometry.centerHit != .missed)
         let overlay = NSView(frame: field.bounds)
         field.addSubview(overlay)
-        let measurement = try match.geometry()
+        let measurement = try match.geometry
         #expect(measurement.centerHit == .descendant)
-        #expect(!measurement.isCenterHittable)
-        expectFailure(.notHittable) { try match.focusForEditing(requiringCenterHit: true) }
-        #expect(try !match.hasFocusNow())
+        expectFailure(.notHittable) { try match.focus(requiringCenterHit: true) }
+        #expect(try !match.isFocused)
         root.addSubview(NSView(frame: field.frame))
-        #expect(try match.geometry().centerHit == .missed)
+        #expect(try match.geometry.centerHit == .missed)
     }
 
     @Test func geometryUsesHostCoordinatesAndTracksClippingAndMovement() throws {
@@ -61,20 +60,20 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        let clipped = try item.geometry()
+        let clipped = try item.geometry
         #expect(clipped.frame == NSRect(x: 146, y: 70, width: 120, height: 26))
         #expect(clipped.visibleRect == NSRect(x: 146, y: 70, width: 44, height: 26))
-        #expect(!clipped.isCenterHittable)
-        expectFailure(.notHittable) { try item.focusForEditing(requiringCenterHit: true) }
-        try item.focusForEditing()
-        #expect(try item.hasFocusNow())
+        #expect(clipped.centerHit != .target)
+        expectFailure(.notHittable) { try item.focus(requiringCenterHit: true) }
+        try item.focus()
+        #expect(try item.isFocused)
         field.setFrameOrigin(NSPoint(x: 10, y: 4))
-        let moved = try item.geometry()
+        let moved = try item.geometry
         #expect(moved.frame == NSRect(x: 60, y: 70, width: 120, height: 26))
         #expect(moved.visibleRect == moved.frame)
-        #expect(moved.isCenterHittable)
+        #expect(moved.centerHit == .target)
         clip.isHidden = true
-        expectFailure(.stale) { _ = try item.geometry() }
+        expectFailure(.stale) { _ = try item.geometry }
     }
 
     @Test func geometryAndPressUseTheSameNativeCellTrackingArea() throws {
@@ -85,11 +84,11 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let match = try host.byRole(.checkBox, name: "Pin").exactlyOne()
-        #expect(try !match.geometry().isCenterHittable)
+        #expect(try match.geometry.centerHit != .target)
         expectFailure(.notHittable) { try match.press(requiringCenterHit: true) }
         #expect(pin.state == .off)
         pin.sizeToFit()
-        #expect(try match.geometry().isCenterHittable)
+        #expect(try match.geometry.centerHit == .target)
         #expect(pin.state == .off)
     }
 
@@ -107,18 +106,18 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        let before = try item.geometry()
+        let before = try item.geometry
         #expect(before.visibleRect == .zero)
-        #expect(!before.isCenterHittable)
-        expectFailure(.notHittable) { try item.focusForEditing(requiringCenterHit: true) }
+        #expect(before.centerHit != .target)
+        expectFailure(.notHittable) { try item.focus(requiringCenterHit: true) }
         #expect(scroll.contentView.bounds.origin == NSPoint(x: mirrored ? 300 : 0, y: 0))
         scroll.contentView.scroll(to: NSPoint(x: mirrored ? 20 : 280, y: 0))
-        let after = try item.geometry()
+        let after = try item.geometry
         #expect(after.frame == NSRect(x: 56, y: 45, width: 120, height: 26))
         #expect(after.visibleRect == after.frame)
-        #expect(after.isCenterHittable)
-        try item.focusForEditing(requiringCenterHit: true)
-        #expect(try item.hasFocusNow())
+        #expect(after.centerHit == .target)
+        try item.focus(requiringCenterHit: true)
+        #expect(try item.isFocused)
     }
 
     @Test func aVirtualButtonCannotBorrowItsParentsGeometry() throws {
@@ -130,8 +129,35 @@ struct ControlTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let button = try host.byRole(.button).exactlyOne()
-        expectFailure(.unsupported) { _ = try button.geometry() }
-        expectFailure(.unsupported) { try button.requestFirstResponder() }
+        expectFailure(.unsupported) { _ = try button.geometry }
+        expectFailure(.unsupported) { try button.focus() }
+    }
+
+    @Test func strictFocusChecksTheCustomResponderBeforeLeavingTheFieldEditor() throws {
+        let root = NSView()
+        let field = NSTextField(frame: NSRect(x: 20, y: 20, width: 140, height: 25))
+        let terminal = TerminalSurface(frame: NSRect(x: 20, y: 80, width: 180, height: 80))
+        terminal.setAccessibilityElement(true)
+        terminal.setAccessibilityRole(.textArea)
+        terminal.setAccessibilityLabel("Console")
+        root.addSubview(field)
+        root.addSubview(terminal)
+        let cover = NSView(frame: terminal.frame)
+        root.addSubview(cover)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let input = try host.byRole(.textField).exactlyOne()
+        let console = try host.byRole(.textArea, name: "Console").exactlyOne()
+        try input.focus()
+        expectFailure(.notHittable) { try console.focus(requiringCenterHit: true) }
+        #expect(try input.isFocused)
+        cover.removeFromSuperview()
+        try console.focus(requiringCenterHit: true)
+        #expect(try !input.isFocused)
+        #expect(try console.isFocused)
+        #expect(!console.atLookup.isFocused)
+        #expect(terminal.window?.firstResponder === terminal)
+        try host.checkIsolation()
     }
 
     @Test func aCustomTextAreaReceivesInputThroughItsOwnResponder() throws {
@@ -143,11 +169,10 @@ struct ControlTests {
         defer { host.close() }
         let area = try host.byRole(.textArea, name: "Console").exactlyOne()
         #expect(area.atLookup.isEditable == nil)
-        expectFailure(.unsupported) { try area.focusForEditing() }
-        #expect(try area.geometry().isCenterHittable)
-        try area.requestFirstResponder()
+        #expect(try area.geometry.centerHit == .target)
+        try area.focus()
         #expect(terminal.window?.firstResponder === terminal)
-        #expect(try area.hasFocusNow())
+        #expect(try area.isFocused)
         try host.typePrintableASCII("aa")
         #expect(terminal.downs == ["a", "a"])
         #expect(terminal.ups == ["a", "a"])
@@ -163,19 +188,19 @@ struct ControlTests {
         let host = try AppKitHost(terminal)
         defer { host.close() }
         let area = try host.byRole(.textArea).exactlyOne()
-        expectFailure(.rejected) { try area.requestFirstResponder() }
-        #expect(try !area.hasFocusNow())
+        expectFailure(.rejected) { try area.focus() }
+        #expect(try !area.isFocused)
         expectFailure(.noFocus) { try host.typePrintableASCII("a") }
         #expect(terminal.downs.isEmpty)
         host.close()
-        expectFailure(.closed) { try area.requestFirstResponder() }
+        expectFailure(.closed) { try area.focus() }
         let readOnly = NSTextView()
         readOnly.isEditable = false
         let other = try AppKitHost(readOnly)
         defer { other.close() }
         let view = try other.byRole(.textArea).exactlyOne()
-        expectFailure(.unsupported) { try view.requestFirstResponder() }
-        #expect(try !view.hasFocusNow())
+        expectFailure(.disabled) { try view.focus() }
+        #expect(try !view.isFocused)
     }
 
     @Test func aCustomButtonUsesItsOwnAccessibilityActionExactlyOnce() throws {

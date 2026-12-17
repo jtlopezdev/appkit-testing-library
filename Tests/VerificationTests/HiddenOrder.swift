@@ -25,7 +25,7 @@ extension HiddenDriver {
         run.record("initial.validation", try status("validation"))
         run.record("initial.commit", try status("commit"))
         run.record("initial.review", try status("review"))
-        try quantity.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try quantity.exactlyOne().focus(requiringCenterHit: true)
         try host.typePrintableASCII("0")
         run.record("zero.quantity", try quantity.read().value)
         run.record("zero.edits", try status("edits"))
@@ -69,7 +69,7 @@ extension HiddenDriver {
 
         let suffix = host.byRole(.textField, name: "Suffix")
         run.record("append.before", try suffix.read().value)
-        try suffix.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try suffix.exactlyOne().focus(requiringCenterHit: true)
         try host.pressKey(.rightArrow)
         try host.typePrintableASCII("x")
         run.record("append.after", try suffix.read().value)
@@ -77,11 +77,11 @@ extension HiddenDriver {
             let before = try note.exactlyOne()
             switch noteInput {
             case .focus:
-                try before.focusForEditing(requiringCenterHit: true)
+                try before.focus(requiringCenterHit: true)
             case .centerCaret:
                 try before.placeCaretAtCenter()
-                guard try before.hasFocusNow(),
-                    try before.textSelection().range == NSRange(location: 4, length: 0)
+                guard try before.isFocused,
+                    try before.textSelection.range == NSRange(location: 4, length: 0)
                 else { throw Discrepancy("The caret missed the end of Note.") }
             }
             try host.typePrintableASCII("x")

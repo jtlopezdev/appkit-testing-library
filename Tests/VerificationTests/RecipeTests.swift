@@ -8,7 +8,7 @@ struct RecipeTests {
         let host = try AppKitHost(SpacePicker(fault: .pickerHealthy), size: SpacePicker.size)
         defer { host.close() }
         let filter = host.byRole(.textField, name: "Filter spaces", subrole: .searchField)
-        try filter.exactlyOne().focusForEditing()
+        try filter.exactlyOne().focus()
         try host.typePrintableASCII("a")
         try host.pressKey(.downArrow)
         try host.pressKey(.downArrow)
@@ -64,16 +64,15 @@ struct RecipeTests {
             remoteProduct
                 == product.replacingOccurrences(of: "AppKitTestingLibrary", with: "appkit-testing-library"))
 
-        for (file, marker, prefix) in [
-            ("CheckboxTests", "func togglingPin", ""),
-            ("TagEditorTests", "func addingATag", ""),
-            ("ScopedEditTests", "let row = try host.byRole", "    "),
+        for (file, marker) in [
+            ("CheckboxTests", "func togglingPin"),
+            ("TagEditorTests", "func addingATag"),
+            ("ScopedEditTests", "func recordRow"),
         ] {
             let block = try snippet(marker)
-            let indented = block.components(separatedBy: "\n").map { $0.isEmpty ? "" : prefix + $0 }
             let path = example.appendingPathComponent("Tests/TagsTests/\(file).swift")
             let test = try String(contentsOf: path, encoding: .utf8)
-            #expect(test.contains(indented.joined(separator: "\n")))
+            #expect(test.contains(block))
         }
     }
 

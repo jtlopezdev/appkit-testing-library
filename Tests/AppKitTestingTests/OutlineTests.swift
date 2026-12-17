@@ -12,9 +12,9 @@ struct OutlineTests {
         let host = try AppKitHost(tree)
         defer { host.close() }
         let list = try host.byRole(.outline, name: "Folders").exactlyOne()
-        try list.requestFirstResponder()
+        try list.focus()
         func check(_ expanded: Bool, _ selection: Int, _ item: NSString) throws {
-            let state = try list.tableSnapshot()
+            let state = try list.tableSnapshot
             let names = expanded ? ["Work", "Drafts", "Notes", "Drafts"] : ["Work", "Drafts"]
             #expect(state.axRowCount == names.count)
             #expect(state.nativeRowCount == names.count)
@@ -23,10 +23,10 @@ struct OutlineTests {
             #expect(state.nativeSelectedRowIndexes == IndexSet(integer: selection))
             #expect(tree.outline.isItemExpanded(tree.rows[0]) == expanded)
             #expect(tree.outline.item(atRow: selection) as? NSString === item)
-            #expect(try list.hasFocusNow())
+            #expect(try list.isFocused)
         }
         try check(false, 0, tree.rows[0])
-        let collapse: Key = rightToLeft ? .rightArrow : .leftArrow
+        let collapse: AppKitHost.Key = rightToLeft ? .rightArrow : .leftArrow
         try host.pressKey(rightToLeft ? .leftArrow : .rightArrow)
         try check(true, 0, tree.rows[0])
         try host.pressKey(.downArrow)

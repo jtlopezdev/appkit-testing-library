@@ -35,15 +35,15 @@ struct SearchFocusTests {
         local.field.target = remote
         expectFailure(.isolation) {
             switch destination {
-            case .same: try search.focusForEditing()
-            case .next: try title.focusForEditing(requiringCenterHit: true)
-            case .custom: try body.requestFirstResponder()
+            case .same: try search.focus()
+            case .next: try title.focus(requiringCenterHit: true)
+            case .custom: try body.focus()
             }
         }
         #expect(local.searches.isEmpty && remote.searches.isEmpty)
         #expect(local.field.currentEditor() === editor && editor.string == "abc")
         #expect(next.currentEditor() == nil)
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -67,11 +67,11 @@ struct SearchFocusTests {
                 local.field.target = remote
             }
         }
-        expectFailure(.stale) { try search.focusForEditing() }
+        expectFailure(.stale) { try search.focus() }
         #expect(local.duringSearchCheck == nil)
         #expect(local.searches.isEmpty && remote.searches.isEmpty)
         #expect(local.field.currentEditor()?.string == "abc")
-        #expect(try search.hasFocusNow())
+        #expect(try search.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }
@@ -87,8 +87,8 @@ struct SearchFocusTests {
         local.field.cell?.sendsActionOnEndEditing = false
         _ = try local.begin(in: host, whole: whole)
         let title = try host.byRole(.textField, name: "Title").exactlyOne()
-        try title.focusForEditing()
-        #expect(try title.hasFocusNow())
+        try title.focus()
+        #expect(try title.isFocused)
         #expect(local.field.currentEditor() == nil)
         #expect(local.searches == (whole ? [] : ["abc"]))
         try host.checkIsolation()

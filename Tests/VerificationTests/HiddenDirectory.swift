@@ -14,7 +14,7 @@ extension HiddenDriver {
         func label(_ id: String) throws -> String? {
             try host.byRole(.staticText, identifier: id).read().value
         }
-        func selection(_ state: TableSnapshot) throws -> String {
+        func selection(_ state: Element.TableSnapshot) throws -> String {
             guard state.axRowCount == state.nativeRowCount,
                 state.axSelectedRowIndexes == state.nativeSelectedRowIndexes
             else { throw Discrepancy("Inconsistent contact table or selection in \(fault).") }
@@ -22,7 +22,7 @@ extension HiddenDriver {
             return rows.isEmpty ? "none" : rows.map(String.init).joined(separator: ",")
         }
         func observe(_ step: String) throws {
-            let state = try contacts.exactlyOne().tableSnapshot()
+            let state = try contacts.exactlyOne().tableSnapshot
             guard state.visibleRows.map(\.index) == Array(0..<state.nativeRowCount),
                 state.visibleRows.allSatisfy({ $0.isFullyVisible && $0.staticTexts.count == 2 })
             else {
@@ -47,10 +47,10 @@ extension HiddenDriver {
         run.record("preview.count", String(try preview.all().count))
         run.record("open.count", String(try open.all().count))
         let input = try search.exactlyOne()
-        guard try input.geometry().centerHit != .missed else {
+        guard try input.geometry.centerHit != .missed else {
             throw Discrepancy("Search field center missed the control hierarchy.")
         }
-        try input.focusForEditing()
+        try input.focus()
         try host.typePrintableASCII("a")
         try observe("pending")
         run.record("pending.requests", try label("requests"))
@@ -58,19 +58,19 @@ extension HiddenDriver {
         try host.typePrintableASCII("l")
         // Only wait for completion. Query, ordering, row data and selection
         // are observations, never conditions for polling or retrying an action.
-        _ = try await completed.wait(for: .value("1"))
+        _ = try await completed.wait { $0.value == "1" }
         try observe("latest")
         run.record("latest.requests", try label("requests"))
         run.record("latest.delivery", try label("delivery"))
-        try contacts.exactlyOne().requestFirstResponder()
+        try contacts.exactlyOne().focus()
         try host.pressKey(.downArrow)
-        guard try contacts.exactlyOne().hasFocusNow() else {
+        guard try contacts.exactlyOne().isFocused else {
             throw Discrepancy("Contacts lost focus in \(fault).")
         }
         try observe("chosen")
         run.record("chosen.preview", try label("preview"))
         try preview.exactlyOne().press(requiringCenterHit: true)
-        _ = try await completed.wait(for: .value("2"))
+        _ = try await completed.wait { $0.value == "2" }
         try observe("late")
         run.record("late.requests", try label("requests"))
         run.record("late.delivery", try label("delivery"))
@@ -78,7 +78,7 @@ extension HiddenDriver {
         run.record("late.outcome", try label("opened"))
         try open.exactlyOne().press(requiringCenterHit: true)
         run.record("contact.open", try label("opened"))
-        run.record("open.selection", try selection(contacts.exactlyOne().tableSnapshot()))
+        run.record("open.selection", try selection(contacts.exactlyOne().tableSnapshot))
         run.mouseDowns = try label("pointer")
         try host.checkIsolation()
         try monitor.check()

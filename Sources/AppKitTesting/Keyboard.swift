@@ -3,43 +3,33 @@
 
 import AppKit
 
-/// Additional flags attached to arrow events, independent of user modifiers.
-public enum ArrowKeyFlags: String, CaseIterable, Sendable {
-    /// Both flags documented by AppKit for the arrow keys.
-    case functionAndNumericPad
-    /// The flag combination observed with XCUITest on macOS 27.2.1.
-    case functionOnly
-}
-
-/// Navigation and editing keys sent directly to the window's current responder.
-public enum Key: String, CaseIterable, Sendable {
-    /// Tab. A field can commit an edit and move focus. A text view can insert a tab.
-    case tab
-    /// Shift-Tab, also available as Tab with the Shift modifier.
-    case shiftTab
-    /// The backward Delete key, distinct from Forward Delete.
-    case delete
-    /// Escape. A search field can send a separate cancel action.
-    case escape
-    /// Return. The current responder decides whether to commit or insert a newline.
-    case `return`
-    /// Left Arrow. The layout engine determines visual movement.
-    case leftArrow
-    /// Right Arrow. The layout engine determines visual movement.
-    case rightArrow
-    /// Up Arrow. Command-Up requires an editable text responder.
-    case upArrow
-    /// Down Arrow. Opening a search menu or combo list requires a visible test.
-    case downArrow
-    /// Home. The recipient may scroll without changing its selection.
-    case home
-    /// End. The recipient may scroll without changing its selection.
-    case end
-    /// Forward Delete, distinct from the backward Delete key.
-    case forwardDelete
-}
-
 extension AppKitHost {
+    /// Navigation and editing keys sent directly to the window's current responder.
+    public enum Key: String, CaseIterable, Sendable {
+        /// Tab. Use `modifiers: .shift` to go backward. Fields can commit and text views can insert a tab.
+        case tab
+        /// The backward Delete key, distinct from Forward Delete.
+        case delete
+        /// Escape. A search field can send a separate cancel action.
+        case escape
+        /// Return. The current responder decides whether to commit or insert a newline.
+        case `return`
+        /// Left Arrow. The layout engine determines visual movement.
+        case leftArrow
+        /// Right Arrow. The layout engine determines visual movement.
+        case rightArrow
+        /// Up Arrow. Command-Up requires an editable text responder.
+        case upArrow
+        /// Down Arrow. Opening a search menu or combo list requires a visible test.
+        case downArrow
+        /// Home. The recipient may scroll without changing its selection.
+        case home
+        /// End. The recipient may scroll without changing its selection.
+        case end
+        /// Forward Delete, distinct from the backward Delete key.
+        case forwardDelete
+    }
+
     /// Types printable US ASCII using local key-down and key-up events.
     /// Each character uses the corresponding ANSI key with Shift when needed.
     /// This does not send separate `flagsChanged` events. XCUITest can use
@@ -82,7 +72,9 @@ extension AppKitHost {
         } else if !modifiers.isSubset(of: [.shift, .option]) {
             throw AppKitTestError(.unsupported, "Use Shift or Option with editing keys.")
         }
-        try send(Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags), for: .editing(key, modifiers))
+        try send(
+            Stroke(key, modifiers: modifiers, includeNumericPad: arrowKeysIncludeNumericPad),
+            for: .editing(key, modifiers))
     }
 
     /// Asks the focused content responder once whether it handles this key
@@ -97,7 +89,7 @@ extension AppKitHost {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
         let mount = try context()
-        let stroke = Stroke(key, modifiers: modifiers, arrowFlags: arrowKeyFlags)
+        let stroke = Stroke(key, modifiers: modifiers, includeNumericPad: arrowKeysIncludeNumericPad)
         let (responder, event) = try mount.prepareInput(for: .shortcut(key, modifiers)) {
             try stroke.event(.keyDown, in: mount.window)
         }
@@ -134,7 +126,7 @@ extension AppKitHost {
             // Direct keyDown can miss visible Tab navigation from a button.
             // Still deliver keyUp when a field moved focus to the button.
             if type == .keyDown, responder is NSButton, case .editing(let key, _) = route,
-                key == .tab || key == .shiftTab
+                key == .tab
             {
                 throw AppKitTestError(.unsupported, "Use a visible test for Tab or Shift-Tab from a button.")
             }
@@ -153,8 +145,8 @@ extension AppKitHost.Mount {
     enum KeyRoute {
         case typing
         case commit
-        case shortcut(Key, NSEvent.ModifierFlags)
-        case editing(Key, NSEvent.ModifierFlags)
+        case shortcut(AppKitHost.Key, NSEvent.ModifierFlags)
+        case editing(AppKitHost.Key, NSEvent.ModifierFlags)
 
         var canCancelSearch: Bool {
             switch self {
@@ -215,9 +207,9 @@ extension AppKitHost.Mount {
             throws
         {
             guard phase == .keyDown, let field, case .editing(let key, let flags) = route,
-                key == .tab || key == .shiftTab, !flags.contains(.option)
+                key == .tab, !flags.contains(.option)
             else { return nil }
-            backward = key == .shiftTab || flags.contains(.shift)
+            backward = flags.contains(.shift)
             var seen = Set<ObjectIdentifier>()
             var current: NSView? = field
             while let view = current, seen.insert(ObjectIdentifier(view)).inserted {
@@ -267,7 +259,7 @@ extension AppKitHost.Mount {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
-                "No content view has focus. Call focusForEditing() or verify the action that should focus it."
+                "No content view has focus. Call focus() or verify the action that should focus it."
             )
         }
         let field = focusedField
@@ -335,11 +327,13 @@ extension Element {
     /// No focus change, menu lookup, key-up or fallback click is performed.
     /// Rejects nested controls except passive, actionless text labels directly
     /// inside the button. Also rejects descendant key-equivalent handlers.
-    public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
+    public func performKeyEquivalent(_ key: AppKitHost.Key, modifiers: NSEvent.ModifierFlags = []) throws
+        -> Bool
+    {
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
-        return try offerShortcut { Stroke(key, modifiers: modifiers, arrowFlags: $0) }
+        return try offerShortcut { Stroke(key, modifiers: modifiers, includeNumericPad: $0) }
     }
 
     /// Offers a printable US Command shortcut to this native button once.
@@ -350,7 +344,7 @@ extension Element {
         return try offerShortcut { _ in stroke }
     }
 
-    private func offerShortcut(_ stroke: (ArrowKeyFlags) -> Stroke) throws -> Bool {
+    private func offerShortcut(_ stroke: (Bool) -> Stroke) throws -> Bool {
         let (host, node) = try pressTarget()
         guard let button = node.view as? NSButton, !(button is NSPopUpButton),
             item === button || item === button.cell, try !hasShortcutHandler(below: button)
@@ -362,7 +356,7 @@ extension Element {
         let modifiers = button.keyEquivalentModifierMask
         let mount = try host.context()
         let event = try mount.requireLocalTarget(button) {
-            let prepared = try stroke(host.arrowKeyFlags).event(.keyDown, in: mount.window)
+            let prepared = try stroke(host.arrowKeysIncludeNumericPad).event(.keyDown, in: mount.window)
             try node.requirePress()
             try revalidatePress()
             guard try !hasShortcutHandler(below: button, afterReadingLabels: revalidatePress),
@@ -451,14 +445,14 @@ private struct Stroke {
         return event
     }
 
-    init(_ key: Key, modifiers: NSEvent.ModifierFlags, arrowFlags: ArrowKeyFlags) {
+    init(_ key: AppKitHost.Key, modifiers: NSEvent.ModifierFlags, includeNumericPad: Bool) {
         func string(_ special: NSEvent.SpecialKey) -> String { String(special.unicodeScalar) }
-        let arrow: NSEvent.ModifierFlags = arrowFlags == .functionOnly ? .function : [.function, .numericPad]
+        let arrow: NSEvent.ModifierFlags = includeNumericPad ? [.function, .numericPad] : .function
         let metadata: NSEvent.ModifierFlags
         switch key {
-        case .tab, .shiftTab:
-            let back = key == .shiftTab || modifiers.contains(.shift)
-            (characters, code, metadata) = (back ? "\u{19}" : "\t", 48, back ? .shift : [])
+        case .tab:
+            let back = modifiers.contains(.shift)
+            (characters, code, metadata) = (back ? "\u{19}" : "\t", 48, [])
         case .delete: (characters, code, metadata) = ("\u{7F}", 51, [])
         case .escape: (characters, code, metadata) = ("\u{1B}", 53, [])
         case .return: (characters, code, metadata) = ("\r", 36, [])

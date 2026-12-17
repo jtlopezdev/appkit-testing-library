@@ -42,7 +42,7 @@ struct AbsenceTests {
         }
         #expect(failure?.reason == .unexpectedMatch)
         #expect(failure?.description.contains("Retry") == true)
-        #expect(failure?.candidates.map(\.name) == ["Retry"])
+        #expect(failure?.candidates.map(\.snapshot.name) == ["Retry"])
         #expect(group.reads == 3)
         #expect(try retry.atMostOne() == nil)
         #expect(group.reads == 4)
@@ -106,7 +106,7 @@ struct AbsenceTests {
                 for: .nanoseconds(1), maximumSampleGap: .milliseconds(5))
         }
         #expect(failure?.reason == .unexpectedMatch)
-        #expect(failure?.candidates.map(\.name) == ["Retry"])
+        #expect(failure?.candidates.map(\.snapshot.name) == ["Retry"])
         #expect(group.reads == 2)
         try host.checkIsolation()
     }
@@ -178,8 +178,8 @@ struct AbsenceTests {
             try await host.byRole(.textField, name: "Key").requireAbsence(for: .zero)
         }
         #expect(failure?.reason == .unexpectedMatch)
-        #expect(failure?.candidates.map(\.identifier) == ["key-0", "key-1"])
-        #expect(failure?.candidates.allSatisfy { $0.suggestedQuery == nil && !$0.isEnabled } == true)
+        #expect(failure?.candidates.map(\.snapshot.identifier) == ["key-0", "key-1"])
+        #expect(failure?.candidates.allSatisfy { $0.suggestedQuery == nil && !$0.snapshot.isEnabled } == true)
         #expect(failure?.description.contains("private") == false)
     }
 
@@ -306,7 +306,7 @@ extension AbsenceTests {
         }
         #expect(absent?.reason == .unsupported)
         let zero = await #expect(throws: AppKitTestError.self) {
-            try await retry.waitForCount(0, timeout: .zero)
+            try await retry.wait(forCount: 0, timeout: .zero)
         }
         #expect(zero?.reason == .unsupported)
 
@@ -321,9 +321,10 @@ extension AbsenceTests {
 
         // A second link arriving after the initial match is not removal.
         first.reads = 0
-        first.childrenAtRead = { $0 == 1 ? [] : [cell] }
         let removed = await #expect(throws: AppKitTestError.self) {
-            try await retry.waitForRemoval(timeout: .zero)
+            try await retry.waitForRemoval(timeout: .zero) { _ in
+                first.childrenAtRead = { _ in [cell] }
+            }
         }
         #expect(removed?.reason == .unsupported)
         #expect(first.reads == 2)

@@ -16,9 +16,11 @@ struct DirectionalEditingTests {
     @Test(arguments: Paragraph.allCases, [false, true])
     func compareWrappedTextWithNativeCommands(_ paragraph: Paragraph, textKit2: Bool) throws {
         var offsets: [Int] = []
-        for flags in ArrowKeyFlags.allCases {
+        for includeNumericPad in [true, false] {
             for width: CGFloat in [169, 254] {
-                offsets.append(try exercise(paragraph, textKit2: textKit2, flags: flags, width: width))
+                offsets.append(
+                    try exercise(
+                        paragraph, textKit2: textKit2, includeNumericPad: includeNumericPad, width: width))
             }
         }
         if ProcessInfo.processInfo.environment["APPKIT_TESTING_STRESS"] == "1" {
@@ -29,7 +31,7 @@ struct DirectionalEditingTests {
     }
 
     private func exercise(
-        _ paragraph: Paragraph, textKit2: Bool, flags: ArrowKeyFlags, width: CGFloat
+        _ paragraph: Paragraph, textKit2: Bool, includeNumericPad: Bool, width: CGFloat
     ) throws -> Int {
         let size = NSSize(width: width, height: 650)
         let line = paragraph.rawValue
@@ -38,9 +40,9 @@ struct DirectionalEditingTests {
         let direct = Editor(textKit2: textKit2, seed: seed)
         let host = try AppKitHost(input.text, size: size)
         defer { host.close() }
-        host.arrowKeyFlags = flags
+        host.arrowKeysIncludeNumericPad = includeNumericPad
         let locator = host.byRole(.textArea)
-        try locator.exactlyOne().focusForEditing()
+        try locator.exactlyOne().focus()
 
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size), styleMask: .titled,
@@ -55,7 +57,7 @@ struct DirectionalEditingTests {
         func check(_ operation: String) throws {
             checks += 1
             let current = try locator.exactlyOne()
-            let selection = try current.textSelection()
+            let selection = try current.textSelection
             let expected = direct.text.string
             let range = direct.text.selectedRange()
             let substring = (expected as NSString).substring(with: range)
@@ -68,7 +70,7 @@ struct DirectionalEditingTests {
             #expect(
                 same,
                 """
-                \(flags), width \(width), \(operation). Expected \(range) with \(direct.events),
+                numericPad=\(includeNumericPad), width \(width), \(operation). Expected \(range) with \(direct.events),
                 received \(selection.range) with \(input.events).
                 """)
             try #require(current.atLookup.isFocused && window.firstResponder === direct.text)
@@ -78,7 +80,7 @@ struct DirectionalEditingTests {
             try host.checkIsolation()
         }
 
-        func key(_ key: Key, _ modifiers: NSEvent.ModifierFlags, _ selectors: Selector...) throws {
+        func key(_ key: AppKitHost.Key, _ modifiers: NSEvent.ModifierFlags, _ selectors: Selector...) throws {
             input.events = []
             direct.events = []
             try host.pressKey(key, modifiers: modifiers)

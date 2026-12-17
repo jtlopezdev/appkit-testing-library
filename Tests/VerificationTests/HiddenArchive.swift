@@ -30,7 +30,7 @@ extension HiddenDriver {
             } catch let error as AppKitTestError where error.reason == .unlabeled {
                 guard !error.candidates.isEmpty else { throw error }
                 return try error.candidates.map { candidate in
-                    guard let id = candidate.identifier, !id.isEmpty else { throw error }
+                    guard let id = candidate.snapshot.identifier, !id.isEmpty else { throw error }
                     return id
                 }.sorted().joined(separator: ",")
             }
@@ -50,15 +50,16 @@ extension HiddenDriver {
         run.record("undo.count", String(try undo.all().count))
         run.record("names.initial", try unnamedButtons())
         try observe("initial")
-        let other = try undo.exactlyOne().geometry().frame
-        try archive.exactlyOne().sendMouseSequence(draggingThrough: [NSPoint(x: other.midX, y: other.midY)])
+        let other = try undo.exactlyOne().geometry.frame
+        try archive.exactlyOne().sendMouse(.drag(through: [NSPoint(x: other.midX, y: other.midY)]))
         try observe("outside")
-        try archive.exactlyOne().sendMouseSequence()
+        try archive.exactlyOne().sendMouse(.click)
         try observe("click")
-        let frame = try archive.exactlyOne().geometry().frame
-        try archive.exactlyOne().sendMouseSequence(draggingThrough: [
-            NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)
-        ])
+        let frame = try archive.exactlyOne().geometry.frame
+        try archive.exactlyOne().sendMouse(
+            .drag(through: [
+                NSPoint(x: frame.midX + frame.width / 4, y: frame.midY)
+            ]))
         try observe("inside")
         run.record("archive.finalCount", String(try archive.all().count))
         let identified = host.byRole(.button, identifier: "archiveAction")
@@ -67,7 +68,7 @@ extension HiddenDriver {
         run.windowMouseDowns = try text("windowDowns")
         // Keep this deliberately divergent window probe outside the paired trace.
         if fault == .archiveHealthy {
-            try undo.exactlyOne().sendMouseSequence()
+            try undo.exactlyOne().sendMouse(.click)
             run.undo = try UndoProbe(route: text("undoRoute"), result: text("status"))
         }
         try host.checkIsolation()

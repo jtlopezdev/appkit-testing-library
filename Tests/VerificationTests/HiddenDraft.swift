@@ -18,7 +18,7 @@ extension HiddenDriver {
     private func draft(_ fault: Fault, monitor: DesktopMonitor, functionOnly: Bool) throws -> Run {
         let host = try monitor.mount(DraftPane(fault: fault), size: DraftPane.size)
         defer { host.close() }
-        if functionOnly { host.arrowKeyFlags = .functionOnly }
+        if functionOnly { host.arrowKeysIncludeNumericPad = false }
         var run = Run(fault: fault)
         let editor = host.byRole(.textArea, name: "Draft")
         let save = host.byRole(.button, name: "Save draft")
@@ -28,7 +28,7 @@ extension HiddenDriver {
         func observe(_ step: String) throws {
             let current = try editor.exactlyOne()
             guard current.atLookup.isFocused else { throw Discrepancy("Lost focus at \(step).") }
-            let selection = try current.textSelection()
+            let selection = try current.textSelection
             let range = selection.range
             let description = "\(range.location)+\(range.length) [\(selection.text)]"
             guard let display = try status("selection"), display.utf8.elementsEqual(description.utf8) else {
@@ -44,7 +44,7 @@ extension HiddenDriver {
         run.record("draft.count", String(try editor.all().count))
         run.record("save.count", String(try save.all().count))
         run.record("draft.initial", try editor.read().value)
-        try editor.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try editor.exactlyOne().focus(requiringCenterHit: true)
         try host.pressKey(.downArrow)
         try observe("end")
         try host.pressKey(.leftArrow)
@@ -84,10 +84,10 @@ extension HiddenDriver {
         run.mouseDowns = try status("pointer")
         if fault == .draftHealthy {
             run.record("windows.declined", try status("inputWindows"))
-            host.arrowKeyFlags = .functionOnly
-            try host.byRole(.textArea, name: "Key sample").exactlyOne().requestFirstResponder()
-            let samples: [(String, AppKitTesting.Key, NSEvent.ModifierFlags)] = [
-                ("tab", .tab, []), ("shiftTab", .shiftTab, []), ("delete", .delete, []),
+            host.arrowKeysIncludeNumericPad = false
+            try host.byRole(.textArea, name: "Key sample").exactlyOne().focus()
+            let samples: [(String, AppKitHost.Key, NSEvent.ModifierFlags)] = [
+                ("tab", .tab, []), ("shiftTab", .tab, .shift), ("delete", .delete, []),
                 ("escape", .escape, []), ("return", .return, []), ("left", .leftArrow, []),
                 ("right", .rightArrow, []), ("up", .upArrow, []), ("down", .downArrow, []),
                 ("home", .home, []), ("end", .end, []), ("forwardDelete", .forwardDelete, []),

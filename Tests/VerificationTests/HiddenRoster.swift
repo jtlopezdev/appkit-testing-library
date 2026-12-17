@@ -28,11 +28,11 @@ extension HiddenDriver {
             try monitor.check()
         }
         func drag(_ name: String, to day: String, modifiers: NSEvent.ModifierFlags = []) throws {
-            let target = try host.byRole(.button, name: day).exactlyOne().geometry()
-            guard target.isCenterHittable else { throw Discrepancy("The center of \(day) is covered.") }
+            let target = try host.byRole(.button, name: day).exactlyOne().geometry
+            guard target.centerHit == .target else { throw Discrepancy("The center of \(day) is covered.") }
             let end = NSPoint(x: target.frame.midX, y: target.frame.midY)
             let source = try host.byRole(.button, name: name).exactlyOne()
-            try source.sendLinearDrag(to: end, steps: steps, modifiers: modifiers)
+            try source.sendMouse(.linearDrag(to: end, steps: steps), modifiers: modifiers)
             try host.checkIsolation()
         }
         for name in ["Ari", "Bo", "Tue", "Wed", "Thu"] {

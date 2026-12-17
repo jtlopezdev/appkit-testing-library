@@ -13,8 +13,8 @@ struct TextTests {
         let details = try host.byRole(.textArea, name: "Details").exactlyOne()
         #expect(details.atLookup.isEditable == true)
         #expect(details.atLookup.isEnabled == editor.isAccessibilityEnabled())
-        try details.focusForEditing()
-        #expect(try details.hasFocusNow())
+        try details.focus()
+        #expect(try details.isFocused)
         try host.typePrintableASCII("one")
         try host.pressKey(.return)
         try host.typePrintableASCII("two")
@@ -30,8 +30,8 @@ struct TextTests {
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
         #expect(item.atLookup.isEditable == false)
-        expectFailure(.disabled) { try item.focusForEditing() }
-        #expect(try !item.hasFocusNow())
+        expectFailure(.disabled) { try item.focus() }
+        #expect(try !item.isFocused)
     }
 }
 
@@ -46,7 +46,7 @@ extension TextTests {
         expectFailure(.ambiguous) { _ = try host.byRole(.textField, name: "Input").exactlyOne() }
         let match = try host.byRole(.textField, name: "Input", subrole: .searchField).exactlyOne()
         #expect(match.atLookup.subrole == .searchField)
-        try match.focusForEditing()
+        try match.focus()
         try host.typePrintableASCII("trail")
         let loaded = try await host.byRole(.textField, subrole: .searchField).wait()
         #expect(loaded.atLookup.value == "trail")
@@ -78,7 +78,7 @@ extension TextTests {
         let host = try AppKitHost(search)
         defer { host.close() }
         let field = try host.byRole(.textField, subrole: .searchField).exactlyOne()
-        try field.focusForEditing()
+        try field.focus()
         try host.typePrintableASCII("needle")
         #expect(try host.byRole(.textField).read().value == "needle")
         if try host.snapshot().first?.omittedChildren ?? 0 > 0 {
@@ -95,7 +95,7 @@ extension TextTests {
         text.action = #selector(FieldTarget.submit)
         let host = try AppKitHost(text)
         defer { host.close() }
-        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.byRole(.textField).exactlyOne().focus()
         try host.typePrintableASCII("green")
         #expect(target.received.isEmpty)
         try host.pressKey(.return)

@@ -39,7 +39,7 @@ struct CommandNavigationTests {
         window.delegate = owner
         defer { window.delegate = nil }
         let element = try host.byRole(.textField, subrole: .searchField).exactlyOne()
-        try element.focusForEditing()
+        try element.focus()
         // Require our inert receiver before offering a menu-bound key.
         try #require(field.currentEditor() === owner.editor)
         try #require(window.firstResponder === owner.editor)
@@ -47,7 +47,7 @@ struct CommandNavigationTests {
         expectFailure(.unsupported) { try host.pressKey(.downArrow, modifiers: .command) }
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.downArrow, modifiers: .command) }
         #expect(owner.editor.events == 0)
-        #expect(try element.hasFocusNow())
+        #expect(try element.isFocused)
         #expect(owner.editor.string == "untouched")
         try host.pressKey(.downArrow, modifiers: [.command, .shift])
         #expect(owner.editor.events == 1)
@@ -59,8 +59,8 @@ struct CommandNavigationTests {
         editor.string = "kept"
         let host = try AppKitHost(editor)
         defer { host.close() }
-        host.arrowKeyFlags = .functionOnly
-        try host.byRole(.textArea).exactlyOne().focusForEditing()
+        host.arrowKeysIncludeNumericPad = false
+        try host.byRole(.textArea).exactlyOne().focus()
         try host.pressKey(.rightArrow, modifiers: .command)
         try host.pressKey(.leftArrow, modifiers: [.shift, .command])
         #expect(editor.events.map(\.type) == [.keyDown, .keyDown])
@@ -80,32 +80,32 @@ struct CommandNavigationTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        try item.focusForEditing()
+        try item.focus()
         try host.pressKey(.rightArrow, modifiers: .command)
         try host.pressKey(.leftArrow)
-        #expect(try item.textSelection().range == NSRange(location: 6, length: 0))
+        #expect(try item.textSelection.range == NSRange(location: 6, length: 0))
         try host.pressKey(.downArrow, modifiers: [.command, .shift])
-        #expect(try item.textSelection().text == "B")
+        #expect(try item.textSelection.text == "B")
         try host.pressKey(.upArrow, modifiers: [.command, .shift])
-        #expect(try item.textSelection().range == NSRange(location: 0, length: 7))
-        #expect(try item.textSelection().text == "🧑‍💻冬B")
+        #expect(try item.textSelection.range == NSRange(location: 0, length: 7))
+        #expect(try item.textSelection.text == "🧑‍💻冬B")
         try host.typePrintableASCII("x")
         #expect(try host.byRole(.textField).read().value == "x")
         try host.checkIsolation()
     }
 
-    @Test(arguments: ArrowKeyFlags.allCases)
-    func lineAndDocumentNavigationUseTheLiveTextSystem(flags: ArrowKeyFlags) throws {
+    @Test(arguments: [true, false])
+    func lineAndDocumentNavigationUseTheLiveTextSystem(includeNumericPad: Bool) throws {
         let view = NSTextView()
         view.string = "one two\n🌙 abc\nthree"
         let host = try AppKitHost(view)
         defer { host.close() }
-        host.arrowKeyFlags = flags
+        host.arrowKeysIncludeNumericPad = includeNumericPad
         let editor = try host.byRole(.textArea).exactlyOne()
-        try editor.focusForEditing()
-        func move(_ key: AppKitTesting.Key, shift: Bool, to range: NSRange, selecting text: String) throws {
+        try editor.focus()
+        func move(_ key: AppKitHost.Key, shift: Bool, to range: NSRange, selecting text: String) throws {
             try host.pressKey(key, modifiers: shift ? [.command, .shift] : .command)
-            let selection = try editor.textSelection()
+            let selection = try editor.textSelection
             #expect(selection.range == range)
             #expect(selection.text == text)
             #expect(view.selectedRange() == range)
@@ -121,7 +121,7 @@ struct CommandNavigationTests {
         try move(.upArrow, shift: true, to: NSRange(location: 0, length: 20), selecting: view.string)
         try host.typePrintableASCII("Hi")
         #expect(view.string == "Hi")
-        #expect(try editor.textSelection().range == NSRange(location: 2, length: 0))
+        #expect(try editor.textSelection.range == NSRange(location: 2, length: 0))
         try host.checkIsolation()
     }
 
@@ -132,12 +132,12 @@ struct CommandNavigationTests {
         let host = try AppKitHost(field)
         defer { host.close() }
         let element = try host.byRole(.textField).exactlyOne()
-        try element.focusForEditing()
+        try element.focus()
         let editor = try #require(field.currentEditor() as? NSTextView)
         try host.pressKey(.rightArrow, modifiers: .command)
-        #expect(try element.textSelection().range == NSRange(location: 10, length: 0))
+        #expect(try element.textSelection.range == NSRange(location: 10, length: 0))
         try host.pressKey(.leftArrow, modifiers: [.command, .shift])
-        #expect(try element.textSelection().text == initial)
+        #expect(try element.textSelection.text == initial)
         try host.typePrintableASCII("x")
         #expect(editor.string == "x")
         #expect(try host.byRole(.textField).read().value == "x")
@@ -149,14 +149,15 @@ struct CommandNavigationTests {
         let field = NSTextField(string: "kept")
         let host = try AppKitHost(field)
         defer { host.close() }
-        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.byRole(.textField).exactlyOne().focus()
         let editor = try #require(field.currentEditor() as? NSTextView)
         let range = editor.selectedRange()
-        for key: AppKitTesting.Key in [
-            .delete, .forwardDelete, .tab, .shiftTab, .escape, .return, .home, .end,
+        for key: AppKitHost.Key in [
+            .delete, .forwardDelete, .tab, .escape, .return, .home, .end,
         ] {
             expectFailure(.unsupported) { try host.pressKey(key, modifiers: .command) }
         }
+        expectFailure(.unsupported) { try host.pressKey(.tab, modifiers: [.command, .shift]) }
         for modifiers: NSEvent.ModifierFlags in [
             [.command, .option], [.command, .control], [.command, .function],
         ] {
@@ -185,7 +186,7 @@ struct CommandNavigationTests {
         let field = NSTextField(string: "kept")
         let second = try AppKitHost(field)
         defer { second.close() }
-        try second.byRole(.textField).exactlyOne().focusForEditing()
+        try second.byRole(.textField).exactlyOne().focus()
         let editor = try #require(field.currentEditor() as? NSTextView)
         field.isEditable = false
         let range = editor.selectedRange()

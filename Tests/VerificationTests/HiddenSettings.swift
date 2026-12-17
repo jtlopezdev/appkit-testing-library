@@ -48,7 +48,8 @@ extension HiddenDriver {
             run.record("warning.observed", "true")
         }
         let validation = host.byRole(.staticText, identifier: "validation")
-        run.record("validation.finished", try await validation.wait(for: .value("Checked")).atLookup.value)
+        let checked = try await validation.wait { $0.value == "Checked" }
+        run.record("validation.finished", checked.atLookup.value)
         run.record("warning.finalCount", String(try warning.all().count))
         run.record("preview.final", try text("result"))
         run.previewRoute = try text("route")

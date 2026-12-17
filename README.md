@@ -50,7 +50,9 @@ A checkbox stretched to fill the host can have a center outside its clickable ar
 
 Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need to act on a specific control. Its `Element` handle keeps the original identity and the values captured in `atLookup`. A replacement button cannot inherit a pending press.
 
-Use `read()` for a fresh `ElementObservation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.hasFocusNow()` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
+Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.isFocused` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
+
+On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
 An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
 
@@ -136,7 +138,7 @@ func addingATagUpdatesTheConfirmation() throws {
     defer { host.close() }
 
     let tag = host.byRole(.textField, name: "Tag")
-    try tag.exactlyOne().focusForEditing()
+    try tag.exactlyOne().focus()
     try host.typePrintableASCII("swift")
     try host.byRole(.button, name: "Add tag").exactlyOne().press(requiringCenterHit: true)
 
@@ -191,12 +193,16 @@ Start with `let save = host.byRole(.button, name: "Save")`. Choose how many matc
 | `save.atMostOne()` | `nil` | Element | Throws |
 | `save.oneOrMore()` | Throws | Array | Array |
 | `save.all()` | Empty array | Array | Array |
-| `save.read()` | Throws | ElementObservation | Throws |
+| `save.read()` | Throws | Element.Observation | Throws |
 | `save.wait()` | Waits to deadline | Element | Throws immediately |
 
-All lookups can throw. Avoid `try?` for absence checks because it hides duplicate matches and unreadable scopes.
+All lookups can throw. Avoid `try?` for absence checks because it hides duplicate matches and unreadable scopes. A hidden host root cannot prove absence or completeness. An empty container in the hosted UI can still produce zero matches.
 
-For repeated groups, start with a direct child. [This test](Examples/Tags/Tests/TagsTests/ScopedEditTests.swift) checks that only Ada's row receives Edit in either row order. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
+Use `try await save.wait()` to act on one control. It rejects duplicates immediately and checks uniqueness again before acting. Use `let rows = try await edits.wait(forCount: 2)` to inspect a collection. It waits through other counts and returns immutable observations. Even `wait(forCount: 1)` checks a count and returns observations. It cannot supply a button to press.
+
+For repeated groups, identify the row by a direct child. A deeply nested label can belong to a different row of the same outer group. [See the counterexample](Tests/AppKitTestingTests/LocatorTests.swift).
+
+Return a `Locator` from a helper so you can reuse it for different records. Resolve it just before the action. The [scoped edit test](Examples/Tags/Tests/TagsTests/ScopedEditTests.swift) checks that only the requested row changes for both Ada and Grace in either order.
 
 <!--
 SPDX-SnippetBegin
@@ -205,21 +211,56 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-let row = try host.byRole(.group).withChild(.staticText, name: "Ada").exactlyOne()
-let edit = host.byRole(.button, name: "Edit", within: row)
-let button = try await edit.wait(for: .enabled, timeout: .seconds(2))
-try button.press()
-_ = try await host.byRole(.staticText, name: "Editing Ada").wait()
+@MainActor
+private func recordRow(named name: String, in host: AppKitHost) -> Locator {
+    host.byRole(.group).withChild(.staticText, name: name)
+}
+
+@MainActor
+private func editRecord(named name: String, in host: AppKitHost) async throws {
+    let record = recordRow(named: name, in: host)
+    let row = try record.exactlyOne()
+    let edit = host.byRole(.button, name: "Edit", within: row)
+    try await edit.wait(until: \.isEnabled).press()
+    _ = try await record.withChild(.staticText, name: "Editing \(name)").wait()
+}
 ```
 
 <!-- SPDX-SnippetEnd -->
 
-- `withDescendant` matches at any depth. Multiple conditions can match separate branches. `within:` retains the selected scope and rejects a stale parent. These scopes and filters, including `withChild`, refuse a cycle or two parents claiming the same child. If a reload leaves a [shared Edit button](Tests/AppKitTestingTests/TraversalBoundaryTests.swift) in two rows, traversal order cannot tell you which record it controls.
-- In the [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift), `let input = try await field.waitUntil { $0.isReadyForEditing && $0.value == "" }` waits for both conditions on one observation. The predicate receives a read-only value. Keep it free of side effects. The returned handle contains the satisfying observation in `input.atLookup`, without another lookup. Absence and a false result retry. Predicate errors propagate immediately.
+In `try await editRecord(named: "Ada", in: host)`, `within: row` keeps the original row’s identity. If the list replaces it while you wait, the operation throws `.stale`. After an intentional reload, resolve `record` again. If Edit times out, the error includes the row filter `with child AXStaticText named "Ada"`.
+
+- `withDescendant` matches at any depth. Multiple conditions can match separate branches. Scopes and structural filters refuse a cycle or two parents claiming the same child. If a reload leaves a [shared Edit button](Tests/AppKitTestingTests/TraversalBoundaryTests.swift) in two rows, traversal order cannot tell you which record it controls.
+- In the [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift), `let input = try await field.wait { $0.isEligibleForEditing && $0.value == "" }` waits for both conditions on one observation. The predicate receives a read-only value. Keep it free of side effects. The returned handle contains the satisfying observation in `input.atLookup`, without another lookup. Absence and a false result retry. Predicate errors propagate immediately.
 - A lookup can [span a state change](Tests/AppKitTestingTests/QuerySequenceTests.swift). A field may disable itself while reporting its value. An action on the returned handle still checks current identity and eligibility.
-- `wait(for: .readyForEditing)` tests `isReadyForEditing`. A disabled field can have `isEditable == true` and still fail this check. An editable text view can pass despite reporting disabled.
-- [State waits](Tests/AppKitTestingTests/LocatorWaitingTests.swift) cover presence, enabled, disabled, editing readiness, focus, check state and value. They yield the main actor, honor cancellation and default to one second. A wait retries absence and unmet state. Ambiguity and stale scopes stop it immediately. Actions run once.
-- `waitForCount(0)` can succeed immediately. `waitForRemoval()` first requires exactly one match. Use `host.waitUntil` for a condition outside a single control, such as an undo group closing. Predicate errors end the wait.
+- Use `wait(until: \.isEligibleForEditing)` before requesting focus. Eligibility does not imply focus. After `try input.focus()`, use `try #require(try input.isFocused)` when typing must reach that field. A disabled field can have `isEditable == true` and still fail this check. An editable text view can pass despite reporting disabled.
+- [Wait for presence](Tests/AppKitTestingTests/LocatorWaitingTests.swift) with `try await save.wait()`. For a condition, use the same properties you would assert after a read, such as `try await pin.wait { $0.checkState == .on }`. The default timeout is one second. Ambiguity, stale scopes and cancellation end the wait immediately.
+- Use `host.waitUntil` for a condition outside a single control, such as an undo group closing. Predicate errors end the wait.
+
+### Check that the right thing disappeared
+
+To verify a transition, put the action inside `waitForRemoval`. It requires exactly one match, calls the closure once and then checks for zero matches. This works even when the action removes the row before returning. A replacement that matches the same locator still counts as present. The timeout applies after the closure returns.
+
+The [Tags removal test](Examples/Tags/Tests/TagsTests/RemovalTests.swift) also checks the surviving row and the model. Those assertions would catch an implementation that cleared every tag.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let swift = host.byRole(.group, name: "Swift")
+try await swift.waitForRemoval { row in
+    try host.byRole(.button, name: "Remove", within: row).exactlyOne().press()
+}
+_ = try host.byRole(.group, name: "AppKit").exactlyOne()
+#expect(list.tags == ["AppKit"])
+```
+
+<!-- SPDX-SnippetEnd -->
+
+- Use `try await warning.wait(forCount: 0)` when absence on the first read is acceptable. It cannot establish that the warning ever appeared.
 - `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. A readable group with zero children is valid. An empty root tree, a cycle or a child exposed by multiple parents prevents a reliable absence claim. Narrow opaque containers with `within:`. The [settings test](Tests/VerificationTests/HiddenSettings.swift) also waits for validation to finish and checks the warning again.
 - Search and combo box accessories, tab items and some table children can be opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
@@ -246,22 +287,23 @@ An error can follow a callback. Inspect the effect before taking another action.
 | `element.press()` | Native `performClick` for buttons, checkboxes, switches and radio buttons, or a virtual AX action | Check changed state and feedback. A configured action needs an explicit target. |
 | `element.requestAdjustment(.increment)` or `.requestAdjustment(.decrement)` | One native slider adjustment | Verify the new `value` and downstream effects. The result’s `appKitReportedSuccess` can be false after delivery. Never retry based on it. |
 | `element.performAccessibilityPress()` | The standard accessibility Press action on a custom NSView or virtual button | A refusal throws even if the handler fired. Never retry automatically. |
-| `element.sendMouseSequence()` | Direct down and up calls on an opted-in custom button view | Check the effect of a release inside and outside the button. |
-| `element.sendLinearDrag(to:steps:modifiers:)` | Evenly spaced drag events from the same custom button's center to a point in host coordinates | Verify intermediate behavior and the release. Step count controls position, with no timing guarantee. |
-| `element.sendDoubleClick()` | Two down/up pairs with click counts 1 and 2 on the same opted-in view | Verify the selected and opened records separately. Use XCUITest for gesture recognition. |
-| `element.geometry()` | Frame, clipped bounds and local center hit | A descendant hit is inconclusive. Use `requiringCenterHit: true` on `press` or `focusForEditing` to reject a cover that appears [during layout or an accessibility read](Tests/AppKitTestingTests/CenterValidationTests.swift). |
-| `element.focusForEditing()` and `hasFocusNow()` | Request editing focus and check the current responder. | A stock text view can be editable with AXEnabled false. Use `requestFirstResponder()` for a custom text area, table or outline. |
+| `element.sendMouse(.click)` | Direct down and up calls on an opted-in custom button view | Check the effect of a release inside and outside the button. |
+| `element.sendMouse(.drag(through: [middle, end]))` | One drag event at each listed point, then release at the last point | An empty path throws before mouse-down. |
+| `element.sendMouse(.linearDrag(to: end, steps: 5))` | Evenly spaced drag events from the same custom button's center to a point in host coordinates | Verify intermediate behavior and the release. Step count controls position, with no timing guarantee. |
+| `element.sendMouse(.doubleClick)` | Two down/up pairs with click counts 1 and 2 on the same opted-in view | Verify the selected and opened records separately. Use XCUITest for gesture recognition. |
+| `element.geometry` | Frame, clipped bounds and `centerHit` | Check for `.target`. A `.descendant` hit is inconclusive, and `.missed` means the center failed a local check. Use `requiringCenterHit: true` on `press` or `focus` to reject a cover that appears [during layout or an accessibility read](Tests/AppKitTestingTests/CenterValidationTests.swift). |
+| `element.focus()` | Request keyboard focus for an editable text control, a table, an outline or a custom text area | Check `try element.isFocused`. A field uses its shared editor. A custom text area receives keys directly. |
 | `element.placeCaretAtCenter()` | Focus if needed and one insertion point request at the hit-tested center of a plain field or text view | Check the UTF-16 offset and the next edit. This sends no mouse events. |
 | `element.placeCaretAtCenter(requiringStableIndex: true)` | Check the insertion line and neighboring indices. Refuse the empty line after a final line break | A refusal leaves any focus change in place. Use a visible test for an ambiguous boundary. |
 | `element.selectAllText()` | Select All on this control's focused native editor | Check the full selection and the replacement. Test Command-A routing in the visible app. |
 | `host.typePrintableASCII("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
-| `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection()` for the primary AX text and UTF-16 range. |
+| `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection` for the primary AX text and UTF-16 range. |
 | `host.pressKey(.rightArrow, modifiers: [.command, .shift])` | Command-arrow navigation in an editable text view or field editor | Inspect the selection before replacing text. See the [tag editing example](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift). |
 | `host.insertText("café")` | One Unicode commit through the focused text input client | Check [the value and selection](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift). Input method composition requires a real session. |
 | `host.performKeyEquivalent(.leftArrow, modifiers: .command)` | The focused responder's answer to one key equivalent | Check both the effect and the returned Boolean. |
 | `element.performKeyEquivalent(.return)` or `element.performKeyEquivalent(command: "s")` | A native button's own key equivalent | Verify that its shortcut activated the intended action exactly once. |
 
-For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. Read `checkState` again after pressing it. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
+For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. After pressing it, compare a fresh `checkState` with `.on`, `.off`, `.mixed` or the control’s own `state`. A missing reading is `nil`. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
 
 `host.typePrintableASCII`, `pressKey` and `insertText` use the current content responder. Two fields can use the same editor, so the [input checks](Tests/AppKitTestingTests/InputValidationTests.swift) also verify its client, editability and enabled state. The host checks the [responder chain](Tests/AppKitTestingTests/KeyboardBoundaryTests.swift) up to the window before each event, including key-up. It rejects cycles, routes into another window, and routes through steppers, segments or pop-up buttons. A later target lookup can also [move an earlier recipient](Tests/AppKitTestingTests/VirtualRouteTests.swift) into a different window. Check action counts as well as the error when testing rejection. An error after key-down may leave a partial edit. Never retry the action.
 
@@ -275,7 +317,7 @@ Both operations refuse nested controls and custom shortcut handlers. A passive t
 
 For a Command binding, `"s"` means Command-S, `"S"` means Command-Shift-S and `"!"` means Command-Shift-1 on the US layout. In the [visible comparison](Verification/README.md#button-shortcuts), a parent view consumed Command-K before the button saw it. A direct button test alone would have missed that bug.
 
-**Focus and a click can place the caret differently.** In the [order form](Tests/VerificationTests/HiddenOrder.swift), typing `x` after focusing a field containing `seed` produced `x`. Typing after a center click produced `seedx`. On a fresh order, `placeCaretAtCenter()` also produced `seedx` with zero mouse-downs. An explicit Right Arrow before typing gave `seedx` in both drivers on a second field. Verify the selection or express the navigation you intend before editing existing content. `textSelection()` rechecks the original query, focus, range and full UTF-16 value. If a callback [selects another occurrence of the same word](Tests/AppKitTestingTests/SelectionStabilityTests.swift), the read can throw `.stale`. Check the result of the next edit too.
+**Focus and a click can place the caret differently.** In the [order form](Tests/VerificationTests/HiddenOrder.swift), typing `x` after focusing a field containing `seed` produced `x`. Typing after a center click produced `seedx`. On a fresh order, `placeCaretAtCenter()` also produced `seedx` with zero mouse-downs. An explicit Right Arrow before typing gave `seedx` in both drivers on a second field. Verify the selection or express the navigation you intend before editing existing content. `textSelection` rechecks the original query, focus, range and full UTF-16 value. If a callback [selects another occurrence of the same word](Tests/AppKitTestingTests/SelectionStabilityTests.swift), the read can throw `.stale`. Check the result of the next edit too.
 
 For a [center insertion](Tests/AppKitTestingTests/CaretTests.swift), `placeCaretAtCenter()` asks the active editor for its insertion index in the current layout. Short left-aligned text can put the caret at the end. Right alignment can put it at the beginning. With natural alignment, mirroring the interface changed the same edit from `macOS` to `OSmac`. Use the [tag example](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) to compare insertion with a full replacement using `selectAllText()`. Center placement requires a plain editor. A field that allows editing text attributes also needs a visible click. Both operations reject secure or restricted selections. They check for a single range, no marked text and matching native and accessible text before and after delivery. A failed request can leave a new composition, a focus change or an earlier commit in place. Inspect the result before taking another action.
 
@@ -285,7 +327,7 @@ For a [center insertion](Tests/AppKitTestingTests/CaretTests.swift), `placeCaret
 
 In the [bound button example](Examples/Tags/Tests/TagsTests/BoundShortcutTests.swift), Review reads the model at the moment it runs. With deferred updates, the visible click and the quiet press both saw the old value. A visible Return gave Review the new value. A direct offer to the button still gave it the old value. Inserting Tab in every test can hide a broken submission.
 
-**Check where Tab lands.** A field can commit before another field accepts focus. Keep the [key-view loop](Tests/AppKitTestingTests/TabRouteTests.swift) inside the hosted content. For Tab and Shift-Tab the host checks all linked views in that direction, including hidden and disabled ones. A foreign link can throw `.isolation` and a change during validation can throw `.stale`. Check the commit, focus and the effect of the next keystroke. AppKit still chooses the destination.
+**Check where Tab lands.** Use `host.pressKey(.tab)` to move forward and `host.pressKey(.tab, modifiers: .shift)` to move backward. A field can commit before another field accepts focus. Keep the [key-view loop](Tests/AppKitTestingTests/TabRouteTests.swift) inside the hosted content. For Tab and Shift-Tab the host checks all linked views in that direction, including hidden and disabled ones. A foreign link can throw `.isolation` and a change during validation can throw `.stale`. Check the commit, focus and the effect of the next keystroke. AppKit still chooses the destination.
 
 A field can transfer focus to a button. Once an `NSButton` or subclass is first responder, [`pressKey` refuses Tab and Shift-Tab](Tests/AppKitTestingTests/ButtonTabBoundaryTests.swift), including Option variants, with `.unsupported` before key-down. Use a visible test to navigate from the button. Also check Option-Shift-Tab in a multiline editor visibly. Direct delivery can insert U+0019 where a visible window inserts a tab (U+0009).
 
@@ -301,17 +343,17 @@ Changing focus can dispatch a [pending incremental search](Tests/AppKitTestingTe
 
 Escape can use the search field's separate cancel button target. The host checks that route before sending the key. On the tested system a single Escape key-down produced two empty-string actions on a field with `sendsWholeSearchString` enabled. In incremental mode, typing and pressing Return also produced two callbacks for the same text. The [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) checks that the app starts only one lookup while a matching request is pending and accepts the same query again after completion.
 
-Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeyFlags = .functionOnly` too. This affects `pressKey` and `performKeyEquivalent`. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
+Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeysIncludeNumericPad = false` too. This affects `pressKey` and `performKeyEquivalent`. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
 
 ## Test a custom mouse handler
 
 An accessibility action and a mouse handler can disagree. For a custom button view that handles events synchronously, add `extension MyButton: LocalMouseEventTarget {}` in the test target. Review its handlers first. They must return without entering a tracking loop, forwarding events, presenting a window, moving the cursor or using the general pasteboard. Keep native controls and gesture recognizers in visible tests for pointer behavior.
 
-The [working example](Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift) checks that releasing outside cancels removal. `try button.sendMouseSequence()` calls the view's own `mouseDown` and `mouseUp` at its hit-tested center. Pass `draggingThrough: [point]` to send a drag and release there. Each point is in host content coordinates. All events go to the original receiver, even over another view. A missing override, ambiguous hit or invalid path prevents the first event. If the host moves a requested drag point or clips it out of bounds, delivery stops before using that point. A failure during delivery can leave a partial sequence. Discard that fixture.
+The [working example](Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift) checks that releasing outside cancels removal. `try button.sendMouse(.click)` calls the view's own `mouseDown` and `mouseUp` at its hit-tested center. Use `try button.sendMouse(.drag(through: [point]))` to drag and release there. An empty path throws before mouse-down. Each point is in host content coordinates. All events go to the original receiver, even over another view. A missing override, ambiguous hit or invalid path prevents the first event. If the host moves a requested drag point or clips it out of bounds, delivery stops before using that point. A failure during delivery can leave a partial sequence. Discard that fixture.
 
-A single destination skips intermediate positions. In the [transfer test](Tests/AppKitTestingTests/LinearDragTests.swift), one point reached the other button but missed the lane between them. `try button.sendLinearDrag(to: end, steps: 12, modifiers: .option)` visited the lane and copied the item. Choose 1–256 steps for a straight line to a different point. The last drag and release use the endpoint. Use an explicit list for a curved path.
+A single destination skips intermediate positions. In the [transfer test](Tests/AppKitTestingTests/LinearDragTests.swift), one point reached the other button but missed the lane between them. `try button.sendMouse(.linearDrag(to: end, steps: 12), modifiers: .option)` visited the lane and copied the item. Choose 1–256 steps for a straight line to a different point. The last drag and release use the endpoint. Use an explicit list for a curved path.
 
-For Shift, Command or Option, use `try button.sendMouseSequence(modifiers: .shift)`. The flags travel on each event in that sequence. `try button.sendDoubleClick(modifiers: [.option, .shift])` delivers two down/up pairs with click counts `1, 1, 2, 2`. If the first release moves, covers, disables or replaces the button, the second pair can fail. [The gallery](Tests/VerificationTests/HiddenGallery.swift) checks event details, selection and which item opens. Two separate `sendMouseSequence()` calls each use click count 1.
+For Shift, Command or Option, use `try button.sendMouse(.click, modifiers: .shift)`. The flags travel on each event in that sequence. `try button.sendMouse(.doubleClick, modifiers: [.option, .shift])` delivers two down/up pairs with click counts `1, 1, 2, 2`. If the first release moves, covers, disables or replaces the button, the second pair can fail. [The gallery](Tests/VerificationTests/HiddenGallery.swift) checks event details, selection and which item opens. Two separate `sendMouse(.click)` calls each use click count 1.
 
 When the hosted window sets `ignoresMouseEvents`, geometry reports a missed center. Strict presses and focus, center caret placement and direct mouse handlers refuse delivery. A change during a sequence can leave earlier events delivered. Keyboard and semantic actions remain available.
 
@@ -319,7 +361,7 @@ The host [rechecks the original scope](Tests/AppKitTestingTests/MouseValidationT
 
 ## Test a table
 
-For native keyboard navigation, call `try table.requestFirstResponder()` and verify `try table.hasFocusNow()`. Send arrow keys with `host.pressKey` or [type a prefix](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) with `host.typePrintableASCII`. The host leaves selection, scrolling and [outline expansion](Tests/AppKitTestingTests/OutlineTests.swift) to AppKit. A table driven by a search field instead needs focus on that field.
+For native keyboard navigation, call `try table.focus()` and verify `try table.isFocused`. Send arrow keys with `host.pressKey` or [type a prefix](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) with `host.typePrintableASCII`. The host leaves selection, scrolling and [outline expansion](Tests/AppKitTestingTests/OutlineTests.swift) to AppKit. A table driven by a search field instead needs focus on that field.
 
 [This recipe](Tests/VerificationTests/RecipeTests.swift) starts with the [space picker](Tests/VerificationTests/Form/SpacePicker.swift) mounted as `host`. Search for `a`, move to the second Atlas, then narrow to `at`. Check the owner before committing the selection.
 
@@ -331,7 +373,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 let filter = host.byRole(.textField, name: "Filter spaces", subrole: .searchField)
-try filter.exactlyOne().focusForEditing()
+try filter.exactlyOne().focus()
 try host.typePrintableASCII("a")
 try host.pressKey(.downArrow)
 try host.pressKey(.downArrow)
@@ -350,7 +392,7 @@ _ = try await host.byRole(.staticText, name: "Opened 1 Work").wait()
 
 <!-- SPDX-SnippetEnd -->
 
-`tableSnapshot()` reads AX row count and selection separately from native count and selection. It asks AppKit to lay out missing viewport rows after a reload. It neither scrolls nor requests offscreen cells. Mounted row text comes from those row views' accessible descendants. Equal indexes alone cannot tell you which record opened. [The picker](Tests/VerificationTests/HiddenPicker.swift) checks both the selected row and the resulting action.
+`tableSnapshot` reads AX row count and selection separately from native count and selection. It asks AppKit to lay out missing viewport rows after a reload. It neither scrolls nor requests offscreen cells. Mounted row text comes from those row views' accessible descendants. Equal indexes alone cannot tell you which record opened. [The picker](Tests/VerificationTests/HiddenPicker.swift) checks both the selected row and the resulting action.
 
 To check for an empty result set, assert both row counts. The [clipping test](Tests/AppKitTestingTests/TableTests.swift) had no visible rows while the table still held 12 records and row 8 remained selected.
 
@@ -362,11 +404,11 @@ For remote results, wait for the expected contents. After delivering any outstan
 
 ## Diagnose an accessibility failure
 
-- `try element.customActionNames()` lists named custom actions in order, including duplicates on disabled controls. It returns `[]` for none. It rechecks access and scope around the read, throws `.unsupported` for denied access and rejects a replaced or newly ambiguous control. The [copyable example](Examples/Tags/Tests/TagsTests/CustomActionTests.swift) shows how to find the exposed cell. This API never invokes a handler. `performAccessibilityPress()` sends the standard Press action. It cannot run a named action. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
+- `try element.customActionNames` lists named custom actions in order, including duplicates on disabled controls. It returns `[]` for none. It rechecks access and scope around the read, throws `.unsupported` for denied access and rejects a replaced or newly ambiguous control. The [copyable example](Examples/Tags/Tests/TagsTests/CustomActionTests.swift) shows how to find the exposed cell. This API never invokes a handler. `performAccessibilityPress()` sends the standard Press action. It cannot run a named action. See the [cell and selector tests](Tests/AppKitTestingTests/CustomActionTests.swift).
 - `try host.requireAccessibleNames(for: .button)` requires at least one button and a nonblank name on every button, including disabled ones. Add `within:` for a narrower scope. Check important wording with exact name queries.
 - `try host.debugTree()` shows roles, names, state and focus. `try host.snapshot()` returns a Codable hierarchy. Both omit editable contents. Labels, identifiers and static text remain visible, so use synthetic data. If you keep encoded snapshots across package updates, record the package revision with them. The diagnostic format has no independent version number.
 - For Swift Testing, bind a fresh observation before comparing its properties. For example, `let state = try tag.read()` followed by `#expect(state.value == "swift")` can show the actual text where an inline throwing expression reports only `false`. The mirrors for handles and observations omit text and native objects. Explicit comparisons can print the values you compare.
-- Snapshots, query candidates and observations expose typed `role` and `subrole` properties. Snapshots and candidates encode them as raw strings.
+- Inspect `candidate.snapshot.role` and `candidate.snapshot.subrole` using AppKit types. A candidate includes only its own snapshot. Its `omittedChildren` counts skipped direct children. Use `host.snapshot()` for the tree.
 - `AppKitTestError.reason` is stable for assertions. `candidates` includes up to five matches or alternatives and their named ancestors. `suggestedQuery` offers a unique refinement of a duplicate in the observed hierarchy. A [switch and button with the same name](Examples/Tags/Tests/TagsTests/AlertPreferencesTests.swift) can be distinguished by subrole. Cycles or conflicting parent links suppress ancestor paths and scoped suggestions. Inspect the [diagnostics tests](Tests/AppKitTestingTests/DiagnosticTests.swift).
 
 ## Check for a blocked main actor

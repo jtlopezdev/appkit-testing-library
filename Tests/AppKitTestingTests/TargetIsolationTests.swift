@@ -111,20 +111,20 @@ extension TargetIsolationTests {
         let receiver = TargetController()
         let other = try AppKitHost(receiver)
         defer { other.close() }
-        for key in [Key.return, .tab, .shiftTab] {
+        for (key, flags) in [(AppKitHost.Key.return, NSEvent.ModifierFlags()), (.tab, []), (.tab, .shift)] {
             let field = NSTextField(string: "")
             field.cell?.sendsActionOnEndEditing = true
             let host = try AppKitHost(NSStackView(views: [field, NSTextField(string: "")]))
             defer { host.close() }
             field.setAccessibilityLabel("Task")
             let task = try host.byRole(.textField, name: "Task").exactlyOne()
-            try task.focusForEditing()
+            try task.focus()
             try host.typePrintableASCII("local")
             field.target = receiver
             field.action = #selector(TargetController.receive)
-            expectFailure(.isolation) { try host.pressKey(key) }
+            expectFailure(.isolation) { try host.pressKey(key, modifiers: flags) }
             #expect(receiver.calls == 0)
-            #expect(try task.hasFocusNow())
+            #expect(try task.isFocused)
             #expect(field.currentEditor()?.string == "local")
             field.target = nil
             field.action = nil
@@ -143,7 +143,7 @@ extension TargetIsolationTests {
         let host = try AppKitHost(search)
         defer { host.close() }
         let field = try host.byRole(.textField).exactlyOne()
-        try field.focusForEditing()
+        try field.focus()
         search.target = receiver
         search.action = #selector(TargetController.receive)
         expectFailure(.isolation) { try host.typePrintableASCII("a") }
@@ -152,7 +152,7 @@ extension TargetIsolationTests {
         expectFailure(.isolation) { try host.insertText("ß") }
         #expect(receiver.calls == 0)
         #expect(search.currentEditor()?.string == "")
-        #expect(try field.hasFocusNow())
+        #expect(try field.isFocused)
         // Even an immediate search can dispatch on a later turn.
         try await Task.sleep(for: .milliseconds(100))
         #expect(receiver.calls == 0)
@@ -179,15 +179,15 @@ extension TargetIsolationTests {
         let host = try AppKitHost(NSStackView(views: [first, next]))
         defer { host.close() }
         let task = try host.byRole(.textField, name: "First").exactlyOne()
-        try task.focusForEditing()
+        try task.focus()
         try host.typePrintableASCII("local")
         first.target = receiver
         first.action = #selector(TargetController.receive)
-        expectFailure(.isolation) { try task.focusForEditing() }
+        expectFailure(.isolation) { try task.focus() }
         #expect(receiver.calls == 0)
-        expectFailure(.isolation) { try host.byRole(.textField, name: "Next").exactlyOne().focusForEditing() }
+        expectFailure(.isolation) { try host.byRole(.textField, name: "Next").exactlyOne().focus() }
         #expect(receiver.calls == 0)
-        #expect(try task.hasFocusNow())
+        #expect(try task.isFocused)
         #expect(first.currentEditor()?.string == "local")
         first.action = nil
         try host.checkIsolation()
@@ -204,7 +204,7 @@ extension TargetIsolationTests {
         let host = try AppKitHost(NSStackView(views: [owner, field]))
         defer { host.close() }
         try #require(receiver.controlView === owner)
-        try host.byRole(.textField).exactlyOne().focusForEditing()
+        try host.byRole(.textField).exactlyOne().focus()
         try host.typePrintableASCII("a")
         try host.insertText("ß")
         #expect(receiver.calls == 0)

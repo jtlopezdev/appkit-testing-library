@@ -23,7 +23,7 @@ func undoingATagCorrectionPreservesTheOriginalTag(textKit2: Bool) async throws {
     let host = try AppKitHost(panel)
     defer { host.close() }
     let tags = host.byRole(.textArea, name: "Tags")
-    try tags.exactlyOne().focusForEditing()
+    try tags.exactlyOne().focus()
     try #require(editor.undoManager === history.manager && history.manager.groupsByEvent)
     try host.typePrintableASCII("cat")
     let original = try tags.read()
@@ -34,7 +34,7 @@ func undoingATagCorrectionPreservesTheOriginalTag(textKit2: Bool) async throws {
         history.manager.groupingLevel == 0
     }
     try host.pressKey(.leftArrow, modifiers: .shift)
-    #expect(try tags.exactlyOne().textSelection().text == "t")
+    #expect(try tags.exactlyOne().textSelection.text == "t")
     try host.typePrintableASCII("r")
     let corrected = try tags.read()
     #expect(corrected.value == "car")
@@ -44,20 +44,20 @@ func undoingATagCorrectionPreservesTheOriginalTag(textKit2: Bool) async throws {
     #expect(restored.atLookup.value == "cat")
     // In this unordered window TextKit 2 leaves a caret. In the
     // foreground key window both engines selected the restored letter.
-    let selection = try restored.textSelection()
+    let selection = try restored.textSelection
     let range = textKit2 ? NSRange(location: 3, length: 0) : NSRange(location: 2, length: 1)
     #expect(selection.range == range)
     #expect(selection.text == (textKit2 ? "" : "t"))
     #expect(editor.selectedRange() == range)
-    #expect(try restored.hasFocusNow())
+    #expect(try restored.isFocused)
     #expect(history.manager.canUndo && history.manager.canRedo)
     try host.byRole(.button, name: "Redo").exactlyOne().press(requiringCenterHit: true)
     let redone = try tags.read()
     #expect(redone.value == "car")
-    #expect(try tags.exactlyOne().textSelection().range == NSRange(location: 3, length: 0))
+    #expect(try tags.exactlyOne().textSelection.range == NSRange(location: 3, length: 0))
     #expect(!history.manager.canRedo)
     #expect((editor.textLayoutManager != nil) == textKit2)
-    #expect(try tags.exactlyOne().hasFocusNow())
+    #expect(try tags.exactlyOne().isFocused)
     try host.checkIsolation()
 }
 

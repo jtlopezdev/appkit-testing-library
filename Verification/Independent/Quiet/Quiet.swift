@@ -122,7 +122,7 @@ struct QuietDriver {
         func read(_ step: String) throws {
             try observer.checkSheet(sheet)
             let input = try field.exactlyOne()
-            if step != "start", try !input.hasFocusNow() { throw Failure("Lost focus at \(step)") }
+            if step != "start", try !input.isFocused { throw Failure("Lost focus at \(step)") }
             guard let text = input.atLookup.value, input.atLookup.isEnabled,
                 study.receipt == "None"
             else { throw Failure("Missing field or early submission at \(step)") }
@@ -131,7 +131,7 @@ struct QuietDriver {
         }
 
         try read("start")
-        try field.exactlyOne().focusForEditing(requiringCenterHit: true)
+        try field.exactlyOne().focus(requiringCenterHit: true)
         if scenario == "url" {
             try host.typePrintableASCII("https")
             try read("scheme")

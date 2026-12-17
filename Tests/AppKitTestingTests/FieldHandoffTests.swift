@@ -23,7 +23,7 @@ struct FieldHandoffTests {
                 #expect(first.atLookup.isFocused == (focused == "P"))
                 #expect(second.atLookup.isFocused == (focused == "S"))
                 let current = focused == "P" ? first : second
-                #expect(try current.textSelection().range == selection)
+                #expect(try current.textSelection.range == selection)
                 #expect(item.form.active?.selectedRange() == selection)
                 #expect(item.form.advances == 1)
                 try item.host.checkIsolation()
@@ -43,7 +43,7 @@ struct FieldHandoffTests {
         #expect(direct.form.commits == ["P123"])
         #expect(direct.form.events == ["PD18", "PU18", "PD19", "PU19", "PD20", "SU20", "SD21", "SU21"])
 
-        try direct.host.pressKey(.shiftTab)
+        try direct.host.pressKey(.tab, modifiers: .shift)
         try routed.key("\u{19}", code: 48, flags: .shift)
         try verify("123", "4", "P", NSRange(location: 0, length: 3))
         #expect(direct.form.commits == ["P123", "S4"])

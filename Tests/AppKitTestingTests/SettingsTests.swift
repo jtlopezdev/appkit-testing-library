@@ -39,7 +39,7 @@ struct SettingsTests {
         defer { host.close() }
         let copies = host.byRole(.incrementor, name: "Copies")
         #expect(try copies.read().value == "5")
-        for direction in Adjustment.allCases {
+        for direction in Element.Adjustment.allCases {
             let failure = expectFailure(.unsupported) { try copies.exactlyOne().requestAdjustment(direction) }
             #expect(failure.contains("visible"))
             #expect(sink.count == 0)

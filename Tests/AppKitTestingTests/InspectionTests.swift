@@ -99,7 +99,7 @@ extension InspectionTests {
             let field = PresentingField(string: "")
             let host = try AppKitHost(field)
             defer { host.close() }
-            try host.byRole(.textField).exactlyOne().focusForEditing()
+            try host.byRole(.textField).exactlyOne().focus()
             field.present = true
             if commit {
                 expectFailure(.isolation) { try host.insertText("π") }

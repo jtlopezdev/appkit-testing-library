@@ -78,7 +78,7 @@ struct TraversalBoundaryTests {
         let handle = try query.exactlyOne()
         table.reported.append(NSObject())
         expectFailure(.unsupported) { _ = try query.exactlyOne() }
-        expectFailure(.unsupported) { try handle.requestFirstResponder() }
+        expectFailure(.unsupported) { try handle.focus() }
         #expect(table.window?.firstResponder !== table)
         try host.checkIsolation()
     }

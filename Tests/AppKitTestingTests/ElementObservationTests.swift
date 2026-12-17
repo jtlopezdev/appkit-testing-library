@@ -6,7 +6,7 @@ import Testing
 struct ElementObservationTests {
     @Test func oneReadOutlivesTheHandleWithoutRetainingIt() async throws {
         weak var released: Element?
-        let observed: ElementObservation
+        let observed: Element.Observation
         do {
             let field = CountingField(string: "draft")
             field.setAccessibilityLabel("Tag")
@@ -21,15 +21,15 @@ struct ElementObservationTests {
             #expect(observed.role == .textField)
             #expect(observed.name == "Tag")
             #expect(observed.identifier == "tag")
-            #expect(observed.isReadyForEditing)
+            #expect(observed.isEligibleForEditing)
             #expect(observed.value == "draft")
             #expect(!observed.isFocused)
             var summary = ""
             dump(observed, to: &summary)
             #expect(!summary.contains("draft"))
             #expect(field.reads == 1)
-            try handle.focusForEditing()
-            #expect(try handle.hasFocusNow())
+            try handle.focus()
+            #expect(try handle.isFocused)
             #expect(!handle.atLookup.isFocused)
             let current = try tag.read()
             #expect(current.isFocused)
@@ -56,9 +56,9 @@ struct ElementObservationTests {
         let host = try AppKitHost(input)
         defer { host.close() }
         let tag = host.byRole(.textField, name: "Tag")
-        let match = try await tag.wait(for: .readyForEditing, timeout: .zero)
-        try #require(match.atLookup.isReadyForEditing)
-        try match.focusForEditing()
+        let match = try await tag.wait(timeout: .zero, until: \.isEligibleForEditing)
+        try #require(match.atLookup.isEligibleForEditing)
+        try match.focus()
         for suffix in ["\t", "\n", "\u{7f}", "é", "🌱"] {
             expectFailure(.unsupported) { try host.typePrintableASCII("prefix" + suffix) }
             let unchanged = try tag.read()
@@ -87,7 +87,7 @@ struct ElementObservationTests {
         let edit = host.byRole(.button, name: "Edit", within: group)
         panel.isHidden = true
         let failure = await #expect(throws: AppKitTestError.self) {
-            try await edit.waitUntil(timeout: .zero) { _ in
+            try await edit.wait(timeout: .zero) { _ in
                 Issue.record("A stale parent should end the wait before calling the predicate")
                 return true
             }
@@ -107,14 +107,14 @@ struct ElementObservationTests {
             root.addSubview(field)
             field.reads = 0
         }
-        let matched = try await tag.waitUntil { $0.isReadyForEditing && $0.value == "ready" }
+        let matched = try await tag.wait { $0.isEligibleForEditing && $0.value == "ready" }
         #expect(field.reads == 1)
         #expect(matched.atLookup.value == "ready")
         field.removeFromSuperview()
         let replacement = NSTextField(string: "ready")
         replacement.setAccessibilityLabel("Tag")
         root.addSubview(replacement)
-        expectFailure(.stale) { try matched.focusForEditing() }
+        expectFailure(.stale) { try matched.focus() }
         #expect(replacement.currentEditor() == nil)
         #expect(try tag.read() == matched.atLookup)
         try host.checkIsolation()
@@ -127,17 +127,17 @@ struct ElementObservationTests {
         let save = host.byRole(.button, name: "Save")
         enum Failure: Error { case stop }
         await #expect(throws: Failure.stop) {
-            try await save.waitUntil { _ in throw Failure.stop }
+            try await save.wait { _ in throw Failure.stop }
         }
         let cancelled = Task {
-            try await save.waitUntil { _ in
+            try await save.wait { _ in
                 withUnsafeCurrentTask { $0?.cancel() }
                 return true
             }
         }
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         let closed = await #expect(throws: AppKitTestError.self) {
-            try await save.waitUntil { _ in
+            try await save.wait { _ in
                 host.close()
                 return true
             }
@@ -158,9 +158,9 @@ struct ElementObservationTests {
         let tag = host.byRole(.textField, name: "Tag")
         let input = try tag.read()
         #expect(input.isEditable == true)
-        #expect(!input.isReadyForEditing)
+        #expect(!input.isEligibleForEditing)
         let timeout = await #expect(throws: AppKitTestError.self) {
-            try await tag.waitUntil(timeout: .zero) { $0.value == "unpublished" }
+            try await tag.wait(timeout: .zero) { $0.value == "unpublished" }
         }
         #expect(timeout?.reason == .timedOut)
         #expect(timeout?.description.contains("disabled") == true)
@@ -168,7 +168,7 @@ struct ElementObservationTests {
         #expect(timeout?.description.contains("unpublished") == false)
         root.addSubview(other)
         let ambiguous = await #expect(throws: AppKitTestError.self) {
-            try await tag.waitUntil(timeout: .zero) { _ in
+            try await tag.wait(timeout: .zero) { _ in
                 Issue.record("A predicate must never choose among duplicates")
                 return true
             }

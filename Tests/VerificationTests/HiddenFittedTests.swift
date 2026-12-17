@@ -25,8 +25,8 @@ extension ReferenceStudies.HiddenFittedTests {
                 let query = host.byRole(
                     role, name: FittedGroup.titles[row], identifier: group.identifier(row))
                 let target = try query.exactlyOne()
-                let geometry = try target.geometry()
-                try #require(geometry.isCenterHittable && target.atLookup.isEnabled)
+                let geometry = try target.geometry
+                try #require(geometry.centerHit == .target && target.atLookup.isEnabled)
                 let id = try #require(target.atLookup.identifier)
                 let name = try #require(target.atLookup.name)
                 let before = FittedValue(target.atLookup.value)

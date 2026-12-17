@@ -44,7 +44,7 @@ extension ReferenceStudies.HiddenCheckboxTests {
             let box = try target.exactlyOne()
             try #require(box.atLookup.isEnabled && box.atLookup.checkState == .off)
             try #require(panel.buttons[row].state == .off && panel.reading(row).actions == 0)
-            let hit = try box.geometry().isCenterHittable
+            let hit = try box.geometry.centerHit == .target
             var accepted = true
             do {
                 try box.press(requiringCenterHit: strict)

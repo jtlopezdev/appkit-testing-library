@@ -28,7 +28,7 @@ extension Element {
     /// and after resolving the final query.
     /// On failure the editor may already have committed an earlier edit
     /// or received the selection request.
-    /// Check textSelection() and the effect of subsequent input. Use visible
+    /// Check textSelection and the effect of subsequent input. Use visible
     /// tests for mouse handlers, tracking, rich text and input methods.
     /// A real click can resolve a character or line boundary differently.
     ///
@@ -51,7 +51,7 @@ extension Element {
             view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         }
         let start = center()
-        if !node.focused { try focusForEditing(requiringCenterHit: true) }
+        if !node.focused { try focus(requiringCenterHit: true) }
         let editor = try selectionEditor(for: node, in: host, checkingCenter: true)
         let point = editor.convert(start, from: nil)
         guard center() == start, editor.visibleRect.contains(point) else {

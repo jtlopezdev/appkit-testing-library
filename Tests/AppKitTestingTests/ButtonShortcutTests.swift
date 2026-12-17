@@ -10,7 +10,7 @@ struct ButtonShortcutTests {
         defer { host.close() }
         let title = try host.byRole(.textField, name: "Title").exactlyOne()
         let save = try host.byRole(.button, name: "Save").exactlyOne()
-        try title.focusForEditing()
+        try title.focus()
         try host.typePrintableASCII("Ada")
         let editor = try #require(form.field.currentEditor())
         try #require(form.window?.defaultButtonCell === form.save.cell)
@@ -20,7 +20,7 @@ struct ButtonShortcutTests {
         #expect(try save.performKeyEquivalent(.return))
         #expect(form.saved == ["Ada"])
         #expect(form.save.clicks == 1)
-        #expect(try title.hasFocusNow())
+        #expect(try title.isFocused)
         #expect(form.field.currentEditor() === editor)
         #expect(editor.string == "Ada")
 
@@ -135,7 +135,7 @@ extension ButtonShortcutTests {
         let host = try AppKitHost(form)
         defer { host.close() }
         let save = try host.byRole(.button, name: "Save").exactlyOne()
-        try host.byRole(.textField, name: "Title").exactlyOne().focusForEditing()
+        try host.byRole(.textField, name: "Title").exactlyOne().focus()
         try host.typePrintableASCII("Ada")
         let editor = try #require(form.field.currentEditor())
         let label = NSTextField(labelWithString: "Save")
@@ -145,7 +145,7 @@ extension ButtonShortcutTests {
         #expect(form.save.clicks == 1)
         #expect(form.save.equivalents.count == 1)
         #expect(form.field.currentEditor() === editor)
-        #expect(try host.byRole(.textField, name: "Title").exactlyOne().hasFocusNow())
+        #expect(try host.byRole(.textField, name: "Title").exactlyOne().isFocused)
         #expect(try host.byRole(.button, name: "Save").read().isEnabled)
         try host.checkIsolation()
     }
@@ -425,12 +425,12 @@ extension ButtonShortcutTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let receiver = try host.byRole(.textArea).exactlyOne()
-        try receiver.requestFirstResponder()
+        try receiver.focus()
         expectFailure(.unsupported) { _ = try host.performKeyEquivalent(.return) }
         #expect(nested.equivalents.isEmpty)
         #expect(nested.clicks == 0)
         #expect(destination.saved.isEmpty)
-        #expect(try receiver.hasFocusNow())
+        #expect(try receiver.isFocused)
         try host.checkIsolation()
         try other.checkIsolation()
     }

@@ -41,19 +41,19 @@ struct DiagnosticTests {
         #expect(error.candidates.count == 2)
         #expect(error.description.contains("Footer"))
         #expect(error.description.contains("Editor"))
-        let editor = try #require(error.candidates.first { $0.identifier == identifier })
+        let editor = try #require(error.candidates.first { $0.snapshot.identifier == identifier })
         #expect(editor.path.contains { $0.contains("Editor") })
         #expect(
             editor.suggestedQuery
                 == "try host.byRole(.button, name: \(title.debugDescription), identifier: \(identifier.debugDescription)).exactlyOne()"
         )
-        let footer = try #require(error.candidates.first { $0.identifier == nil })
+        let footer = try #require(error.candidates.first { $0.snapshot.identifier == nil })
         #expect(
             footer.suggestedQuery
                 == "try host.byRole(.button, name: \(title.debugDescription), within: host.byRole(.group, name: \"Footer\").exactlyOne()).exactlyOne()"
         )
         let bytes = try JSONEncoder().encode(error.candidates)
-        #expect(try JSONDecoder().decode([QueryCandidate].self, from: bytes) == error.candidates)
+        #expect(try JSONDecoder().decode([AppKitTestError.Candidate].self, from: bytes) == error.candidates)
     }
 
     @Test func indistinguishableButtonsGetNoMisleadingSuggestionsOrFieldData() throws {
@@ -73,9 +73,9 @@ struct DiagnosticTests {
         #expect(error.candidates.allSatisfy { $0.suggestedQuery == nil })
         #expect(!error.description.contains("PRIVATE"))
         let wrongRole = try failure { try host.byRole(.button, name: "Account").exactlyOne() }
-        #expect(wrongRole.candidates.first?.role == .textField)
-        #expect(wrongRole.candidates.first?.name == "Account")
-        #expect(wrongRole.candidates.dropFirst().first?.role == .button)
+        #expect(wrongRole.candidates.first?.snapshot.role == .textField)
+        #expect(wrongRole.candidates.first?.snapshot.name == "Account")
+        #expect(wrongRole.candidates.dropFirst().first?.snapshot.role == .button)
         let json = String(decoding: try JSONEncoder().encode(wrongRole.candidates), as: UTF8.self)
         #expect(!json.contains("PRIVATE"))
     }
@@ -112,7 +112,7 @@ struct DiagnosticTests {
         // The flat identifier can still be verified without group membership.
         other.setAccessibilityIdentifier("other")
         let flat = try failure { try host.byRole(.button, name: "Share").exactlyOne() }
-        let byID = try #require(flat.candidates.first { $0.identifier == "other" })
+        let byID = try #require(flat.candidates.first { $0.snapshot.identifier == "other" })
         #expect(
             byID.suggestedQuery
                 == #"try host.byRole(.button, name: "Share", identifier: "other").exactlyOne()"#)
@@ -141,15 +141,16 @@ struct DiagnosticTests {
         defer { host.close() }
         let resolved = try host.byRole(.button, name: "Updates", subrole: .switch).exactlyOne()
         let duplicates = try failure { try host.byRole(.button, name: "Updates").exactlyOne() }
-        let item = try #require(duplicates.candidates.first { $0.checkState == .off })
-        #expect(item.role == .button)
-        #expect(item.subrole == .switch)
+        let item = try #require(duplicates.candidates.first { $0.snapshot.checkState == .off })
+        #expect(item.snapshot.role == .button)
+        #expect(item.snapshot.subrole == .switch)
         let tree = try host.snapshot()
         #expect(tree.contains { $0.role == .button && $0.subrole == .switch })
         let data = try JSONEncoder().encode(item)
         let encoded = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(encoded["role"] as? String == NSAccessibility.Role.button.rawValue)
-        #expect(encoded["subrole"] as? String == NSAccessibility.Subrole.switch.rawValue)
+        let snapshot = try #require(encoded["snapshot"] as? [String: Any])
+        #expect(snapshot["role"] as? String == NSAccessibility.Role.button.rawValue)
+        #expect(snapshot["subrole"] as? String == NSAccessibility.Subrole.switch.rawValue)
         #expect(
             item.suggestedQuery
                 == #"try host.byRole(.button, name: "Updates", subrole: .switch).exactlyOne()"#)
@@ -160,12 +161,40 @@ struct DiagnosticTests {
         second.setAccessibilityLabel("Updates")
         root.addSubview(second)
         let sameKind = try failure { try host.byRole(.button, name: "Updates").exactlyOne() }
-        let pref = try #require(sameKind.candidates.first { $0.identifier == "pref" })
+        let pref = try #require(sameKind.candidates.first { $0.snapshot.identifier == "pref" })
         #expect(
             pref.suggestedQuery
                 == #"try host.byRole(.button, name: "Updates", identifier: "pref").exactlyOne()"#)
         expectFailure(.ambiguous) { try resolved.press() }
         #expect(toggle.state == .on && second.state == .off)
+        try host.checkIsolation()
+    }
+
+    @Test func aCandidateShowsOnlyItsOwnStateAndCountsSkippedChildren() async throws {
+        let group = NSView()
+        group.setAccessibilityElement(true)
+        group.setAccessibilityRole(.group)
+        group.setAccessibilityLabel("Settings")
+        let toggle = CountingCheckbox(checkboxWithTitle: "Notifications", target: nil, action: nil)
+        group.addSubview(toggle)
+        let host = try AppKitHost(group)
+        defer { host.close() }
+        let settings = host.byRole(.group, name: "Settings")
+        toggle.reads = 0
+        let error = await #expect(throws: AppKitTestError.self) {
+            try await settings.requireAbsence(for: .zero, maximumSampleGap: nil)
+        }
+        #expect(error?.reason == .unexpectedMatch)
+        let candidate = try #require(error?.candidates.first)
+        #expect(candidate.snapshot.role == .group)
+        #expect(candidate.snapshot.name == "Settings")
+        #expect(candidate.snapshot.children.isEmpty)
+        #expect(candidate.snapshot.omittedChildren == 1)
+        #expect(toggle.reads == 0)
+        let full = try #require(try host.snapshot().first)
+        #expect(full.omittedChildren == 0)
+        #expect(full.children.first?.checkState == .off)
+        #expect(toggle.reads == 1)
         try host.checkIsolation()
     }
 
@@ -177,4 +206,12 @@ struct DiagnosticTests {
     }
 
     private struct UnexpectedSuccess: Error {}
+}
+
+private final class CountingCheckbox: NSButton {
+    var reads = 0
+    override func accessibilityValue() -> Any? {
+        reads += 1
+        return NSNumber(value: state.rawValue)
+    }
 }

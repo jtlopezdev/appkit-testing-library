@@ -70,31 +70,34 @@ struct DiscoverabilityTests {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
         #expect(inventory.schema == 2)
-        #expect(Set(inventory.arrowKeyFlags) == Set(ArrowKeyFlags.allCases.map(\.rawValue)))
-        #expect(Set(inventory.adjustments) == Set(Adjustment.allCases.map(\.rawValue)))
+        #expect(Set(inventory.arrowKeyFlags) == ["function", "numericPad"])
+        #expect(Set(inventory.adjustments) == Set(Element.Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.requestAdjustment(_:)"))
-        #expect(inventory.actions.contains("element.focusForEditing(requiringCenterHit:)"))
+        #expect(inventory.actions.contains("element.focus(requiringCenterHit:)"))
         #expect(inventory.actions.contains("host.typePrintableASCII(_:)"))
-        #expect(inventory.actions.contains("locator.waitUntil(timeout:_:)"))
-        #expect(inventory.states.contains("readyForEditing"))
+        #expect(inventory.actions.contains("locator.wait(timeout:until:)"))
+        #expect(inventory.actions.contains("locator.wait(forCount:timeout:)"))
+        #expect(inventory.actions.contains("locator.waitForRemoval(timeout:after:)"))
+        #expect(!inventory.keys.contains("shiftTab"))
         #expect(inventory.observations.contains("element.atLookup"))
-        #expect(inventory.observations.contains("observation.isReadyForEditing"))
-        #expect(inventory.observations.contains("element.hasFocusNow()"))
+        #expect(inventory.observations.contains("observation.isEligibleForEditing"))
+        #expect(inventory.observations.contains("element.isFocused"))
         #expect(inventory.observations.contains("locator.read()"))
         #expect(inventory.actions.contains("element.placeCaretAtCenter(requiringStableIndex:)"))
         #expect(inventory.actions.contains("element.selectAllText()"))
-        #expect(inventory.actions.contains("element.sendMouseSequence(draggingThrough:modifiers:)"))
-        #expect(inventory.actions.contains("element.sendLinearDrag(to:steps:modifiers:)"))
-        #expect(inventory.actions.contains("element.sendDoubleClick(modifiers:)"))
+        #expect(inventory.actions.contains("element.sendMouse(_:modifiers:)"))
+        #expect(inventory.observations.contains("element.textSelection"))
+        #expect(inventory.observations.contains("element.geometry"))
+        #expect(inventory.observations.contains("element.tableSnapshot"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(_:modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(command:)"))
         #expect(inventory.actions.contains("host.requireResponsiveness(maximumGap:_:)"))
-        #expect(inventory.observations.contains("element.customActionNames()"))
-        #expect(Set(inventory.checkStates) == Set(CheckState.allCases.map(\.rawValue)))
+        #expect(inventory.observations.contains("element.customActionNames"))
+        #expect(Set(inventory.checkStates) == ["off", "on", "mixed"])
         #expect(
             Set(inventory.locatorMethods) == [
                 "withChild", "withDescendant", "exactlyOne", "atMostOne", "oneOrMore", "all", "read",
-                "wait", "waitUntil", "waitForCount",
+                "wait",
                 "waitForTable", "requireAbsence", "waitForRemoval",
             ])
         #expect(inventory.commands.contains { $0.command == "make replay" && !$0.usesDesktop })
@@ -113,7 +116,7 @@ struct DiscoverabilityTests {
             #expect(try !file(path).isEmpty)
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
-        #expect(Set(inventory.keys) == Set(Key.allCases.map(\.rawValue)))
+        #expect(Set(inventory.keys) == Set(AppKitHost.Key.allCases.map(\.rawValue)))
         #expect(inventory.queries == ["byRole"])
         let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
         #expect(
@@ -174,7 +177,6 @@ private struct Inventory: Decodable {
     let adjustments: [String]
     let arrowKeyFlags: [String]
     let locatorMethods: [String]
-    let states: [String]
     let absence: String
     let examples: [String]
     let visibleExamples: [String]

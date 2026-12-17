@@ -8,7 +8,7 @@ func addingATagUpdatesTheConfirmation() throws {
     defer { host.close() }
 
     let tag = host.byRole(.textField, name: "Tag")
-    try tag.exactlyOne().focusForEditing()
+    try tag.exactlyOne().focus()
     try host.typePrintableASCII("swift")
     try host.byRole(.button, name: "Add tag").exactlyOne().press(requiringCenterHit: true)
 

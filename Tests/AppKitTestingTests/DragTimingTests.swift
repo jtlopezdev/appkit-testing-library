@@ -31,7 +31,7 @@ struct DragTimingTests {
             defer { host.close() }
             try #require(try host.byRole(.staticText).oneOrMore().count == count)
             let item = try host.byRole(.button, name: "Drag").exactlyOne()
-            try #require(try item.geometry().isCenterHittable)
+            try #require(try item.geometry.centerHit == .target)
             let center = NSPoint(x: 75, y: 30)
             let drag = [center] + path + [try #require(path.last)]
             let actions = Action.allCases
@@ -45,9 +45,9 @@ struct DragTimingTests {
                     button.hits = 0
                     let start = ContinuousClock.now
                     switch action {
-                    case .click: try item.sendMouseSequence()
-                    case .doubleClick: try item.sendDoubleClick()
-                    case .drag: try item.sendMouseSequence(draggingThrough: path)
+                    case .click: try item.sendMouse(.click)
+                    case .doubleClick: try item.sendMouse(.doubleClick)
+                    case .drag: try item.sendMouse(.drag(through: path))
                     }
                     let duration = start.duration(to: .now).components
                     if n > 0 {

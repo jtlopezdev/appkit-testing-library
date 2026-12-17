@@ -51,7 +51,7 @@ struct NameTests {
         #expect(try host.byRole(.textField).read().name == nil)
         #expect(try !host.debugTree().contains("Delivery instructions"))
         expectFailure(.unlabeled) { try host.requireAccessibleNames(for: .textField) }
-        expectFailure(.stale) { try named.focusForEditing() }
+        expectFailure(.stale) { try named.focus() }
         #expect(field.currentEditor() == nil)
         #expect(caption.reads == 0)
         try host.checkIsolation()
@@ -99,7 +99,7 @@ struct NameTests {
         }
         let named = try host.byRole(.textField, name: "Delivery instructions").exactlyOne()
         caption.onRead = { other.addSubview(caption) }
-        expectFailure(.stale) { try named.focusForEditing() }
+        expectFailure(.stale) { try named.focus() }
         #expect(caption.window === other.window)
         #expect(field.currentEditor() == nil)
         #expect(try host.byRole(.textField).read().name == nil)
@@ -266,7 +266,8 @@ struct NameTests {
         } catch let error as AppKitTestError {
             #expect(error.reason == .unlabeled)
             #expect(error.candidates.count == 2)
-            #expect(error.candidates.contains { $0.identifier == "billing" && !$0.isEnabled })
+            #expect(
+                error.candidates.contains { $0.snapshot.identifier == "billing" && !$0.snapshot.isEnabled })
             #expect(!error.description.contains("address"))
             #expect(!error.description.contains("token"))
         }

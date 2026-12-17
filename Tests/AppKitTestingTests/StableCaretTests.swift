@@ -12,7 +12,7 @@ struct StableCaretTests {
         let host = try AppKitHost(field, size: NSSize(width: 332, height: 28))
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let editor = try #require(field.currentEditor() as? NSTextView)
         let midpoint = field.convert(NSPoint(x: 166, y: 14), to: editor)
         let left = editor.characterIndexForInsertion(at: NSPoint(x: midpoint.x - 0.5, y: midpoint.y))
@@ -21,8 +21,8 @@ struct StableCaretTests {
         let selection = editor.selectedRange()
         expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(editor.selectedRange() == selection)
-        #expect(try item.textSelection().range == selection)
-        #expect(try item.hasFocusNow())
+        #expect(try item.textSelection.range == selection)
+        #expect(try item.isFocused)
         #expect(try host.byRole(.textField).read().value == text)
         try host.checkIsolation()
     }
@@ -39,7 +39,7 @@ struct StableCaretTests {
         let host = try AppKitHost(text, size: NSSize(width: 260, height: 48))
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let window = try #require(text.window)
         let line = text.firstRect(forCharacterRange: NSRange(location: 0, length: 2), actualRange: nil)
         let local = text.convert(window.convertFromScreen(line), from: nil)
@@ -50,8 +50,8 @@ struct StableCaretTests {
         try #require(text.characterIndexForInsertion(at: NSPoint(x: 130, y: center + 0.5)) == 2)
         text.setSelectedRange(NSRange(location: 0, length: 2))
         expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
-        #expect(try item.textSelection().text == "MM")
-        #expect(try item.hasFocusNow())
+        #expect(try item.textSelection.text == "MM")
+        #expect(try item.isFocused)
         #expect((text.textLayoutManager != nil) == modern)
         try host.checkIsolation()
     }
@@ -66,12 +66,12 @@ struct StableCaretTests {
         let host = try AppKitHost(field, size: NSSize(width: 332, height: 28))
         defer { host.close() }
         let item = try host.byRole(.textField).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let editor = try #require(field.currentEditor() as? NSTextView)
         let original = editor.selectedRange()
         expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
-        #expect(try item.textSelection().range == original)
-        #expect(try item.hasFocusNow() && field.currentEditor() === editor)
+        #expect(try item.textSelection.range == original)
+        #expect(try item.isFocused && field.currentEditor() === editor)
         #expect(try host.byRole(.textField).read().value?.utf16.elementsEqual(value.utf16) == true)
         try host.checkIsolation()
     }
@@ -87,8 +87,8 @@ struct StableCaretTests {
         let editor = try #require(field.currentEditor() as? NSTextView)
         let point = field.convert(NSPoint(x: 166, y: 14), to: editor)
         let index = editor.characterIndexForInsertion(at: point)
-        #expect(try item.textSelection().range == NSRange(location: index, length: 0))
-        #expect(try item.hasFocusNow())
+        #expect(try item.textSelection.range == NSRange(location: index, length: 0))
+        #expect(try item.isFocused)
         #expect(try host.byRole(.textField).read().value == value)
         try host.checkIsolation()
     }
@@ -139,7 +139,7 @@ struct StableCaretTests {
         defer { host.close() }
         let query = host.byRole(view is NSTextField ? .textField : .textArea)
         let item = try query.exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let editor = try #require(
             (view as? NSTextField)?.currentEditor() as? NSTextView ?? view as? NSTextView)
         let center = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
@@ -152,10 +152,10 @@ struct StableCaretTests {
             try item.placeCaretAtCenter(requiringStableIndex: stable)
         }
         #expect(editor.selectedRange() == before)
-        #expect(try item.textSelection().range == before)
+        #expect(try item.textSelection.range == before)
         #expect(editor.string.utf16.elementsEqual(value.utf16))
         #expect(try query.read().value?.utf16.elementsEqual(value.utf16) == true)
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         try host.checkIsolation()
     }
 
@@ -176,7 +176,7 @@ struct StableCaretTests {
         let host = try AppKitHost(area, size: NSSize(width: 208, height: height))
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let window = try #require(area.window)
         let end = NSRange(location: 5, length: 0)
         let rect = area.firstRect(forCharacterRange: end, actualRange: nil)
@@ -191,7 +191,7 @@ struct StableCaretTests {
         // In all three visible layouts the click inserted x inside "hint".
         area.setSelectedRange(NSRange(location: 0, length: 2))
         expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
-        #expect(try item.textSelection().text == "hi")
+        #expect(try item.textSelection.text == "hi")
         #expect(try host.byRole(.textArea).read().value == "hint\n")
         #expect(window.firstResponder === area && area.textLayoutManager == nil)
         try host.checkIsolation()
@@ -204,11 +204,11 @@ struct StableCaretTests {
         let host = try AppKitHost(area, size: NSSize(width: 208, height: height))
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         area.setSelectedRange(NSRange(location: 1, length: 2))
         if height == 30 {
             try item.placeCaretAtCenter(requiringStableIndex: true)
-            #expect(try item.textSelection().range == NSRange(location: 2, length: 0))
+            #expect(try item.textSelection.range == NSRange(location: 2, length: 0))
             try host.typePrintableASCII("x")
             let expected = "hixnt" + ending
             #expect(try host.byRole(.textArea).read().value?.utf16.elementsEqual(expected.utf16) == true)
@@ -216,10 +216,10 @@ struct StableCaretTests {
             let center = NSPoint(x: area.bounds.midX, y: area.bounds.midY)
             try #require(area.characterIndexForInsertion(at: center) == value.utf16.count)
             expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
-            #expect(try item.textSelection().text == "in")
+            #expect(try item.textSelection.text == "in")
             #expect(try host.byRole(.textArea).read().value?.utf16.elementsEqual(value.utf16) == true)
         }
-        #expect(try item.hasFocusNow())
+        #expect(try item.isFocused)
         try host.checkIsolation()
     }
 
@@ -230,10 +230,10 @@ struct StableCaretTests {
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
         try item.placeCaretAtCenter(requiringStableIndex: true)
-        #expect(try item.textSelection().range == NSRange(location: 5, length: 0))
+        #expect(try item.textSelection.range == NSRange(location: 5, length: 0))
         try host.typePrintableASCII("x")
         #expect(try host.byRole(.textArea).read().value == "unit\nx\n")
-        #expect(try item.hasFocusNow() && (area.textLayoutManager != nil) == modern)
+        #expect(try item.isFocused && (area.textLayoutManager != nil) == modern)
         try host.checkIsolation()
     }
 
@@ -249,7 +249,7 @@ struct StableCaretTests {
         let host = try AppKitHost(text, size: NSSize(width: 206, height: 38))
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
-        try item.focusForEditing(requiringCenterHit: true)
+        try item.focus(requiringCenterHit: true)
         let window = try #require(text.window)
         let end = NSRange(location: 4, length: 0)
         let rect = text.firstRect(forCharacterRange: end, actualRange: nil)
@@ -268,7 +268,7 @@ struct StableCaretTests {
         text.setSelectedRange(original)
         expectFailure(.notHittable) { try item.placeCaretAtCenter(requiringStableIndex: true) }
         #expect(text.selectedRange() == original)
-        #expect(try item.textSelection().text == "Pi")
+        #expect(try item.textSelection.text == "Pi")
         #expect(text.string == "Pill" && window.firstResponder === text)
         #expect((text.textLayoutManager != nil) == modern)
         try host.checkIsolation()

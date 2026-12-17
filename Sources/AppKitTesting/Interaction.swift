@@ -15,7 +15,7 @@ extension Element {
     /// Rechecks permission and enabled state after inspecting the tree.
     /// With `requiringCenterHit`, check that the window accepts mouse events and
     /// that the content view accepts the midpoint. An `NSButton` cell must
-    /// track the points described by `ElementGeometry.isCenterHittable`,
+    /// track the points described by `Element.Geometry.centerHit`,
     /// including the accessibility frame's center, applicable activation
     /// points and nearby points where an overlay may displace a click.
     /// The cell's tracking test needs an event for the hosted window.
@@ -98,43 +98,17 @@ extension Element {
         }
     }
 
-    /// Asks this window to make a text field or text view its first responder.
-    /// Set requiringCenterHit to reject a covered or clipped center before focusing.
-    /// Rechecks the destination and any pending end-edit or incremental
-    /// search action before changing focus. An earlier edit can already have
-    /// queued work in AppKit. Keep the target local until that work finishes.
-    /// This does not make the window key or synthesize a pointer click.
-    public func focusForEditing(requiringCenterHit: Bool = false) throws {
-        let (host, node) = try live()
-        let view = try node.editableView()
-        try makeFirstResponder(view, in: host, requiresEditing: true, requiringCenterHit: requiringCenterHit)
-    }
-
-    /// Requests keyboard focus for a native table or outline, or for a custom
-    /// NSView with the text-area role. Leaves row selection to AppKit.
-    /// Plain NSView can report AXEnabled false even when it accepts keys. AppKit
-    /// decides responder eligibility here. Verify the effect of subsequent input.
-    /// For editable NSTextField and NSTextView controls use focusForEditing().
-    public func requestFirstResponder() throws {
+    /// Makes this element the hosted window's first responder. Native text
+    /// controls must be editable. Tables and outlines must be enabled. A
+    /// custom text area receives keys directly, without a field editor.
+    /// Checks the resulting responder or shared editor before returning.
+    ///
+    /// Set requiringCenterHit to reject a covered or clipped center. Moving
+    /// focus can commit an edit or send an incremental search action. Keep
+    /// those callbacks local. This never makes the window key or sends a click.
+    public func focus(requiringCenterHit: Bool = false) throws {
         let (host, node) = try activationTarget()
-        if let table = item as? NSTableView, atLookup.role == .table || atLookup.role == .outline {
-            try node.requireEnabled()
-            try makeFirstResponder(table, in: host, requiresEditing: false)
-            return
-        }
-        guard atLookup.role == .textArea, let view = item as? NSView,
-            !(view is NSControl), !(view is NSTextView)
-        else {
-            throw AppKitTestError(
-                .unsupported,
-                "Request a table, outline or custom text area. Use focusForEditing() for a text control.")
-        }
-        try makeFirstResponder(view, in: host, requiresEditing: false)
-    }
-
-    private func makeFirstResponder(
-        _ view: NSView, in host: AppKitHost, requiresEditing: Bool, requiringCenterHit: Bool = false
-    ) throws {
+        let view = try node.focusTarget()
         let mount = try host.context()
         let responder = mount.window.firstResponder
         let field = mount.focusedField
@@ -145,8 +119,9 @@ extension Element {
         func validateDestination() throws {
             if requiringCenterHit { try requireCenterHit(of: activationTarget().1, in: host) }
             let (_, current) = try activationTarget()
-            if requiresEditing { _ = try current.editableView() }
-            if view is NSTableView { try current.requireEnabled() }
+            guard try current.focusTarget() === view else {
+                throw AppKitTestError(.stale, "The focus destination changed during validation.")
+            }
             guard mount.window.firstResponder === responder, mount.focusedField === field else {
                 throw AppKitTestError(.noFocus, "Focus changed during responder validation.")
             }
@@ -166,14 +141,15 @@ extension Element {
         let accepted = try host.deliver(requiringMouseInput: requiringCenterHit) {
             canFocus && mount.window.makeFirstResponder(view)
         }
-        guard accepted, try hasFocusNow() else {
+        guard accepted, try isFocused else {
             throw AppKitTestError(.rejected, "The control did not become the window's first responder.")
         }
     }
 
-    /// Checks actual responder identity, including a text field's shared editor.
-    public func hasFocusNow() throws -> Bool {
-        try live().1.focused
+    /// Rechecks the original element and its current responder or field editor.
+    /// Each read traverses the tree. Use atLookup.isFocused for the captured value.
+    public var isFocused: Bool {
+        get throws { try live().1.focused }
     }
 
     func live(forActivation: Bool = false) throws -> (AppKitHost, Node) {
@@ -196,11 +172,29 @@ extension Element {
 }
 
 extension Node {
+    fileprivate func focusTarget() throws -> NSView {
+        if let table = item as? NSTableView, role == .table || role == .outline {
+            try requireEnabled()
+            return table
+        }
+        // Native editors must pass the editability check even if a read-only
+        // text view is willing to accept first responder.
+        if role == .textArea, let custom = item as? NSView,
+            !(custom is NSControl), !(custom is NSTextView)
+        {
+            return custom
+        }
+        guard role == .textField || role == .textArea else {
+            throw AppKitTestError(.unsupported, "Focus requires a text field, text area, table or outline.")
+        }
+        return try editableView()
+    }
+
     func editableView() throws -> NSView {
         guard let view, let editable else {
             throw AppKitTestError(
                 .unsupported,
-                "Editing requires an AppKit text field or text view. Use requestFirstResponder() for a table, outline or custom text area."
+                "Editing requires an AppKit text field or text view."
             )
         }
         // A stock NSTextView can be editable while reporting AXEnabled false.

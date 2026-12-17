@@ -31,65 +31,37 @@ extension AppKitHost.Mount {
 }
 
 extension Element {
-    /// Calls an opted-in custom button's left mouse handlers directly.
-    /// Starts at the hit-tested center. Each point in host content coordinates
-    /// adds one drag. Releases at the last point, or the center for a click.
-    /// The original view retains the sequence, even outside its bounds.
-    /// A drag point that leaves the host or moves in window coordinates
-    /// during validation or delivery stops the sequence with a stale error.
-    /// Each event requires a window that accepts mouse events and rechecks
-    /// scope and enabled state around gesture inspection. Each mouse-down
-    /// checks the original query and gesture recognizers between two center
-    /// hit tests. Validation cost grows with the tree and path.
-    ///
-    /// This never posts events, changes focus, calls an accessibility action,
-    /// or drives a gesture recognizer. Use a visible test for event routing,
-    /// tracking loops, timing, pressure, real drag and drop or pointer motion.
-    /// An error may follow partial delivery. Never retry the interaction.
-    ///
-    /// Sends a single direct click or drag with the same Shift, Command or
-    /// Option flags on each event. This does not send flagsChanged events or
-    /// change the state of the keyboard. Control-click needs a visible test.
-    public func sendMouseSequence(
-        draggingThrough points: [NSPoint] = [], modifiers: NSEvent.ModifierFlags = []
-    ) throws {
-        try deliverMouseEvents(.single(points), modifiers: modifiers)
-    }
-
-    /// Drags from the hit-tested center of an opted-in custom button to a
-    /// different point in host content coordinates. Calls mouseDragged once
-    /// per evenly spaced step (1...256), then mouseUp at the exact endpoint.
-    /// Use multiple steps for handlers that react to intermediate locations.
-    ///
-    /// The steps control position only. They do not simulate timing,
-    /// coalescing, a gesture recognizer or system drag and drop. The same
-    /// checks and partial delivery rules as sendMouseSequence apply.
-    public func sendLinearDrag(
-        to point: NSPoint, steps: Int, modifiers: NSEvent.ModifierFlags = []
-    ) throws {
-        // Bound generated work before allocating a path or invoking a handler.
-        guard (1...256).contains(steps) else {
-            throw AppKitTestError(.unsupported, "Provide between 1 and 256 drag steps.")
-        }
-        try deliverMouseEvents(.linear(point, steps), modifiers: modifiers)
-    }
-
-    /// Delivers two down/up pairs with click counts 1 and 2 to the same
-    /// opted-in view, at the same center. Rechecks the hit before the second
-    /// pair. Earlier effects survive an error. Never retry the interaction.
-    /// Use this to test clickCount handlers. System timing, gesture recognition
-    /// and window dispatch require a visible test.
-    public func sendDoubleClick(modifiers: NSEvent.ModifierFlags = []) throws {
-        try deliverMouseEvents(.doubleClick, modifiers: modifiers)
-    }
-
-    private enum MouseSequence {
-        case single([NSPoint])
-        case linear(NSPoint, Int)
+    /// The left mouse events to deliver to one opted-in custom button.
+    /// All positions are in host content coordinates, starting at the button's center.
+    public enum MouseAction: Equatable, Sendable {
+        /// One down/up pair.
+        case click
+        /// Two down/up pairs with click counts 1 and 2. Rechecks the center between pairs.
         case doubleClick
+        /// One drag event per point, then release at the last point. Requires a nonempty path.
+        case drag(through: [NSPoint])
+        /// Visit 1...256 evenly spaced points and release at the exact destination.
+        /// Steps control positions only. The endpoint must differ from the center.
+        case linearDrag(to: NSPoint, steps: Int)
     }
 
-    private func deliverMouseEvents(_ sequence: MouseSequence, modifiers: NSEvent.ModifierFlags) throws {
+    /// Calls the opted-in view's handlers directly. Each mouse-down checks
+    /// the center hit, identity and gesture recognizers. The original view
+    /// retains the sequence even outside its bounds. A point that moves in
+    /// window coordinates or leaves the host stops the sequence.
+    ///
+    /// Shift, Option and Command apply to each event. No events are posted,
+    /// no focus change is requested and no accessibility action is invoked.
+    /// Use a visible test for routing, gesture recognition, timing or tracking.
+    /// A failure can follow partial delivery. Never retry the interaction.
+    public func sendMouse(_ action: MouseAction, modifiers: NSEvent.ModifierFlags = []) throws {
+        switch action {
+        case .drag(let points) where points.isEmpty:
+            throw AppKitTestError(.unsupported, "A drag needs at least one point. Use .click for a click.")
+        case .linearDrag(_, let steps) where !(1...256).contains(steps):
+            throw AppKitTestError(.unsupported, "Provide between 1 and 256 drag steps.")
+        default: break
+        }
         guard modifiers.isSubset(of: [.shift, .option, .command]) else {
             throw AppKitTestError(.unsupported, "Local mouse input supports Shift, Option and Command only.")
         }
@@ -107,10 +79,10 @@ extension Element {
         }
         let start = center()
         let points: [NSPoint]
-        switch sequence {
-        case .single(let requested): points = requested
-        case .doubleClick: points = []
-        case .linear(let end, let steps):
+        switch action {
+        case .drag(let requested): points = requested
+        case .click, .doubleClick: points = []
+        case .linearDrag(let end, let steps):
             let origin = mount.root.convert(start, from: nil)
             guard end != origin else {
                 throw AppKitTestError(.unsupported, "The drag must move away from the center.")
@@ -181,7 +153,7 @@ extension Element {
             try send(.leftMouseDragged, at: position, from: point, count: 1, to: view.mouseDragged)
         }
         try send(.leftMouseUp, at: path.last ?? start, from: points.last, count: 1, to: view.mouseUp)
-        if case .doubleClick = sequence {
+        if case .doubleClick = action {
             try send(.leftMouseDown, at: start, count: 2, to: view.mouseDown)
             try send(.leftMouseUp, at: start, count: 2, to: view.mouseUp)
         }

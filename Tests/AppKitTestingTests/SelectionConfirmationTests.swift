@@ -34,7 +34,7 @@ struct SelectionConfirmationTests {
         let host = try AppKitHost(panel)
         defer { host.close() }
         let item = try host.byRole(.textArea, name: "Title").exactlyOne()
-        try item.focusForEditing()
+        try item.focus()
         let expected =
             action == .selectAll ? NSRange(location: 0, length: 4) : NSRange(location: 2, length: 0)
         let last = NSRange(location: 3, length: 1)

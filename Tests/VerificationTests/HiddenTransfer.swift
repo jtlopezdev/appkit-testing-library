@@ -12,17 +12,17 @@ extension HiddenDriver {
         func text(_ id: String) throws -> String? {
             try host.byRole(.staticText, identifier: id).read().value
         }
-        func read(_ list: Locator, focused: Bool = false) throws -> TableSnapshot {
+        func read(_ list: Locator, focused: Bool = false) throws -> Element.TableSnapshot {
             let handle = try list.exactlyOne()
-            let state = try handle.tableSnapshot()
-            guard try !focused || handle.hasFocusNow(),
+            let state = try handle.tableSnapshot
+            guard try !focused || handle.isFocused,
                 state.axRowCount == state.nativeRowCount,
                 state.axSelectedRowIndexes == state.nativeSelectedRowIndexes
             else { throw Discrepancy("Lost focus or inconsistent selection in \(fault).") }
             try monitor.check()
             return state
         }
-        func selection(_ state: TableSnapshot) -> String {
+        func selection(_ state: Element.TableSnapshot) -> String {
             state.axSelectedRowIndexes.map(String.init).joined(separator: ",")
         }
         func observe(_ step: String) throws {
@@ -52,7 +52,7 @@ extension HiddenDriver {
         run.record("folders.count", String(try folders.all().count))
         run.record("queue.count", String(try queue.all().count))
         run.record("documents.rows", String(try read(documents).axRowCount))
-        try documents.exactlyOne().requestFirstResponder()
+        try documents.exactlyOne().focus()
         try observe("initial")
         for index in 1...7 {
             try host.pressKey(.downArrow)
@@ -64,7 +64,7 @@ extension HiddenDriver {
         try observe("extendAgain")
         try host.pressKey(.upArrow, modifiers: .shift)
         try observe("contract")
-        try folders.exactlyOne().requestFirstResponder()
+        try folders.exactlyOne().focus()
         try destination("initial")
         try host.pressKey(.rightArrow)
         try destination("expanded")

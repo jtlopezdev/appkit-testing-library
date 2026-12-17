@@ -61,7 +61,7 @@ struct ButtonTrackingTests {
             }
             try #require(try tracks(box, at: center) == (fractionalEdge ? span < edge : span == edge))
             try #require(try !tracks(box, at: received))
-            #expect(try item.geometry().centerHit == .missed)
+            #expect(try item.geometry.centerHit == .missed)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(box.state == .off)
             #expect(panel.actions == 0)
@@ -90,7 +90,7 @@ struct ButtonTrackingTests {
         try #require(try tracks(box, at: NSPoint(x: native.midX, y: native.midY)))
         let expected = !shifted || width != 80.5
         try #require(try tracks(box, at: NSPoint(x: reported.midX, y: reported.midY)) == expected)
-        #expect(try pin.exactlyOne().geometry().isCenterHittable == expected)
+        #expect(try pin.exactlyOne().geometry.centerHit == (expected ? .target : .missed))
         if expected {
             try pin.exactlyOne().press(requiringCenterHit: true)
         } else {
@@ -215,7 +215,7 @@ struct ButtonTrackingTests {
                 let outside = box.convert(NSPoint(x: box.bounds.midX, y: box.bounds.midY), to: nil)
                 try #require(try !tracks(box, at: outside))
                 let original = try host.byRole(.checkBox, name: title).exactlyOne()
-                #expect(try !original.geometry().isCenterHittable)
+                #expect(try original.geometry.centerHit != .target)
                 expectFailure(.notHittable) { try original.press(requiringCenterHit: true) }
                 #expect(panel.actions == 0 && box.state == .off)
                 box.frame.size.width -= 2
@@ -238,7 +238,7 @@ struct ButtonTrackingTests {
             let shifted = previous && !alignCenters
             try #require(rect.midX - center.x == (shifted ? (small ? 0.5 : 1) : 0))
             let expected = !hasCover && !shifted
-            #expect(try item.geometry().isCenterHittable == expected)
+            #expect(try item.geometry.centerHit == (expected ? .target : .missed))
             if expected {
                 try item.press(requiringCenterHit: true)
             } else {
@@ -341,7 +341,7 @@ struct ButtonTrackingTests {
                     try #require(
                         panel.hitTest(parent.convert(reported, from: nil)) === (covered ? cover : box))
                 }
-                #expect(try item.geometry().isCenterHittable == !covered)
+                #expect(try item.geometry.centerHit == (covered ? .missed : .target))
                 if covered {
                     expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
                 } else {
@@ -383,7 +383,7 @@ struct ButtonTrackingTests {
             try #require(panel.hitTest(parent.convert(point, from: panel)) === covers[i])
         }
         let item = try host.byRole(.button, name: "Apply").exactlyOne()
-        #expect(try !item.geometry().isCenterHittable)
+        #expect(try item.geometry.centerHit != .target)
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
         #expect(panel.actions == 0)
         try host.checkIsolation()

@@ -2,8 +2,8 @@ import AppKit
 import AppKitTesting
 import Testing
 
-@Test @MainActor
-func editingTheNamedRecordWorksInEitherOrder() async throws {
+@Test(arguments: ["Ada", "Grace"]) @MainActor
+func editingTheNamedRecordWorksInEitherOrder(_ name: String) async throws {
     for names in [["Grace", "Ada"], ["Ada", "Grace"]] {
         let rows = names.map { RecordRow(name: $0) }
         let list = NSStackView(views: rows)
@@ -12,20 +12,28 @@ func editingTheNamedRecordWorksInEitherOrder() async throws {
         defer { host.close() }
         let buttons = try host.byRole(.button, name: "Edit").oneOrMore()
         try #require(buttons.count == 2)
-        try await editAda(in: host)
-        #expect(rows.map(\.edits) == names.map { $0 == "Ada" ? 1 : 0 })
-        #expect(try host.byRole(.staticText, name: "Editing Grace").atMostOne() == nil)
+
+        try await editRecord(named: name, in: host)
+        #expect(rows.map(\.edits) == names.map { $0 == name ? 1 : 0 })
+        for other in names where other != name {
+            _ = try recordRow(named: other, in: host).withChild(.staticText, name: "Ready").exactlyOne()
+        }
         try host.checkIsolation()
     }
 }
 
 @MainActor
-private func editAda(in host: AppKitHost) async throws {
-    let row = try host.byRole(.group).withChild(.staticText, name: "Ada").exactlyOne()
+private func recordRow(named name: String, in host: AppKitHost) -> Locator {
+    host.byRole(.group).withChild(.staticText, name: name)
+}
+
+@MainActor
+private func editRecord(named name: String, in host: AppKitHost) async throws {
+    let record = recordRow(named: name, in: host)
+    let row = try record.exactlyOne()
     let edit = host.byRole(.button, name: "Edit", within: row)
-    let button = try await edit.wait(for: .enabled, timeout: .seconds(2))
-    try button.press()
-    _ = try await host.byRole(.staticText, name: "Editing Ada").wait()
+    try await edit.wait(until: \.isEnabled).press()
+    _ = try await record.withChild(.staticText, name: "Editing \(name)").wait()
 }
 
 private final class RecordRow: NSStackView {

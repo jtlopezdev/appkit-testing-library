@@ -40,9 +40,9 @@ struct FormattedFieldTests {
         let initial = try amount.exactlyOne()
         let original = commaDecimal ? "1.234,50" : "1,234.50"
         #expect(initial.atLookup.value == original)
-        try initial.focusForEditing()
+        try initial.focus()
         let editor = try #require(field.currentEditor() as? NSTextView)
-        try #require(try initial.textSelection().text == original)
+        try #require(try initial.textSelection.text == original)
         var typed = ""
         let keys = commaDecimal ? "2500,90" : "2500.90"
         let updates = [2.0, 25, 250, 2500, 2500, 2500.9, 2500.9]
@@ -53,10 +53,10 @@ struct FormattedFieldTests {
             try #require(editor.string == typed)
             try #require(editor.selectedRange() == caret)
 
-            let fresh = try await amount.wait(for: .value(typed), timeout: .zero)
+            let fresh = try await amount.wait(timeout: .zero) { $0.value == typed }
             #expect(fresh.atLookup.isFocused)
-            #expect(try fresh.textSelection().range == caret)
-            #expect(try initial.textSelection().text.isEmpty)
+            #expect(try fresh.textSelection.range == caret)
+            #expect(try initial.textSelection.text.isEmpty)
             _ = try host.snapshot()
             _ = try host.debugTree()
 
@@ -67,14 +67,14 @@ struct FormattedFieldTests {
         }
 
         try host.pressKey(.tab)
-        #expect(try host.byRole(.textField, name: "Reference").exactlyOne().hasFocusNow())
+        #expect(try host.byRole(.textField, name: "Reference").exactlyOne().isFocused)
         #expect(model.number.doubleValue == 2500.9)
         let committed = commaDecimal ? "2.500,90" : "2,500.90"
         #expect(try amount.read().value == committed)
         #expect(initial.atLookup.value == original)
-        try host.pressKey(.shiftTab)
-        #expect(try initial.hasFocusNow())
-        #expect(try initial.textSelection().text == committed)
+        try host.pressKey(.tab, modifiers: .shift)
+        #expect(try initial.isFocused)
+        #expect(try initial.textSelection.text == committed)
         try host.checkIsolation()
     }
 }

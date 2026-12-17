@@ -53,7 +53,7 @@ struct TreeTests {
         expectFailure(.missing) { _ = try host.byRole(.checkBox).oneOrMore() }
     }
 
-    @Test func hiddenAncestorsAndHiddenRootsAreExcluded() throws {
+    @Test func hiddenChildIsAbsentButAHiddenRootCannotProveAbsence() throws {
         let row = NSView()
         let root = NSView()
         row.addSubview(NSButton(title: "Remove", target: nil, action: nil))
@@ -65,7 +65,13 @@ struct TreeTests {
         #expect(try host.byRole(.button).atMostOne() == nil)
         row.isHidden = false
         root.isHidden = true
-        #expect(try host.byRole(.button).atMostOne() == nil)
+        let buttons = host.byRole(.button)
+        expectFailure(.unsupported) { _ = try buttons.atMostOne() }
+        expectFailure(.unsupported) { _ = try buttons.all() }
+        expectFailure(.unsupported) { try host.requireCompleteTree() }
+        #expect(try host.snapshot().isEmpty)
+        root.isHidden = false
+        #expect(try buttons.exactlyOne().atLookup.name == "Remove")
     }
 
     @Test func followsVirtualAccessibilityChildrenInsteadOfWalkingSubviews() throws {

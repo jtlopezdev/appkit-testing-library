@@ -79,7 +79,7 @@ extension ButtonTrackingTests {
             cell.onActivation = { read = true }
         }
         cell.test = { _ in true }
-        expectFailure(.unsupported) { _ = try item.geometry() }
+        expectFailure(.unsupported) { _ = try item.geometry }
         expectFailure(.unsupported) { try item.press(requiringCenterHit: true) }
         #expect(!read && cell.points.isEmpty)
         #expect(panel.actions == 0)
@@ -178,12 +178,12 @@ extension ButtonTrackingTests {
         try #require(try tracks(button, at: rounded) == (width < 79))
         let item = try pin.exactlyOne()
         if width < 79 {
-            #expect(try item.geometry().isCenterHittable)
+            #expect(try item.geometry.centerHit == .target)
             try item.press(requiringCenterHit: true)
             #expect(try pin.read().checkState == .on)
             #expect(panel.actions == 1 && button.state == .on)
         } else {
-            #expect(try item.geometry().centerHit == .missed)
+            #expect(try item.geometry.centerHit == .missed)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(try pin.read().checkState == .off)
             #expect(panel.actions == 0 && button.state == .off)
@@ -303,7 +303,7 @@ extension ButtonTrackingTests {
         try #require(try tracks(button, at: center))
         try #require(try tracks(button, at: shifted))
         if strict {
-            #expect(try !item.geometry().isCenterHittable)
+            #expect(try item.geometry.centerHit != .target)
             expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
             #expect(button.state == .off && panel.actions == 0)
         } else {
@@ -338,7 +338,7 @@ extension ButtonTrackingTests {
         let parent = try #require(panel.superview)
         try #require(panel.hitTest(parent.convert(center, from: nil)) === button)
         try #require((panel.hitTest(parent.convert(activation, from: nil)) === button) != covered)
-        #expect(try !item.geometry().isCenterHittable)
+        #expect(try item.geometry.centerHit != .target)
         if covered {
             #expect(cellCount(cell.points, at: activation) == 0)
             // Probing through an overlay could remove it before the final hit.
@@ -458,7 +458,7 @@ extension ButtonTrackingTests {
         case .buttonPoint: button.activation = invalid
         case .cellPoint: cell.activation = invalid
         }
-        #expect(try item.geometry().centerHit == .missed)
+        #expect(try item.geometry.centerHit == .missed)
         expectFailure(.notHittable) { try item.press(requiringCenterHit: true) }
         #expect(panel.actions == 0 && cell.points.isEmpty)
         try host.checkIsolation()

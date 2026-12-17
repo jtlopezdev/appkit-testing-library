@@ -35,7 +35,7 @@ struct BoundaryTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let confirm = try host.byRole(.button, name: "Confirm").exactlyOne()
-        #expect(try !confirm.hasFocusNow())
+        #expect(try !confirm.isFocused)
         expectFailure(.unsupported) { try confirm.press(requiringCenterHit: true) }
     }
 

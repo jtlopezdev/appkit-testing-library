@@ -33,8 +33,8 @@ struct QuerySequenceTests {
                 let expected = indices.map { "row-\($0)" }
                 let located = try edits.all()
                 #expect(located.map(\.atLookup.identifier) == expected)
-                let counted = try await edits.waitForCount(expected.count, timeout: .zero)
-                #expect(counted.map(\.atLookup.identifier) == expected)
+                let counted = try await edits.wait(forCount: expected.count, timeout: .zero)
+                #expect(counted.map(\.identifier) == expected)
                 if expected.isEmpty {
                     expectFailure(.missing) { _ = try edits.oneOrMore() }
                 } else {
@@ -72,24 +72,24 @@ struct QuerySequenceTests {
         defer { host.close() }
         let tag = host.byRole(.textField, name: "Tag")
         let original = try tag.exactlyOne()
-        try original.focusForEditing()
+        try original.focus()
         try host.typePrintableASCII("draft")
-        let focused = try await tag.wait(for: .focused, timeout: .zero)
+        let focused = try await tag.wait(timeout: .zero, until: \.isFocused)
         #expect(!original.atLookup.isFocused)
-        #expect(try original.hasFocusNow())
+        #expect(try original.isFocused)
         #expect(focused.atLookup.value == "draft")
 
         first.removeFromSuperview()
         let replacement = NSTextField(string: "saved")
         replacement.setAccessibilityLabel("Tag")
         root.addSubview(replacement)
-        let saved = try await tag.wait(for: .value("saved"), timeout: .zero)
+        let saved = try await tag.wait(timeout: .zero) { $0.value == "saved" }
         #expect(!saved.atLookup.isFocused)
         #expect(focused.atLookup.isFocused)
         #expect(focused.atLookup.value == "draft")
-        expectFailure(.stale) { try focused.focusForEditing() }
+        expectFailure(.stale) { try focused.focus() }
         let failure = await #expect(throws: AppKitTestError.self) {
-            try await tag.waitUntil(timeout: .zero) { $0.isFocused && $0.value == "saved" }
+            try await tag.wait(timeout: .zero) { $0.isFocused && $0.value == "saved" }
         }
         #expect(failure?.reason == .timedOut)
         #expect(replacement.currentEditor() == nil)
@@ -107,10 +107,10 @@ struct QuerySequenceTests {
         let before = try tag.exactlyOne()
         try #require(before.atLookup.isEnabled)
         input.disableOnRead = true
-        let saved = try await tag.waitUntil(timeout: .zero) { $0.value == "saved" }
+        let saved = try await tag.wait(timeout: .zero) { $0.value == "saved" }
         #expect(saved.atLookup.value == "saved")
         #expect(!input.isEnabled)
-        expectFailure(.disabled) { try saved.focusForEditing() }
+        expectFailure(.disabled) { try saved.focus() }
         let after = try tag.exactlyOne()
         #expect(!after.atLookup.isEnabled)
         #expect(!after.atLookup.isFocused)

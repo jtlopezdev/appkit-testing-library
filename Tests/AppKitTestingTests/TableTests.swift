@@ -12,13 +12,13 @@ struct TableTests {
         let caption = NSTextField(labelWithString: "Assigned contact")
         list.view.addSubview(caption)
         let people = try host.byRole(.table, name: "People").exactlyOne()
-        try #require(try people.tableSnapshot().visibleRows.first?.staticTexts == ["Person 0"])
+        try #require(try people.tableSnapshot.visibleRows.first?.staticTexts == ["Person 0"])
         let label = try #require(list.table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? NSTextField)
         label.setAccessibilityTitleUIElement(caption)
-        let named = try people.tableSnapshot()
+        let named = try people.tableSnapshot
         #expect(named.visibleRows.flatMap(\.staticTexts) == ["Assigned contact", "Person 1"])
         caption.removeFromSuperview()
-        let detached = try people.tableSnapshot()
+        let detached = try people.tableSnapshot
         #expect(detached.visibleRows.flatMap(\.staticTexts) == ["Person 0", "Person 1"])
         try host.checkIsolation()
     }
@@ -34,7 +34,7 @@ struct TableTests {
         let search = try host.byRole(.textField, name: "Filter", subrole: .searchField).exactlyOne()
         #expect(search.atLookup.isEditable == true)
         let table = try host.byRole(.table, name: "People").exactlyOne()
-        let state = try table.tableSnapshot()
+        let state = try table.tableSnapshot
         #expect(state.axRowCount == 1000)
         #expect(state.nativeRowCount == 1000)
         #expect(state.axSelectedRowIndexes == [1, 2])
@@ -46,7 +46,7 @@ struct TableTests {
         #expect(list.table.rowView(atRow: 999, makeIfNecessary: false) == nil)
         expectFailure(.unsupported) { _ = try host.byRole(.row).atMostOne() }
         expectFailure(.unsupported) { _ = try host.byRole(.staticText, within: table).exactlyOne() }
-        expectFailure(.unsupported) { _ = try search.tableSnapshot() }
+        expectFailure(.unsupported) { _ = try search.tableSnapshot }
         expectFailure(.unsupported) { try host.requireCompleteTree() }
     }
 
@@ -56,7 +56,7 @@ struct TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.byRole(.table, name: "People").exactlyOne()
-        let state = try table.tableSnapshot()
+        let state = try table.tableSnapshot
         let scroll = try #require(list.table.enclosingScrollView)
         try #require(scroll.contentSize.width < scroll.bounds.width)
         let row = list.table.rect(ofRow: 0)
@@ -67,7 +67,7 @@ struct TableTests {
         // A row may fit vertically while part of its content is clipped horizontally.
         let column = try #require(list.table.tableColumns.first)
         column.width = scroll.bounds.width * 2
-        let clipped = try table.tableSnapshot()
+        let clipped = try table.tableSnapshot
         let wideRow = list.table.rect(ofRow: 0)
         let clip = list.table.visibleRect
         try #require(wideRow.minY >= clip.minY && wideRow.maxY <= clip.maxY)
@@ -83,14 +83,14 @@ struct TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.byRole(.table).exactlyOne()
-        #expect(try table.tableSnapshot().visibleRows.count == 4)
+        #expect(try table.tableSnapshot.visibleRows.count == 4)
         list.count = 0
         list.table.reloadData()
-        #expect(try table.tableSnapshot().visibleRows.isEmpty)
+        #expect(try table.tableSnapshot.visibleRows.isEmpty)
         list.count = 3
         list.table.reloadData()
         list.table.selectRowIndexes([0], byExtendingSelection: false)
-        let state = try table.tableSnapshot()
+        let state = try table.tableSnapshot
         #expect(state.visibleRows.map(\.index) == [0, 1, 2])
     }
 
@@ -100,21 +100,21 @@ struct TableTests {
         defer { host.close() }
         list.table.headerView = nil
         let table = try host.byRole(.table).exactlyOne()
-        let old = try table.tableSnapshot()
+        let old = try table.tableSnapshot
         list.table.scrollRowToVisible(999)
-        let latest = try table.tableSnapshot()
+        let latest = try table.tableSnapshot
         #expect(latest.visibleRows.last?.staticTexts == ["Person 999"])
         #expect(old.visibleRows.first?.index == 0)
         list.count = 0
         list.table.reloadData()
-        let empty = try table.tableSnapshot()
+        let empty = try table.tableSnapshot
         #expect(empty.axRowCount == 0)
         #expect(empty.visibleRows.isEmpty)
         #expect(empty.axSelectedRowIndexes.isEmpty)
         #expect(latest.axRowCount == 1000)
         list.count = 4
         list.table.reloadData()
-        let restored = try table.tableSnapshot()
+        let restored = try table.tableSnapshot
         #expect(restored.visibleRows.map(\.index) == [0, 1, 2, 3])
         #expect(restored.visibleRows.first?.staticTexts == ["Person 0"])
     }
@@ -127,7 +127,7 @@ struct TableTests {
         expectFailure(.unsupported) { _ = try absent.atMostOne() }
         expectFailure(.unsupported) { _ = try absent.all() }
         do {
-            _ = try await absent.waitForCount(0, timeout: .zero)
+            _ = try await absent.wait(forCount: 0, timeout: .zero)
             Issue.record("An uninspectable row passed as absent.")
         } catch let error as AppKitTestError {
             #expect(error.reason == .unsupported)
@@ -210,7 +210,7 @@ struct TableTests {
             if acceptsStale { list.replaceNames(with: "Stale") }
         }
         await late.value
-        let final = try rows.exactlyOne().tableSnapshot()
+        let final = try rows.exactlyOne().tableSnapshot
         #expect(final.axRowCount == first.axRowCount)
         #expect(final.visibleRows.first?.staticTexts == (acceptsStale ? ["Stale 0"] : ["Updated 0"]))
         #expect((fresh == final) == !acceptsStale)
@@ -224,12 +224,12 @@ struct TableTests {
         let row = RowProxy()
         list.table.exposedRows = [row, row]
         list.table.exposedSelection = [row]
-        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        expectFailure(.rejected) { _ = try table.tableSnapshot }
         list.table.exposedRows = [row]
         list.table.exposedSelection = [row, row]
-        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        expectFailure(.rejected) { _ = try table.tableSnapshot }
         list.table.exposedSelection = [RowProxy()]
-        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        expectFailure(.rejected) { _ = try table.tableSnapshot }
     }
 
     @Test func anUnavailableSelectionMustNotFallBackToNativeState() throws {
@@ -239,7 +239,7 @@ struct TableTests {
         list.table.selectRowIndexes([0], byExtendingSelection: false)
         let table = try host.byRole(.table).exactlyOne()
         list.table.refuseSelection = true
-        expectFailure(.unsupported) { _ = try table.tableSnapshot() }
+        expectFailure(.unsupported) { _ = try table.tableSnapshot }
         #expect(list.table.selectedRow == 0)
     }
 
@@ -249,7 +249,7 @@ struct TableTests {
         defer { host.close() }
         list.table.selectRowIndexes([2], byExtendingSelection: false)
         list.table.maskSelection = true
-        let state = try host.byRole(.table).exactlyOne().tableSnapshot()
+        let state = try host.byRole(.table).exactlyOne().tableSnapshot
         #expect(state.axSelectedRowIndexes.isEmpty)
         #expect(state.nativeSelectedRowIndexes == [2])
     }
@@ -379,17 +379,17 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.byRole(.table).exactlyOne()
-        let before = try table.tableSnapshot()
+        let before = try table.tableSnapshot
         try #require(before.visibleRows.count > 3)
         let label = try #require(list.observedLabel)
         label.beforeLabel = {
             list.count = 3
             list.replaceNames(with: "New")
         }
-        expectFailure(.stale) { _ = try table.tableSnapshot() }
+        expectFailure(.stale) { _ = try table.tableSnapshot }
         #expect(list.table.numberOfRows == 3)
         #expect(list.table.invalidLookups.isEmpty)
-        let fresh = try table.tableSnapshot()
+        let fresh = try table.tableSnapshot
         #expect(fresh.visibleRows.flatMap(\.staticTexts) == ["New 0", "New 1", "New 2"])
         #expect(before.visibleRows.first?.staticTexts == ["Person 0"])
         try host.checkIsolation()
@@ -402,10 +402,10 @@ extension TableTests {
         list.table.headerView = nil
         let table = try host.byRole(.table).exactlyOne()
         list.table.scrollRowToVisible(999)
-        try #require(try table.tableSnapshot().visibleRows.last?.index == 999)
+        try #require(try table.tableSnapshot.visibleRows.last?.index == 999)
         list.count = 4
         list.replaceNames(with: "New")
-        let current = try table.tableSnapshot()
+        let current = try table.tableSnapshot
         #expect(current.axRowCount == 4)
         #expect(current.nativeRowCount == 4)
         #expect(current.visibleRows.flatMap(\.staticTexts) == ["New 0", "New 1", "New 2", "New 3"])
@@ -421,7 +421,7 @@ extension TableTests {
             let host = try AppKitHost(list)
             defer { host.close() }
             let table = try host.byRole(.table).exactlyOne()
-            let initial = try table.tableSnapshot()
+            let initial = try table.tableSnapshot
             try #require(initial.visibleRows.first?.index == 0)
             let label = try #require(list.observedLabel)
             label.beforeLabel = {
@@ -431,8 +431,8 @@ extension TableTests {
                 default: list.replaceNames(with: "New")
                 }
             }
-            expectFailure(.stale) { _ = try table.tableSnapshot() }
-            let fresh = try table.tableSnapshot()
+            expectFailure(.stale) { _ = try table.tableSnapshot }
+            let fresh = try table.tableSnapshot
             switch change {
             case "selection":
                 #expect(fresh.nativeSelectedRowIndexes == [1])
@@ -450,10 +450,10 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.byRole(.table).exactlyOne()
-        _ = try table.tableSnapshot()
+        _ = try table.tableSnapshot
         list.table.overrideRange = NSRange(location: list.count, length: 1)
         defer { list.table.overrideRange = nil }
-        expectFailure(.rejected) { _ = try table.tableSnapshot() }
+        expectFailure(.rejected) { _ = try table.tableSnapshot }
         #expect(list.table.invalidLookups.isEmpty)
         try host.checkIsolation()
     }
@@ -465,16 +465,16 @@ extension TableTests {
         list.table.headerView = nil
         list.table.selectRowIndexes([0], byExtendingSelection: false)
         let table = try host.byRole(.table, name: "People").exactlyOne()
-        let initial = try table.tableSnapshot()
+        let initial = try table.tableSnapshot
         #expect(!initial.visibleRows.contains { $0.index == 10 })
-        try table.requestFirstResponder()
-        #expect(try table.hasFocusNow())
+        try table.focus()
+        #expect(try table.isFocused)
         #expect(list.table.window?.firstResponder === list.table)
         func verify(_ indexes: IndexSet) throws {
-            let current = try table.tableSnapshot()
+            let current = try table.tableSnapshot
             #expect(current.axSelectedRowIndexes == indexes)
             #expect(current.nativeSelectedRowIndexes == indexes)
-            #expect(try table.hasFocusNow())
+            #expect(try table.isFocused)
             for index in indexes {
                 let row = try #require(current.visibleRows.first { $0.index == index })
                 #expect(row.staticTexts == ["Person \(index)"])
@@ -503,15 +503,15 @@ extension TableTests {
         defer { host.close() }
         let filter = try host.byRole(.textField, name: "Filter").exactlyOne()
         let table = try host.byRole(.table).exactlyOne()
-        try filter.focusForEditing()
+        try filter.focus()
         try host.typePrintableASCII("test")
         list.table.isEnabled = false
-        expectFailure(.disabled) { try table.requestFirstResponder() }
-        #expect(try filter.hasFocusNow())
+        expectFailure(.disabled) { try table.focus() }
+        #expect(try filter.isFocused)
         list.table.isEnabled = true
         list.table.isHidden = true
-        expectFailure(.stale) { try table.requestFirstResponder() }
-        #expect(try filter.hasFocusNow())
+        expectFailure(.stale) { try table.focus() }
+        #expect(try filter.isFocused)
         #expect(try host.byRole(.textField, name: "Filter").read().value == "test")
         try host.checkIsolation()
     }
@@ -522,7 +522,7 @@ extension TableTests {
         defer { host.close() }
         let table = try host.byRole(.table).exactlyOne()
         list.table.hideDuringSelection = true
-        expectFailure(.stale) { _ = try table.tableSnapshot() }
+        expectFailure(.stale) { _ = try table.tableSnapshot }
         #expect(list.table.isHidden)
         try host.checkIsolation()
     }
@@ -540,13 +540,13 @@ extension TableTests {
             list.table.headerView = nil
             list.table.selectRowIndexes([0], byExtendingSelection: false)
             let table = try host.byRole(.table).exactlyOne()
-            let initial = try table.tableSnapshot()
+            let initial = try table.tableSnapshot
             let prior = list.producedRows
             let origin = list.table.visibleRect.origin
             var times: [Duration] = []
             for _ in 0..<21 {
                 let start = ContinuousClock.now
-                let current = try table.tableSnapshot()
+                let current = try table.tableSnapshot
                 times.append(start.duration(to: .now))
                 try #require(current.axRowCount == size && current.nativeRowCount == size)
                 try #require(current.axSelectedRowIndexes == [0] && current.nativeSelectedRowIndexes == [0])
@@ -580,7 +580,7 @@ extension TableTests {
         defer { host.close() }
         let people = try host.byRole(.table, name: "People").exactlyOne()
         list.table.selectRowIndexes([0], byExtendingSelection: false)
-        let before = try people.tableSnapshot()
+        let before = try people.tableSnapshot
         let labels = try (0..<4).map { index in
             try #require(list.table.view(atColumn: 0, row: index, makeIfNecessary: false) as? NSTextField)
         }
@@ -592,8 +592,8 @@ extension TableTests {
                 label.stringValue = "Updated \(index)"
             }
         }
-        expectFailure(.stale) { _ = try people.tableSnapshot() }
-        let after = try people.tableSnapshot()
+        expectFailure(.stale) { _ = try people.tableSnapshot }
+        let after = try people.tableSnapshot
         #expect(before.visibleRows.flatMap(\.staticTexts) == (0..<4).map { "Person \($0)" })
         #expect(after.visibleRows.flatMap(\.staticTexts) == (0..<4).map { "Updated \($0)" })
         #expect(after.nativeSelectedRowIndexes == [0])
@@ -610,11 +610,11 @@ extension TableTests {
         defer { host.close() }
         let people = try host.byRole(.table, name: "People").exactlyOne()
         list.table.selectRowIndexes([0], byExtendingSelection: false)
-        let before = try people.tableSnapshot()
+        let before = try people.tableSnapshot
         let hook = try #require(list.observedLabel)
         hook.beforeLabel = { list.table.maskSelection = true }
-        expectFailure(.stale) { _ = try people.tableSnapshot() }
-        let after = try people.tableSnapshot()
+        expectFailure(.stale) { _ = try people.tableSnapshot }
+        let after = try people.tableSnapshot
         #expect(before.axSelectedRowIndexes == [0])
         #expect(after.axSelectedRowIndexes.isEmpty)
         #expect(after.nativeSelectedRowIndexes == [0])
@@ -629,11 +629,11 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let people = try host.byRole(.table, name: "People").exactlyOne()
-        let before = try people.tableSnapshot()
+        let before = try people.tableSnapshot
         let hook = try #require(list.observedLabel)
         hook.beforeLabel = { list.table.exposedRows = [RowProxy()] }
-        expectFailure(.stale) { _ = try people.tableSnapshot() }
-        let after = try people.tableSnapshot()
+        expectFailure(.stale) { _ = try people.tableSnapshot }
+        let after = try people.tableSnapshot
         #expect(before.axRowCount == 4)
         #expect(after.axRowCount == 1)
         #expect(after.nativeRowCount == 4)
@@ -651,17 +651,17 @@ extension TableTests {
         defer { host.close() }
         list.table.selectRowIndexes([1], byExtendingSelection: false)
         let people = try host.byRole(.table, name: "People").exactlyOne()
-        let prior = try people.tableSnapshot()
+        let prior = try people.tableSnapshot
         let viewport = list.table.visibleRect
         let label = try #require(list.observedLabel)
         label.beforeLabel = {
             list.count += 1
             list.table.noteNumberOfRowsChanged()
         }
-        expectFailure(.stale) { _ = try people.tableSnapshot() }
+        expectFailure(.stale) { _ = try people.tableSnapshot }
         #expect(list.table.visibleRect == viewport)
         #expect(list.table.selectedRowIndexes == [1])
-        let fresh = try people.tableSnapshot()
+        let fresh = try people.tableSnapshot
         #expect(prior.nativeRowCount == 100 && prior.axRowCount == 100)
         #expect(fresh.nativeRowCount == 101 && fresh.axRowCount == 101)
         #expect(fresh.axSelectedRowIndexes == [1] && fresh.nativeSelectedRowIndexes == [1])
@@ -678,26 +678,26 @@ extension TableTests {
         defer { host.close() }
         list.table.selectRowIndexes([8], byExtendingSelection: false)
         let people = try host.byRole(.table, name: "People").exactlyOne()
-        let prior = try people.tableSnapshot()
+        let prior = try people.tableSnapshot
         try #require(!prior.visibleRows.isEmpty)
         let scroll = try #require(list.table.enclosingScrollView)
         let original = scroll.frame.origin
         list.view.clipsToBounds = true
         scroll.setFrameOrigin(NSPoint(x: list.view.bounds.maxX + 30, y: original.y))
-        let clipped = try people.tableSnapshot()
+        let clipped = try people.tableSnapshot
         #expect(list.table.visibleRect.isEmpty)
         #expect(clipped.visibleRows.isEmpty)
         #expect(clipped.axRowCount == 12 && clipped.nativeRowCount == 12)
         #expect(clipped.axSelectedRowIndexes == [8] && clipped.nativeSelectedRowIndexes == [8])
         // Also cover a table that uses the NSNotFound empty-range sentinel.
         list.table.overrideRange = NSRange(location: NSNotFound, length: 0)
-        #expect(try people.tableSnapshot() == clipped)
+        #expect(try people.tableSnapshot == clipped)
         list.table.overrideRange = nil
         scroll.setFrameOrigin(original)
-        #expect(try people.tableSnapshot().visibleRows == prior.visibleRows)
+        #expect(try people.tableSnapshot.visibleRows == prior.visibleRows)
         list.count = 0
         list.table.reloadData()
-        let empty = try people.tableSnapshot()
+        let empty = try people.tableSnapshot
         #expect(empty.visibleRows.isEmpty)
         #expect(empty.axRowCount == 0 && empty.nativeRowCount == 0)
         #expect(empty.axSelectedRowIndexes.isEmpty && empty.nativeSelectedRowIndexes.isEmpty)
@@ -712,13 +712,13 @@ extension TableTests {
         let host = try AppKitHost(list)
         defer { host.close() }
         let table = try host.byRole(.table, name: "People").exactlyOne()
-        let before = try table.tableSnapshot()
+        let before = try table.tableSnapshot
         let label = try #require(list.observedLabel)
         label.beforeLabel = { [weak list] in
             list?.table.beforeLookup = { list?.replaceNames(with: "Reloaded") }
         }
-        expectFailure(.stale) { _ = try table.tableSnapshot() }
-        let fresh = try table.tableSnapshot()
+        expectFailure(.stale) { _ = try table.tableSnapshot }
+        let fresh = try table.tableSnapshot
         #expect(before.visibleRows.first?.staticTexts == ["Person 0"])
         #expect(fresh.visibleRows.first?.staticTexts == ["Reloaded 0"])
         #expect(before.nativeRowCount == fresh.nativeRowCount)

@@ -7,14 +7,13 @@ struct TabRouteTests {
     enum Field: CaseIterable { case text, search, combo }
     enum Link: CaseIterable { case direct, disabled, hidden }
     enum Direction: CaseIterable {
-        case forward, backward, shifted
+        case forward, backward
 
         @MainActor
         func send(to host: AppKitHost) throws {
             switch self {
             case .forward: try host.pressKey(.tab)
-            case .backward: try host.pressKey(.shiftTab)
-            case .shifted: try host.pressKey(.tab, modifiers: .shift)
+            case .backward: try host.pressKey(.tab, modifiers: .shift)
             }
         }
     }
@@ -54,7 +53,7 @@ struct TabRouteTests {
             form.connect(to: form.destination, via: link, direction: direction)
             try direction.send(to: form.host)
             let destination = try form.host.byRole(.textField, name: "Quantity").exactlyOne()
-            #expect(try destination.hasFocusNow())
+            #expect(try destination.isFocused)
             #expect(form.receiver.commits == 1)
             #expect(form.source.stringValue == "8")
             #expect(form.foreign.consulted == 0)
