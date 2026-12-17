@@ -48,11 +48,24 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     #expect(firstSearch.value == "Searching for red")
     #expect(lookup.started == ["red"])
 
-    // Finish the request in the local stand-in. The same query is valid again.
+    // Leave the last character selected while the result arrives.
+    try host.pressKey(.rightArrow, modifiers: .command)
+    try host.pressKey(.leftArrow, modifiers: .shift)
+    let selected = try field.exactlyOne().textSelection
+    try #require(selected.text == "d")
     lookup.finish()
-    let results = try host.byRole(.staticText, name: "Found red").read()
-    #expect(results.value == "Found red")
-    #expect(try field.exactlyOne().isFocused)
+    let result = try host.byRole(.staticText, name: "Found red").exactlyOne()
+    let layout = try result.geometry
+    #expect(layout.visibleRect == layout.frame)
+    #expect(try result.textFits)
+    #expect(result.atLookup.value == "Found red")
+    #expect(lookup.feedback == ["Searching for red", "Found red"])
+    let current = try field.exactlyOne()
+    try #require(try current.isFocused)
+    let remainingSelection = try current.textSelection
+    #expect(remainingSelection == selected)
+
+    // A later, deliberate submission of the same query is valid.
     try host.pressKey(.return)
     #expect(lookup.started == ["red", "red"])
     let secondSearch = try pending.read()
@@ -64,19 +77,25 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
 private final class TagLookup: NSObject {
     let status = NSTextField(labelWithString: "Ready")
     var started: [String] = []
+    private(set) var feedback: [String] = []
     private var pending: String?
+
+    private func show(_ message: String) {
+        feedback.append(message)
+        status.stringValue = message
+    }
 
     @objc func request(_ sender: NSSearchField) {
         let query = sender.stringValue
         guard pending != query else { return }
         pending = query
         started.append(query)
-        status.stringValue = "Searching for \(query)"
+        show("Searching for \(query)")
     }
 
     func finish() {
         guard let pending else { return }
         self.pending = nil
-        status.stringValue = "Found \(pending)"
+        show("Found \(pending)")
     }
 }

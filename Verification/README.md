@@ -2,6 +2,44 @@
 
 The [hidden driver](../Tests/VerificationTests/HiddenDriver.swift) exercises native controls in unordered windows. The [visible driver](UITests/VisibleDriver.swift) uses XCUITest against the reference app. Each driver must satisfy the same [expected behavior](../Tests/VerificationTests/Contract) at each step. The checks include intermediate selections, focus, action counts and changes to the model.
 
+See the [0.2.0](../Releases/0.2.0.md#verification) and [0.1.0](../Releases/0.1.0.md#verification) verification reports for a summary of the release checks. The [full comparison history](#scope-of-the-evidence) identifies the original recordings and their limitations.
+
+## Pair a search test with a keyboard journey
+
+**Hidden component test.** Run `./Verification/test.sh --package-path Examples/Tags --filter submittingASearch`. The [Tags test](../Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) types `red`, submits it and selects the last letter before delivering a local reply. It checks that the search field still has focus and the same UTF-16 selection, the result label fits, and feedback was exactly `["Searching for red", "Found red"]`. A second “Found red” would leave the final label unchanged. Recording each update catches it. A later deliberate submission must still work.
+
+**Visible app test.** Keep one journey for the window and menu routing. This example assumes a running test fixture with an empty editor named “Document body”, a second pane and a Find bar that opens empty on ⌘F and closes on Escape. Adapt the names and dismissal key to your app. Run it only in an exclusive desktop session with a disposable document.
+
+```swift
+import XCTest
+
+final class FindRoutingTests: XCTestCase {
+    @MainActor
+    func testFindReturnsTypingToTheOriginalPane() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let editor = app.textViews["Document body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.click()
+
+        let find = app.searchFields["Find tags"]
+        XCTAssertFalse(find.exists)
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(find.waitForExistence(timeout: 2))
+        app.typeText("red")
+        XCTAssertEqual(find.value as? String, "red")
+
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(find.waitForNonExistence(timeout: 2))
+        app.typeText("x")
+        XCTAssertEqual(editor.value as? String, "x")
+    }
+}
+```
+
+Send the text through `app` without clicking Find or refocusing the editor. A broken shortcut fails at the first transition. A different pane stealing focus fails at the last assertion. This is an illustrative UI test for an app target. The Tags package has no running app, and this journey is outside the recorded comparison set.
+
 ## Run without using the desktop
 
 Run the following command from the package root on a Mac with Xcode selected and a windowing session.

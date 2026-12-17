@@ -88,6 +88,7 @@ struct DiscoverabilityTests {
         #expect(inventory.actions.contains("element.sendMouse(_:modifiers:)"))
         #expect(inventory.observations.contains("element.textSelection"))
         #expect(inventory.observations.contains("element.geometry"))
+        #expect(inventory.observations.contains("element.textFits"))
         #expect(inventory.observations.contains("element.tableSnapshot"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(_:modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(command:)"))
