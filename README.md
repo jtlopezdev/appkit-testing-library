@@ -300,9 +300,11 @@ let layout = try result.textLayout
 
 The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative.
 
-- `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
+- `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
 - `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
 - `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
+
+Keep the fit assertion even when the frame is as wide as the intrinsic content. In a [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing), “Result Ready” had an intrinsic width of 81 points. The drawing still differed from the roomy reference at widths of 81, 82 and 84 points.
 
 ## Short queries and failure reports
 

@@ -9,7 +9,7 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples diagnostics swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples diagnostics swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing layout-study desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
@@ -33,6 +33,7 @@ help:
 	@echo "make compatibility Run the same comparison and require both historical Git commits"
 	@echo "make appearances   Replay in four AppKit appearances and check fixture release"
 	@echo "make drawing       Compare offscreen archive fills with saved XCUITest readings in four appearances"
+	@echo "make layout-study  Compare 1,752 label fit observations with local AppKit drawings"
 	@echo "make desktop-probe VISIBLE. Check clicks and typing on one task form before a comparison"
 	@echo "make caret-study   VISIBLE. Compare 193 center clicks and edits with both local caret modes"
 	@echo "make checkbox-study VISIBLE. Compare 504 checkbox clicks near tracking edges and overlays"
@@ -118,6 +119,9 @@ appearances:
 
 drawing:
 	./Verification/replay.sh --drawing
+
+layout-study:
+	APPKIT_TESTING_LAYOUT=1 $(SWIFT_TEST) -c release --filter LabelDrawingTests
 
 desktop-probe:
 	./Verification/compare.sh --probe

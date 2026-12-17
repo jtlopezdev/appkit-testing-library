@@ -90,6 +90,19 @@ To check repeatability with the tested commit in the local Git history, run the 
 
 The [previous row-target pair](Evidence/Previous/) at `03fbcdd` used explicit clicks in the contact table and folder outline. The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay requires a version 4 report with the new audit controls and the source of its warning count. Earlier version 3 reports remain historical inputs for the regression test.
 
+### Compare label fit with AppKit drawing
+
+Run `make layout-study` for the full [label checks](../Tests/AppKitTestingTests/LabelDrawingTests.swift). The quiet suite runs a small subset. The drawing check compares each label with itself at a roomy width or, for wrapping, at the same width with ample height and no line limit. It captures two stable reference drawings and compares the nonblank pixel rows. The test fails if a label reported as fully visible draws differently. Narrow and short controls must also change the drawing. Images stay in memory.
+
+| On arm64 macOS 27.3 (26C62) with Xcode 27.3 (27C47) | Cases | Fit and matched | Fit and differed | Did not fit and matched | Did not fit and differed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single line, 10 strings, 3 font sizes, 4 line-break modes, 13 widths | 1,560 | 552 | 0 | 51 | 957 |
+| Wrapped, 4 strings, 2 font sizes, 2 wrapping modes, 3 widths, 4 height and line-limit settings | 192 | 106 | 0 | 0 | 86 |
+
+In **309 single-line cases** the frame was at least as wide as the field’s intrinsic content and the drawing still differed. Replacing the fit check with that width comparison in a disposable build failed at 81, 82 and 84 points for “Result Ready” in 13-point medium system type. Using only the required height for wrapped text missed a one-line limit. The small tests caught both substitutions and passed again after restoring the implementation.
+
+These measurements concern synthetic black text on a white canvas. A difference does not diagnose an ellipsis. A matching set of rows ignores vertical translation, blank space, actual screen updates and sibling occlusion. The 51 conservative cases show why a failed estimate warrants inspection. Keep a visible rendering check when appearance matters. The [Moon Rabbit study](MoonRabbit/README.md) includes a separate visible picker check.
+
 ### Check appearance and teardown
 
 `make appearances` repeats replay under four light and dark appearances and checks that the hosted windows, views and controllers are released.

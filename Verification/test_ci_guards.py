@@ -101,10 +101,12 @@ sleep() {
 
     def test_diagnostics_require_a_failing_exit_and_two_attachments(self):
         script = (ROOT / "Verification/test-diagnostics.sh").read_text()
-        result = between(script, "|| code=$?\n", "grep -Fq 'PROBE completed'")
         check = between(script, 'files=("$out"/attachments/*)\n', "for heading in")
-        for code in ("0", "1", "2"):
-            self.run_guard(result, code == "1", code=code)
+        for runner, required in [("swift test --package-path", "1"), ("xcodebuild test", "65")]:
+            self.assertIn(runner, script)
+            result = script.split(runner, 1)[1].split("|| code=$?\n", 1)[1].splitlines()[0]
+            for code in ("0", "1", "2", "65"):
+                self.run_guard(result, code == required, code=code)
         for count in range(4):
             self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
 

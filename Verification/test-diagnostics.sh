@@ -4,6 +4,10 @@
 # Exercise the failure path in a throwaway consumer. A compiler failure,
 # an incomplete run or a successful expectation must not pass this probe.
 set -euo pipefail
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --xcode ) ]]; then
+    echo "Usage: Verification/test-diagnostics.sh [--xcode]" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 mkdir -p .build
 out="$(mktemp -d "$PWD/.build/diagnostics.XXXXXXXX")"
@@ -31,8 +35,40 @@ import Testing
 SWIFT
 echo "Checking Swift Testing failure output in $out"
 code=0
-swift test --package-path "$out" --attachments-path "$out/attachments" > "$out/log" 2>&1 || code=$?
-test "$code" = 1
+if [[ $# -eq 1 ]]; then
+    cd "$out"
+    xcodebuild -list -json > schemes.json 2> list.log
+    scheme=$(python3 -c 'import json; name, = json.load(open("schemes.json"))["workspace"]["schemes"]; print(name)')
+    xcodebuild test -scheme "$scheme" -destination "platform=macOS,arch=$(uname -m)" \
+        -derivedDataPath "$out/Derived" -parallel-testing-enabled NO \
+        -resultBundlePath "$out/probe.xcresult" > "$out/log" 2>&1 || code=$?
+    test "$code" = 65
+    xcrun xcresulttool get test-results summary --path probe.xcresult > summary.json
+    xcrun xcresulttool get test-results tests --path probe.xcresult > tests.json
+    xcrun xcresulttool export attachments --path probe.xcresult --output-path "$out/export" > export.log
+    python3 -B - <<'PY'
+import json, shutil, sys
+from pathlib import Path
+
+summary = json.loads(Path("summary.json").read_text())
+if (summary["result"] != "Failed" or summary["failedTests"] != 1 or summary["totalTestCount"] != 1
+        or summary["skippedTests"] or summary["expectedFailures"]):
+    sys.exit("Expected the single probe to fail")
+export = Path("export")
+case, = json.loads((export / "manifest.json").read_text())
+# Xcode can also attach a complete issue description. Check its privacy
+# separately and count only the reports created by the helper.
+for path in [Path("summary.json"), Path("tests.json"), *export.glob("*.txt")]:
+    if "sensitive-" in path.read_text():
+        sys.exit("The fixture marker leaked into the Xcode result")
+for item in case["attachments"]:
+    if item["suggestedHumanReadableName"].startswith("AppKit_"):
+        shutil.copy(export / item["exportedFileName"], "attachments")
+PY
+else
+    swift test --package-path "$out" --attachments-path "$out/attachments" > "$out/log" 2>&1 || code=$?
+    test "$code" = 1
+fi
 grep -Fq 'PROBE completed' "$out/log"
 grep -Fq 'Probe.swift:13:' "$out/log"
 grep -Fq 'Probe.swift:14:' "$out/log"

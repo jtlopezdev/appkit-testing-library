@@ -31,6 +31,7 @@
     { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
     { "command": "make compatibility", "usesDesktop": false, "purpose": "Run the same compatibility comparison and require both historical Git commits to verify the recorded inputs" },
     { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Does not inspect pixels." },
+    { "command": "make layout-study", "usesDesktop": false, "purpose": "Compare 1,560 single-line and 192 wrapped label measurements with local offscreen reference drawings. This cannot establish actual screen rendering." },
     { "command": "make drawing", "usesDesktop": false, "purpose": "Repeat appearance replay and compare 32 offscreen archive fill classifications per appearance with the same saved XCUITest readings. No screenshot or image export. Offscreen redraw does not prove visible rendering." },
     { "command": "make coverage", "usesDesktop": false, "purpose": "Verify all tests in a fresh instrumented build and measure the library with LLVM" },
     { "command": "make sanitize", "usesDesktop": false, "purpose": "Run quiet tests in separate fresh Address Sanitizer and Thread Sanitizer builds, checking runtime linkage, diagnostics and completion" },
@@ -169,7 +170,7 @@
       },
       {
         "covers": ["element.hasTruncatedGlyphs"],
-        "guaranteed": "Reads truncated glyph ranges from a readable TextKit 1 text view. Returns nil for other elements without requesting compatibility mode.",
+        "guaranteed": "Reads truncated glyph ranges from a readable TextKit 1 text view. Rechecks attributed text, container settings and ranges for changes. Returns nil for other elements without requesting compatibility mode.",
         "platformDependent": "AppKit lays out the current text container and reports its truncated line fragments.",
         "unsupported": "Inferring that all text is visible or detecting ellipses in TextKit 2 and static labels."
       },
@@ -256,6 +257,7 @@
     "Examples/Tags/Tests/TagsTests/ExpectUI.swift",
     "Tests/AppKitTestingTests/ConsumerTests.swift",
     "Tests/AppKitTestingTests/LabelFitTests.swift",
+    "Tests/AppKitTestingTests/LabelDrawingTests.swift",
     "Tests/AppKitTestingTests/CallbackTests.swift",
     "Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift",
     "Examples/Tags/Tests/TagsTests/CustomActionTests.swift",
@@ -334,6 +336,7 @@
     "guide": "Migration.md",
     "evidence": "Releases/README.md",
     "diagnosticsProbe": "./Verification/test-diagnostics.sh",
+    "xcodeDiagnosticsProbe": "./Verification/test-diagnostics.sh --xcode",
     "moonRabbit": "Verification/MoonRabbit/README.md",
     "hidden": "Verification/MoonRabbit/Hidden.swift",
     "visible": "Verification/MoonRabbit/Visible.swift",

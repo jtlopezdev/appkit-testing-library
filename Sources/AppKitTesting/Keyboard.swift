@@ -334,6 +334,7 @@ extension Element {
     public func performKeyEquivalent(_ key: AppKitHost.Key, modifiers: NSEvent.ModifierFlags = []) throws
         -> Bool
     {
+        host?.remember("performKeyEquivalent")
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
@@ -344,13 +345,13 @@ extension Element {
     /// Use "s" for Command-S or "S" for Command-Shift-S. Verify the action's
     /// effect separately. Only a visible test can establish application routing.
     public func performKeyEquivalent(command character: Character) throws -> Bool {
+        host?.remember("performKeyEquivalent")
         let stroke = try Stroke(character: character, command: true)
         return try offerShortcut { _ in stroke }
     }
 
     private func offerShortcut(_ stroke: (Bool) -> Stroke) throws -> Bool {
         let (host, node) = try pressTarget()
-        host.remember("performKeyEquivalent")
         guard let button = node.view as? NSButton, !(button is NSPopUpButton),
             item === button || item === button.cell, try !hasShortcutHandler(below: button)
         else {

@@ -240,3 +240,20 @@ extension ConsumerTests {
         #expect(try !a.overlaps(b))
     }
 }
+
+extension ConsumerTests {
+    @Test func diagnosticsIncludeRefusedButtonShortcutsOnceAndOmitTheirArguments() throws {
+        let button = NSButton(title: "Secret", target: nil, action: nil)
+        let host = try AppKitHost(button)
+        defer { host.close() }
+        let save = try host.button("Secret")
+        expectFailure(.unsupported) { _ = try save.performKeyEquivalent(command: "é") }
+        expectFailure(.unsupported) { _ = try save.performKeyEquivalent(.return, modifiers: .capsLock) }
+        button.isEnabled = false
+        expectFailure(.disabled) { _ = try save.performKeyEquivalent(.return) }
+        let report = try host.failureReport()
+        #expect(report.components(separatedBy: "performKeyEquivalent").count == 4)
+        #expect(!report.contains("Secret"))
+        #expect(!report.contains("é"))
+    }
+}

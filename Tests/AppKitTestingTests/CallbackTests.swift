@@ -164,3 +164,56 @@ extension CallbackTests {
         #expect(!report.contains("secret"))
     }
 }
+
+private final class GlyphGroup: NSView {
+    var reads = 0
+    var trigger = 0
+    var onRead: (() -> Void)?
+
+    override func accessibilityChildren() -> [Any]? {
+        reads += 1
+        if reads == trigger { onRead?() }
+        return subviews
+    }
+}
+
+extension CallbackTests {
+    enum GlyphChange: CaseIterable {
+        case text, font, width, limit
+    }
+
+    @Test(arguments: GlyphChange.allCases)
+    func finalTreeReadCanInvalidateGlyphLayout(change: GlyphChange) throws {
+        let text = NSTextView(usingTextLayoutManager: false)
+        text.isVerticallyResizable = false
+        text.isHorizontallyResizable = false
+        let long = "The quick brown fox jumps over the lazy dog"
+        text.string = change == .text || change == .font ? "Ready" : long
+        text.font = .systemFont(ofSize: 12)
+        let root = GlyphGroup()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.group)
+        root.addSubview(text)
+        text.frame = NSRect(x: 0, y: 0, width: change == .width ? 640 : 90, height: 128)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let container = try #require(text.textContainer)
+        container.maximumNumberOfLines = change == .limit ? 0 : 1
+        container.lineBreakMode = .byTruncatingTail
+        let area = try host.byRole(.textArea).exactlyOne()
+        root.reads = 0
+        try #require(try area.hasTruncatedGlyphs == false)
+        root.trigger = root.reads
+        root.reads = 0
+        root.onRead = {
+            switch change {
+            case .text: text.string = long
+            case .font: text.font = .systemFont(ofSize: 40)
+            case .width: text.frame.size.width = 90
+            case .limit: container.maximumNumberOfLines = 1
+            }
+        }
+        expectFailure(.stale) { _ = try area.hasTruncatedGlyphs }
+        #expect(try area.hasTruncatedGlyphs == true)
+    }
+}

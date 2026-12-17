@@ -46,7 +46,7 @@ for width in [280, 296, 336] {
 
 <!-- SPDX-SnippetEnd -->
 
-The one-point allowance comes from [Moon Rabbit’s picker](Verification/MoonRabbit/Hidden.swift). It applies only to its width comparison. Keep the fit assertion independent. For a wrapping label check `requiredHeight`, height and line limit together. Intrinsic size can depend on wrapping. Compare host points with label points only for unscaled, unrotated views. A nil truncation reading means the control cannot establish whether it drew an ellipsis.
+The one-point allowance comes from [Moon Rabbit’s picker](Verification/MoonRabbit/Hidden.swift). It applies only to its width comparison. Keep the fit assertion independent. The [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing) found labels that met their intrinsic width and still drew differently. For a wrapping label check `requiredHeight`, height and line limit together. Intrinsic size can depend on wrapping. Compare host points with label points only for unscaled, unrotated views. A nil truncation reading means the control cannot establish whether it drew an ellipsis.
 
 ## Replace a direct action
 
@@ -114,7 +114,9 @@ This evaluates the expression once. A failed check records a nonfatal issue at t
 
 The helper leaves ordinary `#expect` and `#require` unchanged. For a precondition that must stop the test, use `#require`. In XCTest capture `try host.failureReport(for: field)` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
 
-The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames, clipped rectangles and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages. Run `./Verification/test-diagnostics.sh` here to verify a deliberate failure in a disposable consumer.
+The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames, clipped rectangles and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages.
+
+Run `make diagnostics` here to check two deliberate failures in a disposable SwiftPM consumer. Use `./Verification/test-diagnostics.sh --xcode` to check the same cases in an Xcode result bundle. Each probe requires the expected failures at the caller and both redacted attachments.
 
 ## Decide whether to retire the old test
 
