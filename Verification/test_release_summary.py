@@ -28,8 +28,12 @@ class SummaryTests(unittest.TestCase):
 
     def test_published_pairs_preserve_the_verified_results(self):
         evidence = Path(__file__).with_name("Evidence")
-        sources = (evidence / "f70d386/macos-26.7.3-xcode-26.3-a.sha256").read_text().splitlines()[1:]
+        reference = evidence / "f70d386/macos-26.7.3-xcode-26.3-a.json"
+        sources = reference.with_suffix(".sha256").read_text().splitlines()[1:]
+        macos26 = json.loads(reference.read_text())
+        reviewed = "ed047db57846889c6f981e6c669cae893b881fda"
         for revision in [
+            reviewed,
             "1e5c6ebb15811012aaa3b2f13aeacea9bddf862e",
             "bc1480144fb94843f67d88e0e52010b2409f045c",
             "92e6625c0f0b3800172f211cd676857991620ff7",
@@ -47,8 +51,11 @@ class SummaryTests(unittest.TestCase):
             first, second = reports
             self.assertLess(first["date"], second["date"])
             self.assertEqual(first["runtimeWarningCount"], 1)
-            for key in ["operatingSystem", "architecture", "xcode", "swift", "runtimeWarningCount", "audit", "proof"]:
+            for key in ["operatingSystem", "architecture", "xcode", "swift", "runtimeWarningCount",
+                        "warningSource", "audit", "proof"]:
                 self.assertEqual(first[key], second[key], key)
+                if revision == reviewed:
+                    self.assertEqual(first[key], macos26[key], key)
 
     def test_development_recording_preserves_the_measured_commit_and_inputs(self):
         evidence = Path(__file__).with_name("Evidence")

@@ -1,0 +1,24 @@
+{
+  "revision": "ed047db57846889c6f981e6c669cae893b881fda",
+  "moonRabbit": "ed298969d024472bd5d96c7489b1a10971e6b637",
+  "swiftTerm": "d76445324c31204a069326727129bf02ff3647c0",
+  "architecture": "arm64",
+  "macOS": "27.3",
+  "build": "26C62",
+  "xcode": "Xcode 27.3\nBuild version 27C47",
+  "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+  "date": "2026-12-17T14:25:40+00:00",
+  "runtimeWarningCount": {
+    "hidden": 1
+  },
+  "observations": [
+    "ATL hidden control 11111",
+    "ATL hidden name 01111",
+    "ATL hidden duplicate 10111",
+    "ATL hidden selection 11011",
+    "ATL hidden picker 11101",
+    "ATL hidden badge 11110",
+    "ATL hidden shortcut 11111",
+    "ATL hidden focus 11111"
+  ]
+}

@@ -45,9 +45,9 @@ Expect `REPEAT  All ordered steps and separate probes match in both reports.` Th
 
 ## Development build
 
-[The development report](Next.md) covers two fresh foreground comparisons at `1e5c6eb`, their strict repeatability check and the separate [Moon Rabbit study](../Verification/MoonRabbit/README.md). To recheck the development recordings, substitute `1e5c6eb` in the [pair command](#recheck-a-pair).
+[The development report](Next.md#fresh-foreground-comparisons) includes two fresh foreground comparisons on macOS 26 at `ed047db` after review and two on macOS 27 at `1e5c6eb` before review. Both pairs passed strict repeatability within their own environment. To recheck either pair, substitute its commit prefix in the [pair command](#recheck-a-pair).
 
-In Moon Rabbit, XCUITest alone caught 2 of 7 deliberately chosen defects. Both involved application routing. Both drivers caught the five isolated component defects. These counts are separate from the reference workflows.
+In [Moon Rabbit](../Verification/MoonRabbit/README.md) at `1e5c6eb`, XCUITest alone caught 2 of 7 deliberately chosen defects. Both involved application routing. Both drivers caught the five isolated component defects. The hidden rerun at `ed047db` reproduced all eight component rows, including the healthy control. These counts are separate from the reference workflows.
 
 ## Where the shared cases stop
 

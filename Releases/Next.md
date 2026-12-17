@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 AppKitTesting contributors
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# Development build · 1e5c6eb
+# Development evidence
 
 **In the Moon Rabbit study at `1e5c6eb`, the component tests missed two of seven defects that XCUITest caught.** Both required the running app. Keep ⌘F and a check that the first line typed after Escape reaches the original terminal. All five shared checks failed on their intended defect. See the [observations](../Verification/MoonRabbit/1e5c6eb.json), [drivers and instrumentation](../Verification/MoonRabbit/README.md) and [migration cookbook](../Migration.md).
 
@@ -32,42 +32,61 @@ In [1,752 offscreen checks](../Verification/README.md#compare-label-fit-with-app
 
 ## Verification
 
-Both fresh comparisons used the same clean commit, `1e5c6eb`, on Apple Silicon, macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4. This is a development build. See [release evidence](README.md) for the two released versions.
+### Fresh foreground comparisons
 
-- **Fresh comparisons** [Run A](../Verification/Evidence/1e5c6eb/a.json) and [run B](../Verification/Evidence/1e5c6eb/b.json) each matched 5,165 ordered observations per driver across 17 workflows. Both passed strict same-revision review, including the separate probes. Each run rejected 77,838 altered exports and 13,121 altered supporting checks.
-- **Replay** New hidden runs matched the 12 recordings from `32336a8` and `f70d386`, both pairs from the original release tags and [the earlier comparison at `8ef839a`](../Verification/Evidence/8ef839a/a.json). All six compatibility checks passed. Strict cross-version review still failed on missing macOS 15 warning counts and the different tools used on macOS 26 and 27.
-- **Defects** Both drivers caught all 121 injected defects in the reference workflows. Visible only 0, hidden only 0, neither 0. Each case counts once. The Moon Rabbit study above and the supplementary probes are separate.
-- **Visible coverage** Keep application routing, keyboard and pointer delivery, rendering, accessibility services, gestures and input methods. The reference workflows do not exercise every new API.
-- **Differences** TextKit 2 Undo differed at 16 of 288 supplementary checkpoints. Offscreen drawing missed a stale highlight. AX press missed a pointer-specific selection fault. Focus and center click differed on caret placement. Each reference run logged one priority inversion. Both stacks included pending text checking and responder resignation. The stacks alone cannot establish cause.
+In the 17 reference workflows, **both drivers caught all 121 injected defects**. Visible only 0, hidden only 0, neither 0. Each run matched 5,165 ordered observations per driver. The rows below exercise the same cases. Keep these counts separate from Moon Rabbit and the supplementary probes.
 
-To check both recordings, run this from a checkout with `1e5c6eb` in local Git history.
+| Development commit | Original recordings | Apple Silicon environment |
+| --- | --- | --- |
+| `ed047db` after review | [A](../Verification/Evidence/ed047db/a.json) and [B](../Verification/Evidence/ed047db/b.json) | macOS 26.7.3 (25G342), Xcode 26.3 (17C529), Swift 6.2.4 |
+| `1e5c6eb` before review | [A](../Verification/Evidence/1e5c6eb/a.json) and [B](../Verification/Evidence/1e5c6eb/b.json) | macOS 27.3 (26C62), Xcode 27.3 (27C47), Swift 6.4.4 |
+
+Both the [first](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50074870811) and [second](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50074864440) hosted runs passed the desktop probe and full comparison. Strict repeatability passed within each pair, including the separate probes. Each run rejected 77,838 altered exports and 13,121 changes to supporting checks. Each full run logged one priority inversion. The stacks included pending text checking and responder resignation. They cannot establish a cause. Xcode did not report warning counts for the shorter hosted desktop probes.
+
+To compare a fresh hidden run with both recordings, use a checkout with `ed047db` in local Git history. This command also checks the original manifests.
 
 ```sh
-./Verification/replay.sh --pair Verification/Evidence/1e5c6eb/a.json Verification/Evidence/1e5c6eb/b.json
+./Verification/replay.sh --pair Verification/Evidence/ed047db/a.json Verification/Evidence/ed047db/b.json
 ```
 
-### Additional checks
+Earlier attempts on other revisions timed out awaiting local UI automation authentication. They ran no visible tests and contributed no results.
 
-Swift’s API digester found no breaking changes against 0.1.0 or 0.2.0. The new symbol graph retained all 181 public symbols from 0.1.0 and all 182 from 0.2.0.
+### Replay and limits
 
-All 741 quiet tests completed under serial Debug, default scheduling, Release, coverage, the explicit SDK check and both sanitizers. The external Tags package completed 21 tests under both schedules. The fresh instrumented build covered 99.38% of library lines. All 17 stress tests passed. The [appearance and drawing checks](../Verification/README.md#check-appearance-and-teardown) matched the 12 recordings in each of four appearances.
+The [macOS 15, 26 and 27 checks](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50074842859) for `ed047db` each matched all 12 recordings from `32336a8` and `f70d386` and passed the six compatibility comparisons. Fresh local hidden runs also matched each original [release pair](README.md) and the [recording at `8ef839a`](../Verification/Evidence/8ef839a/a.json). Strict cross-version review still fails on missing macOS 15 warning counts and different tools on macOS 26 and 27.
 
-Both [Swift Testing probes](../Migration.md#diagnose-a-failure) verified two intentional failures at the caller and two redacted attachments. Xcode also recorded two redacted issue descriptions and one priority inversion. The local steps of the [GitHub Actions example](../Migration.md#keep-the-failure-report-in-github-actions) selected both reports.
+TextKit 2 Undo differed at 16 of 288 supplementary checkpoints. Offscreen drawing missed a stale highlight. AX press missed a pointer-specific selection defect. Focus and center click differed on caret placement. Keep visible checks for application routing, keyboard and pointer delivery, rendering, accessibility services, gestures and input methods. The reference workflows do not exercise every new API.
 
-The [Notebook journeys](../Verification/Integration/README.md) passed 41 ordered checkpoints across nine launches, including four reopens. They detected all three intentional faults. Xcode reported one priority inversion in the menu and tag editor journey. The [Moon Rabbit study](../Verification/MoonRabbit/README.md) recorded one priority inversion in the hidden test and zero visible runtime warnings.
+### After review
 
-Earlier attempts on other revisions timed out while Xcode waited for local UI automation authentication. They ran no visible tests and contributed no results. Both reference runs above and the application studies completed after authentication.
+A later accessibility sibling could rename a label or text view, withdraw access, change enabled state or remove the element from accessibility. All eight [regression cases](../Tests/AppKitTestingTests/CallbackTests.swift) failed on `e937280` and passed on `ed047db`. Layout now rechecks identity and access after the entire traversal. Other fixes catch changed label sizing options and edits to a reused TextKit exclusion path.
+
+- **Moon Rabbit** The [hidden study at `ed047db`](../Verification/MoonRabbit/ed047db.json) reproduced the eight component rows. The three original tests and two cookbook tests passed. Each of these three Xcode runs logged one priority inversion. The last visible Moon Rabbit comparison was at `1e5c6eb`.
+- **Development checks** On the macOS 27.3 system above, `ed047db` passed all 746 tests in serial Debug, default scheduling, Release, coverage, the explicit SDK build and both sanitizers. Tags passed 21/21 tests per schedule. The 17 stress checks passed. The [appearance and drawing checks](../Verification/README.md#check-appearance-and-teardown) matched all 12 recordings in each of four appearances.
+- **Diagnostics** [SwiftPM and Xcode](../Migration.md#diagnose-a-failure) each recorded two deliberate failures at the caller with two redacted attachments. Xcode logged one priority inversion. The probe rejects an incomplete run, an extra issue, a wrong caller or two headings in one report.
+- **Compatibility** Swift’s API digester found no breaking changes. The symbol graph retained all 181 public symbols from 0.1.0 and all 182 from 0.2.0.
+- **Further tests** At `53140e8`, four new tests cover editing, focus, virtual geometry and inconsistent glyph ranges. Library sources, reference fixtures and drivers match `ed047db`. All 750 tests passed under Address Sanitizer, Thread Sanitizer, the explicit SDK build and coverage. Line coverage reached 99.50% for the library.
 
 ### Challenge the new API checks
 
-In a disposable checkout of `1e5c6eb`, we changed one library behavior at a time. The [consumer tests](../Tests/AppKitTestingTests/ConsumerTests.swift), [callback tests](../Tests/AppKitTestingTests/CallbackTests.swift) and [drawing tests](../Tests/AppKitTestingTests/LabelDrawingTests.swift) passed all 23 tests before and after these 17 changes. Each change failed its targeted assertion. A build error, crash or incomplete run did not count as a detection.
+In a disposable checkout of `53140e8`, all 46 [consumer](../Tests/AppKitTestingTests/ConsumerTests.swift), [callback](../Tests/AppKitTestingTests/CallbackTests.swift), [label fit](../Tests/AppKitTestingTests/LabelFitTests.swift) and [drawing](../Tests/AppKitTestingTests/LabelDrawingTests.swift) tests passed before and after these 30 isolated changes. Each change failed a targeted assertion. Crashes, build errors and incomplete runs did not count. These checks exercise the library itself.
 
-| Area | Temporary changes |
-| --- | --- |
-| Queries | Take the first duplicate button, label or search field. Ignore the search subrole. |
-| Announcements | Drop consecutive duplicates, reverse the order or mix windows. |
-| Layout | Treat unknown truncation as false, ignore clipping, intersect full frames, use only width or only height. |
-| Glyphs | Always report no truncation or skip the final content and size check. |
-| Diagnostics | Disclose a name, identify the wrong target or drop the action history. |
+| Area | Count | Temporary changes |
+| --- | ---: | --- |
+| Queries | 4 | Take the first duplicate button, label or search field. Ignore the search subrole. |
+| Announcements | 3 | Drop consecutive duplicates, reverse the order or mix windows. |
+| Layout | 9 | Report unknown truncation as false, ignore clipping, intersect full frames, use only width or only height, ignore cell style, borrow a virtual button’s host frame, allow editable fields or skip the final position check. |
+| Callbacks | 5 | Ignore changes to access, name, enabled state, accessibility exposure or focus. |
+| Glyphs | 6 | Always report no truncation. Skip the final confirmation. Ignore changes to exclusion shape, layout manager identity, attributed text or truncated ranges. |
+| Diagnostics | 3 | Disclose a name, identify the wrong target or drop the action history. |
 
-An early test interleaved two windows and missed suppression of adjacent duplicates. The revised test includes consecutive requests and a final distinct message. These checks exercise the library’s own implementation. They are separate from the consumer and reference defect counts.
+An early interleaved test missed suppression of adjacent duplicates. The revised test includes consecutive requests and a final distinct message. Earlier challenges caught 17 changes at `1e5c6eb` and 25 at `ed047db`.
+
+<details>
+<summary>Additional checks at <code>1e5c6eb</code></summary>
+
+All 741 quiet tests completed in serial Debug, default scheduling, Release, coverage, the explicit SDK check and both sanitizers. Library line coverage was 99.38%. Both Tags schedules, all 17 stress tests and the four-appearance checks passed. The [GitHub Actions example](../Migration.md#keep-the-failure-report-in-github-actions) selected both diagnostic reports locally.
+
+The [Notebook journeys](../Verification/Integration/README.md) passed 41 ordered checkpoints across nine launches, including four reopens. They detected all three intentional faults. Xcode reported one priority inversion in the menu and tag editor journey. The [Moon Rabbit study](../Verification/MoonRabbit/README.md) recorded one priority inversion in the hidden test and zero visible runtime warnings.
+
+</details>

@@ -20,11 +20,13 @@ In [the study at `1e5c6eb`](1e5c6eb.json), both paths caught five defects. XCUIT
 
 The study ran on arm64 macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4. Each driver completed one test with no failures or skips. The visible driver reported zero runtime warnings. Xcode flagged one priority inversion at `abortEditing()` during hidden field-editor teardown. The stack included pending text checking and first-responder resignation. This does not establish a cause.
 
-Both [the earlier full study](8ef839a.json) and the latest one produced the same 18 observation rows. The [hidden rerun at `5d43b75`](5d43b75.json) reproduced the eight component rows and had no visible driver. Earlier development runs at `8487ccb`, `f712358` and `6c332b1` also returned the same 18 rows.
+The [earlier full study](8ef839a.json) and the one at `1e5c6eb` produced the same 18 observation rows. The hidden runs at [`5d43b75`](5d43b75.json) and [`ed047db`](ed047db.json) each reproduced all eight component rows. Neither included a new visible run. The latter exercises the revised layout checks after accessibility callbacks and recorded one priority inversion. Earlier development runs at `8487ccb`, `f712358` and `6c332b1` also returned the same 18 rows.
 
 As a separate consumer check, the three existing Moon Rabbit tests that import AppKitTesting passed with the package at 0.1.0, 0.2.0, `8ef839a`, `4b619fc`, `5d43b75` and `1e5c6eb`. Each run used an unmodified export of the app and tests with only the package reference changed. The tests covered Find replacement, three picker widths and five badge themes including icon pixels. All six runs reported a priority inversion in the Find test.
 
 At `1e5c6eb`, the picker, Find and diagnostic examples in the [cookbook](../../Migration.md) passed as two additional tests in the Moon Rabbit Xcode project. Xcode reported one priority inversion in Find. The two examples also passed in a SwiftPM test target linked to the app’s debug build at `4b619fc`. The library sources at the two revisions are identical.
+
+After review, we repeated all three original tests and both cookbook tests against `ed047db`. The original tests and the cookbook tests each completed without skips or failures. Each run recorded one priority inversion in Find.
 
 ## Reproduce
 

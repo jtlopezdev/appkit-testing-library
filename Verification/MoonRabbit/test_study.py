@@ -15,6 +15,7 @@ class StudyTest(unittest.TestCase):
             ("8ef839afcece4e662fb0397352c1dec7774dc2b7", True),
             ("5d43b753cbbd34958e89463d71e4a2825e0ad25d", False),
             ("1e5c6ebb15811012aaa3b2f13aeacea9bddf862e", True),
+            ("ed047db57846889c6f981e6c669cae893b881fda", False),
         ]:
             with self.subTest(revision=revision):
                 report = json.loads(Path(__file__).with_name(revision[:7] + ".json").read_text())
