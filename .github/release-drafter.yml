@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+# Read-only version resolution. GitHub CLI generates the public release notes.
+tag-template: '$RESOLVED_VERSION'
+name-template: 'Patch $NEXT_PATCH_VERSION · Minor $NEXT_MINOR_VERSION · Major $NEXT_MAJOR_VERSION'
+template: '$CHANGES'
+change-template: '$CHANGE_REFERENCE'
+no-changes-template: ''
+categories:
+  - type: pre-include
+    when:
+      paths:
+        - 'Sources/**'
+        - 'Plugins/**'
+        - 'Package.swift'
+        - 'Package@swift-*.swift'
+  - type: pre-exclude
+    when:
+      label: 'release:none'
+  - type: version-resolver
+    semver-increment: major
+    when:
+      label: 'release:major'
+  - type: version-resolver
+    semver-increment: minor
+    when:
+      label: 'release:minor'
+  - type: version-resolver
+    semver-increment: patch

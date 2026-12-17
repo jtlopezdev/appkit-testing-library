@@ -487,11 +487,18 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 ## Publishing a release
 
-Merging to `main` starts [macOS checks](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml). After they pass, the [release jobs](.github/workflows/release.yml) compare the package with the latest published version. A compatible fix ships as the next patch with GitHub-generated notes. Documentation, test and CI changes alone need no new version.
+Choose at most one [release label](https://github.com/jtlopezdev/appkit-testing-library/labels?q=release%3A) on the PR. Compatible package fixes default to a patch. The **Release** check previews the choice and updates when labels change.
 
-For a new 0.x minor series, include the updated installation example, [recipe test](Tests/VerificationTests/RecipeTests.swift) and `Releases/<version>.md` with migration guidance in the same PR. Check the proposed version in the **Release** summary on the PR.
+| PR label | Example after 0.3.0 | Use for |
+| --- | --- | --- |
+| `release:patch` or no label | 0.3.1 | Compatible fixes |
+| `release:minor` | 0.4.0 | Features or changes to the 0.x contract |
+| `release:major` | 1.0.0 | An intentional first stable release, then breaking changes |
+| `release:none` | No release | CI, maintenance or a change to defer |
 
-Every automatic release requires a fresh hidden and visible comparison on an exclusive hosted Mac. [Publishing a report](Releases/README.md#publishing-a-report) covers the version rules, evidence and recovery after interrupted publication.
+CI, docs and test changes alone skip publication automatically. After [macOS checks](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) pass on `main`, [Release Drafter](.github/release-drafter.yml) selects the version and GitHub Actions publishes it with generated notes and fresh comparison evidence. No separate release PR or dispatch is needed.
+
+See [publishing a report](Releases/README.md#publishing-a-report) for compatibility checks, version selection across multiple merges and recovery.
 
 ## License
 

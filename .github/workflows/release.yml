@@ -6,6 +6,7 @@ name: Release
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_call:
 
 permissions:
@@ -19,11 +20,14 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      previous: ${{ steps.version.outputs.previous }}
-      base: ${{ steps.version.outputs.base }}
-      patch: ${{ steps.version.outputs.patch }}
+      previous: ${{ steps.base.outputs.previous }}
+      base: ${{ steps.base.outputs.base }}
+      compatible: ${{ steps.version.outputs.compatible }}
       notes: ${{ steps.version.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,60 +35,97 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Select the next package version
-        id: version
+      - name: Check the last published SwiftPM tag
+        id: base
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           previous=$(gh release view --json tagName --jq .tagName)
           latest=$(git tag --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')
-          if [[ "$previous" != "$latest" || ! "$previous" =~ ^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Check the latest published 0.x release and any unfinished tag." >&2
+          if [[ "$previous" != "$latest" ]]; then
+            echo "Check the latest release and any unfinished tag." >&2
             exit 1
           fi
-          IFS=. read -r major minor patch <<< "$previous"
           base=$(git rev-parse --verify "refs/tags/$previous^{commit}")
           if git merge-base --is-ancestor HEAD "$base"; then
             echo "Already covered by $previous." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git merge-base --is-ancestor "$base" HEAD
-          files=$(git diff --name-only --no-renames "$base" HEAD -- Sources Plugins Package.swift 'Package@swift-*.swift')
-          if [[ -z "$files" ]]; then
-            echo "No package changes since $previous." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
 
-          next="$major.$((minor + 1)).0"
-          version="$major.$minor.$((patch + 1))"
-          notes=$(git diff --name-only --diff-filter=A --no-renames "$base" HEAD -- 'Releases/[0-9]*.md')
-          if [[ "$notes" == "Releases/$next.md" ]]; then
-            version=$next
-          elif [[ -n "$notes" && "$notes" != "Releases/$version.md" ]]; then
-            echo "Expected notes for $version or $next." >&2
-            exit 1
-          elif ! git diff --quiet "$base" HEAD -- Package.swift 'Package@swift-*.swift'; then
-            echo "Include Releases/$next.md for a manifest change." >&2
+      - name: Resolve versions from the labels on merged PRs
+        id: drafter
+        if: steps.base.outputs.base != ''
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
+        with:
+          config-name: file:release-drafter.yml
+          dry-run: true
+          commitish: ${{ github.sha }}
+          filter-by-range: ${{ steps.base.outputs.previous }}
+
+      - name: Preview the PR or check the selected release
+        id: version
+        if: steps.base.outputs.base != ''
+        env:
+          PREVIOUS: ${{ steps.base.outputs.previous }}
+          BASE: ${{ steps.base.outputs.base }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          VERSION: ${{ steps.drafter.outputs.resolved_version }}
+          OPTIONS: ${{ steps.drafter.outputs.name }}
+          CHANGES: ${{ steps.drafter.outputs.body }}
+        shell: bash
+        run: |
+          files=$(git diff --name-only --no-renames "${PR_BASE:-$BASE}" HEAD -- Sources Plugins Package.swift 'Package@swift-*.swift')
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Open PRs don't enter Release Drafter's merged range yet.
+            label=$(jq -r '[.pull_request.labels[].name | select(startswith("release:"))] | join(",")' "$GITHUB_EVENT_PATH")
+            case "$label" in
+              "") label=release:patch ;;
+              release:patch|release:minor|release:major|release:none) ;;
+              *) echo "Choose at most one release label." >&2; exit 1 ;;
+            esac
+            if [[ "$label" == release:none || -z "$files" ]]; then
+              echo "This PR does not trigger a package release." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            bump=${label#release:}
+            echo "Requested **$bump**. $OPTIONS" >> "$GITHUB_STEP_SUMMARY"
+          else
+            if [[ -z "$CHANGES" || -z "$files" ]]; then
+              echo "No releasable package changes since $PREVIOUS." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            number='(0|[1-9][0-9]*)'
+            [[ "$VERSION" =~ ^$number\.$number\.$number$ ]] || exit 1
+            printf '%s\n' "$PREVIOUS" "$VERSION" | sort -V -C -u
+            if [[ "${PREVIOUS%.*}" == "${VERSION%.*}" ]]; then bump=patch
+            elif [[ "${PREVIOUS%%.*}" == "${VERSION%%.*}" ]]; then bump=minor
+            else bump=major; fi
+            notes=$(git diff --name-only --diff-filter=A --no-renames "$BASE" HEAD -- 'Releases/[0-9]*.md')
+            if [[ -n "$notes" && ( "$notes" != "Releases/$VERSION.md" || ! -s "$notes" ) ]]; then
+              echo "Optional reviewed notes should be in Releases/$VERSION.md." >&2
+              exit 1
+            fi
+          fi
+          if [[ "$bump" == patch ]] && ! git diff --quiet "${PR_BASE:-$BASE}" HEAD -- Package.swift 'Package@swift-*.swift'; then
+            echo "Use release:minor or release:major for a manifest change." >&2
             exit 1
           fi
-          if [[ -n "$notes" ]]; then test -s "$notes"; fi
-          grep -Fq ".upToNextMinor(from: \"${version%.*}.0\")" README.md || {
-            echo "Update the README and recipe test for $version." >&2
-            exit 1
-          }
-          {
-            echo "version=$version"
-            echo "previous=$previous"
-            echo "base=$base"
-            if [[ "$version" != "$next" ]]; then echo "patch=true"; fi
-            if [[ -n "$notes" ]]; then echo "notes=true"; else echo "notes=false"; fi
-          } >> "$GITHUB_OUTPUT"
-          echo "Proposed package release **$version** after $previous." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$bump" == patch || ( "${PREVIOUS%%.*}" != 0 && "$bump" == minor ) ]]; then
+            echo "compatible=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            if [[ -n "$notes" ]]; then echo "notes=true" >> "$GITHUB_OUTPUT"; fi
+            echo "Selected **$VERSION** from $CHANGES." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   validate:
     needs: plan
-    if: needs.plan.outputs.version != '' && (github.event_name == 'push' || needs.plan.outputs.patch == 'true')
+    if: needs.plan.outputs.version != '' || needs.plan.outputs.compatible == 'true'
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -98,8 +139,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Reject source breaks in patch releases
-        if: needs.plan.outputs.patch == 'true'
+      - name: Check promised source compatibility
+        if: needs.plan.outputs.compatible == 'true'
         env:
           BASE: ${{ needs.plan.outputs.base }}
         run: swift package diagnose-api-breaking-changes "$BASE"

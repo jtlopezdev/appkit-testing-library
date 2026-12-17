@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the checked-in preconditions with macOS Bash and harmless fixtures."""
 
+import json
 import os
 import re
 import subprocess
@@ -49,6 +50,16 @@ class Guards(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/release.yml", caller)
         self.assertIn("github.event_name == 'push' || inputs.compare", WORKFLOW)
         self.assertIn("workflow_call:", workflow)
+        self.assertIn("labeled, unlabeled", workflow)
+        self.assertIn("pull-requests: read", caller)
+        self.assertIn("pull-requests: read", workflow.split("  validate:")[0])
+        plan = workflow.split("  validate:")[0]
+        self.assertRegex(plan, r"release-drafter/release-drafter@[0-9a-f]{40}")
+        self.assertIn("dry-run: true", plan)
+        self.assertIn("commitish: ${{ github.sha }}", plan)
+        self.assertIn("steps.drafter.outputs.resolved_version", plan)
+        self.assertIn("steps.drafter.outputs.body", plan)
+        self.assertNotIn("write", plan)
         self.assertIn("queue: max", workflow)
         self.assertNotIn("workflow_run:", workflow)
         self.assertNotIn("pull_request_target", workflow)
@@ -66,13 +77,15 @@ class Guards(unittest.TestCase):
         self.assertIn("steps.upload.outputs.artifact-id", workflow)
         self.assertIn('comparison-revision.sh "$GITHUB_SHA"', workflow)
 
-    def test_release_versions_from_git_and_github(self):
+    def test_release_decision(self):
+        # Run the checked-in shell against local Git history, supplying the
+        # outputs of GitHub and Release Drafter without network access.
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        script = between(workflow, "id: version", "\n  validate:").split("run: |\n", 1)[1]
-        # Use a real local history. Only the read-only latest release lookup is stubbed.
+        base = between(workflow, "id: base", "\n      - name: Resolve").split("run: |\n", 1)[1]
+        decision = between(workflow, "id: version", "\n  validate:").split("run: |\n", 1)[1]
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-                   GITHUB_OUTPUT="outputs", GITHUB_STEP_SUMMARY="summary")
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GITHUB_EVENT_PATH="event.json",
+                   GITHUB_OUTPUT="outputs", GITHUB_STEP_SUMMARY="summary", OPTIONS="Release options")
 
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=self.root, env=env, text=True,
@@ -85,24 +98,34 @@ class Guards(unittest.TestCase):
             git("add", path)
             git("commit", "-qm", "Ordinary merge")
 
-        def check(version="", *, latest="0.3.9", failure=False, notes=False):
+        def check(expected="", *, resolved="0.3.10", latest="0.3.9", changes="#42", error=False,
+                  labels=None, notes=False, compatible=False):
             output = self.root / "outputs"
             output.write_text("")
-            command = 'gh() { [[ "$*" == "release view --json tagName --jq .tagName" ]] || return 1; echo "$LATEST"; }\n'
-            result = subprocess.run(["/bin/bash", "-eo", "pipefail", "-c", command + dedent(script)],
-                                    cwd=self.root, env={**env, "LATEST": latest}, capture_output=True, text=True)
-            self.assertEqual(result.returncode != 0, failure, result.stderr)
-            fields = dict(x.split("=", 1) for x in output.read_text().splitlines())
-            self.assertEqual(fields.get("version", ""), version)
-            if version:
+            pr = {"labels": [{"name": name} for name in (labels or [])]}
+            (self.root / "event.json").write_text(json.dumps({"pull_request": pr}))
+            gh = 'gh() { [[ "$*" == "release view --json tagName --jq .tagName" ]] || return 1; echo "$LATEST"; }\n'
+            settings = dict(env, LATEST=latest, PREVIOUS=latest, VERSION=resolved, CHANGES=changes,
+                            GITHUB_EVENT_NAME="push" if labels is None else "pull_request",
+                            PR_BASE="" if labels is None else git("rev-parse", "HEAD^"))
+            for script in (gh + dedent(base), dedent(decision)):
+                result = subprocess.run(["/bin/bash", "-eo", "pipefail", "-c", script],
+                                        cwd=self.root, env=settings, capture_output=True, text=True)
+                fields = dict(row.split("=", 1) for row in output.read_text().splitlines())
+                if result.returncode or not fields.get("base"):
+                    break
+                settings["BASE"] = fields["base"]
+            self.assertEqual(result.returncode != 0, error, result.stderr)
+            self.assertEqual(fields.get("version", ""), expected)
+            self.assertEqual(fields.get("compatible") == "true", compatible)
+            if expected:
                 self.assertEqual(fields["previous"], latest)
                 self.assertEqual(fields["base"], git("rev-parse", latest))
-                self.assertEqual(fields["notes"], str(notes).lower())
+                self.assertEqual(fields.get("notes") == "true", notes)
 
         git("init", "-qb", "main")
         git("config", "user.name", "Example")
         git("config", "user.email", "test@example.org")
-        commit("README.md", '.upToNextMinor(from: "0.3.0")')
         commit("Sources/AppKitTesting/Button.swift", "original")
         git("tag", "0.3.9")
         check()
@@ -111,35 +134,45 @@ class Guards(unittest.TestCase):
         commit("Tests/Example.swift")
         check()
         commit("Sources/AppKitTesting/Button.swift")
-        commit("Migration.md")  # A green follow-up must include an earlier unreleased change.
-        check("0.3.10")
+        check(labels=[], compatible=True)
+        check(labels=["bug", "release:patch"], compatible=True)
+        check(labels=["release:minor"])
+        check(labels=["release:major"])
+        check(labels=["release:none"])
+        check(labels=["release:minor", "release:none"], error=True)
+        check(labels=["release:typo"], error=True)
+        check(changes="")  # Drafter excluded every merged PR.
+        check("0.3.10", compatible=True)
+        check("0.4.0", resolved="0.4.0")
+        check("1.0.0", resolved="1.0.0")
+        commit("Migration.md")  # A later green push includes earlier package changes.
+        check("0.4.0", resolved="0.4.0", changes="#41\n#42")
+        check(labels=[])  # Preview only the PR's own tree change.
         for latest in ("", "0.3.8", "v0.3.9", "0.3.09", "0.3.9\nversion=bad"):
-            check(latest=latest, failure=True)
+            check(latest=latest, error=True)
+        for invalid in ("", "0.3.9", "0.2.0", "v0.4.0", "0.03.10", "1.0.0\nversion=bad"):
+            check(resolved=invalid, error=True)
         commit("Sources/AppKitTesting/Button.swift", "original")
         check()  # Reverted.
         git("rm", "-q", "Sources/AppKitTesting/Button.swift")
         git("commit", "-qm", "Deletion")
-        check("0.3.10")
-        commit("Releases/0.5.0.md")
-        check(failure=True)  # Never publish a patch when the requested series is invalid.
-        git("rm", "-q", "Releases/0.5.0.md")
-        git("commit", "-qm", "Remove invalid request")
+        check("0.3.10", compatible=True)
         commit("Releases/0.3.10.md")
-        check("0.3.10", notes=True)
+        check("0.3.10", notes=True, compatible=True)
+        check(resolved="0.4.0", error=True)
         git("tag", "0.3.10")
-        check(failure=True)  # A tag without a published release.
-        check(latest="0.3.10")
+        check(error=True)  # Tagged but publication is incomplete.
         commit("Package@swift-6.2.swift")
-        check(latest="0.3.10", failure=True)
-        commit("Releases/0.4.0.md")
-        check(latest="0.3.10", failure=True)
-        commit("README.md", '.upToNextMinor(from: "0.4.0")')
-        check("0.4.0", latest="0.3.10", notes=True)
-        git("tag", "0.4.0")
+        check(latest="0.3.10", resolved="0.3.11", error=True)
+        check("1.0.0", latest="0.3.10", resolved="1.0.0")
+        git("tag", "1.0.0")
+        commit("Sources/Next.swift")
+        check("1.1.0", latest="1.0.0", resolved="1.1.0", compatible=True)
+        check("2.0.0", latest="1.0.0", resolved="2.0.0")
         git("checkout", "-q", "0.3.9")
-        check(latest="0.4.0")  # Old run finishes after publication.
+        check(latest="1.0.0")  # Old run finishes after publication.
         commit("Sources/New.swift")
-        check(latest="0.4.0", failure=True)  # Unrelated branch.
+        check(latest="1.0.0", error=True)  # Unrelated branch.
 
     def test_release_notes_distinguish_comparisons_from_replay(self):
         for path in (ROOT / "Releases").glob("[0-9]*.md"):

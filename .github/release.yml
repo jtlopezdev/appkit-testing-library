@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+changelog:
+  exclude:
+    labels: ['release:none']
+  categories:
+    - title: Major changes
+      labels: ['release:major']
+    - title: Features
+      labels: ['release:minor']
+    - title: Fixes
+      labels: ['release:patch', 'bug']
+    - title: Other changes
+      labels: ['*']
