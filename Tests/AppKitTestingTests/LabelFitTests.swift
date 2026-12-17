@@ -200,7 +200,7 @@ private final class ChangingGroup: NSView {
     }
 }
 
-private final class GuardedLabel: NSTextField {
+final class GuardedLabel: NSTextField {
     var denyValue = false
     var valueChecks = 0
     var onLastValueCheck: (() -> Void)?

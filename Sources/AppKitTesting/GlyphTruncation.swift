@@ -38,7 +38,7 @@ extension Element {
                 // the same instance while changing every line fragment.
                 let exclusions = container.exclusionPaths.map(\.cgPath)
                 @MainActor func confirm() throws {
-                    _ = try resolve(in: host, traversal: host.traversal(checkingValueOf: item))
+                    try live().1.confirmReadableText()
                     guard view.textLayoutManager == nil, view.textContainer === container,
                         container.layoutManager === manager, manager.textStorage === storage
                     else { throw AppKitTestError(.stale, "The text container or layout manager changed.") }

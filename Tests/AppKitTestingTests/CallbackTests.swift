@@ -228,6 +228,7 @@ extension CallbackTests {
 }
 
 private final class PermissionArea: NSTextView {
+    var denyValue = false
     var valueChecks = 0
     var trigger = 0
     var change: (() -> Void)?
@@ -236,12 +237,67 @@ private final class PermissionArea: NSTextView {
         if selector == #selector(NSAccessibilityProtocol.accessibilityValue) {
             valueChecks += 1
             if valueChecks == trigger { change?() }
+            if denyValue { return false }
         }
         return super.isAccessibilitySelectorAllowed(selector)
     }
 }
 
 extension CallbackTests {
+    enum LaterChange: CaseIterable { case revokeAccess, rename, ignore, enabled }
+
+    @Test(arguments: [true, false], LaterChange.allCases)
+    func aLaterSiblingCanInvalidateTextMeasurement(label: Bool, change: LaterChange) throws {
+        let field = GuardedLabel(labelWithString: "Ready")
+        let text = PermissionArea(usingTextLayoutManager: false)
+        text.string = "Ready"
+        let subject: NSView = label ? field : text
+        subject.frame = NSRect(x: 0, y: 0, width: 220, height: 40)
+        subject.setAccessibilityLabel("Status")
+        let root = GlyphGroup()
+        let sibling = GlyphGroup()
+        for group in [root, sibling] {
+            group.setAccessibilityRole(.group)
+            group.setAccessibilityElement(true)
+        }
+        root.addSubview(subject)
+        root.addSubview(sibling)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let element = try host.byRole(label ? .staticText : .textArea, name: "Status").exactlyOne()
+        @MainActor func fits() throws -> Bool {
+            if label { return try element.textLayout.fits }
+            return try element.hasTruncatedGlyphs == false
+        }
+        _ = try fits()
+        sibling.reads = 0
+        try #require(try fits())
+        try #require(sibling.reads > 0)
+        sibling.trigger = sibling.reads
+        sibling.reads = 0
+        sibling.onRead = {
+            switch change {
+            case .revokeAccess:
+                field.denyValue = true
+                text.denyValue = true
+            case .rename:
+                subject.setAccessibilityLabel("Changed")
+            case .ignore:
+                subject.setAccessibilityElement(false)
+                if label { field.cell?.setAccessibilityElement(false) }
+            case .enabled:
+                if label {
+                    field.isEnabled = false
+                } else {
+                    text.setAccessibilityEnabled(!text.isAccessibilityEnabled())
+                }
+            }
+        }
+        expectFailure(change == .revokeAccess ? .unsupported : .stale) { _ = try fits() }
+        #expect(sibling.reads == sibling.trigger)
+        try host.checkIsolation()
+    }
+
     enum AreaChange: CaseIterable { case name, identifier, detach, hide, layoutManager }
 
     @Test(arguments: AreaChange.allCases)

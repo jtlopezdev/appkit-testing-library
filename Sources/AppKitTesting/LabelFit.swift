@@ -75,7 +75,7 @@ extension Element {
             // revoke value access. Resolve the original query after those calls.
             try LabelFit.requireNoEditor(label)
             let responder = label.window?.firstResponder
-            _ = try resolve(in: host, traversal: host.traversal(checkingValueOf: item))
+            try live().1.confirmReadableText()
             try first.confirm(label, cell: cell)
             guard label.window?.firstResponder === responder else {
                 throw AppKitTestError(.stale, "Focus changed during the final label check.")
