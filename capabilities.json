@@ -5,6 +5,16 @@
   "package": "AppKitTestingLibrary",
   "product": "AppKitTesting",
   "license": "MPL-2.0",
+  "optionalTestProduct": {
+    "product": "AppKitTestingAssertions",
+    "framework": "Swift Testing",
+    "assertion": "host.expectUI(_:_:on:layout:sourceLocation:)",
+    "scope": "One nonfatal check, evaluated once. On false or throw, record the reason and a redacted attachment at the call site. An optional TextLayout is the caller's snapshot. Ordinary expectations are unchanged."
+  },
+  "apiReference": {
+    "core": "Sources/AppKitTesting/AppKitTesting.docc/AppKitTesting.md",
+    "assertions": "Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md"
+  },
   "copyableExamples": {
     "license": "MIT-0",
     "directory": "Examples/Tags",
@@ -25,9 +35,9 @@
     { "command": "make test", "usesDesktop": false, "purpose": "Serial unit tests and local reference traces with independent completion checks" },
     { "command": "make test-default", "usesDesktop": false, "purpose": "Test the library and the consumer with SwiftPM default scheduling and verify completion against discovery" },
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
+    { "command": "make docs", "usesDesktop": false, "purpose": "Build searchable DocC archives for the core library and optional Swift Testing assertions" },
     { "command": "make diagnostics", "usesDesktop": false, "purpose": "Verify issue locations and redacted attachments in an intentionally failing Swift Testing consumer" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
-    { "command": "make lint", "usesDesktop": false, "purpose": "Swift formatting and lint" },
     { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
     { "command": "make compatibility", "usesDesktop": false, "purpose": "Run the same compatibility comparison and require both historical Git commits to verify the recorded inputs" },
     { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Does not inspect pixels." },
@@ -57,7 +67,7 @@
   "windowLifetime": "On macOS 27.2.1, focusing a combo box while other hosts span a main queue turn can leave neighboring windows alive after close. Run those tests separately or try swift test --no-parallel and close each host before opening the next.",
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
   "eventWindow": "Use defer: false when creating a borrowed hidden window for keyboard and mouse events. Keyboard and mouse events, including NSButton cell tracking probes, require a positive number and must identify the hosted window. Verify the original view hits after tracking. Check the original responder, field editor client, action binding and enabled state after constructing the key. Check the receiver and any required mouse hit after constructing the mouse event. A failure can follow a partial edit or drag. Do not repeat an action.",
-  "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
+  "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.requestContentSize(_:)", "host.checkIsolation()"],
   "teardown": "Commit and verify field edits before closing. Owned hosts suspend the actions of the active field and its cell during cancellation and detachment, restoring them on the original cell unless the fixture installed a replacement. Continuous binding updates, delegate effects and earlier callbacks may persist. Borrowed windows retain their editors.",
   "queries": ["byRole", "button", "searchField", "staticText"],
   "filters": ["name", "subrole", "identifier", "within"],
@@ -108,7 +118,8 @@
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
     "observation.value", "observation.isEnabled", "observation.isEditable", "observation.checkState", "observation.isFocused",
     "element.textSelection", "element.geometry", "element.overlaps(_:)", "element.textFits", "element.textLayout",
-    "element.hasTruncatedGlyphs", "AnnouncementRecorder.messages(in:)", "element.tableSnapshot",
+    "element.hasTruncatedGlyphs", "host.contentSize", "AnnouncementRecorder.requestCount",
+    "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)", "element.tableSnapshot",
     "element.customActionNames"
   ],
   "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
@@ -140,8 +151,8 @@
     "preconditions": "Use a hidden AppKitHost on the main actor in a Mac windowing session. Keep callbacks local and follow each operation's documented preconditions. A thrown error can follow partial delivery. Check effects before taking another action.",
     "contracts": [
       {
-        "covers": ["fixture", "lifecycle"],
-        "guaranteed": "The host mounts detached content or borrows a hidden window. Resizing checks the resulting content size. Closing is idempotent and closes only owned windows.",
+        "covers": ["fixture", "lifecycle", "host.contentSize"],
+        "guaranteed": "The host mounts detached content or borrows a hidden window. Initial size is a request. contentSize reads the root frame size after pending view and window layout and throws stale if the sampled sizes disagree. requestContentSize(_:) makes one request and returns the observed size even if unchanged. resize(to:) requires an exact result and can throw rejected after a change. Closing is idempotent and closes only owned windows.",
         "platformDependent": "Layout constraints, editing callbacks and the lifetime of neighboring windows can vary.",
         "unsupported": "App activation, visible window management and rollback of earlier edits."
       },
@@ -165,7 +176,7 @@
       },
       {
         "covers": ["element.textFits", "element.textLayout"],
-        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks identity, access, sizing options and measurements. textLayout includes intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect, isClippedByAncestors and isFullyVisible. isTruncated is false for estimated fit and nil otherwise.",
+        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks identity, access, sizing options and measurements. textLayout includes availableSize, intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect and isClippedByAncestors. fitEstimate reports fits, exceedsLineLimit or exceedsAvailableSpace. isFullyVisible also requires a nonempty unclipped frame. isTruncated is false for estimated fit and nil otherwise.",
         "platformDependent": "AppKit measures the current font, content and wrapping. Text tightening can make the estimate conservative.",
         "unsupported": "Custom cells, editable controls, definite ellipsis detection, sibling occlusion or proof of rendered pixels."
       },
@@ -176,8 +187,8 @@
         "unsupported": "Inferring that all text is visible or detecting ellipses in TextKit 2 and static labels."
       },
       {
-        "covers": ["AnnouncementRecorder.messages(in:)"],
-        "guaranteed": "AnnouncementRecorder.record(_:_:) captures local callback requests in order, including duplicates. Reads filter by hosted window identity.",
+        "covers": ["AnnouncementRecorder.requestCount", "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)"],
+        "guaranteed": "requestCount includes all requests, even duplicates and requests to released windows. messages(in:) and requests(in:) filter by hosted window identity in callback order. Each Request has a message and an optional priority. record(_:_:) leaves it nil. recordWithPriority(_:_:_:) preserves the supplied NSAccessibilityPriorityLevel.",
         "platformDependent": "The fixture decides when to request an announcement and supplies the window.",
         "unsupported": "Intercepting NSAccessibility.post, observing other processes or confirming VoiceOver delivery."
       },
@@ -255,7 +266,9 @@
     "Examples/Tags/Tests/TagsTests/BoundFieldTests.swift",
     "Examples/Tags/Tests/TagsTests/UndoTests.swift",
     "Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift",
-    "Examples/Tags/Tests/TagsTests/ExpectUI.swift",
+    "Examples/Tags/Tests/TagsTests/ConstrainedLayoutTests.swift",
+    "Tests/AppKitTestingTests/ResizeTests.swift",
+    "Tests/VerificationTests/MigrationEvidenceTests.swift",
     "Tests/AppKitTestingTests/ConsumerTests.swift",
     "Tests/AppKitTestingTests/LabelFitTests.swift",
     "Tests/AppKitTestingTests/LabelDrawingTests.swift",
@@ -333,6 +346,15 @@
     "Tests/VerificationTests/HiddenRoster.swift"
   ],
   "comparison": "Verification/README.md",
+  "releaseEvidence": {
+    "tag": "0.3.0",
+    "revision": "b76bf3c805af9829415c62b063ce4062f0f9ff37",
+    "directory": "Verification/Evidence/b76bf3c",
+    "measurements": "Releases/README.md#foreground-runs-at-the-030-tag",
+    "reportCount": 6,
+    "inconclusiveAttempt": "https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150031837/job/154644956911",
+    "scope": "Separate measurements at the published revision. The default replay matrix retains its original twelve recordings."
+  },
   "migration": {
     "guide": "Migration.md",
     "evidence": "Releases/README.md",
@@ -342,6 +364,15 @@
     "hidden": "Verification/MoonRabbit/Hidden.swift",
     "visible": "Verification/MoonRabbit/Visible.swift",
     "study": "python3 -B Verification/MoonRabbit/study.py /path/to/moon-rabbit",
+    "componentComparison": "python3 -B Verification/MoonRabbit/compare_tests.py /path/to/moon-rabbit",
+    "componentComparisonReport": "Verification/MoonRabbit/b76bf3c-tests.json",
+    "componentComparisonRepeat": "Verification/MoonRabbit/b76bf3c-tests-repeat.json",
+    "componentComparisonScope": "Two generations of Find, picker and badge tests against the same exported 0.3.0 source. Two complete comparisons on one Mac, each with two healthy controls and seven single changes. Hidden only.",
+    "quietMigrationChecks": "./Verification/test.sh --filter MigrationEvidenceTests",
+    "migrationBuild": "./Verification/Migration/check.sh",
+    "migrationComparison": "./Verification/Migration/check.sh --visible",
+    "migrationComparisonReport": "Verification/Migration/macos-27.3-xcode-27.3.json",
+    "migrationComparisonScope": "Separate local development run on arm64 macOS 27.3. Five controls and eight changes. Both drivers caught seven. Only the component check caught the one-point view overlap. The visible check measured accessibility frames. Save used an instrumented model and request log.",
     "usesDesktopWithVisibleFlag": true
   },
   "visibleExamples": [

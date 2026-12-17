@@ -64,3 +64,49 @@ func comparisonDiagnostics(_ runs: [Run], lane: Lane, stepper: StepperContract =
             + "indistinguishable=\(indistinguishable) unassessed=\(unassessed)")
     return lines
 }
+
+/// Main observations only. These diagnostics never authorize a report.
+/// A changed but unexpected trace is inconclusive, even if both drivers agree.
+struct FaultCounts: CustomStringConvertible {
+    let workflow: Workflow
+    var both = 0
+    var visibleOnly = 0
+    var hiddenOnly = 0
+    var neither = 0
+    var unassessed = 0
+
+    var description: String {
+        "FAULTS  \(workflow.rawValue) both=\(both) visibleOnly=\(visibleOnly) hiddenOnly=\(hiddenOnly) "
+            + "neither=\(neither) unassessed=\(unassessed)"
+    }
+}
+
+func faultCounts(hidden: [Run], visible: [Run]) -> [FaultCounts] {
+    let local = Dictionary(grouping: hidden, by: \.fault)
+    let external = Dictionary(grouping: visible, by: \.fault)
+    return Workflow.allCases.map { workflow in
+        var counts = FaultCounts(workflow: workflow)
+        let baseline = workflow.baseline
+        let healthy = expected(baseline).checks
+        for fault in Fault.allCases where fault.workflow == workflow && fault != baseline {
+            let changed = expected(fault).checks
+            func detected(in groups: [Fault: [Run]]) -> Bool? {
+                guard groups[baseline]?.count == 1, groups[baseline]?.first?.checks == healthy,
+                    groups[fault]?.count == 1, let checks = groups[fault]?.first?.checks,
+                    checks.count == changed.count, !healthy.starts(with: changed)
+                else { return nil }
+                if checks == changed { return true }
+                if healthy.starts(with: checks) { return false }
+                return nil
+            }
+            switch (detected(in: local), detected(in: external)) {
+            case (true, true): counts.both += 1
+            case (false, true): counts.visibleOnly += 1
+            case (true, false): counts.hiddenOnly += 1
+            case (false, false): counts.neither += 1
+            default: counts.unassessed += 1
+            }
+        }
+        return counts
+    }
+}

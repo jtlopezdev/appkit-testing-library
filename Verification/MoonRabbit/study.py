@@ -117,6 +117,10 @@ def completed(summary):
             or any(summary.get(key) != 1 for key in ("passedTests", "totalTestCount"))
             or any(summary.get(key) != 0 for key in ("skippedTests", "failedTests", "expectedFailures"))):
         raise ValueError("Expected exactly one completed test with no skips or failures")
+    return warning_count(summary)
+
+
+def warning_count(summary):
     if "runtimeWarnings" not in summary:
         return None
     if not isinstance(summary["runtimeWarnings"], list):
@@ -172,12 +176,16 @@ def revision():
     return subprocess.check_output(["./Verification/comparison-revision.sh"], cwd=ROOT, text=True).strip()
 
 
-def environment():
+def toolchain():
     def read(*command):
         return subprocess.check_output(command, text=True).strip()
-    return dict(revision=revision(), moonRabbit=MOON, swiftTerm=TERM, architecture=platform.machine(),
+    return dict(architecture=platform.machine(),
                 macOS=read("sw_vers", "-productVersion"), build=read("sw_vers", "-buildVersion"),
                 xcode=read("xcodebuild", "-version"), swift=read("xcrun", "swiftc", "--version").splitlines()[0])
+
+
+def environment():
+    return dict(revision=revision(), moonRabbit=MOON, swiftTerm=TERM, **toolchain())
 
 
 if __name__ == "__main__":

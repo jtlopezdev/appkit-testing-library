@@ -9,7 +9,11 @@ let package = Package(
         .target(name: "Tags"),
         .testTarget(
             name: "TagsTests",
-            dependencies: ["Tags", .product(name: "AppKitTesting", package: "AppKitTestingLibrary")]
+            dependencies: [
+                "Tags",
+                .product(name: "AppKitTesting", package: "AppKitTestingLibrary"),
+                .product(name: "AppKitTestingAssertions", package: "AppKitTestingLibrary"),
+            ]
         ),
     ]
 )

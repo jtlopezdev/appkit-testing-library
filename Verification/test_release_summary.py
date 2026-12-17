@@ -68,6 +68,41 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("121 both", summary(report, "8ef839afcece4e662fb0397352c1dec7774dc2b7"))
         self.assertEqual(report["runtimeWarningCount"], 1)
 
+    def test_tagged_platform_pairs_preserve_their_manifests_and_observations(self):
+        revision = "b76bf3c805af9829415c62b063ce4062f0f9ff37"
+        evidence = Path(__file__).with_name("Evidence")
+        root = evidence.parent.parent
+        release = json.loads((root / "capabilities.json").read_text())["releaseEvidence"]
+        self.assertEqual(release["tag"], "0.3.0")
+        self.assertEqual(release["revision"], revision)
+        self.assertEqual(root / release["directory"], evidence / revision[:7])
+        self.assertIn(release["measurements"], (root / "README.md").read_text())
+        platforms = ["macos-15.8.3-xcode-26.3", "macos-26.7.3-xcode-26.3", "macos-27.0.1-xcode-27.2"]
+        saved_reports = {p.name for p in (root / release["directory"]).glob("*.json")}
+        self.assertEqual(saved_reports, {f"{name}-{suffix}.json" for name in platforms for suffix in "ab"})
+        self.assertEqual(release["reportCount"], len(saved_reports))
+        self.assertIn(release["inconclusiveAttempt"], (root / "Releases/README.md").read_text())
+        for platform in platforms:
+            dates = []
+            for suffix in ["a", "b"]:
+                name = f"{platform}-{suffix}.json"
+                saved = evidence / revision[:7] / name
+                reference = evidence / "f70d386" / name
+                raw = saved.read_bytes()
+                manifest = saved.with_suffix(".sha256").read_text().splitlines()
+                inputs = reference.with_suffix(".sha256").read_text().splitlines()[1:]
+                self.assertEqual(manifest, [hashlib.sha256(raw).hexdigest() + "  -", *inputs])
+                report = json.loads(raw)
+                self.assertIn("121 both", summary(report, revision))
+                # Preserve the entire platform result, including absent warning counts.
+                original = json.loads(reference.read_text())
+                self.assertGreater(report["date"], original["date"])
+                self.assertEqual(report.keys(), original.keys())
+                changed = {key for key in original if original[key] != report[key]}
+                self.assertEqual(changed, {"date", "revision"}, name)
+                dates.append(report["date"])
+            self.assertLess(*dates)
+
     def test_wrong_revision_or_dirty(self):
         with self.assertRaises(ValueError):
             summary(self.report, "0" * 40)

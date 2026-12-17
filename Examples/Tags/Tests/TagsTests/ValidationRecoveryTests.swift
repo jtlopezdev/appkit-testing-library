@@ -16,11 +16,13 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     #expect(initialText == "")
     let initialMessage = try host.byRole(.staticText, name: "No tags yet").read()
     #expect(initialMessage.value == "No tags yet")
+    #expect(recorder.requestCount == 0)
 
     try add.exactlyOne().press(requiringCenterHit: true)
     let errorMessage = try host.byRole(.staticText, name: "Enter a tag").read()
     #expect(errorMessage.value == "Enter a tag")
     #expect(try recorder.messages(in: host) == ["Enter a tag"])
+    #expect(recorder.requestCount == 1)
     let rejectedText = try field.read().value
     #expect(rejectedText == "")
     // Refocusing here could hide a validation error.
@@ -48,5 +50,6 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     let remainingText = try field.read().value
     #expect(remainingText == "")
     #expect(try recorder.messages(in: host) == ["Enter a tag", "Added gold"])
+    #expect(recorder.requestCount == 2)
     try host.checkIsolation()
 }

@@ -13,13 +13,39 @@ See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-lib
 
 [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) shipped at [`b76bf3c`](https://github.com/jtlopezdev/appkit-testing-library/commit/b76bf3c805af9829415c62b063ce4062f0f9ff37). See the [upgrade notes](0.3.0.md) for changes to layout, queries and diagnostics.
 
-- **Fresh comparisons** Both the [independent run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50117256548) and the [release run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50123601847) used arm64 macOS 26.7.3, Xcode 26.3 and Swift 6.2.4. Their reports differed only in the timestamp. Each recorded one runtime warning.
+- **Fresh comparisons** Two runs each on macOS 15, 26 and 27 produced [six reports at the published revision](#foreground-runs-at-the-030-tag). The macOS 26 pair includes the independent check and release run. The other four reports were collected after release.
 - **Replay** At that commit, [macOS 15.8.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536131561) and [26.7.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127718) used Xcode 26.3. [macOS 27.0.1](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127044) used Xcode 27.2. Each job passed 750/750 tests in each of three configurations, 21/21 Tags tests under both schedules, 12 replays and six compatibility comparisons.
 - **Defects** Each run matched 5,165 ordered observations per driver. Both drivers caught 121 defects, visible only 0, hidden only 0, neither 0. The repeat covers the same cases.
 - **Visible coverage** The reference applications exercise 17 workflows. Keep application-level tests for routing, window focus, rendering and system input.
 - **Differences** Supplementary TextKit 2 checks differed at 16 of 288 checkpoints. [Other limits](#where-the-shared-cases-stop) still apply.
 
 The [development comparisons](Development-0.3.0.md) identify the earlier commits tested with Moon Rabbit and the reference application. They are separate from the release measurement.
+
+### Foreground runs at the 0.3.0 tag
+
+Each completed run on 17 December 2026 UTC used a clean checkout of `b76bf3c` on a separate Apple Silicon Mac. The [reports and original SHA-256 manifests](../Verification/Evidence/b76bf3c/) are ordered by report time within each pair. They cover the [same 121 defects in 17 workflows](../Verification/README.md#defects-caught-by-workflow). Changes since 0.3.0 have a separate [local comparison of eight defects](../Verification/README.md#migration-comparison-results).
+
+| macOS and build | Xcode and Swift | Run A | Run B | Runtime warnings per run | Strict pair review |
+| --- | --- | --- | --- | --- | --- |
+| 15.8.3 (24H241) | 26.3 (17C529), 6.2.4 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150042796) | [B](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150005952) | Unknown | Blocked by missing counts |
+| 26.7.3 (25G342) | 26.3 (17C529), 6.2.4 | [Independent](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50117256548) | [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50123601847) | 1 from the result bundle | Passed |
+| 27.0.1 (26A434) | 27.2 (27B52), 6.4.2 | [A](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150054096/job/154645038647) | [B, retry](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150031837/job/154669912330) | 1 from the summary | Passed |
+
+The [first attempt at run B on macOS 27](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50150031837/job/154644956911) passed the desktop probe but XCUITest reported no process for the reference app at `app.launch()`. It produced no paired report. That attempt is inconclusive and excluded from the counts.
+
+Within each pair only the completion time differed. Against the [earlier reports at `f70d386`](../Verification/Evidence/f70d386/) from the same system, only the time and revision differed. Missing warning counts on 15 remain unknown even when every observation matches.
+
+**All three system pairs passed compatibility review.** This allows only the [previously measured differences](../Verification/README.md#check-compatibility-across-recorded-environments). The stepper parent was hittable only on 15. The supplementary Touch Bar finding appeared on 15 and 26. Strict `--across-os` review requires known warning counts and matching toolchains. The pairs involving 15 lack warning counts, and 26 and 27 used different Xcode and Swift versions.
+
+To recheck two systems without operating the desktop, keep the tagged commit in local Git history and run this from the package root.
+
+```sh
+./Verification/replay.sh --compatibility \
+    Verification/Evidence/b76bf3c/macos-15.8.3-xcode-26.3-{a,b}.json \
+    Verification/Evidence/b76bf3c/macos-26.7.3-xcode-26.3-{a,b}.json
+```
+
+Substitute `Verification/Evidence/b76bf3c/macos-27.0.1-xcode-27.2-{a,b}.json` for either pair to include macOS 27. For a strict repeat on one system use `--pair` with just its two reports.
 
 ## Earlier releases
 

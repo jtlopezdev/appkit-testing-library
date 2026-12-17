@@ -3,12 +3,99 @@
 
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
+import compare_tests
 from study import HIDDEN, MOON, TERM, VISIBLE, completed, verify
 
 
 class StudyTest(unittest.TestCase):
+    def test_interrupted_xcode_is_inconclusive_before_reading_a_partial_bundle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            for code in [-15, 1, 64]:
+                with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], code)), \
+                     patch.object(subprocess, "check_output") as inspect:
+                    with self.assertRaisesRegex(ValueError, "Xcode.*name"):
+                        compare_tests.run(work, work, "name")
+                    inspect.assert_not_called()
+
+    def test_recorded_component_comparison_keeps_both_controls_and_the_destination_miss(self):
+        report = json.loads(Path(__file__).with_name("b76bf3c-tests.json").read_text())
+        self.assertEqual(report["revision"], compare_tests.RELEASE)
+        self.assertEqual(report["moonRabbit"], compare_tests.MOON)
+        self.assertEqual(report["earlierTests"], compare_tests.EARLIER)
+        self.assertEqual(report["swiftTerm"], compare_tests.TERM)
+        both = ["Earlier", "Converted"]
+        expected = [
+            ("healthy", []), ("name", both), ("duplicate", both), ("selection", both),
+            ("picker", both), ("badge", both), ("destination", ["Converted"]),
+            ("extraDestination", both), ("restored", []),
+        ]
+        self.assertEqual(report["observations"], [
+            dict(change=change, failed=failed, runtimeWarningCount=1) for change, failed in expected
+        ])
+        repeat = json.loads(Path(__file__).with_name("b76bf3c-tests-repeat.json").read_text())
+        self.assertLess(report.pop("date"), repeat.pop("date"))
+        self.assertEqual(repeat, report)
+
+    def test_comparing_consumers_requires_the_specific_failure_and_complete_controls(self):
+        check_results = compare_tests.check_results
+        summary = dict(result="Failed", passedTests=5, totalTestCount=6, failedTests=1, skippedTests=0,
+                       expectedFailures=0, runtimeWarnings=[])
+        cases = []
+        for suite in ["Earlier", "Converted"]:
+            for method, arguments in [
+                ("findFeedbackKeepsTheQuerySelectedForReplacement()", []),
+                ("longPickerLabelsLeaveRoomForSplitPositionAndStatus(width:)", ["280.0", "296.0", "336.0"]),
+                ("tabBadgesRenderTheSameMarksInEveryTheme(_:)", [
+                    f'TerminalTheme(rawValue: "{name}", ...)'
+                    for name in ["moonRabbit", "mercuryMist", "venusRibbon", "jupiterClover", "marsAfterglow"]
+                ]),
+            ]:
+                children = [dict(nodeType="Arguments", name=name, result="Passed") for name in arguments]
+                cases.append(dict(nodeType="Test Case", nodeIdentifier=f"{suite}/{method}",
+                                  result="Passed", children=children))
+        reason = "Expectation failed: window === expectedWindow"
+        failure = dict(nodeType="Failure Message", name=reason + "\nprivate detail")
+        missing = dict(nodeType="Failure Message",
+                       name='Expectation failed: try recorder.messages(in: host) == ["No matches"]')
+        cases[3].update(result="Failed", children=[failure, missing, missing, missing])
+        tree = [dict(nodeType="Test Plan", children=cases)]
+        result = check_results("destination", 65, summary, tree)
+        self.assertEqual(result, dict(change="destination", failed=["Converted"], runtimeWarningCount=0))
+        for extra in [failure, dict(nodeType="Failure Message", name="An unrelated problem")]:
+            cases[3]["children"].append(extra)
+            with self.assertRaises(ValueError):
+                check_results("destination", 65, summary, tree)
+            cases[3]["children"].pop()
+        theme = cases[2]["children"][1]
+        old_name = theme["name"]
+        theme["name"] = 'TerminalTheme(rawValue: "moonRabbit", another description)'
+        with self.assertRaises(ValueError):
+            check_results("destination", 65, summary, tree)
+        theme["name"] = old_name
+        for wrong in [dict(skippedTests=1), dict(expectedFailures=1), dict(totalTestCount=5),
+                      dict(result="Passed"), dict(failedTests=2), dict(runtimeWarnings="unknown")]:
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                check_results("destination", 65, {**summary, **wrong}, tree)
+        for change, code in [("destination", 0), ("extraDestination", 65), ("duplicate", 65)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_results(change, code, summary, tree)
+        for changed in [cases[:-1], cases + [cases[0]], cases[:1] + cases[:1] + cases[2:]]:
+            with self.assertRaises(ValueError):
+                check_results("destination", 65, summary, changed)
+        failure["name"] = "Failed to load the fixture"
+        with self.assertRaises(ValueError):
+            check_results("destination", 65, summary, tree)
+        failure["name"] = reason
+        cases[1]["children"][1]["name"] = "280.0"
+        with self.assertRaises(ValueError):
+            check_results("destination", 65, summary, tree)
+
     def test_published_results_cover_both_paths_and_pinned_inputs(self):
         earlier = None
         for revision, paired in [

@@ -17,12 +17,14 @@ public final class AppKitHost {
     /// Applies to both pressKey and performKeyEquivalent.
     public var arrowKeysIncludeNumericPad = true
 
-    /// Mounts a detached view on a canvas measured in points.
+    /// Mounts a detached view at a requested size in points. Constraints can
+    /// change the result. Read ``contentSize`` before asserting an exact layout.
     public convenience init(_ view: NSView, size: NSSize = NSSize(width: 640, height: 480)) throws {
         try self.init(view: view, controller: nil, size: size)
     }
 
     /// Loads and mounts a controller as the hidden window's content view controller.
+    /// The size is a request. Read ``contentSize`` to check the result.
     public convenience init(_ controller: NSViewController, size: NSSize = NSSize(width: 640, height: 480))
         throws
     {
@@ -69,21 +71,56 @@ public final class AppKitHost {
         }
     }
 
-    /// Resizes the existing window's content and runs layout. Preserves the
-    /// component and its state. This also changes a borrowed window's size.
-    /// Throws if AppKit or the fixture constrains the requested dimensions.
+    /// The hosted root's frame size in points after pending view and window layout.
+    /// Layout can adjust the window. This makes no size request. Check after mounting
+    /// when a test depends on the exact size supplied to the initializer.
+    /// Throws ``AppKitTestError/Reason/stale`` if the sampled sizes disagree.
+    public var contentSize: NSSize {
+        get throws {
+            let mount = try context()
+            let root = mount.root
+            root.layoutSubtreeIfNeeded()
+            // A constrained root can already be wider than its window's
+            // content rectangle. Finish AppKit's pending window layout too.
+            try deliver { mount.window.layoutIfNeeded() }
+            return try checkedObservation {
+                // A frame override can return the old size after resizing its window.
+                let size = root.frame.size
+                try checkIsolation()
+                guard root.frame.size == size else {
+                    throw AppKitTestError(.stale, "The content size changed during measurement.")
+                }
+                return size
+            }
+        }
+    }
+
+    /// Requests an exact size once, including on a borrowed window.
+    /// Throws ``AppKitTestError/Reason/rejected`` if the resulting content
+    /// size differs. The window can already have changed. Read ``contentSize``
+    /// to inspect it without repeating the request.
     public func resize(to size: NSSize) throws {
         remember("resize")
-        let mount = try context()
-        try Self.validate(size, style: mount.window.styleMask)
-        mount.window.setContentSize(size)
-        try checkIsolation()
-        mount.root.layoutSubtreeIfNeeded()
-        try checkIsolation()
-        let actual = mount.root.frame.size
+        let actual = try applyContentSize(size)
         guard actual == size else {
             throw AppKitTestError(.rejected, "Requested content size \(size), observed \(actual).")
         }
+    }
+
+    /// Requests a content size once and returns the root size after AppKit layout,
+    /// even if the window constrained or ignored the request. Assert the result.
+    /// Preserves constraints and also resizes a borrowed window. This does not
+    /// simulate dragging a window edge. Use ``resize(to:)`` to require an exact size.
+    public func requestContentSize(_ size: NSSize) throws -> NSSize {
+        remember("requestContentSize")
+        return try applyContentSize(size)
+    }
+
+    private func applyContentSize(_ size: NSSize) throws -> NSSize {
+        let window = try context().window
+        try Self.validate(size, style: window.styleMask)
+        try deliver { window.setContentSize(size) }
+        return try contentSize
     }
 
     /// Borrows the content of a caller-owned hidden window. The caller retains

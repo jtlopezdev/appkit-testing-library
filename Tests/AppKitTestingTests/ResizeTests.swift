@@ -4,6 +4,44 @@ import Testing
 
 @MainActor
 struct ResizeTests {
+    @Test func negotiatedSizesKeepMinimumConstraintsAndExactResizingRejectsAdjustment() throws {
+        let root = NSView()
+        let minimum = NSSize(width: 124, height: 52)
+        let width = root.widthAnchor.constraint(greaterThanOrEqualToConstant: minimum.width)
+        let height = root.heightAnchor.constraint(greaterThanOrEqualToConstant: minimum.height)
+        for constraint in [width, height] {
+            constraint.priority = .defaultHigh
+            constraint.isActive = true
+        }
+        let narrow = NSSize(width: 110, height: 150)
+        root.setFrameSize(narrow)
+        root.layoutSubtreeIfNeeded()
+        try #require(root.frame.size == narrow)
+        let host = try AppKitHost(root, size: narrow)
+        defer { host.close() }
+        let window = try #require(root.window)
+        // The view can already have grown while its window still clips it.
+        func nativeSize() -> NSSize { window.contentRect(forFrameRect: window.frame).size }
+        #expect(try host.contentSize == NSSize(width: 124, height: 150))
+        #expect(nativeSize() == root.frame.size)
+        let short = NSSize(width: 260, height: 50)
+        expectFailure(.rejected) { try host.resize(to: short) }
+        #expect(nativeSize() == root.frame.size)
+        #expect(try host.contentSize == NSSize(width: 260, height: 52))
+        for offset in [-1, 0, 1] {
+            let request = NSSize(width: 124 + offset, height: 52 + offset)
+            let actual = try host.requestContentSize(request)
+            #expect(actual == (offset < 0 ? minimum : request))
+            #expect(actual == root.frame.size)
+            #expect(actual == nativeSize())
+            #expect(try host.contentSize == actual)
+        }
+        try host.resize(to: minimum)
+        #expect(width.isActive && height.isActive)
+        #expect(width.priority == .defaultHigh && height.priority == .defaultHigh)
+        try host.checkIsolation()
+    }
+
     @Test func theSameFixtureCanReflowWithoutLosingItsEditingSession() throws {
         let wide = NSSize(width: 560, height: 200)
         let root = NSView(frame: NSRect(origin: .zero, size: wide))
@@ -45,10 +83,12 @@ struct ResizeTests {
     @Test func invalidSizesCannotAlterTheHost() throws {
         let root = NSView()
         let host = try AppKitHost(root)
+        defer { host.close() }
         let before = root.frame
         for width in [CGFloat.zero, -3, .infinity, .nan, 10_001] {
             let size = NSSize(width: width, height: 150)
             expectFailure(.invalidHost) { try host.resize(to: size) }
+            expectFailure(.invalidHost) { _ = try host.requestContentSize(size) }
             #expect(root.frame == before)
             expectFailure(.invalidHost) { _ = try AppKitHost(NSView(), size: size) }
         }
@@ -59,6 +99,8 @@ struct ResizeTests {
         expectFailure(.invalidHost) { _ = try AppKitHost(NSView(), size: tall) }
         host.close()
         expectFailure(.closed) { try host.resize(to: before.size) }
+        expectFailure(.closed) { _ = try host.requestContentSize(before.size) }
+        expectFailure(.closed) { _ = try host.contentSize }
     }
 
     @Test func aWindowThatRejectsTheRequestedSizeCannotPassSilently() throws {
@@ -70,15 +112,83 @@ struct ResizeTests {
         let host = try AppKitHost(window: window)
         defer { host.close() }
         window.locked = true
+        let requests = window.requests
+        let actual = try host.requestContentSize(NSSize(width: 780, height: 300))
+        #expect(actual == NSSize(width: 450, height: 200))
+        #expect(window.requests == requests + 1)
         expectFailure(.rejected) { try host.resize(to: NSSize(width: 800, height: 320)) }
+        #expect(window.requests == requests + 2)
         try host.checkIsolation()
     }
 }
 
 private final class FixedWindow: NSWindow {
     var locked = false
+    var requests = 0
+    var onLayout: (() -> Void)?
+
+    override func layoutIfNeeded() {
+        let callback = onLayout
+        onLayout = nil
+        callback?()
+        super.layoutIfNeeded()
+    }
 
     override func setContentSize(_ size: NSSize) {
+        requests += 1
         if !locked { super.setContentSize(size) }
+    }
+}
+
+extension ResizeTests {
+    @Test func closingDuringWindowLayoutInvalidatesTheReading() throws {
+        let window = FixedWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 220),
+            styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        window.onLayout = { [weak host] in host?.close() }
+        expectFailure(.closed) { _ = try host.contentSize }
+    }
+
+    @Test(arguments: [false, true])
+    func aFinalFrameReadCanInvalidateTheSizeOrHost(close: Bool) throws {
+        let window = FixedWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 450, height: 200),
+            styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let root = FrameCallbackView()
+        window.contentView = root
+        let host = try AppKitHost(window: window)
+        defer { host.close() }
+        window.locked = true
+        let size = root.frame.size
+        root.onFrame = {
+            if close {
+                host.close()
+            } else {
+                window.locked = false
+                window.setContentSize(NSSize(width: 500, height: 240))
+            }
+        }
+        expectFailure(close ? .closed : .stale) { try host.resize(to: size) }
+        if !close { #expect(try host.contentSize == NSSize(width: 500, height: 240)) }
+    }
+}
+
+private final class FrameCallbackView: NSView {
+    var onFrame: (() -> Void)?
+    override var frame: NSRect {
+        get {
+            let original = super.frame
+            let callback = onFrame
+            onFrame = nil
+            callback?()
+            return original
+        }
+        set { super.frame = newValue }
     }
 }

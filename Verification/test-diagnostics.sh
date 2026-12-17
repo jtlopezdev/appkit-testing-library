@@ -14,22 +14,44 @@ out="$(mktemp -d "$PWD/.build/diagnostics.XXXXXXXX")"
 mkdir -p "$out/Tests/TagsTests" "$out/attachments"
 cp Examples/Tags/Package.swift "$out/"
 cp -R Examples/Tags/Sources "$out/"
-cp Examples/Tags/Tests/TagsTests/ExpectUI.swift "$out/Tests/TagsTests/"
 cat > "$out/Tests/TagsTests/Probe.swift" <<'SWIFT'
 import AppKit
 import AppKitTesting
+import AppKitTestingAssertions
 import Testing
 
 @Test @MainActor func probeFailure() throws {
     let field = NSSearchField()
     field.setAccessibilityLabel("sensitive-name")
-    let host = try AppKitHost(field)
+    let label = NSTextField(labelWithString: "sensitive-label")
+    let root = NSView()
+    root.addSubview(field)
+    root.addSubview(label)
+    let host = try AppKitHost(root)
     defer { host.close() }
+    field.frame = NSRect(x: 20, y: 60, width: 320, height: 28)
+    label.frame = NSRect(x: 20, y: 10, width: 16, height: 28)
     let target = try host.searchField("sensitive-name")
     try target.focus()
     try host.typePrintableASCII("sensitive-value")
     host.expectUI("missing field to be focused", try host.searchField("sensitive-query").isFocused)
     host.expectUI("field to be unfocused", try !target.isFocused, on: target)
+    let status = try host.staticText("sensitive-label")
+    let layout = try status.textLayout
+    label.sizeToFit()
+    var calls = 0
+    func checkLayout() -> Bool {
+        calls += 1
+        return layout.isFullyVisible
+    }
+    host.expectUI("status to fit", checkLayout(), on: status, layout: layout)
+    host.expectUI("new layout to fit", try status.textLayout.isFullyVisible, on: status)
+    try #require(calls == 1)
+    label.removeFromSuperview()
+    func loadStatus() throws -> Bool {
+        throw NSError(domain: "sensitive-domain", code: 1, userInfo: [NSLocalizedDescriptionKey: "sensitive-error"])
+    }
+    host.expectUI("status callback to succeed", try loadStatus(), on: status)
     print("PROBE completed")
 }
 SWIFT
@@ -74,18 +96,19 @@ else
     test "$code" = 1
 fi
 # A nonzero exit is expected. Confirm the failed run actually finished and
-# that both issues came from the caller, even if the log mentions other lines.
-stage="checking completion and the two caller locations"
+# that all four issues came from the caller, even if the log mentions other lines.
+stage="checking completion and the four caller locations"
 test "$(grep -Fc 'PROBE completed' "$out/log")" = 1
-test "$(grep -Ec 'Test run with 1 test .*failed after .* with 2 issues\.' "$out/log")" = 1
-for line in 13 14; do
+test "$(grep -Ec 'Test run with 1 test .*failed after .* with 4 issues\.' "$out/log")" = 1
+for line in 20 21 30 37; do
     test "$(grep -Ec "probeFailure\(\) recorded an issue at .*Probe\.swift:$line:" "$out/log")" = 1
 done
 grep -Fq 'Target: AXSearchField #' "$out/log"
-stage="checking for two separate failure attachments"
+stage="checking for four separate failure attachments"
 files=("$out"/attachments/*)
-test "${#files[@]}" = 2
-for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)'; do
+test "${#files[@]}" = 4
+for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)' \
+    'Expected status to fit (condition was false)' 'Expected status callback to succeed (observation threw)'; do
     grep -Fq "$heading" "$out/log"
     grep -Fxq "$heading." "${files[@]}"
 done
@@ -100,9 +123,18 @@ for path in "$out/log" "${files[@]}"; do
     if grep -Fq 'Expected field to be unfocused' "$path"; then
         grep -Fq 'Target: AXSearchField #' "$path"
     fi
+    if grep -Fq 'Expected status to fit' "$path"; then
+        grep -Fq 'Target: AXStaticText #' "$path"
+        grep -Fq 'available=(16.0, 28.0)' "$path"
+        grep -Fq 'estimate=exceedsAvailableSpace' "$path"
+        grep -Fq 'truncated=unknown' "$path"
+    fi
+    if grep -Fq 'Expected status callback to succeed' "$path"; then
+        grep -Fq 'Target: stale' "$path"
+    fi
     if grep -q 'sensitive-' "$path"; then
         echo "Diagnostic output exposed private fixture data." >&2
         exit 1
     fi
 done
-echo 'VERIFIED  Redacted issues and attachments for false and throwing conditions at the caller.'
+echo 'VERIFIED  Four redacted issues and attachments at the caller, including layout and stale targets.'

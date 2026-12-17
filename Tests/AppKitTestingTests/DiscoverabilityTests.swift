@@ -16,6 +16,26 @@ struct DiscoverabilityTests {
         }
     }
 
+    @Test func theObservationGuideAndOptionalProductAreDiscoverable() throws {
+        let bytes = Data(try file("capabilities.json").utf8)
+        let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
+        #expect(inventory.commands.contains { $0.command == "make docs" && !$0.usesDesktop })
+        let core = try file(inventory.apiReference.core)
+        let readme = try file("README.md")
+        for expression in [
+            "element.atLookup.isFocused", "try element.isFocused", "try locator.read().isFocused",
+        ] {
+            let marker = "| `\(expression)` |"
+            #expect(core.contains(marker))
+            #expect(readme.contains(marker))
+        }
+        let product = inventory.optionalTestProduct.product
+        #expect(product == "AppKitTestingAssertions")
+        #expect(try file(inventory.apiReference.assertions).contains(product))
+        #expect(try file("Examples/Tags/Package.swift").contains(product))
+        #expect(inventory.lifecycle.contains("host.requestContentSize(_:)"))
+    }
+
     @Test func thePackageAndCopyableExamplesIdentifyTheirOwnLicenses() throws {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
@@ -70,6 +90,7 @@ struct DiscoverabilityTests {
         let bytes = Data(try file("capabilities.json").utf8)
         let inventory = try JSONDecoder().decode(Inventory.self, from: bytes)
         #expect(inventory.schema == 2)
+        #expect(Set(inventory.commands.map(\.command)).count == inventory.commands.count)
         #expect(Set(inventory.arrowKeyFlags) == ["function", "numericPad"])
         #expect(Set(inventory.adjustments) == Set(Element.Adjustment.allCases.map(\.rawValue)))
         #expect(inventory.actions.contains("element.requestAdjustment(_:)"))
@@ -91,7 +112,8 @@ struct DiscoverabilityTests {
         #expect(inventory.observations.contains("element.textFits"))
         for entry in [
             "element.textLayout", "element.overlaps(_:)", "element.hasTruncatedGlyphs",
-            "AnnouncementRecorder.messages(in:)",
+            "host.contentSize", "AnnouncementRecorder.requestCount", "AnnouncementRecorder.messages(in:)",
+            "AnnouncementRecorder.requests(in:)",
         ] {
             #expect(inventory.observations.contains(entry))
         }
@@ -122,8 +144,14 @@ struct DiscoverabilityTests {
         let migration = inventory.migration
         #expect(migration.usesDesktopWithVisibleFlag)
         #expect(!inventory.visibleExamples.contains(migration.visible))
+        #expect(try file(migration.moonRabbit).contains(migration.componentComparison))
+        #expect(try file(inventory.comparison).contains(migration.quietMigrationChecks))
+        #expect(try file(inventory.comparison).contains(migration.migrationComparison))
+        #expect(migration.migrationComparison == migration.migrationBuild + " --visible")
         let study = [
             migration.guide, migration.evidence, migration.moonRabbit, migration.hidden, migration.visible,
+            migration.componentComparisonReport, migration.componentComparisonRepeat,
+            migration.migrationComparisonReport,
         ]
         for path in inventory.examples + inventory.visibleExamples + guides + study {
             #expect(try !file(path).isEmpty)
@@ -150,6 +178,18 @@ struct DiscoverabilityTests {
 }
 
 private struct Inventory: Decodable {
+    struct APIReference: Decodable {
+        let core: String
+        let assertions: String
+    }
+
+    struct OptionalProduct: Decodable {
+        let product: String
+    }
+
+    let apiReference: APIReference
+    let optionalTestProduct: OptionalProduct
+    let lifecycle: [String]
     struct Compatibility: Decodable {
         struct Contract: Decodable {
             let covers: [String]
@@ -183,6 +223,13 @@ private struct Inventory: Decodable {
         let moonRabbit: String
         let hidden: String
         let visible: String
+        let componentComparison: String
+        let componentComparisonReport: String
+        let componentComparisonRepeat: String
+        let quietMigrationChecks: String
+        let migrationBuild: String
+        let migrationComparison: String
+        let migrationComparisonReport: String
         let usesDesktopWithVisibleFlag: Bool
     }
 

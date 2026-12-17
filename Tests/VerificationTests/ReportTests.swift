@@ -150,7 +150,9 @@ struct ReportTests {
             let healthy = expected(workflow.baseline).checks.count
             let total = results.flatMap(\.checks).count
             let line = try #require(guide.split(separator: "\n").first { $0.contains("[\(name)]") })
-            #expect(line.hasSuffix("| \(healthy) | \(results.count - 1) | \(total) |"))
+            // Each accepted report requires matching changed traces from both
+            // drivers. The separate boundary probes stay outside these columns.
+            #expect(line.hasSuffix("| \(healthy) | \(results.count - 1) | 0 | 0 | 0 | \(total) |"))
         }
     }
 

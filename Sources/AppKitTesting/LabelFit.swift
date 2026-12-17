@@ -10,22 +10,40 @@ extension Element {
     /// Check geometry separately for clipping by ancestors. This cannot verify
     /// rendered pixels. Unsupported controls and unreadable labels throw.
     public var textFits: Bool {
-        get throws { try measureLabel(includingLayout: false).fits }
+        get throws { try measureLabel(includingLayout: false).estimate == .fits }
     }
 
     /// A single measurement of a readable static NSTextField. Sizes are in
     /// label points. Rectangles are in host content coordinates.
-    public struct TextLayout: Equatable, Sendable {
+    public struct TextLayout: Equatable, Sendable, CustomStringConvertible {
+        /// The cell's sizing estimate before ancestor clipping. Neither failure
+        /// establishes that AppKit drew an ellipsis. Unsupported reads throw.
+        public enum FitEstimate: String, Sendable {
+            /// The measured content fits the bounds and line limit.
+            case fits
+            /// The line limit failed, even if more height is also needed.
+            case exceedsLineLimit
+            /// The size, expansion or individual character check failed.
+            case exceedsAvailableSpace
+        }
+
+        /// The label's bounds size. This can differ from the frame size in host points.
+        public let availableSize: NSSize
         /// AppKit's intrinsic size, including its current wrapping preferences.
         public let intrinsicContentSize: NSSize
         /// Can be NSView.noIntrinsicMetric when the label has no intrinsic width.
         public var intrinsicWidth: CGFloat { intrinsicContentSize.width }
         /// Native cell estimate at this width for wrapping text, without a line limit.
         public let requiredSize: NSSize
+        /// The estimated height in label points before applying the line limit.
         public var requiredHeight: CGFloat { requiredSize.height }
-        /// Whether the full content fits the label's bounds and line limit.
-        public let fits: Bool
+        /// The first failed sizing check, or an estimated fit.
+        public let fitEstimate: FitEstimate
+        /// Whether the content is estimated to fit the label's bounds and line limit.
+        public var fits: Bool { fitEstimate == .fits }
+        /// The label's full bounds converted to host coordinates.
         public let frame: NSRect
+        /// The clipped frame in host coordinates, ignoring overlapping siblings.
         public let visibleRect: NSRect
         /// Includes clipping at the host boundary. Ignores sibling occlusion.
         public var isClippedByAncestors: Bool { visibleRect != frame }
@@ -34,6 +52,13 @@ extension Element {
         /// False when the cell measures as fitting. Otherwise unknown. A standard
         /// label exposes no rendered glyph range to distinguish ellipsis from clipping.
         public var isTruncated: Bool? { fits ? false : nil }
+
+        /// Sizes, clipping and the fit estimate from this snapshot, without label text.
+        public var description: String {
+            "Label points: available=\(availableSize) intrinsic=\(intrinsicContentSize) required=\(requiredSize)"
+                + " estimate=\(fitEstimate.rawValue) truncated=\(fits ? "false" : "unknown")"
+                + "\nHost points: frame=\(frame) visible=\(visibleRect) clippedByAncestors=\(isClippedByAncestors)"
+        }
     }
 
     /// Remeasures this same label. Read again after layout or content changes.
@@ -137,14 +162,14 @@ private struct LabelFit: @MainActor Equatable {
     var layout: Element.TextLayout? {
         guard let placement else { return nil }
         return Element.TextLayout(
-            intrinsicContentSize: placement.intrinsic, requiredSize: required,
-            fits: fits, frame: placement.region.frame, visibleRect: placement.region.visible)
+            availableSize: bounds.size, intrinsicContentSize: placement.intrinsic, requiredSize: required,
+            fitEstimate: estimate, frame: placement.region.frame, visibleRect: placement.region.visible)
     }
     let bounds: NSRect
     let content: NSAttributedString
     let style: LabelStyle
     let required: NSSize
-    let fits: Bool
+    let estimate: Element.TextLayout.FitEstimate
 
     static func requireNoEditor(_ label: NSTextField) throws {
         guard label.currentEditor() == nil else {
@@ -202,7 +227,7 @@ private struct LabelFit: @MainActor Equatable {
         if limit > 0 {
             let lines = copy.stringValue.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             guard lines.count <= limit, required.height <= cell.cellSize(forBounds: column).height else {
-                fits = false
+                estimate = .exceedsLineLimit
                 return
             }
         }
@@ -211,16 +236,18 @@ private struct LabelFit: @MainActor Equatable {
         guard required.width <= bounds.width, required.height <= bounds.height,
             !wraps || cell.expansionFrame(withFrame: bounds, in: label).isEmpty
         else {
-            fits = false
+            estimate = .exceedsAvailableSpace
             return
         }
         // AppKit can clamp the measured width even when a single glyph
         // overflows. Only inspect individual characters at that boundary.
         if wraps && required.width == bounds.width && copy.cellSize.width > bounds.width {
             let padding = copy.cellSize.width - content.size().width
-            fits = Self.charactersFit(content, width: bounds.width - padding)
+            estimate =
+                Self.charactersFit(content, width: bounds.width - padding)
+                ? .fits : .exceedsAvailableSpace
         } else {
-            fits = true
+            estimate = .fits
         }
     }
 

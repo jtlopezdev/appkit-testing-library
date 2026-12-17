@@ -19,6 +19,15 @@ struct ConsumerTests {
         let caption = try host.staticText(title)
         let save = try host.button("Save")
         let small = try caption.textLayout
+        #expect(small.availableSize == label.bounds.size)
+        #expect(small.fitEstimate == .exceedsAvailableSpace)
+        #expect(small.description.contains("available=\(label.bounds.size)"))
+        #expect(small.description.contains("required=\(small.requiredSize)"))
+        #expect(small.description.contains("intrinsic=\(small.intrinsicContentSize)"))
+        #expect(small.description.contains("estimate=exceedsAvailableSpace"))
+        #expect(small.description.contains("clippedByAncestors=false"))
+        #expect(small.description.contains("truncated=unknown"))
+        #expect(!small.description.contains(title))
         #expect(small.intrinsicContentSize == label.intrinsicContentSize)
         #expect(small.intrinsicWidth > small.frame.width)
         #expect(!small.isFullyVisible)
@@ -27,17 +36,38 @@ struct ConsumerTests {
         #expect(try !caption.overlaps(save))
         label.sizeToFit()
         let large = try caption.textLayout
+        #expect(large.fitEstimate == .fits)
         #expect(large.isFullyVisible)
         #expect(large.isTruncated == false)
         #expect(try caption.overlaps(save))
         try host.resize(to: NSSize(width: 40, height: 80))
         let clipped = try caption.textLayout
+        #expect(clipped.fitEstimate == .fits)
+        #expect(clipped.description.contains("clippedByAncestors=true"))
         #expect(clipped.isClippedByAncestors)
         #expect(!clipped.isFullyVisible)
         #expect(large.isFullyVisible)
         label.removeFromSuperview()
         expectFailure(.stale) { _ = try caption.textLayout }
         expectFailure(.stale) { _ = try save.overlaps(caption) }
+    }
+
+    @Test func aScaledLabelHasDifferentAvailableAndHostedSizes() throws {
+        let label = NSTextField(labelWithString: "Result Ready")
+        let root = NSView()
+        root.addSubview(label)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        label.frame = NSRect(x: 30, y: 20, width: 200, height: 32)
+        label.setBoundsSize(NSSize(width: 20, height: 32))
+        let layout = try host.staticText("Result Ready").textLayout
+        #expect(layout.frame == label.frame)
+        #expect(layout.availableSize == NSSize(width: 20, height: 32))
+        #expect(layout.requiredSize.width < layout.frame.width)
+        #expect(layout.requiredSize.width > layout.availableSize.width)
+        #expect(layout.fitEstimate == .exceedsAvailableSpace)
+        #expect(!layout.isFullyVisible)
+        #expect(layout.isTruncated == nil)
     }
 
     @Test func wrappedHeightIgnoresTheLineLimit() throws {
@@ -53,6 +83,7 @@ struct ConsumerTests {
         let limited = try caption.textLayout
         #expect(limited.requiredHeight > 22)
         label.frame.size.height = limited.requiredHeight
+        #expect(try caption.textLayout.fitEstimate == .exceedsLineLimit)
         #expect(try !caption.textLayout.fits)
         label.maximumNumberOfLines = 0
         #expect(try caption.textLayout.isFullyVisible)
@@ -88,6 +119,7 @@ struct ConsumerTests {
         let neighbor = try AppKitHost(second)
         defer { neighbor.close() }
         let recorder = AnnouncementRecorder()
+        #expect(recorder.requestCount == 0)
         let window = try #require(first.window)
         recorder.record(window, "No matches")
         recorder.record(try #require(second.window), "Other")
@@ -97,8 +129,24 @@ struct ConsumerTests {
         let messages = try recorder.messages(in: host)
         #expect(messages == ["No matches", "No matches", "No matches", "Result Ready"])
         #expect(try recorder.messages(in: neighbor) == ["Other"])
+        #expect(recorder.requestCount == 5)
+        let snapshot = try recorder.requests(in: host)
+        #expect(snapshot.map(\.message) == messages)
+        #expect(snapshot.allSatisfy { $0.priority == nil })
+        let announce = recorder.recordWithPriority
+        announce(window, "private", .high)
+        announce(try #require(second.window), "private", .medium)
+        announce(window, "private", .low)
+        #expect(recorder.requestCount == 8)
+        #expect(snapshot.count == 4)
+        let current = try recorder.requests(in: host)
+        #expect(current.map(\.priority) == [nil, nil, nil, nil, .high, .low])
+        #expect(try recorder.requests(in: neighbor).map(\.priority) == [nil, .medium])
+        #expect(try recorder.messages(in: host) == messages + ["private", "private"])
+        #expect(!String(reflecting: current).contains("private"))
         host.close()
         expectFailure(.closed) { _ = try recorder.messages(in: host) }
+        expectFailure(.closed) { _ = try recorder.requests(in: host) }
     }
 
     @Test func diagnosticsShowFocusAndActionsWithoutFixtureStrings() throws {
