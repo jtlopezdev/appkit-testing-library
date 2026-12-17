@@ -3,6 +3,7 @@
 
 """Build disposable Moon Rabbit fixtures. Never modify either upstream checkout."""
 import argparse
+from datetime import datetime, timezone
 import json
 import platform
 from pathlib import Path
@@ -111,17 +112,31 @@ def prepare(repo, work):
         shutil.copy(HERE / (driver + ".swift"), app / directory / ("Study" + driver + ".swift"))
 
 
+def completed(summary):
+    if (summary.get("result") != "Passed"
+            or any(summary.get(key) != 1 for key in ("passedTests", "totalTestCount"))
+            or any(summary.get(key) != 0 for key in ("skippedTests", "failedTests", "expectedFailures"))):
+        raise ValueError("Expected exactly one completed test with no skips or failures")
+    if "runtimeWarnings" not in summary:
+        return None
+    if not isinstance(summary["runtimeWarnings"], list):
+        raise ValueError("Unrecognized Xcode warning result")
+    return len(summary["runtimeWarnings"])
+
+
 def run(work, visible):
     scheme = "MoonRabbitAccessibility" if visible else "MoonRabbit"
+    result = work / (scheme + ".xcresult")
     target = "MoonRabbitUITests/TerminalAccessibilityAuditTests/testStudy" if visible else "MoonRabbitTests/StudyHidden"
     cmd = ["xcodebuild", "test", "-project", "MoonRabbit.xcodeproj", "-scheme", scheme,
            "-derivedDataPath", work / "data", "-clonedSourcePackagesDirPath", work / "packages",
            "-skipPackageUpdates", "-destination", f"platform=macOS,arch={platform.machine()}", "ONLY_ACTIVE_ARCH=YES",
-           "-parallel-testing-enabled", "NO", "-only-testing:" + target]
+           "-parallel-testing-enabled", "NO", "-only-testing:" + target, "-resultBundlePath", result]
     path = work / (scheme + ".log")
     with path.open("w") as log:
         subprocess.run(cmd, cwd=work / "consumer", stdout=log, stderr=subprocess.STDOUT, check=True)
-    return path.read_text()
+    summary = subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", result])
+    return verify(path.read_text(), VISIBLE if visible else HIDDEN), completed(json.loads(summary))
 
 
 # The driver prints raw results only. Keep the oracle here so two equally
@@ -176,15 +191,18 @@ if __name__ == "__main__":
     print(work, flush=True)
     before = environment()
     prepare(args.checkout.resolve(), work)
-    observations = verify(run(work, False), HIDDEN)
+    observations, count = run(work, False)
+    warnings = {"hidden": count}
     print("VERIFIED  Moon Rabbit hidden control and seven variants.", flush=True)
     if args.visible:
         if environment() != before:
             raise ValueError("Environment changed before XCUITest")
-        observations += verify(run(work, True), VISIBLE)
+        visible_rows, warnings["visible"] = run(work, True)
+        observations += visible_rows
     if environment() != before:
         raise ValueError("Environment changed during study")
-    report = dict(before, observations=observations)
+    report = dict(before, date=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  runtimeWarningCount=warnings, observations=observations)
     (work / "study.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.visible:
         print("VERIFIED  Both caught 5, visible only 2, hidden only 0, neither 0.")
