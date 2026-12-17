@@ -8,26 +8,23 @@ import re
 import sys
 
 
-def is_control(row):
-    expected = "healthy" if row["workflow"] == "form" else row["workflow"] + "Healthy"
-    return row["fault"] == expected
-
-
 def summary(report, revision):
     if (report["schema"] != 4 or report["cleanCheckout"] is not True
             or report["revision"] != revision or not re.fullmatch("[0-9a-f]{40}", revision)):
         raise ValueError("Expected a clean paired report at the release revision")
     proof = report["proof"]
+    # The paired validator checks both drivers against independent expectations.
+    # Publish counts for that same corpus only. Supplementary probes and warning
+    # counts vary by system and do not enter the shared defect denominator.
+    reference = Path(__file__).with_name("Evidence") / "f70d386/macos-26.7.3-xcode-26.3-a.json"
+    recorded = json.loads(reference.read_text())["proof"]
+    if any(proof[key] != recorded[key] for key in ("baselines", "scenarios", "observationsPerDriver")):
+        raise ValueError("The paired workflow cases or results changed. Review the release counts.")
     rows = proof["scenarios"]
     workflows = [row["workflow"] for row in proof["baselines"]]
-    healthy = [row["workflow"] for row in rows if is_control(row)]
-    faults = [row for row in rows if not is_control(row)]
-    if (len(set(workflows)) != len(workflows) or workflows != healthy
-            or (len(workflows), len(faults), proof["observationsPerDriver"]) != (17, 121, 5165)
-            or len({(row["workflow"], row["fault"]) for row in rows}) != len(rows)
-            or any(row["workflow"] not in workflows or row["compared"] <= 0
-                   or bool(row["differences"]) != (not is_control(row)) for row in rows)
-            or sum(row["compared"] for row in rows) != proof["observationsPerDriver"]):
+    healthy = [row["workflow"] for row in rows if not row["differences"]]
+    faults = [row for row in rows if row["differences"]]
+    if workflows != healthy or (len(workflows), len(faults), proof["observationsPerDriver"]) != (17, 121, 5165):
         raise ValueError("Incomplete or inconsistent comparison")
     xcode = " ".join(report["xcode"].splitlines())
     warnings = report.get("runtimeWarningCount", "unknown")

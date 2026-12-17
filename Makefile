@@ -19,7 +19,7 @@ help:
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
 	@echo "make swiftlint     Run strict SwiftLint checks (downloads the pinned tool on first use)"
 	@echo "make lint          Check Swift formatting, SwiftLint and verification scripts"
-	@echo "make check         Run all quiet checks above"
+	@echo "make check         Run lint, Debug tests under both schedules, examples, Release and replay"
 	@echo "make coverage      Report library coverage from the verified quiet tests"
 	@echo "make sanitize      Check fresh Address Sanitizer and Thread Sanitizer builds"
 	@echo "make sdk-check     Test Release library and examples with SDK=/path/to/MacOSX.sdk"

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the checked-in preconditions with macOS Bash and harmless fixtures."""
 
+import hashlib
 import re
 import subprocess
 import tempfile
@@ -98,42 +99,81 @@ sleep() {
                                INITIAL=initial, FINAL=result, REPLY_KIND=kind, GITHUB_OUTPUT="output")
                 self.assertEqual(waited.exists(), bool(initial))
 
+    def test_diagnostics_require_a_failing_exit_and_two_attachments(self):
+        script = (ROOT / "Verification/test-diagnostics.sh").read_text()
+        result = between(script, "|| code=$?\n", "grep -Fq 'PROBE completed'")
+        check = between(script, 'files=("$out"/attachments/*)\n', "for heading in")
+        for code in ("0", "1", "2"):
+            self.run_guard(result, code == "1", code=code)
+        for count in range(4):
+            self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
+
+    def test_release_rejects_duplicate_and_empty_reports(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        guard = between(workflow, '          reports=(', '          report="')
+        commands = 'reports=(' + guard
+        report = self.root / ".build/comparisons/run.a/report.json"
+        report.parent.mkdir(parents=True)
+        self.run_guard(commands, False)
+        report.touch()
+        self.run_guard(commands, False)
+        report.write_text("{}")
+        self.run_guard(commands, True)
+        extra = report.parent.with_name("run.b")
+        extra.mkdir()
+        (extra / report.name).write_text("{}")
+        self.run_guard(commands, False)
+
     def test_release_publishes_only_after_creating_the_tested_tag(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         publish = dedent(workflow.split("  publish:\n", 1)[1].split("run: |\n", 1)[1])
+        (self.root / "paired").mkdir()
         commands = """
+shasum() { /usr/bin/shasum "$@"; }
 gh() {
     echo "$@" >> calls
     case "$*" in
         "api --method POST "*) return "$TAG_RC" ;;
         "api "*) echo "Release notes" ;;
+        "run download 42 --repo org/lib --name paired-42-1 --dir paired")
+            echo report > paired/report.json
+            echo "${MANIFEST:-original}" > paired/report.sha256 ;;
         "release create "*) return 0 ;;
         *) return 1 ;;
     esac
 }
 """ + publish
+        digest = hashlib.sha256("".join(
+            f"{hashlib.sha256(value).hexdigest()}  report.{ext}\n"
+            for ext, value in [("json", b"report\n"), ("sha256", b"original\n")]
+        ).encode()).hexdigest()
+        fresh = dict(GITHUB_RUN_ID="42", ARTIFACT="paired-42-1", DIGEST=digest,
+                     GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested", VERSION="0.1.0",
+                     REPLAY="url", REQUESTED="true", FRESH="measured")
         for tag_rc in ("0", "1"):
             calls = self.root / "calls"
             calls.write_text("")
-            self.run_guard(commands, tag_rc == "0", GITHUB_REPOSITORY="org/lib",
-                           GITHUB_SHA="tested", VERSION="0.1.0", TAG_RC=tag_rc, REPLAY="url",
-                           REQUESTED="true", FRESH="measured")
+            self.run_guard(commands, tag_rc == "0", TAG_RC=tag_rc, **fresh)
             self.assertIn("**Fresh comparisons** measured", (self.root / "notes.md").read_text())
             steps = calls.read_text().splitlines()
             self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
-            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[1])
+            self.assertIn("run download 42", steps[1])
+            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[2])
             if tag_rc == "0":
-                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[2])
+                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[3])
+                self.assertIn("paired/report.json paired/report.sha256", steps[3])
             else:
-                self.assertEqual(len(steps), 2)
+                self.assertEqual(len(steps), 3)
 
         calls.write_text("")
-        self.run_guard(commands, False, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
-                       VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="true", FRESH="")
-        self.assertNotIn("POST", calls.read_text())
+        for key, value in dict(FRESH="", DIGEST="", MANIFEST="changed", REPLAY="", ARTIFACT="other").items():
+            self.run_guard(commands, False, TAG_RC="0", **{**fresh, key: value})
+            self.assertNotIn("POST", calls.read_text())
+        calls.write_text("")
         self.run_guard(commands, True, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
                        VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="false", FRESH="")
         self.assertIn("No foreground comparison requested", (self.root / "notes.md").read_text())
+        self.assertNotIn("paired/", calls.read_text())
 
     def test_runner(self):
         guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")

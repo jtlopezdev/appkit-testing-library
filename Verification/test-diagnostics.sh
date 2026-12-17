@@ -21,22 +21,24 @@ import Testing
     field.setAccessibilityLabel("sensitive-name")
     let host = try AppKitHost(field)
     defer { host.close() }
-    try host.searchField("sensitive-name").focus()
+    let target = try host.searchField("sensitive-name")
+    try target.focus()
     try host.typePrintableASCII("sensitive-value")
     host.expectUI("missing field to be focused", try host.searchField("sensitive-query").isFocused)
-    host.expectUI("field to be unfocused", try !host.searchField("sensitive-name").isFocused)
+    host.expectUI("field to be unfocused", try !target.isFocused, on: target)
     print("PROBE completed")
 }
 SWIFT
 echo "Checking Swift Testing failure output in $out"
 code=0
 swift test --package-path "$out" --attachments-path "$out/attachments" > "$out/log" 2>&1 || code=$?
-[[ "$code" == 1 ]]
+test "$code" = 1
 grep -Fq 'PROBE completed' "$out/log"
-grep -Fq 'Probe.swift:12:' "$out/log"
 grep -Fq 'Probe.swift:13:' "$out/log"
+grep -Fq 'Probe.swift:14:' "$out/log"
+grep -Fq 'Target: AXSearchField #' "$out/log"
 files=("$out"/attachments/*)
-[[ ${#files[@]} == 2 ]]
+test "${#files[@]}" = 2
 for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)'; do
     grep -Fq "$heading" "$out/log"
     grep -Fq "$heading" "${files[@]}"
@@ -45,6 +47,9 @@ for path in "$out/log" "${files[@]}"; do
     grep -Fq 'Actual focus: AXSearchField' "$path"
     grep -Fq 'focus, typePrintableASCII' "$path"
     grep -Fq 'visible=' "$path"
+    if grep -Fq 'Expected field to be unfocused' "$path"; then
+        grep -Fq 'Target: AXSearchField #' "$path"
+    fi
     if grep -q 'sensitive-' "$path"; then exit 1; fi
 done
 echo 'VERIFIED  Redacted issues and attachments for false and throwing conditions at the caller.'

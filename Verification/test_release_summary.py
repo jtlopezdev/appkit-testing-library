@@ -31,6 +31,15 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summary(dict(self.report, cleanCheckout=False), self.revision)
 
+    def test_a_different_defect_or_wrong_result_cannot_keep_the_same_counts(self):
+        row = self.report["proof"]["scenarios"][1]
+        for key, changed in [("fault", "unexpected"), ("differences", [{"key": "wrong", "value": "1"}])]:
+            original = row[key]
+            row[key] = changed
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                summary(self.report, self.revision)
+            row[key] = original
+
     def test_incomplete_and_duplicate(self):
         rows = self.report["proof"]["scenarios"]
         rows[1]["differences"] = []
