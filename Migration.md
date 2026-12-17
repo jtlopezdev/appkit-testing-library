@@ -5,7 +5,7 @@ SPDX-License-Identifier: MPL-2.0
 
 # Migrating AppKit tests
 
-Use the development checkout for the new helpers. Start with one observable outcome. Write down the starting state, user action, intermediate state and final model change. Keep the original test until both tests pass on healthy code and fail on the same intentional defect. Run one mutation at a time in a disposable copy. Treat a crash, skipped assertion, lost editor or incomplete run as inconclusive.
+These examples use [AppKit Testing Library 0.3.0](README.md#install-from-github). Start with one observable outcome. Write down the starting state, user action, intermediate state and final model change. Keep the original test until both tests pass on healthy code and fail on the same intentional defect. Run one mutation at a time in a disposable copy. Treat a crash, skipped assertion, lost editor or incomplete run as inconclusive.
 
 | Existing assertion | Component check and regression it catches | Visible test to keep |
 | --- | --- | --- |

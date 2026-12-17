@@ -13,9 +13,9 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 [Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
-**Which tests can I retire?** In [Moon Rabbit](Releases/Next.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
+**Which tests can I retire?** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
 
-The short queries, layout details, announcement recorder and failure reports below are available in the development checkout. Use the [local dependency](#use-a-checkout-next-to-your-package) to try them before the next release.
+[Version 0.3.0](Releases/0.3.0.md) adds short queries, text layout observations, an announcement recorder and redacted failure reports.
 
 ## A first test
 
@@ -66,7 +66,7 @@ Give the test target access to your AppKit view or controller. Choose one of the
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.2.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.2.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.2 series. In Xcode, use **Up to Next Minor Version** starting at **0.2.0**.
+Add [AppKit Testing Library 0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.3 series. In Xcode, use **Up to Next Minor Version** starting at **0.3.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -76,7 +76,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.2.0"))
+         .upToNextMinor(from: "0.3.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -281,7 +281,7 @@ If a long pause between reads would invalidate the result, set a sample budget a
 
 ## Check whether a label fits
 
-A label’s frame can stay unchanged while its text truncates at every tested width. In 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading. In the development checkout, use one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width.
+A label’s frame can stay unchanged while its text truncates at every tested width. Use one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width. If you’re still on 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading.
 
 <!--
 SPDX-SnippetBegin
