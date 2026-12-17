@@ -30,6 +30,7 @@ class SummaryTests(unittest.TestCase):
         evidence = Path(__file__).with_name("Evidence")
         sources = (evidence / "f70d386/macos-26.7.3-xcode-26.3-a.sha256").read_text().splitlines()[1:]
         for revision in [
+            "1e5c6ebb15811012aaa3b2f13aeacea9bddf862e",
             "bc1480144fb94843f67d88e0e52010b2409f045c",
             "92e6625c0f0b3800172f211cd676857991620ff7",
         ]:

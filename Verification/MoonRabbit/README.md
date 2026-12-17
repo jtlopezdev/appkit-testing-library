@@ -16,15 +16,15 @@ The Find component uses a simulated key-window predicate. The visible fixture re
 
 ## Measured result
 
-On arm64 macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4, [the study at 8ef839a](8ef839a.json) caught five defects on both paths. XCUITest alone caught two. No defect escaped both drivers or failed only in the component test. The control screenshot showed the full “Result Ready” text. The 24-point variant showed only an ellipsis. Earlier development runs at `8487ccb`, `f712358` and `6c332b1` returned the same 18 observation rows. See the [per-defect report](../../Releases/Next.md).
+In [the study at `1e5c6eb`](1e5c6eb.json), both paths caught five defects. XCUITest alone caught two. The component tests caught no additional defects. XCUITest caught all seven. The healthy picker screenshot showed the full “Result Ready” text. The 24-point variant showed only an ellipsis. See [the per-defect results](../../Releases/Next.md).
 
-The XCUITest run reported zero runtime warnings. Xcode reported one priority inversion during hidden field-editor teardown. Pending text checking and first-responder resignation appeared in the stack. This does not establish a cause.
+The study ran on arm64 macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4. Each driver completed one test with no failures or skips. The visible driver reported zero runtime warnings. Xcode flagged one priority inversion at `abortEditing()` during hidden field-editor teardown. The stack included pending text checking and first-responder resignation. This does not establish a cause.
 
-The [hidden rerun at `5d43b75`](5d43b75.json) reproduced all eight component rows. Xcode confirmed one completed test with no failures or skips and one priority inversion. The report has no visible rows. A later visible check needs a new authenticated automation session.
+Both [the earlier full study](8ef839a.json) and the latest one produced the same 18 observation rows. The [hidden rerun at `5d43b75`](5d43b75.json) reproduced the eight component rows and had no visible driver. Earlier development runs at `8487ccb`, `f712358` and `6c332b1` also returned the same 18 rows.
 
-As a separate consumer check, the three existing Moon Rabbit tests that import AppKitTesting passed with the package at 0.1.0, 0.2.0, `8ef839a`, `4b619fc` and `5d43b75`. Each run used an unmodified export of the app and tests with only the package reference changed. The tests covered Find replacement, three picker widths and five badge themes including icon pixels. All five runs reported a priority inversion in the Find test.
+As a separate consumer check, the three existing Moon Rabbit tests that import AppKitTesting passed with the package at 0.1.0, 0.2.0, `8ef839a`, `4b619fc`, `5d43b75` and `1e5c6eb`. Each run used an unmodified export of the app and tests with only the package reference changed. The tests covered Find replacement, three picker widths and five badge themes including icon pixels. All six runs reported a priority inversion in the Find test.
 
-At `5d43b75`, the picker, Find and diagnostic examples in the [cookbook](../../Migration.md) passed as two additional tests in the Moon Rabbit Xcode project. Xcode reported one priority inversion in Find. The two examples also passed in a SwiftPM test target linked to the app’s debug build at `4b619fc`. The library sources at the two revisions are identical.
+At `1e5c6eb`, the picker, Find and diagnostic examples in the [cookbook](../../Migration.md) passed as two additional tests in the Moon Rabbit Xcode project. Xcode reported one priority inversion in Find. The two examples also passed in a SwiftPM test target linked to the app’s debug build at `4b619fc`. The library sources at the two revisions are identical.
 
 ## Reproduce
 

@@ -45,7 +45,9 @@ Expect `REPEAT  All ordered steps and separate probes match in both reports.` Th
 
 ## Development build
 
-[The development report](Next.md) separates the foreground comparison at `8ef839a` from the hidden replay at `5d43b75`. In the separate [Moon Rabbit study](../Verification/MoonRabbit/README.md), XCUITest alone caught 2 of 7 deliberately chosen regressions, both in application routing. Both paths caught the five isolated component regressions. Keep those denominators separate from the reference workflows.
+[The development report](Next.md) covers two fresh foreground comparisons at `1e5c6eb`, their strict repeatability check and the separate [Moon Rabbit study](../Verification/MoonRabbit/README.md). To recheck the development recordings, substitute `1e5c6eb` in the [pair command](#recheck-a-pair).
+
+In Moon Rabbit, XCUITest alone caught 2 of 7 deliberately chosen defects. Both involved application routing. Both drivers caught the five isolated component defects. These counts are separate from the reference workflows.
 
 ## Where the shared cases stop
 
