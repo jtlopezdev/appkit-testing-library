@@ -257,7 +257,6 @@
     "Tests/AppKitTestingTests/ConsumerTests.swift",
     "Tests/AppKitTestingTests/LabelFitTests.swift",
     "Tests/AppKitTestingTests/CallbackTests.swift",
-    "Verification/MoonRabbit/Hidden.swift",
     "Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift",
     "Examples/Tags/Tests/TagsTests/CustomActionTests.swift",
     "Examples/Tags/Tests/TagsTests/MouseHandlerTests.swift",
@@ -336,11 +335,12 @@
     "evidence": "Releases/README.md",
     "diagnosticsProbe": "./Verification/test-diagnostics.sh",
     "moonRabbit": "Verification/MoonRabbit/README.md",
+    "hidden": "Verification/MoonRabbit/Hidden.swift",
+    "visible": "Verification/MoonRabbit/Visible.swift",
     "study": "python3 -B Verification/MoonRabbit/study.py /path/to/moon-rabbit",
     "usesDesktopWithVisibleFlag": true
   },
   "visibleExamples": [
-    "Verification/MoonRabbit/Visible.swift",
     "Verification/UITests/VisibleDriver.swift",
     "Verification/UITests/VisiblePicker.swift",
     "Verification/UITests/VisibleSettings.swift",

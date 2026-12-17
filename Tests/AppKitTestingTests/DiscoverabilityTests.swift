@@ -119,7 +119,13 @@ struct DiscoverabilityTests {
             inventory.componentTests.guide, inventory.comparison, inventory.independentControllers.guide,
         ]
         #expect(guides == ["README.md", "Verification/README.md", "Verification/Independent/README.md"])
-        for path in inventory.examples + inventory.visibleExamples + guides {
+        let migration = inventory.migration
+        #expect(migration.usesDesktopWithVisibleFlag)
+        #expect(!inventory.visibleExamples.contains(migration.visible))
+        let study = [
+            migration.guide, migration.evidence, migration.moonRabbit, migration.hidden, migration.visible,
+        ]
+        for path in inventory.examples + inventory.visibleExamples + guides + study {
             #expect(try !file(path).isEmpty)
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
@@ -171,6 +177,16 @@ private struct Inventory: Decodable {
         let guide: String
     }
 
+    struct Migration: Decodable {
+        let guide: String
+        let evidence: String
+        let moonRabbit: String
+        let hidden: String
+        let visible: String
+        let usesDesktopWithVisibleFlag: Bool
+    }
+
+    let migration: Migration
     let schema: Int
     let license: String
     let copyableExamples: CopyableExamples
