@@ -65,6 +65,21 @@ def hidden_cases(log):
     return cases
 
 
+def read_trace(folder):
+    # Match the export to the selected test before trusting its contents.
+    # A filename filter alone cannot identify the test or a failed attachment.
+    case, = json.loads((folder / "manifest.json").read_text())
+    item, = case.get("attachments", [])
+    export, = (p for p in folder.glob("*.json") if p.name != "manifest.json")
+    name = item.get("suggestedHumanReadableName", "")
+    if (case.get("testIdentifier") != "MigrationTests/testMigration()"
+            or item.get("isAssociatedWithFailure") is not False
+            or item.get("exportedFileName") != export.name
+            or not name.startswith("migration-observations")):
+        raise ValueError("Expected one observation attachment from the migration UI test")
+    return json.loads(export.read_text())
+
+
 def validate(log, result, trace):
     cases = hidden_cases(log)
     expected = dict(result="Passed", passedTests=1, failedTests=0, totalTestCount=1,
@@ -100,9 +115,9 @@ def environment(result):
 
 if __name__ == "__main__":
     work = Path(sys.argv[1])
-    export, = (work / "attachments").glob("*-*.json")
+    trace = read_trace(work / "attachments")
     summary = json.loads((work / "summary.json").read_text())
-    report = validate((work / "hidden.log").read_text(), summary, json.loads(export.read_text()))
+    report = validate((work / "hidden.log").read_text(), summary, trace)
     report.update(environment(summary))
     (work / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print("VERIFIED  Migration comparison", report["counts"])

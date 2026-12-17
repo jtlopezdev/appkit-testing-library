@@ -67,6 +67,12 @@ class StudyTest(unittest.TestCase):
         tree = [dict(nodeType="Test Plan", children=cases)]
         result = check_results("destination", 65, summary, tree)
         self.assertEqual(result, dict(change="destination", failed=["Converted"], runtimeWarningCount=0))
+        converted = dict(testIdentifierString=cases[3]["nodeIdentifier"])
+        earlier = dict(testIdentifierString=cases[0]["nodeIdentifier"])
+        self.assertEqual(check_results("destination", 65, dict(summary, testFailures=[converted]), tree), result)
+        for failures in [[], [earlier], [converted, converted], [{}]]:
+            with self.subTest(failures=failures), self.assertRaises(ValueError):
+                check_results("destination", 65, dict(summary, testFailures=failures), tree)
         for extra in [failure, dict(nodeType="Failure Message", name="An unrelated problem")]:
             cases[3]["children"].append(extra)
             with self.assertRaises(ValueError):

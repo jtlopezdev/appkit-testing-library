@@ -4,9 +4,10 @@
 import hashlib
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
-from validate import compare, validate
+from validate import compare, read_trace, validate
 
 
 class MigrationChecks(unittest.TestCase):
@@ -51,6 +52,32 @@ class MigrationChecks(unittest.TestCase):
         for workflow, catches in dict(complete=1, resize=1, healthy=4, touch=0, minimum=1).items():
             self.assertEqual(report["counts"][workflow],
                              dict(both=catches, visibleOnly=0, hiddenOnly=int(workflow == "touch"), neither=0))
+
+    def test_only_the_named_ui_test_can_supply_the_observations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            export = folder / "original-export.json"
+            export.write_text(json.dumps(self.rows))
+            manifest = folder / "manifest.json"
+            item = dict(exportedFileName=export.name, suggestedHumanReadableName="migration-observations_0_id.json",
+                        isAssociatedWithFailure=False)
+            test = dict(testIdentifier="MigrationTests/testMigration()", attachments=[item])
+            manifest.write_text(json.dumps([test]))
+            self.assertEqual(read_trace(folder), self.rows)
+            for invalid in ([], [test, test], [dict(test, testIdentifier="Other/test()")],
+                            [dict(test, attachments=[])], [dict(test, attachments=[item, item])]):
+                manifest.write_text(json.dumps(invalid))
+                with self.assertRaises(ValueError):
+                    read_trace(folder)
+            for change in (dict(isAssociatedWithFailure=True), dict(suggestedHumanReadableName="other"),
+                           dict(exportedFileName="different-export.json"), dict(exportedFileName="../other.json")):
+                manifest.write_text(json.dumps([dict(test, attachments=[{**item, **change}])]))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    read_trace(folder)
+            manifest.write_text(json.dumps([test]))
+            (folder / "second-export.json").write_text(json.dumps(self.rows))
+            with self.assertRaises(ValueError):
+                read_trace(folder)
 
     def test_require_the_specific_change_or_an_unchanged_control(self):
         self.assertEqual([c["both"] for c in compare(self.rows).values()], [1, 1, 4, 1, 1])

@@ -58,7 +58,7 @@ To repeat this hidden comparison, use a trusted checkout containing both Moon Ra
 python3 -B Verification/MoonRabbit/compare_tests.py /path/to/moon-rabbit
 ```
 
-The [checker](compare_tests.py) exports the release, Moon Rabbit at `c6e126d` and its SwiftTerm pin `ba1640d` into a disposable directory. It copies only the three component tests and their helpers from each commit into serialized main-actor suites. Each run uses the app's test host with parallel testing off. It checks the initial and restored controls and the exact failed expressions for each change, including repeated checks during feedback. All three picker widths and five named badge themes must finish. Missing, extra or unrelated failures invalidate the comparison.
+The [checker](compare_tests.py) exports the release, Moon Rabbit at `c6e126d` and its SwiftTerm pin `ba1640d` into a disposable directory. It copies only the three component tests and their helpers from each commit into serialized main-actor suites. Each run uses the app's test host with parallel testing off. It checks the initial and restored controls and the exact failed expressions for each change, including repeated checks during feedback. All three picker widths and five named badge themes must finish. When Xcode lists failures in the summary, their test identifiers must match the test tree. Missing, extra or unrelated failures invalidate the comparison.
 
 Only a complete comparison writes `comparison.json`. Xcode’s failure text and private fixture details stay in the ignored build directory. The checker uses the recorded test names and Swift Testing issue format. Inspect any mismatch locally before attributing a change to AppKit.
 

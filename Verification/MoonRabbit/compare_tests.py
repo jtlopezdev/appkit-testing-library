@@ -100,6 +100,14 @@ def check_results(change, code, summary, nodes):
                     expectedFailures=0, failedTests=len(failed), passedTests=6 - len(failed))
     if code != (65 if failed else 0) or any(summary.get(k) != v for k, v in required.items()):
         raise ValueError(f"Unexpected Xcode completion for {change}")
+    # Some Xcode versions omit the failure list. When present, its identities
+    # must agree with the exact expressions checked in the test tree.
+    if "testFailures" in summary:
+        failures = summary["testFailures"]
+        if (not isinstance(failures, list) or len(failures) != len(failed)
+                or {item.get("testIdentifierString") for item in failures if isinstance(item, dict)}
+                != {f"{suite}/{affected}" for suite in failed}):
+            raise ValueError(f"Xcode summary and test tree disagree for {change}")
     return dict(change=change, failed=failed, runtimeWarningCount=warning_count(summary))
 
 
