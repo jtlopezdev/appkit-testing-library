@@ -37,6 +37,8 @@ extension Element {
     }
 
     /// Remeasures this same label. Read again after layout or content changes.
+    /// A detected change to the cell, sizing options or clipping during
+    /// measurement throws `.stale`. This is a sampled observation.
     public var textLayout: TextLayout {
         get throws {
             guard let layout = try measureLabel(includingLayout: true).layout else {
@@ -63,15 +65,21 @@ extension Element {
             }
             // Resolving the scope reads accessibility children. Their
             // getters can resize or restyle a still-identical label.
-            _ = try live()
             if let root {
+                _ = try live()
                 guard first.placement == LabelPlacement(label, in: root) else {
                     throw AppKitTestError(.stale, "The label moved during the final scope check.")
                 }
-                // Both intrinsicContentSize and visibleRect can change the tree.
-                _ = try live()
             }
-            try first.confirm(label, cell: cell, item: item)
+            // Both layout getters and currentEditor() can change the tree or
+            // revoke value access. Resolve the original query after those calls.
+            try LabelFit.requireNoEditor(label)
+            let responder = label.window?.firstResponder
+            _ = try resolve(in: host, traversal: host.traversal(checkingValueOf: item))
+            try first.confirm(label, cell: cell)
+            guard label.window?.firstResponder === responder else {
+                throw AppKitTestError(.stale, "Focus changed during the final label check.")
+            }
             if let root, first.placement?.region.stillApplies(to: label, in: root) != true {
                 throw AppKitTestError(.stale, "The label or its clipping changed after intrinsic sizing.")
             }
@@ -90,6 +98,39 @@ private struct LabelPlacement: Equatable {
     }
 }
 
+// The cell's attributed text and bounds alone do not determine its content
+// rectangle. Capture the sizing inputs without calling intrinsicContentSize
+// or visibleRect again after the final scope check.
+private struct LabelStyle: Equatable {
+    let lineLimit: Int
+    let lineBreakMode: NSLineBreakMode
+    let singleLine: Bool
+    let preferredWidth: CGFloat
+    let bordered: Bool
+    let bezeled: Bool
+    let bezelStyle: NSTextField.BezelStyle
+    let drawsBackground: Bool
+    let controlSize: NSControl.ControlSize
+    let truncatesLastLine: Bool
+    let tightens: Bool
+    let strategy: NSParagraphStyle.LineBreakStrategy
+
+    @MainActor init(_ label: NSTextField, cell: NSTextFieldCell) {
+        lineLimit = label.maximumNumberOfLines
+        lineBreakMode = cell.lineBreakMode
+        singleLine = cell.usesSingleLineMode
+        preferredWidth = label.preferredMaxLayoutWidth
+        bordered = cell.isBordered
+        bezeled = cell.isBezeled
+        bezelStyle = cell.bezelStyle
+        drawsBackground = cell.drawsBackground
+        controlSize = cell.controlSize
+        truncatesLastLine = cell.truncatesLastVisibleLine
+        tightens = label.allowsDefaultTighteningForTruncation
+        strategy = label.lineBreakStrategy
+    }
+}
+
 @MainActor
 private struct LabelFit: @MainActor Equatable {
     let placement: LabelPlacement?
@@ -101,54 +142,63 @@ private struct LabelFit: @MainActor Equatable {
     }
     let bounds: NSRect
     let content: NSAttributedString
-    let lineLimit: Int
-    let lineBreakMode: NSLineBreakMode
-    let singleLine: Bool
+    let style: LabelStyle
     let required: NSSize
     let fits: Bool
 
-    private static func requireReadable(
-        _ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol
-    ) throws {
-        guard AccessibilityAttributes(item).allowsValue, !label.isEditable, label.currentEditor() == nil
-        else {
-            throw AppKitTestError(.unsupported, "Text fit requires a readable, nonediting label.")
+    static func requireNoEditor(_ label: NSTextField) throws {
+        guard label.currentEditor() == nil else {
+            throw AppKitTestError(.unsupported, "Text fit requires a nonediting label.")
+        }
+    }
+
+    private static func requireLabel(_ label: NSTextField, cell: NSTextFieldCell) throws {
+        guard !label.isEditable else {
+            throw AppKitTestError(.unsupported, "Text fit requires a noneditable label.")
         }
         guard label.cell === cell, cell.controlView === label else {
             throw AppKitTestError(.stale, "The label changed its cell during measurement.")
         }
     }
 
-    func confirm(_ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol) throws {
-        try Self.requireReadable(label, cell: cell, item: item)
-        guard label.maximumNumberOfLines == lineLimit, cell.lineBreakMode == lineBreakMode,
-            cell.usesSingleLineMode == singleLine, cell.attributedStringValue.isEqual(to: content),
+    func confirm(_ label: NSTextField, cell: NSTextFieldCell) throws {
+        try Self.requireLabel(label, cell: cell)
+        let copy = try Self.detachedCopy(of: cell)
+        guard LabelStyle(label, cell: cell) == style, copy.attributedStringValue.isEqual(to: content),
             label.bounds == bounds
         else {
             throw AppKitTestError(.stale, "The label changed during the final scope check.")
         }
     }
 
-    init(_ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol, root: NSView?) throws
-    {
-        try Self.requireReadable(label, cell: cell, item: item)
-        placement = root.map { LabelPlacement(label, in: $0) }
-        bounds = label.bounds
-        lineLimit = label.maximumNumberOfLines
-        lineBreakMode = cell.lineBreakMode
-        singleLine = cell.usesSingleLineMode
-        guard let copy = cell.copy() as? NSTextFieldCell, copy !== cell else {
+    // Reading attributedStringValue on an attached cell asks its control to
+    // validate editing, which can reenter fixture code. Compare detached copies
+    // throughout since their synthesized default attributes can differ.
+    private static func detachedCopy(of cell: NSTextFieldCell) throws -> NSTextFieldCell {
+        guard let copy = cell.copy() as? NSTextFieldCell, copy !== cell, copy.controlView == nil else {
             throw AppKitTestError(.unsupported, "The label cell cannot be measured independently.")
         }
-        // A detached copy can synthesize different default attributes.
-        // Compare the live cell's content with the same cell on later reads.
-        content = NSAttributedString(attributedString: cell.attributedStringValue)
+        return copy
+    }
+
+    init(_ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol, root: NSView?) throws
+    {
+        try Self.requireNoEditor(label)
+        guard AccessibilityAttributes(item).allowsValue else {
+            throw AppKitTestError(.unsupported, "Text fit requires a readable label.")
+        }
+        try Self.requireLabel(label, cell: cell)
+        placement = root.map { LabelPlacement(label, in: $0) }
+        bounds = label.bounds
+        style = LabelStyle(label, cell: cell)
+        let copy = try Self.detachedCopy(of: cell)
+        content = NSAttributedString(attributedString: copy.attributedStringValue)
         // A constrained measurement can already include an ellipsis. Measure
         // without the field's line limit, constraining only genuine wrapping.
         let column = NSRect(x: 0, y: 0, width: bounds.width, height: .greatestFiniteMagnitude)
-        let wraps = !singleLine && [.byWordWrapping, .byCharWrapping].contains(lineBreakMode)
+        let wraps = !style.singleLine && [.byWordWrapping, .byCharWrapping].contains(style.lineBreakMode)
         required = wraps ? copy.cellSize(forBounds: column) : copy.cellSize
-        let limit = singleLine ? 1 : lineLimit
+        let limit = style.singleLine ? 1 : style.lineLimit
         if limit > 0 {
             let lines = copy.stringValue.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
             guard lines.count <= limit, required.height <= cell.cellSize(forBounds: column).height else {

@@ -80,7 +80,7 @@ struct LabelFitTests {
         defer { host.close() }
         let caption = try host.byRole(.staticText, name: title).exactlyOne()
         root.reads = 0
-        root.onThirdRead = { label.frame.size.width = 48 }
+        root.onRead = { label.frame.size.width = 48 }
         expectFailure(.stale) { _ = try caption.textFits }
         #expect(label.bounds.width == 48)
         #expect(try !caption.textFits)
@@ -98,7 +98,7 @@ struct LabelFitTests {
         defer { host.close() }
         let caption = try host.byRole(.staticText, name: "Summary").exactlyOne()
         root.reads = 0
-        root.onThirdRead = { label.denyValue = true }
+        root.onRead = { label.denyValue = true }
         expectFailure(.unsupported) { _ = try caption.textFits }
         #expect(label.denyValue)
         try host.checkIsolation()
@@ -190,28 +190,36 @@ struct LabelFitTests {
 
 private final class ChangingGroup: NSView {
     var reads = 0
-    var onThirdRead: (() -> Void)?
+    var trigger = 3
+    var onRead: (() -> Void)?
 
     override func accessibilityChildren() -> [Any]? {
         reads += 1
-        if reads == 3 { onThirdRead?() }
+        if reads == trigger { onRead?() }
         return subviews
     }
 }
 
 private final class GuardedLabel: NSTextField {
     var denyValue = false
+    var valueChecks = 0
+    var onLastValueCheck: (() -> Void)?
     var reads = 0
+    var trigger = 2
     var onConfirmation: (() -> Void)?
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
-        if denyValue, selector == #selector(NSAccessibilityProtocol.accessibilityValue) { return false }
+        if selector == #selector(NSAccessibilityProtocol.accessibilityValue) {
+            valueChecks += 1
+            if valueChecks == trigger { onLastValueCheck?() }
+            if denyValue { return false }
+        }
         return super.isAccessibilitySelectorAllowed(selector)
     }
 
     override func currentEditor() -> NSText? {
         reads += 1
-        if reads == 2 { onConfirmation?() }
+        if reads == trigger { onConfirmation?() }
         return super.currentEditor()
     }
 }
@@ -228,7 +236,7 @@ extension LabelFitTests {
         defer { host.close() }
         let caption = try host.staticText(title)
         root.reads = 0
-        root.onThirdRead = { label.frame.origin.x = -40 }
+        root.onRead = { label.frame.origin.x = -40 }
         expectFailure(.stale) { _ = try caption.textLayout }
         #expect(try caption.textLayout.isClippedByAncestors)
     }
@@ -259,5 +267,93 @@ extension LabelFitTests {
         label.onFinalMeasurement = { [weak label] in label?.removeFromSuperview() }
         expectFailure(.stale) { _ = try caption.textLayout }
         #expect(label.superview == nil)
+    }
+}
+
+extension LabelFitTests {
+    enum SizingChange: CaseIterable {
+        case border, bezel, preferredWidth, fitOnly
+    }
+
+    @Test(arguments: SizingChange.allCases)
+    func aFinalScopeReadCanChangeCellInsetsOrIntrinsicSize(_ change: SizingChange) throws {
+        let label = NSTextField(wrappingLabelWithString: title)
+        label.setAccessibilityLabel("Summary")
+        let root = ChangingGroup()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.group)
+        root.addSubview(label)
+        let host = try AppKitHost(root, size: NSSize(width: 600, height: 180))
+        defer { host.close() }
+        let caption = try host.staticText("Summary")
+        label.frame = NSRect(x: 0, y: 0, width: 540, height: 100)
+        label.frame.size.height = try caption.textLayout.requiredHeight
+        let before = try caption.textLayout
+        try #require(before.isFullyVisible)
+        root.reads = 0
+        if change == .fitOnly {
+            try #require(try caption.textFits)
+        } else {
+            try #require(try caption.textLayout == before)
+        }
+        root.trigger = root.reads
+        root.reads = 0
+        root.onRead = {
+            switch change {
+            case .border, .fitOnly: label.isBordered = true
+            case .bezel: label.isBezeled = true
+            case .preferredWidth: label.preferredMaxLayoutWidth = 64
+            }
+        }
+        expectFailure(.stale) {
+            if change == .fitOnly { _ = try caption.textFits } else { _ = try caption.textLayout }
+        }
+        let after = try caption.textLayout
+        #expect(before.frame == after.frame)
+        if change == .preferredWidth {
+            #expect(after.intrinsicWidth < before.intrinsicWidth)
+        } else {
+            #expect(!after.fits)
+            #expect(try !caption.textFits)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func editorInspectionCanRenameTheLabelOrRevokeAccess(_ rename: Bool) throws {
+        let label = GuardedLabel(labelWithString: title)
+        label.setAccessibilityLabel("Summary")
+        let host = try AppKitHost(label)
+        defer { host.close() }
+        let caption = try host.staticText("Summary")
+        _ = try caption.textLayout
+        label.reads = 0
+        try #require(try caption.textLayout.fits)
+        label.trigger = label.reads
+        label.reads = 0
+        label.onConfirmation = { [weak label] in
+            if rename { label?.setAccessibilityLabel("Changed") } else { label?.denyValue = true }
+        }
+        expectFailure(rename ? .stale : .unsupported) { _ = try caption.textLayout }
+        if rename {
+            #expect(try host.staticText("Changed").textLayout.fits)
+        } else {
+            #expect(label.denyValue)
+        }
+    }
+
+    @Test func aPermissionCallbackCanRenameTheLabel() throws {
+        let label = GuardedLabel(labelWithString: title)
+        label.setAccessibilityLabel("Summary")
+        let host = try AppKitHost(label)
+        defer { host.close() }
+        let caption = try host.staticText("Summary")
+        _ = try caption.textLayout
+        label.valueChecks = 0
+        try #require(try caption.textLayout.fits)
+        label.trigger = label.valueChecks
+        label.valueChecks = 0
+        label.onLastValueCheck = { [weak label] in label?.setAccessibilityLabel("Changed") }
+        expectFailure(.stale) { _ = try caption.textLayout }
+        #expect(try host.staticText("Changed").textLayout.fits)
     }
 }

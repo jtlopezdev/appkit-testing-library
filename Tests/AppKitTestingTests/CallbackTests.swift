@@ -179,7 +179,7 @@ private final class GlyphGroup: NSView {
 
 extension CallbackTests {
     enum GlyphChange: CaseIterable {
-        case text, font, width, limit
+        case text, font, width, limit, exclusion
     }
 
     @Test(arguments: GlyphChange.allCases)
@@ -188,7 +188,7 @@ extension CallbackTests {
         text.isVerticallyResizable = false
         text.isHorizontallyResizable = false
         let long = "The quick brown fox jumps over the lazy dog"
-        text.string = change == .text || change == .font ? "Ready" : long
+        text.string = change == .width || change == .limit ? long : "Ready"
         text.font = .systemFont(ofSize: 12)
         let root = GlyphGroup()
         root.setAccessibilityElement(true)
@@ -200,6 +200,8 @@ extension CallbackTests {
         let container = try #require(text.textContainer)
         container.maximumNumberOfLines = change == .limit ? 0 : 1
         container.lineBreakMode = .byTruncatingTail
+        let exclusion = NSBezierPath(rect: NSRect(x: 0, y: 0, width: 2, height: 120))
+        if change == .exclusion { container.exclusionPaths = [exclusion] }
         let area = try host.byRole(.textArea).exactlyOne()
         root.reads = 0
         try #require(try area.hasTruncatedGlyphs == false)
@@ -211,9 +213,64 @@ extension CallbackTests {
             case .font: text.font = .systemFont(ofSize: 40)
             case .width: text.frame.size.width = 90
             case .limit: container.maximumNumberOfLines = 1
+            case .exclusion:
+                // A layout callback can reuse the same mutable path while
+                // changing the space available for the first line.
+                container.exclusionPaths = []
+                exclusion.removeAllPoints()
+                exclusion.appendRect(NSRect(x: 0, y: 0, width: 60, height: 120))
+                container.exclusionPaths = [exclusion]
             }
         }
         expectFailure(.stale) { _ = try area.hasTruncatedGlyphs }
         #expect(try area.hasTruncatedGlyphs == true)
+    }
+}
+
+private final class PermissionArea: NSTextView {
+    var valueChecks = 0
+    var trigger = 0
+    var change: (() -> Void)?
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if selector == #selector(NSAccessibilityProtocol.accessibilityValue) {
+            valueChecks += 1
+            if valueChecks == trigger { change?() }
+        }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+}
+
+extension CallbackTests {
+    enum AreaChange: CaseIterable { case name, identifier, detach, hide, layoutManager }
+
+    @Test(arguments: AreaChange.allCases)
+    func aPermissionCallbackCanInvalidateGlyphInspection(_ change: AreaChange) throws {
+        let area = PermissionArea(usingTextLayoutManager: false)
+        area.string = "One line"
+        area.setAccessibilityLabel("Notes")
+        let root = NSView()
+        root.addSubview(area)
+        area.frame = NSRect(x: 0, y: 0, width: 280, height: 80)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let element = try host.byRole(.textArea, name: "Notes").exactlyOne()
+        _ = try element.hasTruncatedGlyphs
+        area.valueChecks = 0
+        try #require(try element.hasTruncatedGlyphs == false)
+        area.trigger = area.valueChecks
+        area.valueChecks = 0
+        area.change = { [weak area] in
+            switch change {
+            case .name: area?.setAccessibilityLabel("Changed")
+            case .identifier: area?.setAccessibilityIdentifier("Other")
+            case .detach: area?.removeFromSuperview()
+            case .hide: area?.isHidden = true
+            case .layoutManager: area?.textContainer?.replaceLayoutManager(NSLayoutManager())
+            }
+        }
+        expectFailure(.stale) { _ = try element.hasTruncatedGlyphs }
+        #expect(area.valueChecks >= area.trigger)
+        try host.checkIsolation()
     }
 }

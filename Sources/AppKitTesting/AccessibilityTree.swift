@@ -466,7 +466,9 @@ struct Node {
         }
     }
 
-    static func tree(_ root: NSView) throws -> Traversal {
+    static func tree(_ root: NSView, checkingValueOf target: (any NSAccessibilityProtocol)? = nil) throws
+        -> Traversal
+    {
         guard !root.isHiddenOrHasHiddenAncestor else {
             return Traversal(nodes: [], rootIsHidden: true, hasConflictingParents: false, readOnly: [])
         }
@@ -521,6 +523,12 @@ struct Node {
                     || item is NSTableView || item is NSTableHeaderView
                 let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
                 let children = try visit(readable, parent: index, depth: depth + 1)
+                // For a live text measurement, sample access after the scope's
+                // child getters, before reading the target's identity. The
+                // permission callback can itself rename, hide or detach it.
+                if item === target && !AccessibilityAttributes(item).allowsValue {
+                    throw AppKitTestError(.unsupported, "Text measurement requires readable content.")
+                }
                 if item.isAccessibilityElement() {
                     guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
                         permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item)

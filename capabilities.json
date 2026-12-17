@@ -165,13 +165,13 @@
       },
       {
         "covers": ["element.textFits", "element.textLayout"],
-        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks the element and measurements. textLayout includes intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect, isClippedByAncestors and isFullyVisible. isTruncated is false for estimated fit and nil otherwise.",
+        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks identity, access, sizing options and measurements. textLayout includes intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect, isClippedByAncestors and isFullyVisible. isTruncated is false for estimated fit and nil otherwise.",
         "platformDependent": "AppKit measures the current font, content and wrapping. Text tightening can make the estimate conservative.",
         "unsupported": "Custom cells, editable controls, definite ellipsis detection, sibling occlusion or proof of rendered pixels."
       },
       {
         "covers": ["element.hasTruncatedGlyphs"],
-        "guaranteed": "Reads truncated glyph ranges from a readable TextKit 1 text view. Rechecks attributed text, container settings and ranges for changes. Returns nil for other elements without requesting compatibility mode.",
+        "guaranteed": "Reads truncated glyph ranges from a readable TextKit 1 text view. Rechecks identity, access, attributed text, container settings, exclusion path shapes and ranges for changes. Returns nil for other elements without requesting compatibility mode.",
         "platformDependent": "AppKit lays out the current text container and reports its truncated line fragments.",
         "unsupported": "Inferring that all text is visible or detecting ellipses in TextKit 2 and static labels."
       },

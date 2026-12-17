@@ -298,7 +298,7 @@ let layout = try result.textLayout
 
 <!-- SPDX-SnippetEnd -->
 
-The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative.
+The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. If a callback changes the border or preferred wrapping width during inspection, a detected change throws `.stale`. Finish the update before checking the new layout.
 
 - `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
 - `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.

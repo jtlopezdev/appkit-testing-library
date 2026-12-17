@@ -8,7 +8,8 @@ extension Element {
     /// text container. A false result does not rule out clipping or text beyond
     /// the container. Returns nil for other elements, including static labels
     /// and TextKit 2 views. Never requests a switch to compatibility mode.
-    /// Rechecks the attributed text, container settings and truncated ranges.
+    /// Rechecks the attributed text, container settings, exclusion path
+    /// shapes and truncated ranges.
     /// A change detected during inspection throws `.stale`.
     public var hasTruncatedGlyphs: Bool? {
         get throws {
@@ -20,7 +21,8 @@ extension Element {
                 guard AccessibilityAttributes(item).allowsValue else {
                     throw AppKitTestError(.unsupported, "Glyph inspection requires readable text.")
                 }
-                guard let container = view.textContainer, let manager = container.layoutManager,
+                guard view.textLayoutManager == nil,
+                    let container = view.textContainer, let manager = container.layoutManager,
                     let storage = manager.textStorage
                 else {
                     return nil
@@ -32,24 +34,25 @@ extension Element {
                 let limit = container.maximumNumberOfLines
                 let mode = container.lineBreakMode
                 let padding = container.lineFragmentPadding
-                let exclusions = container.exclusionPaths
+                // NSBezierPath is mutable. An app can edit and reinstall
+                // the same instance while changing every line fragment.
+                let exclusions = container.exclusionPaths.map(\.cgPath)
                 @MainActor func confirm() throws {
+                    _ = try resolve(in: host, traversal: host.traversal(checkingValueOf: item))
                     guard view.textLayoutManager == nil, view.textContainer === container,
-                        container.layoutManager === manager, manager.textStorage === storage,
-                        AccessibilityAttributes(item).allowsValue
-                    else { throw AppKitTestError(.stale, "The text container or its access changed.") }
+                        container.layoutManager === manager, manager.textStorage === storage
+                    else { throw AppKitTestError(.stale, "The text container or layout manager changed.") }
                     guard storage.isEqual(to: content), container.size == size,
                         container.maximumNumberOfLines == limit, container.lineBreakMode == mode,
-                        container.lineFragmentPadding == padding, container.exclusionPaths == exclusions
+                        container.lineFragmentPadding == padding,
+                        container.exclusionPaths.map(\.cgPath) == exclusions
                     else { throw AppKitTestError(.stale, "Text or layout changed during glyph inspection.") }
                 }
                 let first = Self.truncatedRanges(manager, in: container)
-                _ = try live()
                 try confirm()
                 guard Self.truncatedRanges(manager, in: container) == first else {
                     throw AppKitTestError(.stale, "Glyph truncation changed during layout.")
                 }
-                _ = try live()
                 try confirm()
                 return !first.isEmpty
             }

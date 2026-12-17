@@ -191,11 +191,11 @@ public final class AppKitHost {
 
     func nodes() throws -> [Node] { try traversal().nodes }
 
-    func traversal() throws -> Node.Traversal {
+    func traversal(checkingValueOf target: (any NSAccessibilityProtocol)? = nil) throws -> Node.Traversal {
         let root = try context().root
         root.layoutSubtreeIfNeeded()
         try checkIsolation()
-        return try checkedObservation { try Node.tree(root) }
+        return try checkedObservation { try Node.tree(root, checkingValueOf: target) }
     }
 }
 
