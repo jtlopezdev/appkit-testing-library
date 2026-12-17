@@ -24,11 +24,13 @@ private final class RestrictedArea: NSTextView {
 
 private final class ChangingLayoutManager: NSLayoutManager {
     var reads = 0
+    var maskSecondRange = false
     var onSecondRead: (@MainActor () -> Void)?
 
     override func truncatedGlyphRange(inLineFragmentForGlyphAt glyphIndex: Int) -> NSRange {
         let range = super.truncatedGlyphRange(inLineFragmentForGlyphAt: glyphIndex)
         reads += 1
+        if reads == 2 && maskSecondRange { return NSRange(location: NSNotFound, length: 0) }
         if reads == 2, let onSecondRead { MainActor.assumeIsolated { onSecondRead() } }
         return range
     }
@@ -36,8 +38,8 @@ private final class ChangingLayoutManager: NSLayoutManager {
 
 @MainActor
 struct CallbackTests {
-    @Test(arguments: [true, false])
-    func readingTheNeighborCanInvalidateTheFirstElement(remove: Bool) throws {
+    @Test(arguments: [true, false], [1, 2])
+    func readingTheNeighborCanInvalidateTheFirstElement(remove: Bool, read: Int) throws {
         let label = NSTextField(labelWithString: "Status")
         let neighbor = ChangingClip(labelWithString: "Folder")
         let root = NSView()
@@ -50,6 +52,7 @@ struct CallbackTests {
         let status = try host.staticText("Status")
         let folder = try host.staticText("Folder")
         neighbor.reads = 0
+        neighbor.trigger = read
         neighbor.onRead = {
             if remove { label.removeFromSuperview() } else { label.frame.origin.x = 300 }
         }
@@ -86,6 +89,28 @@ struct CallbackTests {
         manager.onSecondRead = { [weak text] in text?.removeFromSuperview() }
         expectFailure(.stale) { _ = try area.hasTruncatedGlyphs }
         #expect(text.superview == nil)
+    }
+
+    @Test func inconsistentGlyphRangesInvalidateAnOtherwiseStableLayout() throws {
+        let text = NSTextView(usingTextLayoutManager: false)
+        text.isHorizontallyResizable = false
+        text.isVerticallyResizable = false
+        text.string = String(repeating: "Truncate ", count: 12)
+        text.font = .systemFont(ofSize: 13)
+        let container = try #require(text.textContainer)
+        container.maximumNumberOfLines = 1
+        container.lineBreakMode = .byTruncatingTail
+        let manager = ChangingLayoutManager()
+        container.replaceLayoutManager(manager)
+        let host = try AppKitHost(text, size: NSSize(width: 88, height: 80))
+        defer { host.close() }
+        let area = try host.byRole(.textArea).exactlyOne()
+        try #require(try area.hasTruncatedGlyphs == true)
+        // Suppress just one native answer. Text, size and owner stay the same.
+        manager.reads = 0
+        manager.maskSecondRange = true
+        expectFailure(.stale) { _ = try area.hasTruncatedGlyphs }
+        #expect(try area.hasTruncatedGlyphs == true)
     }
 
     @Test func neitherReflectionNorNewWindowsExposePreviousRequests() throws {

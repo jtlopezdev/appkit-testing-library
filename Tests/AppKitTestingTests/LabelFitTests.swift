@@ -225,7 +225,8 @@ final class GuardedLabel: NSTextField {
 }
 
 extension LabelFitTests {
-    @Test func aScopeCallbackCanMoveTheLabelWithoutChangingItsBounds() throws {
+    @Test(arguments: [2, 3, 4])
+    func aScopeCallbackCanMoveTheLabelWithoutChangingItsBounds(read: Int) throws {
         let label = NSTextField(labelWithString: title)
         let root = ChangingGroup()
         root.setAccessibilityElement(true)
@@ -235,10 +236,58 @@ extension LabelFitTests {
         let host = try AppKitHost(root)
         defer { host.close() }
         let caption = try host.staticText(title)
+        try #require(try !caption.textLayout.isClippedByAncestors)
         root.reads = 0
+        root.trigger = read
         root.onRead = { label.frame.origin.x = -40 }
         expectFailure(.stale) { _ = try caption.textLayout }
+        #expect(label.frame.minX == -40)
         #expect(try caption.textLayout.isClippedByAncestors)
+    }
+
+    @Test func aStaticRoleCannotAuthorizeMeasuringAnEditableField() throws {
+        let root = NSView()
+        let field = NSTextField(frame: NSRect(x: 4, y: 0, width: 260, height: 40))
+        field.stringValue = "Ready"
+        field.setAccessibilityLabel("Status")
+        field.setAccessibilityRole(.staticText)
+        field.cell?.setAccessibilityRole(.staticText)
+        root.addSubview(field)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        try #require(field.isEditable)
+        let idle = try host.staticText("Status")
+        expectFailure(.unsupported) { _ = try idle.textLayout }
+        let window = try #require(field.window)
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor())
+        let active = try host.staticText("Status")
+        expectFailure(.unsupported) { _ = try active.textLayout }
+        #expect(window.firstResponder === editor)
+        #expect(editor.string == "Ready")
+    }
+
+    @Test func aFinalScopeReadCanGiveFocusToAnotherControl() throws {
+        let root = ChangingGroup()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.group)
+        let label = NSTextField(labelWithString: "Ready")
+        label.frame = NSRect(x: 0, y: 0, width: 160, height: 30)
+        let peer = NSTextField(frame: NSRect(x: 0, y: 30, width: 260, height: 40))
+        root.addSubview(label)
+        root.addSubview(peer)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let status = try host.staticText("Ready")
+        root.reads = 0
+        try #require(try status.textLayout.isFullyVisible)
+        root.trigger = root.reads
+        root.reads = 0
+        root.onRead = { _ = peer.window?.makeFirstResponder(peer) }
+        expectFailure(.stale) { _ = try status.textLayout }
+        let editor = try #require(peer.currentEditor())
+        #expect(peer.window?.firstResponder === editor)
+        #expect(try status.textLayout.isFullyVisible)
     }
 }
 

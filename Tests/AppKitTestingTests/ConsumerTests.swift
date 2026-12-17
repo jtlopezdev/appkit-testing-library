@@ -204,6 +204,23 @@ extension ConsumerTests {
         expectFailure(.closed) { _ = try host.failureReport() }
     }
 
+    @Test func aVirtualButtonCannotUseItsParentForOverlap() throws {
+        let root = NSView()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.group)
+        let approve = NSAccessibilityElement()
+        approve.setAccessibilityRole(.button)
+        approve.setAccessibilityLabel("Approve")
+        approve.setAccessibilityParent(root)
+        root.setAccessibilityChildren([approve])
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let button = try host.button("Approve")
+        let group = try host.byRole(.group).exactlyOne()
+        expectFailure(.unsupported) { _ = try button.overlaps(group) }
+        expectFailure(.unsupported) { _ = try group.overlaps(button) }
+    }
+
     @Test func overlapsCannotMixHosts() throws {
         let first = try AppKitHost(NSTextField(labelWithString: "Status"))
         defer { first.close() }
