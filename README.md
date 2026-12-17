@@ -15,7 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 ## A first test
 
-[This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. Use [a local checkout](#use-a-checkout-next-to-your-package) for the new APIs in these examples. All README code examples are [free to copy without attribution](#license).
+[This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. [Install with Swift Package Manager](#install-from-github) to try it. All README code examples are [free to copy without attribution](#license).
 
 <!--
 SPDX-SnippetBegin
@@ -62,7 +62,7 @@ Give the test target access to your AppKit view or controller. Choose one of the
 
 ### Install from GitHub
 
-The revision below matches the recorded comparisons. It uses an earlier API. For that revision, use its [matching examples](https://github.com/jtlopezdev/appkit-testing-library/tree/f70d386066e11f8c44c74c2c32d086a100c01e2d/Examples/Tags) and add this entry to the package’s `dependencies` in `Package.swift`.
+Add [AppKit Testing Library 0.1.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.1.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.1 series. In Xcode, use **Up to Next Minor Version** starting at **0.1.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -72,7 +72,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         revision: "f70d386066e11f8c44c74c2c32d086a100c01e2d")
+         .upToNextMinor(from: "0.1.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -90,6 +90,15 @@ SPDX-License-Identifier: MIT-0
 ```
 
 <!-- SPDX-SnippetEnd -->
+
+### API compatibility
+
+The public Swift API and documented interaction guarantees are experimental until 1.0.
+
+- **Patch releases** such as 0.1.1 preserve source compatibility, minimum Swift and macOS versions, and documented behavior. A bug fix can expose a test that previously passed incorrectly.
+- **Minor releases** such as 0.2.0 may change names, signatures, interaction semantics or platform requirements. Read the [release notes](https://github.com/jtlopezdev/appkit-testing-library/releases) for breaking changes and migration steps before updating the dependency range.
+
+Assert on typed errors such as `AppKitTestError.reason`. Diagnostic wording, debug trees and serialized snapshots can change between patches. [Platform differences](Verification/README.md#scope-of-the-evidence) can also affect results with the same library version.
 
 ### Use a checkout next to your package
 
@@ -434,6 +443,12 @@ From this checkout, run `make examples` to try the consumer tests or `make check
 `make lint` and `make check` run `swift format` and [SwiftLint](.swiftlint.yml). The first lint run downloads the pinned SwiftLint release from GitHub, verifies its SHA-256 digest and caches it in `.build`. Building and testing either Swift package directly requires no linter.
 
 Run `make capabilities` to list supported queries, actions and commands. See the [verification guide](Verification/README.md) for the tested configurations and limitations. Only run `make compare` with permission to use an exclusive, unlocked Mac session. It launches a visible app and uses the pointer and keyboard.
+
+## Publishing a release
+
+Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
+
+The workflow runs the full quiet macOS matrix before creating the Git tag and GitHub release at the tested commit. Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
 
 ## License
 

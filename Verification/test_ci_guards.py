@@ -39,6 +39,44 @@ class Guards(unittest.TestCase):
         self.assertEqual(result.returncode == 0, allowed, result.stderr)
         self.assertEqual("continued" in result.stdout.splitlines(), allowed)
 
+    def test_release_requires_main_and_a_numeric_version_with_notes(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        guard = between(workflow, "run: |\n", "\n  check:")
+        notes = self.root / "Releases"
+        notes.mkdir()
+        for version in ["0.1.0", "10.2.30", "v0.1.0", "0.1", "0.01.0", "1.2.3-beta", "0.1.0+build"]:
+            (notes / f"{version}.md").write_text("Release notes")
+            self.run_guard(guard, version in ("0.1.0", "10.2.30"), VERSION=version, GITHUB_REF="refs/heads/main")
+        self.run_guard(guard, False, VERSION="0.1.0", GITHUB_REF="refs/heads/topic")
+        self.run_guard(guard, False, VERSION="0.1.1", GITHUB_REF="refs/heads/main")
+
+    def test_release_publishes_only_after_creating_the_tested_tag(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        publish = dedent(workflow.split("  publish:\n", 1)[1].split("run: |\n", 1)[1])
+        commands = """
+gh() {
+    echo "$@" >> calls
+    case "$*" in
+        "api --method POST "*) return "$TAG_RC" ;;
+        "api "*) echo "Release notes" ;;
+        "release create "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+""" + publish
+        for tag_rc in ("0", "1"):
+            calls = self.root / "calls"
+            calls.write_text("")
+            self.run_guard(commands, tag_rc == "0", GITHUB_REPOSITORY="org/lib",
+                           GITHUB_SHA="tested", VERSION="0.1.0", TAG_RC=tag_rc)
+            steps = calls.read_text().splitlines()
+            self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
+            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[1])
+            if tag_rc == "0":
+                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[2])
+            else:
+                self.assertEqual(len(steps), 2)
+
     def test_runner(self):
         guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")
         guards = guards.replace("${{ matrix.os }}", "27")
