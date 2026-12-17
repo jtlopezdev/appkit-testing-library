@@ -110,6 +110,35 @@ sleep() {
         for count in range(4):
             self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
 
+    def test_diagnostics_require_both_specific_issues_and_completed_run(self):
+        script = (ROOT / "Verification/test-diagnostics.sh").read_text()
+        guard = script.split('test "$code" = 1\nfi\n')[1]
+        missing = "Expected missing field to be focused (missing)."
+        unfocused = "Expected field to be unfocused (condition was false)."
+        common = "Actual focus: AXSearchField #1\nRecent attempts: focus, typePrintableASCII\n"
+        row = "AXSearchField #1 enabled=true focused=true editable=true frame=(0,0) visible=(0,0)\n"
+        first = missing + "\n" + common + row
+        second = unfocused + "\n" + common + "Target: " + row + row
+        issues = ["Test probeFailure() recorded an issue at Probe.swift:13:18: Issue recorded\n" + first,
+                  "Test probeFailure() recorded an issue at Probe.swift:14:18: Issue recorded\n" + second]
+        log = "".join(issues) + "PROBE completed\nTest run with 1 test in 0 suites failed after 0.1 seconds with 2 issues.\n"
+        reports = self.root / "attachments"
+        reports.mkdir()
+        for case, output, a, b in [
+            ("good", log, first, second),
+            ("reordered files", log, second, first),
+            ("stopped early", log.split("Test run")[0], first, second),
+            ("extra failure", log.replace("2 issues", "3 issues"), first, second),
+            ("unrelated source line", log.replace("recorded an issue at Probe.swift:14", "see Probe.swift:14"), first, second),
+            ("two headings in one report", log, first + second, common + row),
+            ("private value", log, first, second + "sensitive-name"),
+        ]:
+            with self.subTest(case=case):
+                (self.root / "log").write_text(output)
+                (reports / "a.txt").write_text(a)
+                (reports / "b.txt").write_text(b)
+                self.run_guard(guard, case in ("good", "reordered files"), out=str(self.root))
+
     def test_one_release_asset_requires_review_and_a_single_json_path(self):
         script = (ROOT / "Verification/replay.sh").read_text()
         parse = between(script, 'cd "$(dirname "$0")/.."\n', 'mkdir -p .build/replays')

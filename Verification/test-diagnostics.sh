@@ -69,15 +69,22 @@ else
     swift test --package-path "$out" --attachments-path "$out/attachments" > "$out/log" 2>&1 || code=$?
     test "$code" = 1
 fi
-grep -Fq 'PROBE completed' "$out/log"
-grep -Fq 'Probe.swift:13:' "$out/log"
-grep -Fq 'Probe.swift:14:' "$out/log"
+# A nonzero exit is expected. Confirm the failed run actually finished and
+# that both issues came from the caller, even if the log mentions other lines.
+test "$(grep -Fc 'PROBE completed' "$out/log")" = 1
+test "$(grep -Ec 'Test run with 1 test .*failed after .* with 2 issues\.' "$out/log")" = 1
+for line in 13 14; do
+    test "$(grep -Ec "probeFailure\(\) recorded an issue at .*Probe\.swift:$line:" "$out/log")" = 1
+done
 grep -Fq 'Target: AXSearchField #' "$out/log"
 files=("$out"/attachments/*)
 test "${#files[@]}" = 2
 for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)'; do
     grep -Fq "$heading" "$out/log"
-    grep -Fq "$heading" "${files[@]}"
+    grep -Fxq "$heading." "${files[@]}"
+done
+for path in "${files[@]}"; do
+    test "$(grep -c '^Expected ' "$path")" = 1
 done
 for path in "$out/log" "${files[@]}"; do
     grep -Fq 'Actual focus: AXSearchField' "$path"
