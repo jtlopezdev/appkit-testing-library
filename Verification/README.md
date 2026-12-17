@@ -2,7 +2,7 @@
 
 The [hidden driver](../Tests/VerificationTests/HiddenDriver.swift) exercises native controls in unordered windows. The [visible driver](UITests/VisibleDriver.swift) uses XCUITest against the reference app. Each driver must satisfy the same [expected behavior](../Tests/VerificationTests/Contract) at each step. The checks include intermediate selections, focus, action counts and changes to the model.
 
-Start with the [release evidence index](../Releases/README.md), [migration cookbook](../Migration.md) and [Moon Rabbit defect study](MoonRabbit/README.md). See the [0.3.0](../Releases/0.3.0.md#verification), [0.2.0](../Releases/0.2.0.md#verification) and [0.1.0](../Releases/0.1.0.md#verification) verification reports for a summary of the release checks. The [full comparison history](#scope-of-the-evidence) identifies the original recordings and their limitations.
+Start with the [release evidence index](../Releases/README.md), [migration cookbook](../Migration.md) and [Moon Rabbit defect study](MoonRabbit/README.md). See the [0.4.0](../Releases/0.4.0.md#verification), [0.3.0](../Releases/0.3.0.md#verification), [0.2.0](../Releases/0.2.0.md#verification) and [0.1.0](../Releases/0.1.0.md#verification) verification reports for a summary of the release checks. The [full comparison history](#scope-of-the-evidence) identifies the original recordings and their limitations.
 
 ## Pair a search test with a keyboard journey
 

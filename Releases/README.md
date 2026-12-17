@@ -9,6 +9,12 @@ SPDX-License-Identifier: MPL-2.0
 
 See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) for its tested commit, per-driver results and replay checks. [Download both files](#check-a-release-download) to verify the evidence.
 
+## 0.4.0
+
+The [0.4.0 release report](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) identifies the tested commit, the fresh comparison and the three macOS replay jobs. See the [upgrade notes](0.4.0.md) for size negotiation, fit estimates, announcement recording and the optional Swift Testing product.
+
+In a [separate development comparison](../Verification/README.md#migration-comparison-results) on macOS 27.3, both drivers distinguished seven of eight defects. Only the component test detected a one-point view overlap. The accessibility frames remained apart. The four Save checks used an instrumented model and outgoing requests. Keep these results separate from the 121 shared defects in the release report.
+
 ## 0.3.0
 
 [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) shipped at [`b76bf3c`](https://github.com/jtlopezdev/appkit-testing-library/commit/b76bf3c805af9829415c62b063ce4062f0f9ff37). See the [upgrade notes](0.3.0.md) for changes to layout, queries and diagnostics.

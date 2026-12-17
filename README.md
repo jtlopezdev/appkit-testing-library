@@ -15,9 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 **[Which tests can I retire?](Migration.md#choose-what-to-migrate)** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. See the [per-workflow results](Verification/README.md#defects-caught-by-workflow) and [release evidence](Releases/README.md).
 
-[Version 0.3.0](Releases/0.3.0.md) adds short queries, text layout observations, an announcement recorder and redacted failure reports. The [latest release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) includes the tested commit and its verification results.
-
-**In this checkout** the size observations, fit estimates, announcement totals and priorities, and optional Swift Testing assertions are additions since 0.3.0. Use a [local checkout](#use-a-checkout-next-to-your-package) for those examples. [Build the searchable API reference](#search-the-api-reference) with `make docs`.
+[Version 0.4.0](Releases/0.4.0.md) adds size negotiation, text fit estimates, announcement totals and priorities, and optional Swift Testing assertions with redacted attachments. See the [release report](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) for the tested commit and results. [Build the searchable API reference](#search-the-api-reference) with `make docs`.
 
 ## A first test
 
@@ -76,7 +74,7 @@ Give the test target access to your AppKit view or controller. Choose one of the
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.3 series. In Xcode, use **Up to Next Minor Version** starting at **0.3.0**.
+Add [AppKit Testing Library 0.4.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.4 series. In Xcode, use **Up to Next Minor Version** starting at **0.4.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -86,7 +84,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.3.0"))
+         .upToNextMinor(from: "0.4.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -104,6 +102,8 @@ SPDX-License-Identifier: MIT-0
 ```
 
 <!-- SPDX-SnippetEnd -->
+
+For [Swift Testing attachments](Migration.md#diagnose-a-failure), also add `.product(name: "AppKitTestingAssertions", package: "appkit-testing-library")` to the test target and import both modules. XCTest users only need `AppKitTesting`.
 
 ### API compatibility
 
@@ -191,7 +191,7 @@ Mount one detached view or controller per test on the main actor. The initial `s
 | What you need to test | How to exercise it |
 | --- | --- |
 | An imposed frame, including a size below the minimum | Keep a detached view test. Call `setFrameSize`, run layout and assert the actual frame before checking children. |
-| A component in a hidden window | In this checkout, check `try host.contentSize` after mounting. Use `try host.resize(to: size)` for an exact result or assert the size returned by `try host.requestContentSize(size)` to test negotiation. |
+| A component in a hidden window | Check `try host.contentSize` after mounting. Use `try host.resize(to: size)` for an exact result or assert the size returned by `try host.requestContentSize(size)` to test negotiation. |
 | How a window responds to the user | Retain a visible test for edge drags, live resizing, screen limits and focus restoration. |
 
 The size APIs finish pending view and window layout and measure the hosted root frame. An exact resize throws `.rejected` if AppKit chose another size. That size can already be in effect. Read it without repeating the request. Verify the original field's focus, selection and next edit if they must survive a resize.
@@ -319,7 +319,7 @@ let layout = try result.textLayout
 
 The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. If a callback changes the border or preferred wrapping width during inspection, a detected change throws `.stale`. Finish the update before checking the new layout.
 
-- In this checkout, `fitEstimate` reports `.fits`, `.exceedsLineLimit` or `.exceedsAvailableSpace`. The line limit is checked first. Unsupported or unstable reads throw. Compare intrinsic and required sizes with `availableSize` in label points. The frame is in host points. The snapshot description includes these sizes and clipping without the label text.
+- `fitEstimate` reports `.fits`, `.exceedsLineLimit` or `.exceedsAvailableSpace`. The line limit is checked first. Unsupported or unstable reads throw. Compare intrinsic and required sizes with `availableSize` in label points. The frame is in host points. The snapshot description includes these sizes and clipping without the label text.
 - `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
 - `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
 - `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
@@ -332,11 +332,11 @@ In a [paired layout check](Verification/README.md#migration-comparison-results),
 
 Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
 
-For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the ordered list from `try recorder.messages(in: host)` and, in this checkout, the total `recorder.requestCount`. The list excludes other windows. The count includes them, even after release. If the callback supplies an AppKit priority, pass `recorder.recordWithPriority` and inspect `try recorder.requests(in: host)`. A two-argument callback leaves priority nil.
+For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the ordered list from `try recorder.messages(in: host)` and the total `recorder.requestCount`. The list excludes other windows. The count includes them, even after release. If the callback supplies an AppKit priority, pass `recorder.recordWithPriority` and inspect `try recorder.requests(in: host)`. A two-argument callback leaves priority nil.
 
 The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
 
-For Swift Testing in this checkout, add the optional `AppKitTestingAssertions` product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
+For Swift Testing, add the optional `AppKitTestingAssertions` product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
 
 ## Search the API reference
 
@@ -517,10 +517,10 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 Choose at most one [release label](https://github.com/jtlopezdev/appkit-testing-library/labels?q=release%3A) on the PR. Compatible package fixes default to a patch. The **Release** check previews the choice and updates when labels change.
 
-| PR label | Example after 0.3.0 | Use for |
+| PR label | Example after 0.4.0 | Use for |
 | --- | --- | --- |
-| `release:patch` or no label | 0.3.1 | Compatible fixes |
-| `release:minor` | 0.4.0 | Features or changes to the 0.x contract |
+| `release:patch` or no label | 0.4.1 | Compatible fixes |
+| `release:minor` | 0.5.0 | Features or changes to the 0.x contract |
 | `release:major` | 1.0.0 | An intentional first stable release, then breaking changes |
 | `release:none` | No release | CI, maintenance or a change to defer |
 

@@ -27,7 +27,7 @@ Keep the old test until both versions pass on healthy code and catch the same de
 
 Keep stepper and segmented control activation, pop-up menus, sheets and application routing in visible tests. For asynchronous work, wait for a controlled completion before asserting final counts. Keep the original element for identity and selection checks. A locator can find a replacement with identical text.
 
-The examples below use [this checkout](README.md#use-a-checkout-next-to-your-package). For a dependency pinned to 0.3.0 use [the matching cookbook](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md).
+The examples below use [AppKit Testing Library 0.4.0](README.md#install-from-github). For a dependency pinned to 0.3.0 use [the matching cookbook](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md).
 
 ## Choose a size contract
 
