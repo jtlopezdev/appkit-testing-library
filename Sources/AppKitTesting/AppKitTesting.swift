@@ -10,6 +10,7 @@ import AppKit
 @MainActor
 public final class AppKitHost {
     private var mount: Mount?
+    var recentActions: [StaticString] = []
 
     /// Arrow events always include the function flag. Set this to false
     /// to omit the numeric pad flag, as in the recorded XCUITest run.

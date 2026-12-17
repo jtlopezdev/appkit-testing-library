@@ -56,7 +56,7 @@
   "eventWindow": "Use defer: false when creating a borrowed hidden window for keyboard and mouse events. Keyboard and mouse events, including NSButton cell tracking probes, require a positive number and must identify the hosted window. Verify the original view hits after tracking. Check the original responder, field editor client, action binding and enabled state after constructing the key. Check the receiver and any required mouse hit after constructing the mouse event. A failure can follow a partial edit or drag. Do not repeat an action.",
   "lifecycle": ["defer { host.close() }", "host.resize(to:)", "host.checkIsolation()"],
   "teardown": "Commit and verify field edits before closing. Owned hosts suspend the actions of the active field and its cell during cancellation and detachment, restoring them on the original cell unless the fixture installed a replacement. Continuous binding updates, delegate effects and earlier callbacks may persist. Borrowed windows retain their editors.",
-  "queries": ["byRole"],
+  "queries": ["byRole", "button", "searchField", "staticText"],
   "filters": ["name", "subrole", "identifier", "within"],
   "locatorMethods": ["withChild", "withDescendant", "exactlyOne", "atMostOne", "oneOrMore", "all", "read", "wait", "waitForRemoval", "waitForTable", "requireAbsence"],
   "locatorResolution": "exactlyOne requires one match. atMostOne allows readable absence. Both reject duplicates. oneOrMore requires a nonempty result, all allows an empty result. An empty visible container is valid. A hidden host root cannot establish absence or completeness. read returns the immutable Element.Observation from exactly one fresh match. A handle retains its original atLookup observation.",
@@ -104,7 +104,8 @@
   "observations": [
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
     "observation.value", "observation.isEnabled", "observation.isEditable", "observation.checkState", "observation.isFocused",
-    "element.textSelection", "element.geometry", "element.textFits", "element.tableSnapshot",
+    "element.textSelection", "element.geometry", "element.overlaps(_:)", "element.textFits", "element.textLayout",
+    "element.hasTruncatedGlyphs", "AnnouncementRecorder.messages(in:)", "element.tableSnapshot",
     "element.customActionNames"
   ],
   "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
@@ -117,7 +118,7 @@
   "mouse": "Opt a custom button view into LocalMouseEventTarget in the test target only. sendMouse(_:modifiers:) calls handlers directly. Use .click for one centered left click. .drag(through:) requires a nonempty path in host coordinates and sends one drag per point. .linearDrag(to:steps:) generates 1 to 256 evenly spaced moves from the center to a different point. These steps specify positions only. Drag points must remain inside the host at their original window positions. .doubleClick delivers two pairs with counts 1, 1, 2, 2 at the same center. Shift, Command and Option are supported. Each mouse-down checks gesture recognizers and the original query between two center hits. Every event requires a window that accepts mouse input. Requires nonblocking handler overrides, no gesture recognizers in the content view chain and no NSControl. No event posting, cursor motion, tracking loop or focus transfer. Never repeat an action after an error.",
   "keys": ["tab", "delete", "escape", "return", "leftArrow", "rightArrow", "upArrow", "downArrow", "home", "end", "forwardDelete"],
   "diagnostics": [
-    "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
+    "host.failureReport()", "host.debugTree()", "host.snapshot()", "host.requireCompleteTree()", "host.requireAccessibleNames(for:within:)",
     "AppKitTestError.reason", "AppKitTestError.candidates", "AppKitTestError.Candidate.suggestedQuery",
     "AppKitTestError.Candidate.path", "AppKitTestError.Candidate.snapshot",
     "AccessibilitySnapshot.role", "AccessibilitySnapshot.subrole"
@@ -143,7 +144,7 @@
       },
       {
         "covers": ["queries", "filters", "locatorMethods"],
-        "guaranteed": "Locators resolve fresh matches. Singular lookups reject duplicates. A hidden host root cannot prove absence or completeness. requireAbsence rejects known gaps in the searched tree and stops on a sampled match.",
+        "guaranteed": "button, searchField and staticText return exactly one captured element. searchField requires the search field subrole. Locators resolve fresh matches. Singular lookups reject duplicates. A hidden host root cannot prove absence or completeness. requireAbsence rejects known gaps in the searched tree and stops on a sampled match.",
         "platformDependent": "AppKit determines which nodes, labels and states are exposed and when changes become observable.",
         "unsupported": "A complete external accessibility tree or detection of every change between samples."
       },
@@ -160,14 +161,26 @@
         "unsupported": "Physical tracking or activation of steppers, segments and pop-up buttons."
       },
       {
-        "covers": ["element.textFits"],
-        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks the element and measurements.",
+        "covers": ["element.textFits", "element.textLayout"],
+        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks the element and measurements. textLayout includes intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect, isClippedByAncestors and isFullyVisible. isTruncated is false for estimated fit and nil otherwise.",
         "platformDependent": "AppKit measures the current font, content and wrapping. Text tightening can make the estimate conservative.",
-        "unsupported": "Custom cells, editable controls, ancestor clipping, occlusion or proof of rendered pixels."
+        "unsupported": "Custom cells, editable controls, definite ellipsis detection, sibling occlusion or proof of rendered pixels."
       },
       {
-        "covers": ["element.geometry"],
-        "guaranteed": "Returns local frame, clipped bounds and centerHit (target, descendant or missed) in the current layout.",
+        "covers": ["element.hasTruncatedGlyphs"],
+        "guaranteed": "Reads truncated glyph ranges from a readable TextKit 1 text view. Returns nil for other elements without requesting compatibility mode.",
+        "platformDependent": "AppKit lays out the current text container and reports its truncated line fragments.",
+        "unsupported": "Inferring that all text is visible or detecting ellipses in TextKit 2 and static labels."
+      },
+      {
+        "covers": ["AnnouncementRecorder.messages(in:)"],
+        "guaranteed": "AnnouncementRecorder.record(_:_:) captures local callback requests in order, including duplicates. Reads filter by hosted window identity.",
+        "platformDependent": "The fixture decides when to request an announcement and supplies the window.",
+        "unsupported": "Intercepting NSAccessibility.post, observing other processes or confirming VoiceOver delivery."
+      },
+      {
+        "covers": ["element.geometry", "element.overlaps(_:)"],
+        "guaranteed": "Returns local frame, clipped bounds and centerHit (target, descendant or missed) in the current layout. overlaps tests positive-area intersection of clipped rectangles within one host.",
         "platformDependent": "A descendant can receive the hit. Overlays, layout direction and cell tracking can change the result.",
         "unsupported": "Proof of rendered visibility or actual pointer delivery."
       },
@@ -209,7 +222,7 @@
       },
       {
         "covers": ["element.customActionNames", "diagnostics", "errorReasons"],
-        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
+        "guaranteed": "Custom action names preserve order and duplicates. AppKitTestError exposes a structured reason. failureReport omits names, custom role strings, identifiers, values and arguments and includes recent interaction attempts and native frames. Tree snapshots omit editable values but retain names, identifiers and static text. Element and Element.Observation mirrors omit text and live objects.",
         "platformDependent": "Names, available actions and suggested queries depend on the exposed hierarchy and permissions.",
         "unsupported": "Invoking named custom actions or establishing VoiceOver speech and navigation."
       },

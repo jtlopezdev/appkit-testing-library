@@ -1,0 +1,214 @@
+import AppKit
+import AppKitTesting
+import Testing
+
+@MainActor
+struct ConsumerTests {
+    @Test func unchangedFrameDoesNotProveFit() throws {
+        let title = "Result Ready"
+        let label = NSTextField(labelWithString: title)
+        label.lineBreakMode = .byTruncatingTail
+        let button = NSButton(title: "Save", target: nil, action: nil)
+        let root = NSView()
+        root.addSubview(label)
+        root.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        label.frame = NSRect(x: 0, y: 0, width: 24, height: 28)
+        button.frame = NSRect(x: 24, y: 0, width: 80, height: 28)
+        let caption = try host.staticText(title)
+        let save = try host.button("Save")
+        let small = try caption.textLayout
+        #expect(small.intrinsicContentSize == label.intrinsicContentSize)
+        #expect(small.intrinsicWidth > small.frame.width)
+        #expect(!small.isFullyVisible)
+        #expect(small.isTruncated == nil)
+        #expect(!small.isClippedByAncestors)
+        #expect(try !caption.overlaps(save))
+        label.sizeToFit()
+        let large = try caption.textLayout
+        #expect(large.isFullyVisible)
+        #expect(large.isTruncated == false)
+        #expect(try caption.overlaps(save))
+        try host.resize(to: NSSize(width: 40, height: 80))
+        let clipped = try caption.textLayout
+        #expect(clipped.isClippedByAncestors)
+        #expect(!clipped.isFullyVisible)
+        #expect(large.isFullyVisible)
+        label.removeFromSuperview()
+        expectFailure(.stale) { _ = try caption.textLayout }
+        expectFailure(.stale) { _ = try save.overlaps(caption) }
+    }
+
+    @Test func wrappedHeightIgnoresTheLineLimit() throws {
+        let title = "Search results for the selected document"
+        let label = NSTextField(wrappingLabelWithString: title)
+        let root = NSView()
+        root.addSubview(label)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        label.frame = NSRect(x: 0, y: 0, width: 75, height: 22)
+        label.maximumNumberOfLines = 1
+        let caption = try host.staticText(title)
+        let limited = try caption.textLayout
+        #expect(limited.requiredHeight > 22)
+        label.frame.size.height = limited.requiredHeight
+        #expect(try !caption.textLayout.fits)
+        label.maximumNumberOfLines = 0
+        #expect(try caption.textLayout.isFullyVisible)
+    }
+
+    @Test func shortcutsEnforceSubroleUniquenessAndIdentity() throws {
+        let root = NSView()
+        let plain = NSTextField()
+        let search = NSSearchField()
+        let other = NSSearchField()
+        for field in [plain, search, other] { field.setAccessibilityLabel("Find") }
+        root.addSubview(plain)
+        root.addSubview(search)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let first = try host.searchField("Find")
+        #expect(first.atLookup.subrole == .searchField)
+        expectFailure(.unsupported) { _ = try first.textLayout }
+        expectFailure(.missing) { _ = try host.searchField("find") }
+        root.addSubview(other)
+        expectFailure(.ambiguous) { _ = try host.searchField("Find") }
+        search.removeFromSuperview()
+        expectFailure(.stale) { _ = try first.isFocused }
+        let replacement = try host.searchField("Find")
+        #expect(replacement.atLookup.name == "Find")
+    }
+
+    @Test func announcementsRetainDuplicatesAndRespectWindowLifetime() throws {
+        let first = NSView()
+        let second = NSView()
+        let host = try AppKitHost(first)
+        defer { host.close() }
+        let neighbor = try AppKitHost(second)
+        defer { neighbor.close() }
+        let recorder = AnnouncementRecorder()
+        let window = try #require(first.window)
+        recorder.record(window, "No matches")
+        recorder.record(try #require(second.window), "Other")
+        recorder.record(window, "No matches")
+        #expect(try recorder.messages(in: host) == ["No matches", "No matches"])
+        #expect(try recorder.messages(in: neighbor) == ["Other"])
+        host.close()
+        expectFailure(.closed) { _ = try recorder.messages(in: host) }
+    }
+
+    @Test func diagnosticsShowFocusAndActionsWithoutFixtureStrings() throws {
+        let field = NSSearchField()
+        field.setAccessibilityLabel("secret label")
+        field.setAccessibilityIdentifier("secret id")
+        let root = NSView()
+        root.addSubview(field)
+        root.addSubview(NSTextField(labelWithString: "secret feedback"))
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let element = try host.searchField("secret label")
+        try element.focus()
+        try host.typePrintableASCII("secret")
+        let report = try host.failureReport()
+        #expect(report.contains("AXSearchField"))
+        #expect(report.contains("focused=true"))
+        #expect(report.contains("editable=true"))
+        #expect(report.contains("frame="))
+        #expect(report.contains("focus"))
+        #expect(report.contains("typePrintableASCII"))
+        #expect(!report.contains("secret"))
+        try host.checkIsolation()
+    }
+}
+
+extension ConsumerTests {
+    @Test func actualTruncationUsesOnlyTheExistingTextKitOneLayout() throws {
+        let text = NSTextView(usingTextLayoutManager: false)
+        text.isVerticallyResizable = false
+        text.isHorizontallyResizable = false
+        text.string = "The quick brown fox jumps over the lazy dog"
+        let host = try AppKitHost(text, size: NSSize(width: 90, height: 64))
+        defer { host.close() }
+        let container = try #require(text.textContainer)
+        container.maximumNumberOfLines = 1
+        container.lineBreakMode = .byTruncatingTail
+        let area = try host.byRole(.textArea).exactlyOne()
+        #expect(try area.hasTruncatedGlyphs == true)
+        try host.resize(to: NSSize(width: 640, height: 64))
+        #expect(try area.hasTruncatedGlyphs == false)
+        try host.checkIsolation()
+    }
+
+    @Test func modernTextLayoutDoesNotFallBackToCompatibilityMode() throws {
+        let text = NSTextView(usingTextLayoutManager: true)
+        text.string = "Status"
+        let host = try AppKitHost(text)
+        defer { host.close() }
+        let manager = try #require(text.textLayoutManager)
+        let area = try host.byRole(.textArea).exactlyOne()
+        #expect(try area.hasTruncatedGlyphs == nil)
+        #expect(text.textLayoutManager === manager)
+    }
+
+    @Test func redactionIncludesCustomRolesAndHistoryIsLocalAndBounded() throws {
+        let view = NSView()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.init(rawValue: "secret role"))
+        view.setAccessibilitySubrole(.init(rawValue: "secret subrole"))
+        view.setAccessibilityLabel("secret")
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let neighbor = try AppKitHost(NSView())
+        defer { neighbor.close() }
+        for _ in 0..<13 {
+            expectFailure(.noFocus) { try host.typePrintableASCII("secret") }
+        }
+        let report = try host.failureReport()
+        #expect(report.contains("<other>"))
+        #expect(!report.contains("secret"))
+        #expect(report.components(separatedBy: "typePrintableASCII").count == 13)
+        #expect(try !neighbor.failureReport().contains("typePrintableASCII"))
+        host.close()
+        expectFailure(.closed) { _ = try host.failureReport() }
+    }
+
+    @Test func overlapsCannotMixHosts() throws {
+        let first = try AppKitHost(NSTextField(labelWithString: "Status"))
+        defer { first.close() }
+        let second = try AppKitHost(NSTextField(labelWithString: "Status"))
+        defer { second.close() }
+        let left = try first.staticText("Status")
+        let right = try second.staticText("Status")
+        expectFailure(.invalidHost) { _ = try left.overlaps(right) }
+    }
+}
+
+private final class HitCountingView: NSView {
+    var hits = 0
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        hits += 1
+        return super.hitTest(point)
+    }
+}
+
+extension ConsumerTests {
+    @Test func comparingRectanglesDoesNotExecuteTrackingOrHitTests() throws {
+        let root = HitCountingView()
+        let one = NSTextField(labelWithString: "First")
+        let two = NSTextField(labelWithString: "Second")
+        for label in [one, two] {
+            label.frame = NSRect(x: 20, y: 10, width: 100, height: 32)
+            root.addSubview(label)
+        }
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let a = try host.staticText("First")
+        let b = try host.staticText("Second")
+        root.hits = 0
+        #expect(try a.overlaps(b))
+        #expect(root.hits == 0)
+        try host.resize(to: NSSize(width: 16, height: 60))
+        #expect(try !a.overlaps(b))
+    }
+}

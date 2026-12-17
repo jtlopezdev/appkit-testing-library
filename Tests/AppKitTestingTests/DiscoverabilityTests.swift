@@ -89,6 +89,12 @@ struct DiscoverabilityTests {
         #expect(inventory.observations.contains("element.textSelection"))
         #expect(inventory.observations.contains("element.geometry"))
         #expect(inventory.observations.contains("element.textFits"))
+        for entry in [
+            "element.textLayout", "element.overlaps(_:)", "element.hasTruncatedGlyphs",
+            "AnnouncementRecorder.messages(in:)",
+        ] {
+            #expect(inventory.observations.contains(entry))
+        }
         #expect(inventory.observations.contains("element.tableSnapshot"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(_:modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(command:)"))
@@ -118,7 +124,7 @@ struct DiscoverabilityTests {
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
         #expect(Set(inventory.keys) == Set(AppKitHost.Key.allCases.map(\.rawValue)))
-        #expect(inventory.queries == ["byRole"])
+        #expect(inventory.queries == ["byRole", "button", "searchField", "staticText"])
         let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
         #expect(
             visible == [

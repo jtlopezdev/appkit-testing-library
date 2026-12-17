@@ -53,7 +53,7 @@ class Guards(unittest.TestCase):
     def test_release_notes_distinguish_comparisons_from_replay(self):
         for path in (ROOT / "Releases").glob("[0-9]*.md"):
             notes = path.read_text()
-            for heading in ("Fresh comparisons", "Replay", "Differences"):
+            for heading in ("Fresh comparisons", "Replay", "Defects", "Visible coverage", "Differences"):
                 with self.subTest(release=path.stem, section=heading):
                     self.assertRegex(notes, rf"(?m)^- \*\*{heading}\*\* \S")
 
@@ -61,7 +61,7 @@ class Guards(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertNotIn("uses: ./.github/workflows/macos.yml", workflow)
         self.assertIn("  publish:\n    needs: validate", workflow)
-        gate = workflow.split("  publish:\n", 1)[0].rsplit("run: |\n", 1)[1]
+        gate = between(workflow, "id: push", "      - name: Measure the release commit").split("run: |\n", 1)[1]
         commands = """
 gh() {
     runs="repos/org/lib/actions/workflows/macos.yml/runs"
@@ -95,7 +95,7 @@ sleep() {
                 waited = self.root / "waited"
                 waited.unlink(missing_ok=True)
                 self.run_guard(commands, allowed, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
-                               INITIAL=initial, FINAL=result, REPLY_KIND=kind)
+                               INITIAL=initial, FINAL=result, REPLY_KIND=kind, GITHUB_OUTPUT="output")
                 self.assertEqual(waited.exists(), bool(initial))
 
     def test_release_publishes_only_after_creating_the_tested_tag(self):
@@ -116,7 +116,9 @@ gh() {
             calls = self.root / "calls"
             calls.write_text("")
             self.run_guard(commands, tag_rc == "0", GITHUB_REPOSITORY="org/lib",
-                           GITHUB_SHA="tested", VERSION="0.1.0", TAG_RC=tag_rc)
+                           GITHUB_SHA="tested", VERSION="0.1.0", TAG_RC=tag_rc, REPLAY="url",
+                           REQUESTED="true", FRESH="measured")
+            self.assertIn("**Fresh comparisons** measured", (self.root / "notes.md").read_text())
             steps = calls.read_text().splitlines()
             self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
             self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[1])
@@ -124,6 +126,14 @@ gh() {
                 self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[2])
             else:
                 self.assertEqual(len(steps), 2)
+
+        calls.write_text("")
+        self.run_guard(commands, False, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
+                       VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="true", FRESH="")
+        self.assertNotIn("POST", calls.read_text())
+        self.run_guard(commands, True, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
+                       VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="false", FRESH="")
+        self.assertIn("No foreground comparison requested", (self.root / "notes.md").read_text())
 
     def test_runner(self):
         guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")

@@ -23,6 +23,7 @@ extension Element {
     /// A refusal can include a working click. No mouse event is dispatched.
     /// Use a visible test for tracking and routing.
     public func press(requiringCenterHit: Bool = false) throws {
+        host?.remember("press")
         let (host, node) = try pressTarget()
         if let control = node.view as? NSControl,
             (control is NSButton && !(control is NSPopUpButton)) || control is NSSwitch,
@@ -55,6 +56,7 @@ extension Element {
     /// A false result throws even if the action already changed the UI. There is
     /// no click fallback. Use press() for native NSButton controls.
     public func performAccessibilityPress() throws {
+        host?.remember("performAccessibilityPress")
         let (host, _) = try pressTarget()
         guard item is NSAccessibilityElement || (item is NSView && !(item is NSControl)) else {
             throw AppKitTestError(
@@ -107,6 +109,7 @@ extension Element {
     /// focus can commit an edit or send an incremental search action. Keep
     /// those callbacks local. This never makes the window key or sends a click.
     public func focus(requiringCenterHit: Bool = false) throws {
+        host?.remember("focus")
         let (host, node) = try activationTarget()
         let view = try node.focusTarget()
         let mount = try host.context()

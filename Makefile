@@ -72,6 +72,8 @@ lint: swiftlint
 	swift format lint --strict --recursive $(SWIFT_FILES)
 	python3 -B Verification/test_runtime_warnings.py
 	python3 -B Verification/test_ci_guards.py
+	python3 -B Verification/test_release_summary.py
+	python3 -B Verification/MoonRabbit/test_study.py
 
 check: lint test test-default examples release replay
 

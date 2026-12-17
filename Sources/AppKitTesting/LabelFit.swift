@@ -10,32 +10,95 @@ extension Element {
     /// Check geometry separately for clipping by ancestors. This cannot verify
     /// rendered pixels. Unsupported controls and unreadable labels throw.
     public var textFits: Bool {
+        get throws { try measureLabel(includingLayout: false).fits }
+    }
+
+    /// A single measurement of a readable static NSTextField. Sizes are in
+    /// label points. Rectangles are in host content coordinates.
+    public struct TextLayout: Equatable, Sendable {
+        /// AppKit's intrinsic size, including its current wrapping preferences.
+        public let intrinsicContentSize: NSSize
+        /// Can be NSView.noIntrinsicMetric when the label has no intrinsic width.
+        public var intrinsicWidth: CGFloat { intrinsicContentSize.width }
+        /// Native cell estimate at this width for wrapping text, without a line limit.
+        public let requiredSize: NSSize
+        public var requiredHeight: CGFloat { requiredSize.height }
+        /// Whether the full content fits the label's bounds and line limit.
+        public let fits: Bool
+        public let frame: NSRect
+        public let visibleRect: NSRect
+        /// Includes clipping at the host boundary. Ignores sibling occlusion.
+        public var isClippedByAncestors: Bool { visibleRect != frame }
+        /// Layout estimate only. Overlays and actual drawing are outside its scope.
+        public var isFullyVisible: Bool { fits && !frame.isEmpty && !isClippedByAncestors }
+        /// False when the cell measures as fitting. Otherwise unknown. A standard
+        /// label exposes no rendered glyph range to distinguish ellipsis from clipping.
+        public var isTruncated: Bool? { fits ? false : nil }
+    }
+
+    /// Remeasures this same label. Read again after layout or content changes.
+    public var textLayout: TextLayout {
         get throws {
-            let (host, node) = try live()
-            return try host.checkedObservation {
-                guard node.role == .staticText, let label = node.view as? NSTextField,
-                    let cell = label.cell as? NSTextFieldCell, type(of: cell) == NSTextFieldCell.self,
-                    item === label || item === cell
-                else {
-                    throw AppKitTestError(.unsupported, "Text fit requires a native static text label.")
-                }
-                let first = try LabelFit(label, cell: cell, item: item)
-                _ = try live()
-                guard try LabelFit(label, cell: cell, item: item) == first else {
-                    throw AppKitTestError(.stale, "The label layout changed during measurement.")
-                }
-                // Resolving the scope reads accessibility children. Their
-                // getters can resize or restyle a still-identical label.
-                _ = try live()
-                try first.confirm(label, cell: cell, item: item)
-                return first.fits
+            guard let layout = try measureLabel(includingLayout: true).layout else {
+                throw AppKitTestError(.unsupported, "The label has no layout.")
             }
+            return layout
         }
+    }
+
+    private func measureLabel(includingLayout: Bool) throws -> LabelFit {
+        let (host, node) = try live()
+        return try host.checkedObservation {
+            guard node.role == .staticText, let label = node.view as? NSTextField,
+                let cell = label.cell as? NSTextFieldCell, type(of: cell) == NSTextFieldCell.self,
+                item === label || item === cell
+            else {
+                throw AppKitTestError(.unsupported, "Text fit requires a native static text label.")
+            }
+            let root = includingLayout ? try host.context().root : nil
+            let first = try LabelFit(label, cell: cell, item: item, root: root)
+            _ = try live()
+            guard try LabelFit(label, cell: cell, item: item, root: root) == first else {
+                throw AppKitTestError(.stale, "The label layout changed during measurement.")
+            }
+            // Resolving the scope reads accessibility children. Their
+            // getters can resize or restyle a still-identical label.
+            _ = try live()
+            if let root {
+                guard first.placement == LabelPlacement(label, in: root) else {
+                    throw AppKitTestError(.stale, "The label moved during the final scope check.")
+                }
+                // Reading an overridden intrinsicContentSize may change the tree.
+                _ = try live()
+                guard first.placement?.region == ViewRegion(label, in: root) else {
+                    throw AppKitTestError(.stale, "The label moved after intrinsic sizing.")
+                }
+            }
+            try first.confirm(label, cell: cell, item: item)
+            return first
+        }
+    }
+}
+
+private struct LabelPlacement: Equatable {
+    let intrinsic: NSSize
+    let region: ViewRegion
+
+    @MainActor init(_ label: NSTextField, in root: NSView) {
+        intrinsic = label.intrinsicContentSize
+        region = ViewRegion(label, in: root)
     }
 }
 
 @MainActor
 private struct LabelFit: @MainActor Equatable {
+    let placement: LabelPlacement?
+    var layout: Element.TextLayout? {
+        guard let placement else { return nil }
+        return Element.TextLayout(
+            intrinsicContentSize: placement.intrinsic, requiredSize: required,
+            fits: fits, frame: placement.region.frame, visibleRect: placement.region.visible)
+    }
     let bounds: NSRect
     let content: NSAttributedString
     let lineLimit: Int
@@ -66,8 +129,10 @@ private struct LabelFit: @MainActor Equatable {
         }
     }
 
-    init(_ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol) throws {
+    init(_ label: NSTextField, cell: NSTextFieldCell, item: any NSAccessibilityProtocol, root: NSView?) throws
+    {
         try Self.requireReadable(label, cell: cell, item: item)
+        placement = root.map { LabelPlacement(label, in: $0) }
         bounds = label.bounds
         lineLimit = label.maximumNumberOfLines
         lineBreakMode = cell.lineBreakMode

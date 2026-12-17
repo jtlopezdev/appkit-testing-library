@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+// SPDX-License-Identifier: MPL-2.0
+
+import AppKit
+
+extension Element {
+    /// Whether TextKit 1 reports a truncated glyph range in this NSTextView's
+    /// text container. A false result does not rule out clipping or text beyond
+    /// the container. Returns nil for other elements, including static labels
+    /// and TextKit 2 views. Never requests a switch to compatibility mode.
+    public var hasTruncatedGlyphs: Bool? {
+        get throws {
+            let (host, node) = try live()
+            return try host.checkedObservation {
+                guard node.role == .textArea, let view = node.view as? NSTextView,
+                    view === item, view.textLayoutManager == nil
+                else { return nil }
+                guard AccessibilityAttributes(item).allowsValue else {
+                    throw AppKitTestError(.unsupported, "Glyph inspection requires readable text.")
+                }
+                guard let container = view.textContainer, let manager = container.layoutManager else {
+                    return nil
+                }
+                @MainActor func confirm() throws {
+                    guard view.textLayoutManager == nil, view.textContainer === container,
+                        container.layoutManager === manager, AccessibilityAttributes(item).allowsValue
+                    else { throw AppKitTestError(.stale, "The text container or its access changed.") }
+                }
+                let first = Self.truncatedRanges(manager, in: container)
+                _ = try live()
+                try confirm()
+                guard Self.truncatedRanges(manager, in: container) == first else {
+                    throw AppKitTestError(.stale, "Glyph truncation changed during layout.")
+                }
+                try confirm()
+                return !first.isEmpty
+            }
+        }
+    }
+
+    private static func truncatedRanges(_ manager: NSLayoutManager, in container: NSTextContainer)
+        -> [NSRange]
+    {
+        manager.ensureLayout(for: container)
+        let range = manager.glyphRange(for: container)
+        var ranges: [NSRange] = []
+        manager.enumerateLineFragments(forGlyphRange: range) { _, _, owner, line, _ in
+            guard owner === container, line.length > 0 else { return }
+            let truncated = manager.truncatedGlyphRange(inLineFragmentForGlyphAt: line.location)
+            if truncated.location != NSNotFound && truncated.length > 0 { ranges.append(truncated) }
+        }
+        return ranges
+    }
+}

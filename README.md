@@ -13,6 +13,10 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 [Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
+**Planning a migration?** Start with the [migration cookbook](Migration.md), [release evidence](Releases/README.md) and [Moon Rabbit study](Verification/MoonRabbit/README.md). In that study five defects affected isolated components. Two more needed the running application to catch them.
+
+The short queries, layout details, announcement recorder and failure reports below are available in the development checkout. Use the [local dependency](#use-a-checkout-next-to-your-package) to try them before the next release.
+
 ## A first test
 
 [This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. [Install with Swift Package Manager](#install-from-github) to try it. All README code examples are [free to copy without attribution](#license).
@@ -52,7 +56,7 @@ Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need 
 
 Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.isFocused` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
 
-On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits`](#check-whether-a-label-fits), `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
+On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits` and `textLayout`](#check-whether-a-label-fits), `hasTruncatedGlyphs`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
 An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
 
@@ -277,7 +281,7 @@ If a long pause between reads would invalidate the result, set a sample budget a
 
 ## Check whether a label fits
 
-A fully visible label can still truncate its text. Starting in 0.2.0, check both conditions at the narrowest width your view supports.
+A label’s frame can stay unchanged while its text truncates at every tested width. In 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading. In the development checkout, use one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width.
 
 <!--
 SPDX-SnippetBegin
@@ -286,15 +290,25 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-let result = try host.byRole(.staticText, name: "Found red").exactlyOne()
-let layout = try result.geometry
-#expect(layout.visibleRect == layout.frame)
-#expect(try result.textFits)
+let result = try host.staticText("Found red")
+let layout = try result.textLayout
+#expect(layout.isFullyVisible)
+#expect(layout.isTruncated == false)
 ```
 
 <!-- SPDX-SnippetEnd -->
 
-The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. Use a rendering check for exact glyph appearance or an overlapping sibling.
+The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative.
+
+- `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
+- `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
+- `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
+
+## Short queries and failure reports
+
+Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
+
+Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target to use `host.expectUI("Find to retain focus", try field.isFocused)`. A false or throwing condition records an issue at the call site and attaches a redacted `AppKit.txt`. For XCTest, use `try host.failureReport()` in your failure handler. [See the cookbook](Migration.md#diagnose-a-failure) for privacy limits and CI capture.
 
 ## Compatibility contracts
 

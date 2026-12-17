@@ -44,6 +44,7 @@ extension AppKitHost {
     /// event must identify that window and the responder must still have focus.
     /// An error after key-down can leave a partial edit. Never retry the input.
     public func typePrintableASCII(_ text: String) throws {
+        remember("typePrintableASCII")
         try checkIsolation()
         let strokes = try text.map { try Stroke(character: $0) }
         for stroke in strokes { try send(stroke) }
@@ -63,6 +64,7 @@ extension AppKitHost {
     /// Use a visible test for Down in a combo box and Command-Down in a
     /// search field with a menu. Both keys can present a popup.
     public func pressKey(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws {
+        remember("pressKey")
         if modifiers.contains(.command) {
             guard modifiers.isSubset(of: [.command, .shift]),
                 [.leftArrow, .rightArrow, .upArrow, .downArrow].contains(key)
@@ -85,6 +87,7 @@ extension AppKitHost {
     /// The same menu-opening keys refused by pressKey are also refused here.
     /// A custom responder may still run its own handlers.
     public func performKeyEquivalent(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
+        remember("performKeyEquivalent")
         guard modifiers.isSubset(of: [.shift, .option, .control, .command]) else {
             throw AppKitTestError(.unsupported, "Provide only Shift, Option, Control or Command.")
         }
@@ -102,6 +105,7 @@ extension AppKitHost {
     /// multiple delegate calls for marked text. Check the result and selection.
     /// This does not synthesize keystrokes or exercise an input method.
     public func insertText(_ text: String) throws {
+        remember("insertText")
         let responder = try context().contentResponder(for: .commit)
         guard let client = responder as? any NSTextInputClient else {
             throw AppKitTestError(.unsupported, "The focused view does not accept text input.")
@@ -346,6 +350,7 @@ extension Element {
 
     private func offerShortcut(_ stroke: (Bool) -> Stroke) throws -> Bool {
         let (host, node) = try pressTarget()
+        host.remember("performKeyEquivalent")
         guard let button = node.view as? NSButton, !(button is NSPopUpButton),
             item === button || item === button.cell, try !hasShortcutHandler(below: button)
         else {

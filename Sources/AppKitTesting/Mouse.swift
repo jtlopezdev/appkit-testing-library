@@ -55,6 +55,7 @@ extension Element {
     /// Use a visible test for routing, gesture recognition, timing or tracking.
     /// A failure can follow partial delivery. Never retry the interaction.
     public func sendMouse(_ action: MouseAction, modifiers: NSEvent.ModifierFlags = []) throws {
+        host?.remember("sendMouse")
         switch action {
         case .drag(let points) where points.isEmpty:
             throw AppKitTestError(.unsupported, "A drag needs at least one point. Use .click for a click.")

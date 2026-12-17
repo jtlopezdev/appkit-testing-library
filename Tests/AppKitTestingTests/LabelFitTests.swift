@@ -215,3 +215,49 @@ private final class GuardedLabel: NSTextField {
         return super.currentEditor()
     }
 }
+
+extension LabelFitTests {
+    @Test func aScopeCallbackCanMoveTheLabelWithoutChangingItsBounds() throws {
+        let label = NSTextField(labelWithString: title)
+        let root = ChangingGroup()
+        root.setAccessibilityElement(true)
+        root.setAccessibilityRole(.group)
+        label.sizeToFit()
+        root.addSubview(label)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let caption = try host.staticText(title)
+        root.reads = 0
+        root.onThirdRead = { label.frame.origin.x = -40 }
+        expectFailure(.stale) { _ = try caption.textLayout }
+        #expect(try caption.textLayout.isClippedByAncestors)
+    }
+}
+
+private final class MovingLabel: NSTextField {
+    var measurements = 0
+    var onFinalMeasurement: (() -> Void)?
+
+    override var intrinsicContentSize: NSSize {
+        let size = super.intrinsicContentSize
+        measurements += 1
+        if measurements == 3 { onFinalMeasurement?() }
+        return size
+    }
+}
+
+extension LabelFitTests {
+    @Test func theFinalIntrinsicReadCannotDetachTheLabel() throws {
+        let label = MovingLabel(labelWithString: title)
+        let root = NSView()
+        root.addSubview(label)
+        label.sizeToFit()
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let caption = try host.staticText(title)
+        label.measurements = 0
+        label.onFinalMeasurement = { [weak label] in label?.removeFromSuperview() }
+        expectFailure(.stale) { _ = try caption.textLayout }
+        #expect(label.superview == nil)
+    }
+}

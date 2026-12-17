@@ -23,6 +23,7 @@ extension Element {
     /// The control may already have acted even if it reported failure.
     @discardableResult
     public func requestAdjustment(_ direction: Adjustment) throws -> AdjustmentResult {
+        host?.remember("requestAdjustment")
         let (host, node) = try activationTarget()
         let selector =
             direction == .increment
