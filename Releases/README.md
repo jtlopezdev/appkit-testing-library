@@ -7,9 +7,17 @@ SPDX-License-Identifier: MPL-2.0
 
 **How often did a hidden test stay green when a visible test caught a defect?** In the [17 paired reference workflows](../Verification/README.md#scope-of-the-evidence), zero of 121 injected defects. This is a count for a fixed set of shared assertions. It excludes the supplementary probes and cannot predict an arbitrary application’s miss rate.
 
+See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) for its tested commit, per-driver results and replay checks. [Download both files](#check-a-release-download) to verify the evidence.
+
 ## 0.3.0
 
-The [release notes](0.3.0.md) explain what the new checks cover. The [published release](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) lists the exact commit, foreground results and defect counts under **Release commit**. Follow its replay link for the macOS 15, 26 and 27 jobs and their Xcode versions. Download the report and manifest together to [check the recording](#check-a-release-download).
+[0.3.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.3.0) shipped at [`b76bf3c`](https://github.com/jtlopezdev/appkit-testing-library/commit/b76bf3c805af9829415c62b063ce4062f0f9ff37). See the [upgrade notes](0.3.0.md) for changes to layout, queries and diagnostics.
+
+- **Fresh comparisons** Both the [independent run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50117256548) and the [release run](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50123601847) used arm64 macOS 26.7.3, Xcode 26.3 and Swift 6.2.4. Their reports differed only in the timestamp. Each recorded one runtime warning.
+- **Replay** At that commit, [macOS 15.8.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536131561) and [26.7.3](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127718) used Xcode 26.3. [macOS 27.0.1](https://github.com/jtlopezdev/appkit-testing-library/actions/runs/50113996414/job/154536127044) used Xcode 27.2. Each job passed 750/750 tests in each of three configurations, 21/21 Tags tests under both schedules, 12 replays and six compatibility comparisons.
+- **Defects** Each run matched 5,165 ordered observations per driver. Both drivers caught 121 defects, visible only 0, hidden only 0, neither 0. The repeat covers the same cases.
+- **Visible coverage** The reference applications exercise 17 workflows. Keep application-level tests for routing, window focus, rendering and system input.
+- **Differences** Supplementary TextKit 2 checks differed at 16 of 288 checkpoints. [Other limits](#where-the-shared-cases-stop) still apply.
 
 The [development comparisons](Development-0.3.0.md) identify the earlier commits tested with Moon Rabbit and the reference application. They are separate from the release measurement.
 
@@ -63,6 +71,24 @@ A direct accessibility press missed a mouse-specific failure. A local shortcut c
 
 ## Publishing a report
 
-The manual Release workflow appends the exact release SHA and a link to its successful macOS push checks. Select **compare** to collect a fresh hidden and visible pair on an exclusive hosted Mac before tagging. The job checks the revision, original manifest and shared workflow results. It adds the counts to the notes and attaches `report.json` and `report.sha256` to the release. The publishing job verifies both files against the collecting job’s digest before creating a tag.
+Open **Release** in the PR checks to preview the version. The [macOS workflow](../.github/workflows/macos.yml) calls the [release workflow](../.github/workflows/release.yml) after all three Mac jobs pass on a push to `main`. Find publication and its downloads in that same [Actions run](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml).
 
-A missing or mismatched requested comparison blocks publication. Leaving the option off explicitly reports that no pair was requested. Review the release notes separately for supplementary differences, unsupported interactions and independent consumer evidence. Never label a pre-release measurement as a fresh run at a different release commit.
+| Change since the latest stable tag | What to include in the PR | Result |
+| --- | --- | --- |
+| No net package change in `Sources/`, `Plugins/` or the root package manifests | Nothing extra | Skip publication, including on reruns of a published commit. |
+| Compatible fix on the current 0.x line | A clear PR title. Optional reviewed patch notes in `Releases/<version>.md`. | Increment the patch number. SwiftPM checks for API breaks against the published commit. |
+| New minor series, changed contract or root manifest | Update the installation example and [recipe test](../Tests/VerificationTests/RecipeTests.swift) to the next minor floor. Include `Releases/<version>.md`. | Advance one minor and start at patch zero. |
+
+For example, after 0.3.0 a compatible fix ships as 0.3.1. For a new API or changed interaction semantics, set the tested floor to 0.4.0 and include `Releases/0.4.0.md` with the implementation. Document upgrades and the five verification bullets in [0.3.0](0.3.0.md#verification). Identify measurements by revision and distinguish fresh comparisons from replay. Changes to the manifest require this review because they can affect toolchains, platforms or dependencies. SwiftPM can catch removed declarations. Reviewers must still check behavior and compatibility. The 0.x policy never promotes the library to 1.0 automatically.
+
+### What the workflow checks
+
+1. GitHub [reuses the workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) with the tested push’s SHA. Only a successful push to `main` in this repository qualifies. [Queued release jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) select versions one at a time. A later successful push includes any still-unreleased package changes. Older commits already covered by a tag are skipped.
+2. Before publishing a patch, `swift package diagnose-api-breaking-changes` checks the candidate against the last released revision. Every automatic release runs the desktop probe and a fresh paired comparison on an exclusive hosted Mac. The job verifies the clean revision, original manifest and shared defect results. The package's normal checks stay quiet.
+3. Only the publishing job has write access. It runs on Ubuntu without checking out the repository. GitHub’s [artifact action](https://github.com/actions/download-artifact/tree/v8.0.2) downloads the exact artifact ID and fails on a digest mismatch. The job rechecks the previous tag before creating a new numeric tag. [SwiftPM consumes that tag](https://docs.swift.org/main/documentation/packagemanagerdocs/releasingpublishingapackage/), so every prepublication check happens first.
+4. [GitHub CLI](https://cli.github.com/manual/gh_release_create) publishes with `--verify-tag` and [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes) since the previous tag. The release includes any reviewed guidance, the exact SHA and replay link. The job compares both public downloads with the originals. No extra release PR, personal token or local desktop session is needed.
+
+### Recovering a failed run
+
+- **Before tagging** Fix a failing check or use **Re-run failed jobs** on the `main` push for a transient runner issue. **Re-run all jobs** recomputes the version against current tags. The workflow skips commits already covered by a release.
+- **After tagging** Check the target against the tested SHA and inspect the draft or published release, notes and downloads. If needed, finish publishing from that same tag using the reviewed or generated notes and original validated files from the run. Never move, delete or recreate the tag, or regenerate a manifest to make it match. A tag ahead of the latest published release blocks the next automatic publication.

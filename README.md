@@ -15,7 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 **Which tests can I retire?** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
 
-[Version 0.3.0](Releases/0.3.0.md) adds short queries, text layout observations, an announcement recorder and redacted failure reports.
+[Version 0.3.0](Releases/0.3.0.md) adds short queries, text layout observations, an announcement recorder and redacted failure reports. The [latest release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) includes the tested commit and its verification results.
 
 ## A first test
 
@@ -487,13 +487,11 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 ## Publishing a release
 
-Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
+Merging to `main` starts [macOS checks](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml). After they pass, the [release jobs](.github/workflows/release.yml) compare the package with the latest published version. A compatible fix ships as the next patch with GitHub-generated notes. Documentation, test and CI changes alone need no new version.
 
-Include the five verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
+For a new 0.x minor series, include the updated installation example, [recipe test](Tests/VerificationTests/RecipeTests.swift) and `Releases/<version>.md` with migration guidance in the same PR. Check the proposed version in the **Release** summary on the PR.
 
-Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. The validation job has a two-hour limit. Select **compare** to authorize a fresh foreground run on an exclusive hosted Mac. The workflow appends the tested SHA, replay link and either the measured counts or an explicit statement that no fresh run was requested. See [publishing a report](Releases/README.md#publishing-a-report). A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
-
-Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
+Every automatic release requires a fresh hidden and visible comparison on an exclusive hosted Mac. [Publishing a report](Releases/README.md#publishing-a-report) covers the version rules, evidence and recovery after interrupted publication.
 
 ## License
 

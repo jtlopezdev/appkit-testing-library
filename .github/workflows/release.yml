@@ -2,86 +2,111 @@
 # SPDX-License-Identifier: MPL-2.0
 
 name: Release
-run-name: Release ${{ inputs.version }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Version matching Releases/<version>.md (for example 0.1.0)
-        required: true
-        type: string
+  pull_request:
+    branches: [main]
+  workflow_call:
 
-      compare:
-        description: Use an exclusive hosted Mac for a fresh foreground comparison at this release commit
-        type: boolean
-        default: false
+permissions:
+  contents: read
 
+# Serialize publication, including version selection. PRs only preview their own changes.
 concurrency:
-  group: publish-release
-  cancel-in-progress: false
-
-env:
-  VERSION: ${{ inputs.version }}
+  group: release-${{ github.ref }}
+  queue: max
 
 jobs:
-  validate:
-    runs-on: ${{ inputs.compare && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 120
+  plan:
+    runs-on: ubuntu-latest
     outputs:
-      replay: ${{ steps.push.outputs.url }}
-      fresh: ${{ steps.pair.outputs.summary }}
-      artifact: ${{ steps.pair.outputs.artifact }}
-      digest: ${{ steps.pair.outputs.digest }}
-    permissions:
-      contents: read
-      actions: read
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
+      base: ${{ steps.version.outputs.base }}
+      patch: ${{ steps.version.outputs.patch }}
+      notes: ${{ steps.version.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Require main, a numeric version and reviewed notes
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
-            echo "Run Release from main." >&2
-            exit 1
-          fi
-          number='(0|[1-9][0-9]*)'
-          if [[ ! "$VERSION" =~ ^$number\.$number\.$number$ || ! -s "Releases/$VERSION.md" ]]; then
-            echo "Provide a MAJOR.MINOR.PATCH version with matching release notes." >&2
-            exit 1
-          fi
 
-      - name: Wait for the macOS push checks on this commit
-        id: push
+      - name: Select the next package version
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/macos.yml/runs"
-          while true; do
-            run=$(gh api "$runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" \
-              --jq '.workflow_runs[0] | [.head_sha, .head_branch, .event, .html_url, .status, .conclusion] | @tsv')
-            read -r sha branch event url status conclusion <<< "$run"
-            if [[ "$sha" != "$GITHUB_SHA" || "$branch" != main || "$event" != push ]]; then
-              echo "No macOS push run for main at $GITHUB_SHA." >&2
-              exit 1
-            fi
-            echo "$url $status $conclusion"
-            case "$status:$conclusion" in
-              completed:success) break ;;
-              queued:|in_progress:|waiting:|pending:|requested:) sleep 30 ;;
-              *) exit 1 ;;
-            esac
-          done
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          previous=$(gh release view --json tagName --jq .tagName)
+          latest=$(git tag --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')
+          if [[ "$previous" != "$latest" || ! "$previous" =~ ^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Check the latest published 0.x release and any unfinished tag." >&2
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$previous"
+          base=$(git rev-parse --verify "refs/tags/$previous^{commit}")
+          if git merge-base --is-ancestor HEAD "$base"; then
+            echo "Already covered by $previous." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git merge-base --is-ancestor "$base" HEAD
+          files=$(git diff --name-only --no-renames "$base" HEAD -- Sources Plugins Package.swift 'Package@swift-*.swift')
+          if [[ -z "$files" ]]; then
+            echo "No package changes since $previous." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          next="$major.$((minor + 1)).0"
+          version="$major.$minor.$((patch + 1))"
+          notes=$(git diff --name-only --diff-filter=A --no-renames "$base" HEAD -- 'Releases/[0-9]*.md')
+          if [[ "$notes" == "Releases/$next.md" ]]; then
+            version=$next
+          elif [[ -n "$notes" && "$notes" != "Releases/$version.md" ]]; then
+            echo "Expected notes for $version or $next." >&2
+            exit 1
+          elif ! git diff --quiet "$base" HEAD -- Package.swift 'Package@swift-*.swift'; then
+            echo "Include Releases/$next.md for a manifest change." >&2
+            exit 1
+          fi
+          if [[ -n "$notes" ]]; then test -s "$notes"; fi
+          grep -Fq ".upToNextMinor(from: \"${version%.*}.0\")" README.md || {
+            echo "Update the README and recipe test for $version." >&2
+            exit 1
+          }
+          {
+            echo "version=$version"
+            echo "previous=$previous"
+            echo "base=$base"
+            if [[ "$version" != "$next" ]]; then echo "patch=true"; fi
+            if [[ -n "$notes" ]]; then echo "notes=true"; else echo "notes=false"; fi
+          } >> "$GITHUB_OUTPUT"
+          echo "Proposed package release **$version** after $previous." >> "$GITHUB_STEP_SUMMARY"
+
+  validate:
+    needs: plan
+    if: needs.plan.outputs.version != '' && (github.event_name == 'push' || needs.plan.outputs.patch == 'true')
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    outputs:
+      fresh: ${{ steps.pair.outputs.summary }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject source breaks in patch releases
+        if: needs.plan.outputs.patch == 'true'
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+        run: swift package diagnose-api-breaking-changes "$BASE"
 
       - name: Measure the release commit on an exclusive hosted Mac
         id: pair
-        if: inputs.compare
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        if: github.event_name == 'push'
         shell: bash
         run: |
           ./Verification/comparison-revision.sh "$GITHUB_SHA"
@@ -98,15 +123,13 @@ jobs:
           echo "summary=$summary" >> "$GITHUB_OUTPUT"
           mkdir "$RUNNER_TEMP/paired"
           cp "$report" "${report%.json}.sha256" "$RUNNER_TEMP/paired/"
-          digest=$(cd "$RUNNER_TEMP/paired" && shasum -a 256 report.json report.sha256 | shasum -a 256)
-          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
-          echo "artifact=paired-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
       - name: Transfer only the validated report and original manifest
-        if: inputs.compare
+        id: upload
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.pair.outputs.artifact }}
+          name: paired-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/paired/report.json
             ${{ runner.temp }}/paired/report.sha256
@@ -114,52 +137,67 @@ jobs:
           retention-days: 14
 
   publish:
-    needs: validate
+    needs: [plan, validate]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'jtlopezdev/appkit-testing-library' &&
+      needs.validate.result == 'success' && needs.plan.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Tag the tested commit and publish the release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.validate.outputs.artifact || 'missing' }}
+          digest-mismatch: error
+          path: paired
+
+      - name: Publish the verified package and check its downloads
         env:
           GH_TOKEN: ${{ github.token }}
           FRESH: ${{ needs.validate.outputs.fresh }}
-          ARTIFACT: ${{ needs.validate.outputs.artifact }}
-          DIGEST: ${{ needs.validate.outputs.digest }}
-          REPLAY: ${{ needs.validate.outputs.replay }}
-          REQUESTED: ${{ inputs.compare }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+          BASE: ${{ needs.plan.outputs.base }}
+          REVIEWED: ${{ needs.plan.outputs.notes }}
         shell: bash
         run: |
           repo="repos/$GITHUB_REPOSITORY"
-          gh api "$repo/contents/Releases/$VERSION.md?ref=$GITHUB_SHA" \
-            -H 'Accept: application/vnd.github.raw+json' > notes.md
-          test -s notes.md
-          test -n "$REPLAY"
-          assets=()
-          if [[ "$REQUESTED" == true ]]; then
-            test -n "$FRESH"
-            test -n "$ARTIFACT"
-            test -n "$DIGEST"
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir paired
-            test -s paired/report.json
-            test -s paired/report.sha256
-            actual=$(cd paired && shasum -a 256 report.json report.sha256 | shasum -a 256)
-            test "${actual%% *}" = "$DIGEST"
-            assets=(paired/report.json paired/report.sha256)
-          else
-            FRESH="No foreground comparison requested at publication."
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          test -n "$FRESH"
+          test -s paired/report.json
+          test -s paired/report.sha256
+          if [[ "$REVIEWED" == true ]]; then
+            gh api "$repo/contents/Releases/$VERSION.md?ref=$GITHUB_SHA" \
+              -H 'Accept: application/vnd.github.raw+json' > notes.md
+            test -s notes.md
           fi
           {
             echo
             echo "## Release commit \`$GITHUB_SHA\`"
             echo
             echo "- **Fresh comparisons** $FRESH"
-            echo "- **Replay** [Exact-commit macOS checks]($REPLAY) against saved visible evidence."
-            if [[ "$REQUESTED" == true ]]; then
-              echo '- **Check this report** Save both assets together. From the package checkout with this commit in Git history, run `./Verification/replay.sh --report /path/to/report.json`.'
-            fi
+            echo "- **Replay** [macOS 15 and 26 with Xcode 26.3, macOS 27 with Xcode 27.2]($url/actions/runs/$GITHUB_RUN_ID) against 12 saved recordings."
+            echo "- **Defects** The visible-only count above measures hidden misses in the shared cases."
+            echo "- **Visible coverage** Keep app-level checks for routing, rendering and system input."
+            echo "- **Differences** [TextKit, pointer and cross-version limits]($url/blob/$GITHUB_SHA/Releases/README.md#where-the-shared-cases-stop) remain outside the shared counts."
+            echo '- **Check this report** Save both assets together and run `./Verification/replay.sh --report /path/to/report.json` in a checkout with the tested commit in Git history.'
           } >> notes.md
-          # Create only. A pre-existing tag must never be moved or reused.
+
+          # A retried job may have been overtaken. Never reuse or move a tag.
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          base=$(gh api "$repo/git/ref/tags/$PREVIOUS" --jq .object.sha)
+          [[ "$latest" == "$PREVIOUS" && "$base" == "$BASE" ]] || exit 1
           gh api --method POST "$repo/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
+          tag=$(gh api "$repo/git/ref/tags/$VERSION" --jq .object.sha)
+          [[ "$tag" == "$GITHUB_SHA" ]] || exit 1
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "AppKit Testing Library $VERSION" --notes-file notes.md "${assets[@]}"
+            --generate-notes --notes-start-tag "$PREVIOUS" --notes-file notes.md \
+            --title "AppKit Testing Library $VERSION" paired/report.json paired/report.sha256
+          published=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease \
+            --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')
+          [[ "$published" == "$VERSION" ]] || exit 1
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern 'report.*' --dir published
+          cmp paired/report.json published/report.json
+          cmp paired/report.sha256 published/report.sha256
