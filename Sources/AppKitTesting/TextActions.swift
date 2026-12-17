@@ -10,6 +10,7 @@ extension Element {
     /// the command. This method does not request focus.
     /// Use a visible test to check Command-A, menu validation or dispatch.
     public func selectAllText() throws {
+        host?.remember("selectAllText")
         let (host, node) = try activationTarget()
         try requireSelectionAccess(to: node, in: host)
         guard let original = try node.readValue() else {
@@ -43,6 +44,7 @@ extension Element {
     /// Obtaining focus can already have selected text or committed a prior edit.
     /// This samples layout. It cannot predict mouse handling or window routing.
     public func placeCaretAtCenter(requiringStableIndex: Bool = false) throws {
+        host?.remember("placeCaretAtCenter")
         let (host, node) = try activationTarget()
         try requireSelectionAccess(to: node, in: host)
         let view = try node.editableView()

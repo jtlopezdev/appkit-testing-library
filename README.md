@@ -13,6 +13,10 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 [Twelve hosted comparisons](Verification/README.md#scope-of-the-evidence) covered two revisions on macOS 15, 26 and 27. In every run, both drivers matched the same 5,165 ordered observations and caught all 121 deliberately introduced defects. Stepper hit testing and system accessibility findings varied by OS. Strict cross-version verification remains open.
 
+**Which tests can I retire?** In [Moon Rabbit](Releases/Next.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. Start with the [migration cookbook](Migration.md) and [release evidence](Releases/README.md).
+
+The short queries, layout details, announcement recorder and failure reports below are available in the development checkout. Use the [local dependency](#use-a-checkout-next-to-your-package) to try them before the next release.
+
 ## A first test
 
 [This test](Examples/Tags/Tests/TagsTests/CheckboxTests.swift) uses a stock checkbox. [Install with Swift Package Manager](#install-from-github) to try it. All README code examples are [free to copy without attribution](#license).
@@ -52,7 +56,7 @@ Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need 
 
 Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. For a field, `field.atLookup.isFocused` describes the original lookup, `try field.isFocused` checks that same control now, and `try locator.read().isFocused` checks the current match, which may be a replacement.
 
-On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits`](#check-whether-a-label-fits), `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
+On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits` and `textLayout`](#check-whether-a-label-fits), `hasTruncatedGlyphs`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
 An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
 
@@ -277,7 +281,7 @@ If a long pause between reads would invalidate the result, set a sample budget a
 
 ## Check whether a label fits
 
-A fully visible label can still truncate its text. Starting in 0.2.0, check both conditions at the narrowest width your view supports.
+A label’s frame can stay unchanged while its text truncates at every tested width. In 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading. In the development checkout, use one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width.
 
 <!--
 SPDX-SnippetBegin
@@ -286,15 +290,29 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-let result = try host.byRole(.staticText, name: "Found red").exactlyOne()
-let layout = try result.geometry
-#expect(layout.visibleRect == layout.frame)
-#expect(try result.textFits)
+let result = try host.staticText("Found red")
+let layout = try result.textLayout
+#expect(layout.isFullyVisible)
+#expect(layout.isTruncated == false)
 ```
 
 <!-- SPDX-SnippetEnd -->
 
-The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. Use a rendering check for exact glyph appearance or an overlapping sibling.
+The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s native sizing for a readable, static `NSTextField` with a standard cell. It accounts for wrapping, the height of the label and its line limit. It throws for unsupported controls. Tightening can make the estimate conservative. If a callback changes the border or preferred wrapping width during inspection, a detected change throws `.stale`. Finish the update before checking the new layout.
+
+- `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
+- `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
+- `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
+
+Keep the fit assertion even when the frame is as wide as the intrinsic content. In a [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing), “Result Ready” had an intrinsic width of 81 points. The drawing still differed from the roomy reference at widths of 81, 82 and 84 points.
+
+## Short queries and failure reports
+
+Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
+
+For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the full ordered list from `try recorder.messages(in: host)` to catch duplicate requests even if the status label looks right. The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
+
+Copy [ExpectUI.swift](Examples/Tags/Tests/TagsTests/ExpectUI.swift) into your Swift Testing target to use `host.expectUI("Find to retain focus", try field.isFocused, on: field)`. A false or throwing condition records an issue at the call site and attaches a redacted `AppKit.txt`. For XCTest, use `try host.failureReport(for: field)` in your failure handler. [See the cookbook](Migration.md#diagnose-a-failure) for privacy limits and CI capture.
 
 ## Compatibility contracts
 
@@ -471,9 +489,9 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 Add `Releases/<version>.md` with consumer-facing changes and migration guidance. Update the installation example and its [recipe test](Tests/VerificationTests/RecipeTests.swift) when the recommended dependency range changes. Merge the changes to `main`, then run [Release](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/release.yml) on `main` with the numeric version, for example `0.1.0`.
 
-Include the three verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
+Include the five verification bullets from [0.1.0](Releases/0.1.0.md#verification) in each release. Identify fresh hidden and visible pairs by revision and environment, name the interactions replayed and their recording revisions, and report differences and unverified cases separately. Say “None” when a comparison was skipped. Link to the evidence.
 
-Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. It waits up to an hour for success without starting another Mac job. A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
+Release reuses the [macOS workflow](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) triggered by the push to `main` at the exact commit selected for release. You can start Release while those checks are running. The validation job has a two-hour limit. Select **compare** to authorize a fresh foreground run on an exclusive hosted Mac. The workflow appends the tested SHA, replay link and either the measured counts or an explicit statement that no fresh run was requested. See [publishing a report](Releases/README.md#publishing-a-report). A missing, failed or cancelled run blocks publication. Pull request checks and manual runs cannot qualify.
 
 Published tags stay fixed. If publication fails after tagging, verify the tag points to the checked commit and finish the GitHub release from that tag using the reviewed notes.
 
@@ -481,6 +499,6 @@ Published tags stay fixed. If publication fails after tagging, verify the tag po
 
 Copyright (c) 2026 AppKitTesting contributors.
 
-The library, tests, verification tools and documentation are licensed under the Mozilla Public License 2.0 ([MPL-2.0](LICENSE)), with one exception. The [Tags example package](Examples/Tags/Package.swift) and the code examples in this README are licensed under [MIT-0](Examples/Tags/LICENSE). You can copy and adapt those examples without attribution.
+The library, tests, verification tools and documentation are licensed under the Mozilla Public License 2.0 ([MPL-2.0](LICENSE)), with one exception. The [Tags example package](Examples/Tags/Package.swift) and the code examples in this README and the [migration cookbook](Migration.md) are licensed under [MIT-0](Examples/Tags/LICENSE). You can copy and adapt those examples without attribution.
 
 You can use the library to test a private or commercial app. If you distribute the library or a modified version, follow the [MPL distribution requirements](https://www.mozilla.org/en-US/MPL/2.0/FAQ/). [REUSE.toml](REUSE.toml) records the license for files without inline notices, including the reference fixtures.

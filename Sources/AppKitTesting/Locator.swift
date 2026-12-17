@@ -206,3 +206,20 @@ extension Element.Observation {
         return traits.joined(separator: ", ")
     }
 }
+
+extension AppKitHost {
+    /// Captures exactly one button with this accessible name.
+    public func button(_ name: String) throws -> Element {
+        try byRole(.button, name: name).exactlyOne()
+    }
+
+    /// Captures exactly one static text element with this accessible name.
+    public func staticText(_ name: String) throws -> Element {
+        try byRole(.staticText, name: name).exactlyOne()
+    }
+
+    /// Captures exactly one text field with the search field subrole and this accessible name.
+    public func searchField(_ name: String) throws -> Element {
+        try byRole(.textField, name: name, subrole: .searchField).exactlyOne()
+    }
+}

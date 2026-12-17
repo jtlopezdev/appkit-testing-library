@@ -308,3 +308,89 @@ extension Node {
         return reachable
     }
 }
+
+/// A local clipping calculation without button tracking or hit testing.
+struct ViewRegion: Equatable {
+    let frame: NSRect
+    let visible: NSRect
+    private let ancestors: [Boundary]
+
+    private struct Boundary: Equatable {
+        let identity: ObjectIdentifier
+        let frame: NSRect
+        let clips: Bool
+    }
+
+    @MainActor init(_ view: NSView, in root: NSView) {
+        let bounds = view.bounds
+        frame = view.convert(bounds, to: root)
+        ancestors = Self.boundaries(of: view, in: root)
+        let clip = view.visibleRect.intersection(bounds)
+        let rect = clip.isEmpty ? .zero : view.convert(clip, to: root).intersection(root.bounds)
+        visible = rect.isEmpty ? .zero : rect
+    }
+
+    // Check the native clip path without invoking either visibleRect override
+    // again. A peer can resize a clipping ancestor without moving this view.
+    @MainActor func stillApplies(to view: NSView, in root: NSView) -> Bool {
+        view.window === root.window && !view.isHiddenOrHasHiddenAncestor
+            && (view === root || view.isDescendant(of: root))
+            && view.convert(view.bounds, to: root) == frame
+            && Self.boundaries(of: view, in: root) == ancestors
+    }
+
+    @MainActor private static func boundaries(of view: NSView, in root: NSView) -> [Boundary] {
+        var path: [Boundary] = []
+        var parent = view === root ? nil : view.superview
+        while let ancestor = parent {
+            path.append(
+                Boundary(
+                    identity: ObjectIdentifier(ancestor),
+                    frame: ancestor.convert(ancestor.bounds, to: root), clips: ancestor.clipsToBounds))
+            if ancestor === root { break }
+            parent = ancestor.superview
+        }
+        return path
+    }
+}
+
+extension Element {
+    /// Whether two native views in this host have a positive-area intersection
+    /// after clipping. This tests rectangles, independent of paint or z-order.
+    public func overlaps(_ other: Element) throws -> Bool {
+        guard let host else { throw AppKitTestError(.closed, "The host has been released.") }
+        guard other.host === host else {
+            throw AppKitTestError(.invalidHost, "Overlap requires two elements in the same host.")
+        }
+        return try host.checkedObservation {
+            let root = try host.context().root
+            @MainActor func views() throws -> (NSView, NSView) {
+                let tree = try host.traversal()
+                return try (nativeView(in: host, tree: tree), other.nativeView(in: host, tree: tree))
+            }
+            let (left, right) = try views()
+            let first = ViewRegion(left, in: root)
+            let second = ViewRegion(right, in: root)
+            _ = try views()
+            guard ViewRegion(left, in: root) == first, ViewRegion(right, in: root) == second else {
+                throw AppKitTestError(.stale, "The layout changed while checking overlap.")
+            }
+            // A visibleRect override on either view can remove or move its peer.
+            _ = try views()
+            guard first.stillApplies(to: left, in: root), second.stillApplies(to: right, in: root) else {
+                throw AppKitTestError(
+                    .stale, "A view or its clipping changed during the final overlap check.")
+            }
+            let intersection = first.visible.intersection(second.visible)
+            return !intersection.isEmpty
+        }
+    }
+
+    private func nativeView(in host: AppKitHost, tree: Node.Traversal) throws -> NSView {
+        let node = try resolve(in: host, traversal: tree)
+        guard let view = node.view, node.item === view || node.item === (view as? NSControl)?.cell else {
+            throw AppKitTestError(.unsupported, "Overlap requires native views or their primary cells.")
+        }
+        return view
+    }
+}

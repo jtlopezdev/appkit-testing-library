@@ -2,7 +2,7 @@
 
 The [hidden driver](../Tests/VerificationTests/HiddenDriver.swift) exercises native controls in unordered windows. The [visible driver](UITests/VisibleDriver.swift) uses XCUITest against the reference app. Each driver must satisfy the same [expected behavior](../Tests/VerificationTests/Contract) at each step. The checks include intermediate selections, focus, action counts and changes to the model.
 
-See the [0.2.0](../Releases/0.2.0.md#verification) and [0.1.0](../Releases/0.1.0.md#verification) verification reports for a summary of the release checks. The [full comparison history](#scope-of-the-evidence) identifies the original recordings and their limitations.
+Start with the [release evidence index](../Releases/README.md), [migration cookbook](../Migration.md) and [Moon Rabbit defect study](MoonRabbit/README.md). See the [0.2.0](../Releases/0.2.0.md#verification) and [0.1.0](../Releases/0.1.0.md#verification) verification reports for a summary of the release checks. The [full comparison history](#scope-of-the-evidence) identifies the original recordings and their limitations.
 
 ## Pair a search test with a keyboard journey
 
@@ -58,6 +58,8 @@ The recorded [task form](#task-form) assumes Tab cycles between text fields. Whe
 
 The [macOS workflow](../.github/workflows/macos.yml) runs the quiet checks on Apple Silicon for pushes to `main` and pull requests. It uses Xcode 26.3 on macOS 15 and 26, and Xcode 27.2 on macOS 27. Each job verifies its runtime and Xcode build. The job summary shows the actual environment, including AppKit’s `isFullKeyboardAccessEnabled` reading, completed tests and replay result. Each system replays all twelve saved foreground recordings.
 
+After the quiet suite, each hosted job runs `make diagnostics` in a disposable consumer. Two deliberately failing checks must finish at their caller locations with separate redacted attachments. Only the verification result goes into the job summary. Run `./Verification/test-diagnostics.sh --xcode` locally to check Xcode’s result bundle as well.
+
 For an authorized desktop check, choose **Run workflow** and enable the optional XCUITest probe. Each passing job then uses its own hosted Mac’s pointer and keyboard. This establishes desktop readiness for that session only. It does not collect a new paired comparison.
 
 For a fresh comparison, choose the macOS version and enable **Run the desktop probe and full foreground comparison**. This manual option requires English (US), left-to-right layout and the US keyboard. After the quiet suite and probe pass, the same runner executes `make compare`. A successful job saves only `report.json` and its original `report.sha256` as a paired artifact for 14 days. Download each artifact to its own directory.
@@ -80,6 +82,8 @@ Check for `VERIFIED` and the expected number of completed tests. AppKit can stop
 
 `make replay` checks one fresh quiet run against [six XCUITest recordings at `32336a8`](Evidence/) and [six at `f70d386`](Evidence/f70d386/). Each set includes two runs per macOS version. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
 
+For one release asset, keep the original `report.json` and `report.sha256` together. Run `./Verification/replay.sh --report /path/to/report.json` from the package checkout. This requires the measured Git commit locally. It checks a fresh hidden run against that recording, including the separate probes. It cannot establish repeatability or a fresh visible result.
+
 To check repeatability with the tested commit in the local Git history, run the following command.
 
 ```sh
@@ -89,6 +93,19 @@ To check repeatability with the tested commit in the local Git history, run the 
 ```
 
 The [previous row-target pair](Evidence/Previous/) at `03fbcdd` used explicit clicks in the contact table and folder outline. The [earlier macOS 27.2.1 recording](Evidence/Previous/macos-27.2.1-xcode-27.2.json) and [original manifest](Evidence/Previous/macos-27.2.1-xcode-27.2.sha256) used default row clicks. Their source revision predates this Git history. A regression test compares the complete decoded proof with the new recordings. Replay requires a version 4 report with the new audit controls and the source of its warning count. Earlier version 3 reports remain historical inputs for the regression test.
+
+### Compare label fit with AppKit drawing
+
+Run `make layout-study` for the full [label checks](../Tests/AppKitTestingTests/LabelDrawingTests.swift). The quiet suite runs a small subset. The drawing check compares each label with itself at a roomy width or, for wrapping, at the same width with ample height and no line limit. It captures two stable reference drawings and compares the nonblank pixel rows. The test fails if a label reported as fully visible draws differently. Narrow and short controls must also change the drawing. Images stay in memory.
+
+| On arm64 macOS 27.3 (26C62) with Xcode 27.3 (27C47) | Cases | Fit and matched | Fit and differed | Did not fit and matched | Did not fit and differed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single line, 10 strings, 3 font sizes, 4 line-break modes, 13 widths | 1,560 | 552 | 0 | 51 | 957 |
+| Wrapped, 4 strings, 2 font sizes, 2 wrapping modes, 3 widths, 4 height and line-limit settings | 192 | 106 | 0 | 0 | 86 |
+
+In **309 single-line cases** the frame was at least as wide as the field’s intrinsic content and the drawing still differed. Replacing the fit check with that width comparison in a disposable build failed at 81, 82 and 84 points for “Result Ready” in 13-point medium system type. Using only the required height for wrapped text missed a one-line limit. The small tests caught both substitutions and passed again after restoring the implementation.
+
+These measurements concern synthetic black text on a white canvas. A difference does not diagnose an ellipsis. A matching set of rows ignores vertical translation, blank space, actual screen updates and sibling occlusion. The 51 conservative cases show why a failed estimate warrants inspection. Keep a visible rendering check when appearance matters. The [Moon Rabbit study](MoonRabbit/README.md) includes a separate visible picker check.
 
 ### Check appearance and teardown
 
@@ -130,7 +147,7 @@ Run just these checks with `APPKIT_TESTING_STRESS=1 ./Verification/test.sh -c re
 
 **These commands use the screen, keyboard and pointer.** Run them only with permission on an exclusive, unlocked Mac configured for XCUITest. Use English (US), left-to-right layout and a US keyboard. Keep private content off screen and leave the keyboard and pointer alone during each run.
 
-1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted.
+1. Run `make desktop-probe` to check two clicks, editing and focus in one task form. Stop if the probe fails or the session is interrupted. A timeout while enabling automation means XCUITest did not start. Resolve any local authentication prompt before beginning a new probe. Do not count an incomplete launch as a comparison.
 2. From a clean, committed checkout in the same session, run `make compare`. A successful comparison writes `report.json` and `report.sha256` under `.build/comparisons/run.*/`. Keep them together. Review Xcode warnings locally and keep screenshots, logs and result bundles private.
 
 For keyboard, menus, sheets, saved data and a rendered color sample, see the [Notebook journeys and hands-on checklist](Integration/README.md). The offline build does not open a window. Only the opt-in journey command drives the app. Use the separate [Transmission study](Independent/README.md) for two upstream controllers with in-memory models.

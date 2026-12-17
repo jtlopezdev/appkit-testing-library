@@ -54,14 +54,14 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     let selected = try field.exactlyOne().textSelection
     try #require(selected.text == "d")
     lookup.finish()
-    let result = try host.byRole(.staticText, name: "Found red").exactlyOne()
-    let layout = try result.geometry
-    #expect(layout.visibleRect == layout.frame)
-    #expect(try result.textFits)
+    let result = try host.staticText("Found red")
+    let layout = try result.textLayout
+    #expect(layout.isFullyVisible)
+    #expect(layout.isTruncated == false)
     #expect(result.atLookup.value == "Found red")
     #expect(lookup.feedback == ["Searching for red", "Found red"])
-    let current = try field.exactlyOne()
-    try #require(try current.isFocused)
+    let current = try host.searchField("Find tags")
+    host.expectUI("Find tags to retain focus after feedback", try current.isFocused, on: current)
     let remainingSelection = try current.textSelection
     #expect(remainingSelection == selected)
 

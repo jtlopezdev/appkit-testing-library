@@ -67,7 +67,7 @@ struct RecipeTests {
             ("CheckboxTests", "func togglingPin", ""),
             ("TagEditorTests", "func addingATag", ""),
             ("ScopedEditTests", "func recordRow", ""),
-            ("SearchSubmissionTests", "let layout = try result.geometry", "    "),
+            ("SearchSubmissionTests", "let layout = try result.textLayout", "    "),
         ] {
             let block = try snippet(marker)
             let path = example.appendingPathComponent("Tests/TagsTests/\(file).swift")

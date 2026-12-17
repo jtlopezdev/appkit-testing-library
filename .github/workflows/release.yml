@@ -12,6 +12,11 @@ on:
         required: true
         type: string
 
+      compare:
+        description: Use an exclusive hosted Mac for a fresh foreground comparison at this release commit
+        type: boolean
+        default: false
+
 concurrency:
   group: publish-release
   cancel-in-progress: false
@@ -21,8 +26,13 @@ env:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ${{ inputs.compare && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    outputs:
+      replay: ${{ steps.push.outputs.url }}
+      fresh: ${{ steps.pair.outputs.summary }}
+      artifact: ${{ steps.pair.outputs.artifact }}
+      digest: ${{ steps.pair.outputs.digest }}
     permissions:
       contents: read
       actions: read
@@ -44,6 +54,7 @@ jobs:
           fi
 
       - name: Wait for the macOS push checks on this commit
+        id: push
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -64,23 +75,91 @@ jobs:
               *) exit 1 ;;
             esac
           done
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Measure the release commit on an exclusive hosted Mac
+        id: pair
+        if: inputs.compare
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        shell: bash
+        run: |
+          ./Verification/comparison-revision.sh "$GITHUB_SHA"
+          make desktop-probe
+          make compare
+          ./Verification/comparison-revision.sh "$GITHUB_SHA"
+          reports=(.build/comparisons/run.*/report.json)
+          test "${#reports[@]}" = 1
+          test -s "${reports[0]}"
+          report="${reports[0]}"
+          ./Verification/visible-inputs.sh "$report" "$GITHUB_SHA" > "$RUNNER_TEMP/expected.sha256"
+          diff -u "${report%.json}.sha256" "$RUNNER_TEMP/expected.sha256"
+          summary=$(python3 -B Verification/release_summary.py "$GITHUB_SHA" "$report")
+          echo "summary=$summary" >> "$GITHUB_OUTPUT"
+          mkdir "$RUNNER_TEMP/paired"
+          cp "$report" "${report%.json}.sha256" "$RUNNER_TEMP/paired/"
+          digest=$(cd "$RUNNER_TEMP/paired" && shasum -a 256 report.json report.sha256 | shasum -a 256)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+          echo "artifact=paired-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Transfer only the validated report and original manifest
+        if: inputs.compare
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.pair.outputs.artifact }}
+          path: |
+            ${{ runner.temp }}/paired/report.json
+            ${{ runner.temp }}/paired/report.sha256
+          if-no-files-found: error
+          retention-days: 14
 
   publish:
     needs: validate
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Tag the tested commit and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          FRESH: ${{ needs.validate.outputs.fresh }}
+          ARTIFACT: ${{ needs.validate.outputs.artifact }}
+          DIGEST: ${{ needs.validate.outputs.digest }}
+          REPLAY: ${{ needs.validate.outputs.replay }}
+          REQUESTED: ${{ inputs.compare }}
         shell: bash
         run: |
           repo="repos/$GITHUB_REPOSITORY"
           gh api "$repo/contents/Releases/$VERSION.md?ref=$GITHUB_SHA" \
             -H 'Accept: application/vnd.github.raw+json' > notes.md
           test -s notes.md
+          test -n "$REPLAY"
+          assets=()
+          if [[ "$REQUESTED" == true ]]; then
+            test -n "$FRESH"
+            test -n "$ARTIFACT"
+            test -n "$DIGEST"
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir paired
+            test -s paired/report.json
+            test -s paired/report.sha256
+            actual=$(cd paired && shasum -a 256 report.json report.sha256 | shasum -a 256)
+            test "${actual%% *}" = "$DIGEST"
+            assets=(paired/report.json paired/report.sha256)
+          else
+            FRESH="No foreground comparison requested at publication."
+          fi
+          {
+            echo
+            echo "## Release commit \`$GITHUB_SHA\`"
+            echo
+            echo "- **Fresh comparisons** $FRESH"
+            echo "- **Replay** [Exact-commit macOS checks]($REPLAY) against saved visible evidence."
+            if [[ "$REQUESTED" == true ]]; then
+              echo '- **Check this report** Save both assets together. From the package checkout with this commit in Git history, run `./Verification/replay.sh --report /path/to/report.json`.'
+            fi
+          } >> notes.md
           # Create only. A pre-existing tag must never be moved or reused.
           gh api --method POST "$repo/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "AppKit Testing Library $VERSION" --notes-file notes.md
+            --title "AppKit Testing Library $VERSION" --notes-file notes.md "${assets[@]}"

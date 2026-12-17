@@ -165,6 +165,11 @@ struct Node {
         _ item: any NSAccessibilityProtocol, children: [Node], omitted: Int, owner: Owner,
         content: NSView
     ) throws {
+        guard Self.permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
+            Self.permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item)
+        else {
+            throw AppKitTestError(.unsupported, "A control denied accessibility role or state inspection.")
+        }
         omittedChildren = omitted
         let attributes = AccessibilityAttributes(item)
         subrole = try attributes.readSubrole()
@@ -182,6 +187,28 @@ struct Node {
                 (item as? NSCell)?.controlView?.accessibilityIdentifier(), item.accessibilityIdentifier())
             : nil
         enabled = Self.isEnabled(item)
+    }
+
+    // Later siblings can change a previously visited label or text view.
+    // Check access after the entire traversal, then sample the native item's
+    // identity again because the permission callback can also change it.
+    func confirmReadableText() throws {
+        guard AccessibilityAttributes(item).allowsValue,
+            Self.permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item)
+        else {
+            throw AppKitTestError(.unsupported, "Text measurement requires readable content.")
+        }
+        try location.confirm(item)
+        guard item.isAccessibilityElement() else {
+            throw AppKitTestError(.stale, "The text element left the accessibility tree.")
+        }
+        let current = try Node(item, children: [], omitted: 0, owner: location, content: location.root)
+        try location.confirm(item)
+        guard current.role == role, current.subrole == subrole, current.name == name,
+            current.identifier == identifier, current.enabled == enabled
+        else {
+            throw AppKitTestError(.stale, "The text element changed during measurement.")
+        }
     }
 
     private static func isEnabled(_ item: any NSAccessibilityProtocol) -> Bool {
@@ -522,12 +549,6 @@ struct Node {
                 let readable = hasProxies ? exposed.filter { $0 is any NSAccessibilityProtocol } : exposed
                 let children = try visit(readable, parent: index, depth: depth + 1)
                 if item.isAccessibilityElement() {
-                    guard permits(#selector(NSAccessibilityProtocol.accessibilityRole), on: item),
-                        permits(#selector(NSAccessibilityProtocol.isAccessibilityEnabled), on: item)
-                    else {
-                        throw AppKitTestError(
-                            .unsupported, "A control denied accessibility role or state inspection.")
-                    }
                     nodes.append(
                         try Node(
                             item, children: children, omitted: exposed.count - readable.count, owner: owner,

@@ -103,6 +103,10 @@ jobs:
         run: |
           make -k check 2>&1 | tee "$RUNNER_TEMP/check.log"
 
+      - name: Verify redacted Swift Testing reports
+        run: |
+          make diagnostics 2>&1 | tee "$RUNNER_TEMP/diagnostics.log"
+
       - name: Probe the hosted desktop with XCUITest
         if: github.event_name == 'workflow_dispatch' && (inputs.desktop_probe || inputs.compare)
         run: |
@@ -151,7 +155,7 @@ jobs:
           {
             echo '### Completed checks'
             echo '~~~'
-            for log in "$RUNNER_TEMP/check.log" "$RUNNER_TEMP/probe.log" "$RUNNER_TEMP/compare.log"; do
+            for log in "$RUNNER_TEMP/check.log" "$RUNNER_TEMP/diagnostics.log" "$RUNNER_TEMP/probe.log" "$RUNNER_TEMP/compare.log"; do
               if [[ -f "$log" ]]; then
                 grep -E '^(VERIFIED  |REPLAY  |COMPATIBILITY  |Recorded on |DESKTOP  |AUDIT  |WARNINGS  |Xcode runtime warnings:|CHALLENGE  |PROBES  |Matched |XCODE  )' "$log" || true
               fi

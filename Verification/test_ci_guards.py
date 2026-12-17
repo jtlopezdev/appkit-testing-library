@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the checked-in preconditions with macOS Bash and harmless fixtures."""
 
+import hashlib
 import re
 import subprocess
 import tempfile
@@ -38,6 +39,7 @@ class Guards(unittest.TestCase):
             cwd=self.root, env={"PATH": str(self.root), **fixture}, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, allowed, result.stderr)
         self.assertEqual("continued" in result.stdout.splitlines(), allowed)
+        return result
 
     def test_release_requires_main_and_a_numeric_version_with_notes(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
@@ -53,7 +55,7 @@ class Guards(unittest.TestCase):
     def test_release_notes_distinguish_comparisons_from_replay(self):
         for path in (ROOT / "Releases").glob("[0-9]*.md"):
             notes = path.read_text()
-            for heading in ("Fresh comparisons", "Replay", "Differences"):
+            for heading in ("Fresh comparisons", "Replay", "Defects", "Visible coverage", "Differences"):
                 with self.subTest(release=path.stem, section=heading):
                     self.assertRegex(notes, rf"(?m)^- \*\*{heading}\*\* \S")
 
@@ -61,7 +63,7 @@ class Guards(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertNotIn("uses: ./.github/workflows/macos.yml", workflow)
         self.assertIn("  publish:\n    needs: validate", workflow)
-        gate = workflow.split("  publish:\n", 1)[0].rsplit("run: |\n", 1)[1]
+        gate = between(workflow, "id: push", "      - name: Measure the release commit").split("run: |\n", 1)[1]
         commands = """
 gh() {
     runs="repos/org/lib/actions/workflows/macos.yml/runs"
@@ -95,35 +97,145 @@ sleep() {
                 waited = self.root / "waited"
                 waited.unlink(missing_ok=True)
                 self.run_guard(commands, allowed, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
-                               INITIAL=initial, FINAL=result, REPLY_KIND=kind)
+                               INITIAL=initial, FINAL=result, REPLY_KIND=kind, GITHUB_OUTPUT="output")
                 self.assertEqual(waited.exists(), bool(initial))
+
+    def test_quiet_ci_rejects_a_failed_diagnostic_probe(self):
+        step = between(WORKFLOW, "- name: Verify redacted Swift Testing reports\n", "\n      - name:")
+        self.assertNotIn("if:", step)
+        commands = """
+make() { test "$*" = diagnostics || return 1; echo marker; return "$STATUS"; }
+tee() { /usr/bin/tee "$@"; }
+""" + dedent(step.split("run: |\n", 1)[1])
+        for status in ("1", "0"):
+            self.run_guard(commands, status == "0", STATUS=status, RUNNER_TEMP=str(self.root))
+            self.assertEqual((self.root / "diagnostics.log").read_text(), "marker\n")
+
+    def test_diagnostics_require_a_failing_exit_and_two_attachments(self):
+        script = (ROOT / "Verification/test-diagnostics.sh").read_text()
+        check = between(script, 'files=("$out"/attachments/*)\n', "for heading in")
+        for runner, required in [("swift test --package-path", "1"), ("xcodebuild test", "65")]:
+            self.assertIn(runner, script)
+            result = script.split(runner, 1)[1].split("|| code=$?\n", 1)[1].splitlines()[0]
+            for code in ("0", "1", "2", "65"):
+                self.run_guard(result, code == required, code=code)
+        for count in range(4):
+            self.run_guard(f"files=({'x ' * count})\n" + check, count == 2)
+
+    def test_diagnostics_require_both_specific_issues_and_completed_run(self):
+        script = (ROOT / "Verification/test-diagnostics.sh").read_text()
+        guard = script.split('test "$code" = 1\nfi\n')[1]
+        missing = "Expected missing field to be focused (missing)."
+        unfocused = "Expected field to be unfocused (condition was false)."
+        common = "Actual focus: AXSearchField #1\nRecent attempts: focus, typePrintableASCII\n"
+        row = "AXSearchField #1 enabled=true focused=true editable=true frame=(0,0) visible=(0,0)\n"
+        first = missing + "\n" + common + row
+        second = unfocused + "\n" + common + "Target: " + row + row
+        issues = ["Test probeFailure() recorded an issue at Probe.swift:13:18: Issue recorded\n" + first,
+                  "Test probeFailure() recorded an issue at Probe.swift:14:18: Issue recorded\n" + second]
+        log = "".join(issues) + "PROBE completed\nTest run with 1 test in 0 suites failed after 0.1 seconds with 2 issues.\n"
+        reports = self.root / "attachments"
+        reports.mkdir()
+        for case, output, a, b in [
+            ("good", log, first, second),
+            ("reordered files", log, second, first),
+            ("stopped early", log.split("Test run")[0], first, second),
+            ("extra failure", log.replace("2 issues", "3 issues"), first, second),
+            ("unrelated source line", log.replace("recorded an issue at Probe.swift:14", "see Probe.swift:14"), first, second),
+            ("two headings in one report", log, first + second, common + row),
+            ("private value", log, first, second + "sensitive-name"),
+        ]:
+            with self.subTest(case=case):
+                (self.root / "log").write_text(output)
+                (reports / "a.txt").write_text(a)
+                (reports / "b.txt").write_text(b)
+                result = self.run_guard(guard, case in ("good", "reordered files"), out=str(self.root))
+                if case == "private value":
+                    self.assertIn("private fixture data", result.stderr)
+                    self.assertNotIn("sensitive-", result.stdout + result.stderr)
+
+    def test_one_release_asset_requires_review_and_a_single_json_path(self):
+        script = (ROOT / "Verification/replay.sh").read_text()
+        parse = between(script, 'cd "$(dirname "$0")/.."\n', 'mkdir -p .build/replays')
+        verify = """
+test "$review" = 1
+test "${#reports[@]}" = 1
+test "${reports[0]}" = 'saved run.json'
+"""
+        for args, allowed in [("--report 'saved run.json'", True), ("--report", False),
+                              ("--report 'saved run.txt'", False),
+                              ("--report 'saved run.json' extra.json", False)]:
+            with self.subTest(args=args):
+                self.run_guard("set -u\nset -- " + args + "\n" + parse + verify, allowed)
+
+    def test_release_rejects_duplicate_and_empty_reports(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        guard = between(workflow, '          reports=(', '          report="')
+        commands = 'reports=(' + guard
+        report = self.root / ".build/comparisons/run.a/report.json"
+        report.parent.mkdir(parents=True)
+        self.run_guard(commands, False)
+        report.touch()
+        self.run_guard(commands, False)
+        report.write_text("{}")
+        self.run_guard(commands, True)
+        extra = report.parent.with_name("run.b")
+        extra.mkdir()
+        (extra / report.name).write_text("{}")
+        self.run_guard(commands, False)
 
     def test_release_publishes_only_after_creating_the_tested_tag(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         publish = dedent(workflow.split("  publish:\n", 1)[1].split("run: |\n", 1)[1])
+        (self.root / "paired").mkdir()
         commands = """
+shasum() { /usr/bin/shasum "$@"; }
 gh() {
     echo "$@" >> calls
     case "$*" in
         "api --method POST "*) return "$TAG_RC" ;;
         "api "*) echo "Release notes" ;;
+        "run download 42 --repo org/lib --name paired-42-1 --dir paired")
+            echo report > paired/report.json
+            echo "${MANIFEST:-original}" > paired/report.sha256 ;;
         "release create "*) return 0 ;;
         *) return 1 ;;
     esac
 }
 """ + publish
+        digest = hashlib.sha256("".join(
+            f"{hashlib.sha256(value).hexdigest()}  report.{ext}\n"
+            for ext, value in [("json", b"report\n"), ("sha256", b"original\n")]
+        ).encode()).hexdigest()
+        fresh = dict(GITHUB_RUN_ID="42", ARTIFACT="paired-42-1", DIGEST=digest,
+                     GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested", VERSION="0.1.0",
+                     REPLAY="url", REQUESTED="true", FRESH="measured")
         for tag_rc in ("0", "1"):
             calls = self.root / "calls"
             calls.write_text("")
-            self.run_guard(commands, tag_rc == "0", GITHUB_REPOSITORY="org/lib",
-                           GITHUB_SHA="tested", VERSION="0.1.0", TAG_RC=tag_rc)
+            self.run_guard(commands, tag_rc == "0", TAG_RC=tag_rc, **fresh)
+            self.assertIn("**Fresh comparisons** measured", (self.root / "notes.md").read_text())
+            self.assertIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
             steps = calls.read_text().splitlines()
             self.assertIn("Releases/0.1.0.md?ref=tested", steps[0])
-            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[1])
+            self.assertIn("run download 42", steps[1])
+            self.assertIn("ref=refs/tags/0.1.0 -f sha=tested", steps[2])
             if tag_rc == "0":
-                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[2])
+                self.assertIn("release create 0.1.0 --repo org/lib --verify-tag", steps[3])
+                self.assertIn("paired/report.json paired/report.sha256", steps[3])
             else:
-                self.assertEqual(len(steps), 2)
+                self.assertEqual(len(steps), 3)
+
+        calls.write_text("")
+        for key, value in dict(FRESH="", DIGEST="", MANIFEST="changed", REPLAY="", ARTIFACT="other").items():
+            self.run_guard(commands, False, TAG_RC="0", **{**fresh, key: value})
+            self.assertNotIn("POST", calls.read_text())
+        calls.write_text("")
+        self.run_guard(commands, True, GITHUB_REPOSITORY="org/lib", GITHUB_SHA="tested",
+                       VERSION="0.1.0", TAG_RC="0", REPLAY="url", REQUESTED="false", FRESH="")
+        self.assertIn("No foreground comparison requested", (self.root / "notes.md").read_text())
+        self.assertNotIn("./Verification/replay.sh --report", (self.root / "notes.md").read_text())
+        self.assertNotIn("paired/", calls.read_text())
 
     def test_runner(self):
         guards = between(WORKFLOW, 'cat "$RUNNER_TEMP/environment.txt"\n', "\n      - name:")

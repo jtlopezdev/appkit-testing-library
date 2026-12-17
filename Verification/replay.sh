@@ -7,15 +7,17 @@ current=(Verification/Evidence/f70d386/*.json)
 reports=("${original[@]}" "${current[@]}")
 review=0
 case "$mode" in
-    --pair|--across-os|--compatibility|--matrix) review=1 ;;
+    --report|--pair|--across-os|--compatibility|--matrix) review=1 ;;
 esac
-if [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
+if [[ $# -eq 2 && "$mode" == --report && "$2" == *.json ]]; then
+    reports=("$2")
+elif [[ $# -eq 3 && "$mode" == --pair && "$2" == *.json && "$3" == *.json ]]; then
     reports=("$2" "$3")
 elif [[ $# -eq 5 && ( "$mode" == --across-os || "$mode" == --compatibility ) &&
     "$2" == *.json && "$3" == *.json && "$4" == *.json && "$5" == *.json ]]; then
     reports=("$2" "$3" "$4" "$5")
 elif [[ $# -gt 1 || ( $# -eq 1 && "$mode" != --appearances && "$mode" != --drawing && "$mode" != --matrix ) ]]; then
-    echo "Usage: replay.sh [--appearances | --drawing | --matrix | --pair EARLIER.json LATER.json | {--across-os|--compatibility} A1.json A2.json B1.json B2.json]" >&2
+    echo "Usage: replay.sh [--appearances | --drawing | --matrix | --report REPORT.json | --pair EARLIER.json LATER.json | {--across-os|--compatibility} A1.json A2.json B1.json B2.json]" >&2
     exit 2
 elif [[ ${#original[@]} -ne 6 || ${#current[@]} -ne 6 ]]; then
     echo "Expected six saved comparisons from each of the two recorded revisions." >&2
@@ -47,7 +49,7 @@ check_inputs() {
                 exit 1
             fi
         elif [[ $review -eq 1 ]]; then
-            printf 'Pair review requires the tested Git commit %s locally.\n' "$revision" >&2
+            printf 'Manual review requires the tested Git commit %s locally.\n' "$revision" >&2
             exit 1
         else
             printf 'Commit %s unavailable locally. Checked the saved manifest only.\n' "$revision"
@@ -91,7 +93,7 @@ replay() {
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
         "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
-    elif [[ "$mode" == --appearances ]]; then
+    elif [[ "$mode" == --appearances || "$mode" == --report ]]; then
         "$out/replay" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
     else
         # Ordinary replay checks the matrix with the same fresh export. Only
