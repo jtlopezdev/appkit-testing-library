@@ -54,10 +54,9 @@ struct RecipeTests {
         // The remote client resolves the repository identity without the local alias.
         let remote = try snippet(".package(url:")
         let remoteProduct = try snippet(#"package: "appkit-testing-library""#)
-        let pin = "f70d386066e11f8c44c74c2c32d086a100c01e2d"
         let expected = """
             .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-                     revision: "\(pin)")
+                     .upToNextMinor(from: "0.1.0"))
             """
         #expect(remote == expected)
         #expect(

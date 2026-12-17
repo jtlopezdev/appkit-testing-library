@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 AppKitTesting contributors
+# SPDX-License-Identifier: MPL-2.0
+
+name: Release
+run-name: Release ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version matching Releases/<version>.md (for example 0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require main, a numeric version and reviewed notes
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Run Release from main." >&2
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$VERSION" =~ ^$number\.$number\.$number$ || ! -s "Releases/$VERSION.md" ]]; then
+            echo "Provide a MAJOR.MINOR.PATCH version with matching release notes." >&2
+            exit 1
+          fi
+
+  check:
+    needs: validate
+    uses: ./.github/workflows/macos.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the tested commit and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/contents/Releases/$VERSION.md?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > notes.md
+          test -s notes.md
+          # Create only. A pre-existing tag must never be moved or reused.
+          gh api --method POST "$repo/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "AppKit Testing Library $VERSION" --notes-file notes.md
