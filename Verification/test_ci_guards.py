@@ -75,7 +75,43 @@ class Guards(unittest.TestCase):
         self.assertIn("artifact-ids: ${{ needs.validate.outputs.artifact", publish)
         self.assertIn("digest-mismatch: error", publish)
         self.assertIn("steps.upload.outputs.artifact-id", workflow)
+        uploaded = between(workflow, "          path: |", "          if-no-files-found:")
+        self.assertEqual(uploaded.strip().splitlines(), [
+            "${{ runner.temp }}/paired/" + name for name in ("report.json", "report.sha256", "report.defects.md")
+        ])
         self.assertIn('comparison-revision.sh "$GITHUB_SHA"', workflow)
+
+    def test_documentation_deploys_only_tagged_archives_after_release(self):
+        build = between(WORKFLOW, "\n  reference:\n", "\n  pages:\n")
+        deploy = WORKFLOW.split("\n  pages:\n", 1)[1]
+        self.assertIn("needs: release", build)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", build)
+        self.assertIn("fetch-depth: 0", build)
+        self.assertIn("persist-credentials: false", build)
+        self.assertNotIn("ref: main", build)
+        self.assertIn("run: ./Verification/docs-site.sh --releases", build)
+        self.assertIn("path: .build/docs-site/appkit-testing-library", build)
+        self.assertNotIn("write", build)
+        self.assertIn("needs: reference", deploy)
+        self.assertNotIn("checkout@", deploy)
+        self.assertIn("pages: write", deploy)
+        self.assertIn("id-token: write", deploy)
+        self.assertRegex(build, r"actions/upload-pages-artifact@[0-9a-f]{40}")
+        self.assertRegex(deploy, r"actions/deploy-pages@[0-9a-f]{40}")
+
+    def test_an_older_pages_build_cannot_replace_newer_release_docs(self):
+        self.assertIn("run: make docs-site", WORKFLOW)
+        pages = WORKFLOW.split("\n  pages:\n", 1)[1]
+        self.assertIn("queue: max", pages)
+        self.assertIn("if: steps.current.outputs.publish == 'true'", pages)
+        guard = between(pages, "id: current", "      - id: deploy").split("run: |\n", 1)[1]
+        commands = 'gh() { echo "$LATEST"; return "$STATUS"; }\n' + dedent(guard)
+        for latest, status, publish in [("0.5.0", "0", True), ("0.6.0", "0", False), ("0.5.0", "1", False)]:
+            output = self.root / "outputs"
+            output.write_text("")
+            self.run_guard(commands, status == "0", GITHUB_REPOSITORY="org/repo", GITHUB_OUTPUT=str(output),
+                           LATEST=latest, STATUS=status, BUILT="0.5.0")
+            self.assertEqual("publish=true" in output.read_text(), publish)
 
     def test_release_decision(self):
         # Run the checked-in shell against local Git history, supplying the
@@ -292,7 +328,8 @@ gh() {
         "release create "*) return "${CREATE_RC:-0}" ;;
         "release download "*)
             echo "${DOWNLOADED:-report}" > published/report.json
-            echo original > published/report.sha256 ;;
+            echo original > published/report.sha256
+            echo "${DETECTIONS:-table}" > published/report.defects.md ;;
         *) return 1 ;;
     esac
 }
@@ -305,6 +342,7 @@ gh() {
         notes = self.root / "notes.md"
         (self.root / "paired/report.json").write_text("report\n")
         (self.root / "paired/report.sha256").write_text("original\n")
+        (self.root / "paired/report.defects.md").write_text("table\n")
 
         def run(allowed, **changes):
             calls.write_text("")
@@ -330,7 +368,8 @@ gh() {
             self.assertIn(f"ref=refs/tags/0.3.1 -f sha={sha}", steps)
             self.assertIn("release create 0.3.1 --repo org/lib --verify-tag", steps)
             self.assertIn("--generate-notes --notes-start-tag 0.3.0", steps)
-            self.assertIn("paired/report.json paired/report.sha256", steps)
+            self.assertIn("paired/report.json paired/report.sha256 paired/report.defects.md", steps)
+            self.assertIn("/releases/download/0.3.1/report.defects.md", body)
             self.assertIn("release download 0.3.1", steps)
             self.assertEqual(steps.count(create), 1)
         for key, value in dict(FRESH="", LATEST="0.4.0", CURRENT="other").items():
@@ -341,7 +380,7 @@ gh() {
             steps = run(False, **{key: value})
             self.assertIn(create, steps)
             self.assertNotIn("release create", steps)
-        for key, value in dict(CREATE_RC="1", DOWNLOADED="changed", PUBLISHED="draft").items():
+        for key, value in dict(CREATE_RC="1", DOWNLOADED="changed", DETECTIONS="changed", PUBLISHED="draft").items():
             steps = run(False, **{key: value})
             self.assertEqual(steps.count(create), 1)
             self.assertEqual(steps.count("release create"), 1)

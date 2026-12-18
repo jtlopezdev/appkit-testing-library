@@ -12,6 +12,7 @@
     "scope": "One nonfatal check, evaluated once. On false or throw, record the reason and a redacted attachment at the call site. An optional TextLayout is the caller's snapshot. Ordinary expectations are unchanged."
   },
   "apiReference": {
+    "publicationTarget": "https://jtlopezdev.github.io/appkit-testing-library/",
     "core": "Sources/AppKitTesting/AppKitTesting.docc/AppKitTesting.md",
     "assertions": "Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md"
   },
@@ -35,6 +36,7 @@
     { "command": "make test", "usesDesktop": false, "purpose": "Serial unit tests and local reference traces with independent completion checks" },
     { "command": "make test-default", "usesDesktop": false, "purpose": "Test the library and the consumer with SwiftPM default scheduling and verify completion against discovery" },
     { "command": "make examples", "usesDesktop": false, "purpose": "External Swift Testing and XCTest consumers" },
+    { "command": "make docs-site", "usesDesktop": false, "purpose": "Build the static DocC site for the checkout and merged release tags since 0.4.0" },
     { "command": "make docs", "usesDesktop": false, "purpose": "Build searchable DocC archives for the core library and optional Swift Testing assertions" },
     { "command": "make diagnostics", "usesDesktop": false, "purpose": "Verify issue locations and redacted attachments in an intentionally failing Swift Testing consumer" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
@@ -72,10 +74,10 @@
   "queries": ["byRole", "button", "searchField", "staticText"],
   "filters": ["name", "subrole", "identifier", "within"],
   "locatorMethods": ["withChild", "withDescendant", "exactlyOne", "atMostOne", "oneOrMore", "all", "read", "wait", "waitForRemoval", "waitForTable", "requireAbsence"],
-  "locatorResolution": "exactlyOne requires one match. atMostOne allows readable absence. Both reject duplicates. oneOrMore requires a nonempty result, all allows an empty result. An empty visible container is valid. A hidden host root cannot establish absence or completeness. read returns the immutable Element.Observation from exactly one fresh match. A handle retains its original atLookup observation.",
+  "locatorResolution": "exactlyOne requires one match. atMostOne allows readable absence. Both reject duplicates. oneOrMore requires a nonempty result, all allows an empty result. Names use case-sensitive Swift String equality with canonical equivalence. An unhidden root with no exposed nodes allows atMostOne, all, a zero count and removal of the last match. A hidden host root cannot establish absence or completeness. read returns the immutable Element.Observation from exactly one fresh match. A handle retains its original atLookup observation.",
   "predicateWait": "wait(forCount:timeout:) retries other counts and returns immutable observations, including an empty array for zero. Use wait() for an actionable unique match. Its handle rechecks uniqueness before acting. wait(timeout:until:) accepts a Boolean key path or a synchronous main-actor predicate on Element.Observation. Absence and false retry. Return the same handle without another lookup. Stop on predicate errors, ambiguity, stale scope, cancellation or isolation failure. Keep predicates free of side effects. Native getters can change state during a read.",
   "removal": "waitForRemoval(timeout:after:) resolves one match, runs the action once, then waits for zero matches. The timeout begins after the action. Synchronous removal succeeds. A matching replacement remains present. Ambiguity, a stale scope, a hidden root, cancellation and action errors stop the wait.",
-  "absence": "requireAbsence(for:maximumSampleGap:) checks now, about every 10 ms by default and once at or after the deadline. An optional positive limit covers adjacent reads, including both traversals. Sleeps a quarter of the limit clamped to 1–10 ms, shortened at the deadline. Matches and read errors take precedence over an unresponsive error. Empty root trees, conflicting parents, cycles or opaque children in scope cannot establish absence. Changes between reads can be missed.",
+  "absence": "requireAbsence(for:maximumSampleGap:) checks now, about every 10 ms by default and once at or after the deadline. An optional positive limit covers adjacent reads, including both traversals. Sleeps a quarter of the limit clamped to 1–10 ms, shortened at the deadline. Matches and read errors take precedence over an unresponsive error. Every sample, even at zero duration, requires an exposed node in the host tree. An exposed group with no children qualifies. Empty root trees, conflicting parents, cycles or opaque children in scope cannot establish absence. Changes between reads can be missed.",
   "checkStates": ["off", "on", "mixed"],
   "adjustments": ["increment", "decrement"],
   "arrowKeyFlags": ["function", "numericPad"],
@@ -119,7 +121,7 @@
     "observation.value", "observation.isEnabled", "observation.isEditable", "observation.checkState", "observation.isFocused",
     "element.textSelection", "element.geometry", "element.overlaps(_:)", "element.textFits", "element.textLayout",
     "element.hasTruncatedGlyphs", "host.contentSize", "AnnouncementRecorder.requestCount",
-    "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)", "element.tableSnapshot",
+    "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)", "AnnouncementRecorder.snapshot(for:)", "element.tableSnapshot",
     "element.customActionNames"
   ],
   "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
@@ -152,13 +154,13 @@
     "contracts": [
       {
         "covers": ["fixture", "lifecycle", "host.contentSize"],
-        "guaranteed": "The host mounts detached content or borrows a hidden window. Initial size is a request. contentSize reads the root frame size after pending view and window layout and throws stale if the sampled sizes disagree. requestContentSize(_:) makes one request and returns the observed size even if unchanged. resize(to:) requires an exact result and can throw rejected after a change. Closing is idempotent and closes only owned windows.",
+        "guaranteed": "The host mounts detached content or borrows a hidden window. Initial size is a request. contentSize reads the root frame size after pending view and window layout and throws stale if the sampled sizes disagree. requestContentSize(_:) makes one request and returns the observed size even if unchanged. resize(to:) requires an exact result and can throw rejected after a change. Borrowed isolation samples current visible, key and main flags. Owned presentation attempts remain failures. Closing is idempotent and closes only owned windows.",
         "platformDependent": "Layout constraints, editing callbacks and the lifetime of neighboring windows can vary.",
         "unsupported": "App activation, visible window management and rollback of earlier edits."
       },
       {
         "covers": ["queries", "filters", "locatorMethods"],
-        "guaranteed": "button, searchField and staticText return exactly one captured element. searchField requires the search field subrole. Locators resolve fresh matches. Singular lookups reject duplicates. A hidden host root cannot prove absence or completeness. requireAbsence rejects known gaps in the searched tree and stops on a sampled match.",
+        "guaranteed": "button, searchField and staticText return exactly one captured element. searchField requires the search field subrole. Locators resolve fresh matches. Singular lookups reject duplicates. A hidden host root cannot prove absence or completeness. requireAbsence needs an exposed node even at zero duration, rejects known gaps in the searched tree and stops on a sampled match.",
         "platformDependent": "AppKit determines which nodes, labels and states are exposed and when changes become observable.",
         "unsupported": "A complete external accessibility tree or detection of every change between samples."
       },
@@ -176,7 +178,7 @@
       },
       {
         "covers": ["element.textFits", "element.textLayout"],
-        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks identity, access, sizing options and measurements. textLayout includes availableSize, intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect and isClippedByAncestors. fitEstimate reports fits, exceedsLineLimit or exceedsAvailableSpace. isFullyVisible also requires a nonempty unclipped frame. isTruncated is false for estimated fit and nil otherwise.",
+        "guaranteed": "Measures a readable static NSTextField label with a standard cell against its own bounds and line limit. Rechecks identity, access, sizing options and measurements. textLayout includes availableSize, intrinsicContentSize, intrinsicWidth, requiredSize, requiredHeight, fits, frame, visibleRect and isClippedByAncestors. fitEstimate reports fits, exceedsLineLimit or exceedsAvailableSpace. fitsWithoutClipping also requires a nonempty unclipped frame. isFullyVisible is its compatibility alias. Neither tests opacity. isTruncated is false for estimated fit and nil otherwise.",
         "platformDependent": "AppKit measures the current font, content and wrapping. Text tightening can make the estimate conservative.",
         "unsupported": "Custom cells, editable controls, definite ellipsis detection, sibling occlusion or proof of rendered pixels."
       },
@@ -187,8 +189,8 @@
         "unsupported": "Inferring that all text is visible or detecting ellipses in TextKit 2 and static labels."
       },
       {
-        "covers": ["AnnouncementRecorder.requestCount", "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)"],
-        "guaranteed": "requestCount includes all requests, even duplicates and requests to released windows. messages(in:) and requests(in:) filter by hosted window identity in callback order. Each Request has a message and an optional priority. record(_:_:) leaves it nil. recordWithPriority(_:_:_:) preserves the supplied NSAccessibilityPriorityLevel.",
+        "covers": ["AnnouncementRecorder.requestCount", "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)", "AnnouncementRecorder.snapshot(for:)"],
+        "guaranteed": "requestCount includes all requests, even duplicates and requests to released windows. snapshot(for:) returns totalCount, ordered matching requests and otherCount including released destinations without retaining or inspecting windows. messages(in:) and requests(in:) validate host isolation and filter by hosted window identity in callback order. Each Request has a message and an optional priority. record(_:_:) leaves it nil. recordWithPriority(_:_:_:) preserves the supplied NSAccessibilityPriorityLevel.",
         "platformDependent": "The fixture decides when to request an announcement and supplies the window.",
         "unsupported": "Intercepting NSAccessibility.post, observing other processes or confirming VoiceOver delivery."
       },

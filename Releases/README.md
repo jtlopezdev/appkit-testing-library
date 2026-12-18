@@ -7,7 +7,11 @@ SPDX-License-Identifier: MPL-2.0
 
 **How often did a hidden test stay green when a visible test caught a defect?** In the [17 paired reference workflows](../Verification/README.md#scope-of-the-evidence), zero of 121 injected defects. This is a count for a fixed set of shared assertions. It excludes the supplementary probes and cannot predict an arbitrary application’s miss rate.
 
-See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) for its tested commit, per-driver results and replay checks. [Download both files](#check-a-release-download) to verify the evidence.
+See the [latest GitHub release](https://github.com/jtlopezdev/appkit-testing-library/releases/latest) for its tested commit, per-driver results and replay checks. [Download the report and manifest](#check-a-release-download) to verify the evidence.
+
+## 0.5.0
+
+See the [upgrade notes](0.5.0.md) and [release assets](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.5.0). The new per-test table groups changed observations by defect. The [Moon Rabbit follow-up](../Verification/MoonRabbit/Followup.md) compares two sets of application tests on 0.4.0. Its four additional detections measure the revised tests.
 
 ## 0.4.0
 
@@ -79,6 +83,8 @@ On 17 December 2026 UTC, two independent foreground runs at **each original tag*
 
 ## Check a release download
 
+New releases also provide `report.defects.md`, a table of the two collecting tests and the observation keys that changed for each defect. Each driver runs all scenarios in one method. A detection requires the expected difference against the healthy workflow. An incomplete or mismatched comparison stops publication and stays separate from the counts. For a comparison of individual application methods see [Moon Rabbit](../Verification/MoonRabbit/Followup.md).
+
 Keep the original `report.json` and `report.sha256` together. From this package with the measured commit in local Git history, run `./Verification/replay.sh --report /path/to/report.json`. This checks the manifest, reference sources and a fresh hidden run against one saved comparison. It leaves the desktop alone. A separate foreground collection is needed to check repeatability.
 
 ## Recheck a pair
@@ -114,8 +120,8 @@ Use the [release labels](../README.md#publishing-a-release) on the PR. **Release
 1. The [macOS workflow](../.github/workflows/macos.yml) [calls Release](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) with the same commit after every Mac job passes on a push to `main`. GitHub [queues releases](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) so that one job selects and publishes a version at a time. Already released revisions and net reverts are skipped.
 2. [Release Drafter](https://github.com/release-drafter/release-drafter/tree/v8.0.0#version-resolver) runs in read-only mode with a [version policy](../.github/release-drafter.yml) scoped to package files. Only merged PRs count. [SwiftPM](https://docs.swift.org/main/documentation/packagemanagerdocs/releasingpublishingapackage/) requires a full numeric version. SwiftPM’s `diagnose-api-breaking-changes` compares all patches and, starting at 1.0, minor releases with the last published commit.
 3. Every release runs a desktop probe and a fresh hidden and visible comparison on an exclusive hosted Mac. The job checks the clean revision, original manifest and shared defect results. The normal package checks stay quiet.
-4. Only the publishing job has write access. On Ubuntu without a checkout, GitHub’s [artifact action](https://github.com/actions/download-artifact/tree/v8.0.2) downloads the exact artifact ID and fails on a digest mismatch. The job rechecks the previous release and tag before creating a new tag. SwiftPM can resolve that tag as soon as it exists.
-5. [GitHub CLI](https://cli.github.com/manual/gh_release_create) publishes with `--verify-tag` and [GitHub-generated notes](../.github/release.yml). The release includes the exact SHA, replay link and measured results. The job compares both public downloads with the originals. Follow the [main push](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) through publication.
+4. Only the release publishing job can write repository contents. On Ubuntu without a checkout, GitHub’s [artifact action](https://github.com/actions/download-artifact/tree/v8.0.2) downloads the exact artifact ID and fails on a digest mismatch. The job rechecks the previous release and tag before creating a new tag. SwiftPM can resolve that tag as soon as it exists.
+5. [GitHub CLI](https://cli.github.com/manual/gh_release_create) publishes with `--verify-tag` and [GitHub-generated notes](../.github/release.yml). The release includes the exact SHA, replay link and measured results. The job compares all three public downloads with the originals. Follow the [main push](https://github.com/jtlopezdev/appkit-testing-library/actions/workflows/macos.yml) through publication.
 
 ### Recovering a failed run
 

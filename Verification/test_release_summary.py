@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import unittest
 
-from release_summary import summary
+from release_summary import defect_table, summary
 
 
 class SummaryTests(unittest.TestCase):
@@ -14,6 +14,18 @@ class SummaryTests(unittest.TestCase):
         path = next(Path(__file__).with_name("Evidence").glob("macos-15*.json"))
         self.report = json.loads(path.read_text())
         self.revision = self.report["revision"]
+
+    def test_defect_table_names_both_tests_and_only_observed_changes(self):
+        table = defect_table(self.report, self.revision)
+        rows = [line for line in table.splitlines() if line.startswith("| `")]
+        self.assertEqual(len(rows), 121)
+        self.assertEqual(len(set(rows)), len(rows))
+        self.assertIn("checksEveryScenarioWithoutPresentingAWindow", table)
+        self.assertIn("testVisibleObservations", table)
+        self.assertIn("| `form` | `renamed` | `submit.label`, `submit.count` |", rows[0])
+        self.report["proof"]["scenarios"][1]["differences"] = []
+        with self.assertRaises(ValueError):
+            defect_table(self.report, self.revision)
 
     def test_originals(self):
         evidence = Path(__file__).with_name("Evidence")

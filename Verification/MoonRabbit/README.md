@@ -1,5 +1,7 @@
 # Moon Rabbit component and application study
 
+For the separate 0.4.0 migration, see [detections by test, controls and inconclusive attempts](Followup.md).
+
 This opt-in study uses [Moon Rabbit at ed29896](https://github.com/jtlopezdev/moon-rabbit/tree/ed298969d024472bd5d96c7489b1a10971e6b637) and its SwiftTerm pin `d764453`. It exports both Git trees into a new ignored directory, points the consumer project at this package and installs [independent probes](study.py) in its test targets. No upstream checkout, reference recording or general pasteboard is edited. The visible fixture uses a private Find pasteboard.
 
 | Temporary change | [Hidden component](Hidden.swift) | [Visible application](Visible.swift) |
@@ -60,7 +62,7 @@ python3 -B Verification/MoonRabbit/compare_tests.py /path/to/moon-rabbit
 
 The [checker](compare_tests.py) exports the release, Moon Rabbit at `c6e126d` and its SwiftTerm pin `ba1640d` into a disposable directory. It copies only the three component tests and their helpers from each commit into serialized main-actor suites. Each run uses the app's test host with parallel testing off. It checks the initial and restored controls and the exact failed expressions for each change, including repeated checks during feedback. All three picker widths and five named badge themes must finish. When Xcode lists failures in the summary, their test identifiers must match the test tree. Missing, extra or unrelated failures invalidate the comparison.
 
-Only a complete comparison writes `comparison.json`. Xcode’s failure text and private fixture details stay in the ignored build directory. The checker uses the recorded test names and Swift Testing issue format. Inspect any mismatch locally before attributing a change to AppKit.
+Only a complete comparison writes `comparison.json`. New reports include `effectiveness` with distinct defect counts per suite and method and the detecting methods for each defect. Each scored change must trigger its expected assertions. An interrupted or invalid comparison leaves `inconclusive.json` with completed checks and no score. Xcode’s failure text and private fixture details stay in the ignored build directory. The checker uses the recorded test names and Swift Testing issue format. Inspect any mismatch locally before attributing a change to AppKit.
 
 In the [first comparison](b76bf3c-tests.json) and a [complete repeat](b76bf3c-tests-repeat.json) on the same arm64 Mac with macOS 27.3 (26C62), Xcode 27.3 (27C47) and Swift 6.4.4, all nine runs per comparison completed six tests without skips. The initial and restored runs passed. Each mutation failed only the tests listed above. The checker confirmed the exact failed expressions in all 18 result bundles. Xcode reported one thread-priority warning per run. Only the completion times differed between the two reports. These hidden checks are separate from the paired results and the pinned study script below.
 

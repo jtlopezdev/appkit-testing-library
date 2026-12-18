@@ -47,8 +47,11 @@ extension Element {
         public let visibleRect: NSRect
         /// Includes clipping at the host boundary. Ignores sibling occlusion.
         public var isClippedByAncestors: Bool { visibleRect != frame }
-        /// Layout estimate only. Overlays and actual drawing are outside its scope.
-        public var isFullyVisible: Bool { fits && !frame.isEmpty && !isClippedByAncestors }
+        /// The text is estimated to fit and the nonempty frame is unclipped by
+        /// ancestors. A transparent or covered label can pass this layout check.
+        public var fitsWithoutClipping: Bool { fits && !frame.isEmpty && !isClippedByAncestors }
+        /// Compatibility spelling of ``fitsWithoutClipping``. This does not verify visibility.
+        public var isFullyVisible: Bool { fitsWithoutClipping }
         /// False when the cell measures as fitting. Otherwise unknown. A standard
         /// label exposes no rendered glyph range to distinguish ellipsis from clipping.
         public var isTruncated: Bool? { fits ? false : nil }

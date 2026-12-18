@@ -8,7 +8,7 @@ modules in your test. The core library is independent of Swift Testing and XCTes
 ```swift
 let status = try host.staticText("Ready")
 let layout = try status.textLayout
-host.expectUI("Status to fit", layout.isFullyVisible, on: status, layout: layout)
+host.expectUI("Status to fit", layout.fitsWithoutClipping, on: status, layout: layout)
 ```
 
 Pass a throwing expression directly to handle a failed query inside the assertion.

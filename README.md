@@ -15,7 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 **[Which tests can I retire?](Migration.md#choose-what-to-migrate)** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. See the [per-workflow results](Verification/README.md#defects-caught-by-workflow) and [release evidence](Releases/README.md).
 
-[Version 0.4.0](Releases/0.4.0.md) adds size negotiation, text fit estimates, announcement totals and priorities, and optional Swift Testing assertions with redacted attachments. See the [release report](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) for the tested commit and results. [Build the searchable API reference](#search-the-api-reference) with `make docs`.
+[Version 0.5.0](Releases/0.5.0.md) adds `fitsWithoutClipping`, announcement snapshots for any window and more specific isolation diagnostics. [Search the versioned API reference](https://jtlopezdev.github.io/appkit-testing-library/) or [build it locally](#search-the-api-reference).
 
 ## A first test
 
@@ -54,6 +54,17 @@ A checkbox stretched to fill the host can have a center outside its clickable ar
 
 Build a reusable `Locator` with `host.byRole`. Use `exactlyOne()` when you need to act on a specific control. Its `Element` handle keeps the original identity and the values captured in `atLookup`. A replacement button cannot inherit a pending press.
 
+### Choose a check by task
+
+| Task | Recipe and API | What a passing check can miss |
+| --- | --- | --- |
+| Remove the last control | [Wait for removal](#check-that-the-right-thing-disappeared) with [`waitForRemoval`](Sources/AppKitTesting/Locator.swift) | A matching control reappears between samples |
+| Dismiss a picker | [Borrow the hidden panel](Migration.md#inspect-a-panel-after-native-dismissal) and read [`tableSnapshot`](Sources/AppKitTesting/Tables.swift) | [Focus returns to the wrong editor](Verification/MoonRabbit/Followup.md) |
+| Check a label | [Measure the layout](#check-whether-a-label-fits) with [`fitsWithoutClipping`](Sources/AppKitTesting/LabelFit.swift) | [A transparent label still fits](Tests/AppKitTestingTests/ObservationContractTests.swift) |
+| Verify an announcement | [Check the destination](#short-queries-and-failure-reports) with [`snapshot(for:)`](Sources/AppKitTesting/AnnouncementRecorder.swift) | VoiceOver never speaks the message |
+
+See the [migration matrix](Migration.md#choose-what-to-migrate) for more tasks. The [Moon Rabbit comparison](Verification/MoonRabbit/Followup.md) lists which tests detected each defect.
+
 ### Choose which control to observe
 
 | Expression | Question |
@@ -70,11 +81,13 @@ An accessibility getter can change another control. If a view is hidden or moves
 
 ## Use it in a project
 
+The examples use 0.5.0. For an existing 0.4.x dependency, see the [0.4.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/README.md).
+
 Give the test target access to your AppKit view or controller. Choose one of the following dependency configurations.
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.4.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.4.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.4 series. In Xcode, use **Up to Next Minor Version** starting at **0.4.0**.
+Add [AppKit Testing Library 0.5.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.5.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.5 series. In Xcode, use **Up to Next Minor Version** starting at **0.5.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -84,7 +97,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.4.0"))
+         .upToNextMinor(from: "0.5.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -196,7 +209,7 @@ Mount one detached view or controller per test on the main actor. The initial `s
 
 The size APIs finish pending view and window layout and measure the hosted root frame. An exact resize throws `.rejected` if AppKit chose another size. That size can already be in effect. Read it without repeating the request. Verify the original field's focus, selection and next edit if they must survive a resize.
 
-For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open.
+For an existing hidden window, use `try AppKitHost(window: window)` and retain its controller. Resizing changes that window. Closing the host leaves a borrowed window open. Isolation failures identify ownership and the visible, key and main flags. An owned window remembers a blocked presentation attempt. A borrowed window only reports its current state. [Check native dismissal first](Migration.md#inspect-a-panel-after-native-dismissal).
 
 Create a borrowed window with `defer: false` for keyboard or mouse input. A deferred window can have no window number. A text view accepted a whole string even though none of the key events identified the correct window. The host now refuses those keys. A button cell’s tracking test also needs an event that identifies the hosted window. Without one, geometry reports a missed center and a checked press fails. A host that creates its own window handles this setup for you. For an existing nib, see the [test-only window setting](Verification/Independent/README.md) we used to keep the same controller and connections.
 
@@ -212,7 +225,7 @@ For [virtual controls](Tests/AppKitTestingTests/VirtualRouteTests.swift), connec
 
 ## Find controls and wait for changes
 
-Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Identifiers, placeholders and editable text never supply a missing name.
+Use `name:` for the accessible name, `subrole:` for variants such as `.searchField`, `identifier:` to disambiguate, and `within:` for descendants of an existing element. The filters are cumulative, exact and case-sensitive. Names use Swift `String` equality, so precomposed `é` matches `e\u{301}`. For a regex whose original spelling matters, also check `#expect(actual.utf8.elementsEqual(expected.utf8))` on the stored string. Identifiers, placeholders and editable text never supply a missing name.
 
 A control can report different text or state from its cell. Check the user's result as well as `value` or `checkState`. For example, after turning email off, check that the preference was written. A missing value stays `nil` even when a foreground query reports an empty string.
 
@@ -229,7 +242,16 @@ Start with `let save = host.byRole(.button, name: "Save")`. Choose how many matc
 | `save.read()` | Throws | Element.Observation | Throws |
 | `save.wait()` | Waits to deadline | Element | Throws immediately |
 
-All lookups can throw. Avoid `try?` for absence checks because it hides duplicate matches and unreadable scopes. A hidden host root cannot prove absence or completeness. An empty container in the hosted UI can still produce zero matches.
+All lookups can throw. Avoid `try?` for absence checks because it hides duplicate matches and unreadable scopes. A hidden host root cannot prove absence or completeness. Choose the claim the assertion needs to establish.
+
+| Final tree in the hidden window | `atMostOne()` | `wait(forCount: 0)` | `requireAbsence(for: .zero)` | `waitForRemoval` after one initial match |
+| --- | --- | --- | --- | --- |
+| Unhidden root with no exposed nodes | `nil` | `[]` | `.unsupported` | Pass |
+| Exposed group with no children | `nil` | `[]` | Pass | Pass |
+| Hidden root | `.unsupported` | `.unsupported` | `.unsupported` | `.unsupported` |
+| Opaque children in the searched scope | `.unsupported` | `.unsupported` | `.unsupported` | `.unsupported` |
+
+The [matrix](Tests/AppKitTestingTests/AbsenceTests.swift) assumes no remaining match and a valid scope. Use `waitForRemoval` for the last control. It establishes initial presence. A zero count only needs one empty result. Sampled absence requires an exposed node at **every** read so that losing the entire interface cannot pass a check intended to watch a live component. Zero duration changes the number of reads, keeping this safeguard. Use an explicit group when the identity of the surviving container matters. Losing that scope throws `.stale`.
 
 Use `try await save.wait()` to act on one control. It rejects duplicates immediately and checks uniqueness again before acting. Use `let rows = try await edits.wait(forCount: 2)` to inspect a collection. It waits through other counts and returns immutable observations. Even `wait(forCount: 1)` checks a count and returns observations. It cannot supply a button to press.
 
@@ -294,14 +316,14 @@ _ = try host.byRole(.group, name: "AppKit").exactlyOne()
 <!-- SPDX-SnippetEnd -->
 
 - Use `try await warning.wait(forCount: 0)` when absence on the first read is acceptable. It cannot establish that the warning ever appeared.
-- `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. A readable group with zero children is valid. An empty root tree, a cycle or a child exposed by multiple parents prevents a reliable absence claim. Narrow opaque containers with `within:`. The [settings test](Tests/VerificationTests/HiddenSettings.swift) also waits for validation to finish and checks the warning again.
+- `try await host.byRole(.button, name: "Retry").requireAbsence(for: .milliseconds(250))` checks immediately, about every 10 ms and once at or after the deadline. A single match or duplicates throw `.unexpectedMatch` with candidates. Zero duration reads once. [Sampled absence](Tests/AppKitTestingTests/AbsenceTests.swift) can miss a transient between reads or observe an update after a late wake-up. Control the producer or record every event when even a brief appearance matters. A readable group with zero children is valid. A cycle or conflicting parents prevent a reliable absence claim. Narrow opaque containers with `within:`. The [settings test](Tests/VerificationTests/HiddenSettings.swift) also waits for validation to finish and checks the warning again.
 - Search and combo box accessories, tab items and some table children can be opaque to public in-process APIs. Counts cover readable nodes. A query cannot report absence across known omitted children. Narrow the scope or inspect the table separately. Use `host.requireCompleteTree()` before asserting completeness.
 
 If a long pause between reads would invalidate the result, set a sample budget as in the [tag example](Examples/Tags/Tests/TagsTests/ResponsivenessTests.swift). `try await warning.requireAbsence(for: .seconds(1), maximumSampleGap: .milliseconds(50))` rejects an otherwise clear run when the time from one read's start through the next read's end exceeds 50 ms. A single slow read also counts. A timing overrun throws `.unresponsive` at the end. A match still throws `.unexpectedMatch` immediately. A shorter warning can still escape both reads. Choose a budget that works on your test machine.
 
 ## Check whether a label fits
 
-A label’s frame can stay unchanged while its text truncates at every tested width. An inline `#expect(try result.textLayout.isFullyVisible)` can report only `false`. Bind one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width and include it in the failure message. If you’re still on 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading.
+A label’s frame can stay unchanged while its text truncates at every tested width. An inline `#expect(try result.textLayout.fitsWithoutClipping)` can report only `false`. Bind one [layout snapshot](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) at each supported width and include it in the failure message. If you’re still on 0.2.0, check `try result.textFits` and compare `visibleRect` with `frame` from a single `try result.geometry` reading.
 
 <!--
 SPDX-SnippetBegin
@@ -312,7 +334,7 @@ SPDX-License-Identifier: MIT-0
 ```swift
 let result = try host.staticText("Found red")
 let layout = try result.textLayout
-#expect(layout.isFullyVisible, "\(layout)")
+#expect(layout.fitsWithoutClipping, "\(layout)")
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -321,12 +343,13 @@ The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s na
 
 - `fitEstimate` reports `.fits`, `.exceedsLineLimit` or `.exceedsAvailableSpace`. The line limit is checked first. Unsupported or unstable reads throw. Compare intrinsic and required sizes with `availableSize` in label points. The frame is in host points. The snapshot description includes these sizes and clipping without the label text.
 - `intrinsicContentSize` and `intrinsicWidth` come from the live field. Wrapping preferences can affect both. A width of `NSView.noIntrinsicMetric` means the field has no intrinsic width. `requiredSize` measures the cell without the field’s line limit, using its current width for wrapping text. Compare `requiredHeight` with available height.
-- `isFullyVisible` requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
+- `fitsWithoutClipping` (called `isFullyVisible` in 0.4.0, still available as an alias) requires estimated fit and a nonempty, unclipped frame. `isClippedByAncestors` includes the host boundary. Check `try result.overlaps(neighbor)` separately for positive-area overlap of clipped rectangles. Neither check establishes paint order or pixel visibility.
+- A [label with zero alpha](Tests/AppKitTestingTests/ObservationContractTests.swift) can pass. Check `#expect(label.alphaValue > 0)` on the native label to catch that defect. Its ancestors can still be transparent. Use `#expect(layout.fitEstimate == .fits)` when testing sizing alone.
 - `isTruncated` is `false` for estimated fit and `nil` when the cell cannot distinguish tightening, clipping and ellipsis. Never use `!= true` to assert fit. For a TextKit 1 text area, `try area.hasTruncatedGlyphs` reads actual truncated ranges. It returns `nil` for TextKit 2 and labels. An empty set of truncated ranges still permits clipping. Keep a rendering test for exact appearance.
 
 Keep the fit assertion even when the frame is as wide as the intrinsic content. In a [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing), “Result Ready” had an intrinsic width of 81 points. The drawing still differed from the roomy reference at widths of 81, 82 and 84 points.
 
-In a [paired layout check](Verification/README.md#migration-comparison-results), two labels each passed `isFullyVisible` while their views overlapped by one point. XCUITest measured a one-point gap between their accessibility frames. Use `overlaps(_:)` for the view rectangles and a rendering test for obscured text.
+In a [paired layout check](Verification/README.md#migration-comparison-results), two labels each passed `fitsWithoutClipping` while their views overlapped by one point. XCUITest measured a one-point gap between their accessibility frames. Use `overlaps(_:)` for the view rectangles and a rendering test for obscured text.
 
 ## Short queries and failure reports
 
@@ -334,13 +357,34 @@ Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `t
 
 For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the ordered list from `try recorder.messages(in: host)` and the total `recorder.requestCount`. The list excludes other windows. The count includes them, even after release. If the callback supplies an AppKit priority, pass `recorder.recordWithPriority` and inspect `try recorder.requests(in: host)`. A two-argument callback leaves priority nil.
 
+To check a particular window before dismissal, take a snapshot directly. There is no need to order it out or create a host.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let snapshot = recorder.snapshot(for: window)
+#expect(snapshot.totalCount == 2)
+#expect(snapshot.requests.map(\.message) == ["Enter a tag", "Added gold"])
+#expect(snapshot.otherCount == 0)
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Each read preserves duplicates and order. The recorder holds windows weakly. Requests to other or released windows count toward `otherCount`. Take a fresh snapshot after nested callbacks or cleanup while you still hold the intended window. The direct read skips isolation checks. The host methods still validate isolation.
+
 The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
 
 For Swift Testing, add the optional `AppKitTestingAssertions` product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
 
 ## Search the API reference
 
-Run `make docs` at the package root. Open `.build/documentation/AppKitTesting.doccarchive` in Xcode to search the public API by name or browse by task. The optional assertions live in `.build/documentation/AppKitTestingAssertions.doccarchive`. Both archives use the sources in your checkout. See the [guarantees and limitations](Sources/AppKitTesting/AppKitTesting.docc/Guarantees.md) before moving a journey into a component test.
+The [versioned DocC site](https://jtlopezdev.github.io/appkit-testing-library/) covers both products starting with 0.4.0. Choose your version, then filter symbols in the navigator. [Browse the core API](Sources/AppKitTesting/AppKitTesting.docc/AppKitTesting.md) or [Swift Testing assertions](Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md) in this checkout.
+
+For an offline reference, run `make docs` at the package root. Open `.build/documentation/AppKitTesting.doccarchive` in Xcode to search the public API by name or browse by task. The optional assertions live in `.build/documentation/AppKitTestingAssertions.doccarchive`. Both archives use the sources in your checkout. See the [guarantees and limitations](Sources/AppKitTesting/AppKitTesting.docc/Guarantees.md) before moving a journey into a component test.
 
 ## Compatibility contracts
 
@@ -515,12 +559,14 @@ Run `make capabilities` to list supported queries, actions and commands. See the
 
 ## Publishing a release
 
+GitHub Pages uses GitHub Actions as its publishing source. After release processing on main, the [macOS workflow](.github/workflows/macos.yml) builds both products from each merged version tag since 0.4.0. Only the deployment job has Pages write permission. To preview, fetch tags and run `make docs-site`. Serve `.build/docs-site` locally and open `/appkit-testing-library/`. Local previews also include the working tree under `development`.
+
 Choose at most one [release label](https://github.com/jtlopezdev/appkit-testing-library/labels?q=release%3A) on the PR. Compatible package fixes default to a patch. The **Release** check previews the choice and updates when labels change.
 
-| PR label | Example after 0.4.0 | Use for |
+| PR label | Example after 0.5.0 | Use for |
 | --- | --- | --- |
-| `release:patch` or no label | 0.4.1 | Compatible fixes |
-| `release:minor` | 0.5.0 | Features or changes to the 0.x contract |
+| `release:patch` or no label | 0.5.1 | Compatible fixes |
+| `release:minor` | 0.6.0 | Features or changes to the 0.x contract |
 | `release:major` | 1.0.0 | An intentional first stable release, then breaking changes |
 | `release:none` | No release | CI, maintenance or a change to defer |
 

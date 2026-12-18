@@ -37,6 +37,32 @@ def summary(report, revision):
     return line
 
 
+def defect_table(report, revision):
+    """Project the validated paired observations without changing the paired evidence."""
+    lines = [
+        "# Defects by test", "", summary(report, revision), "", f"Revision `{revision}`.", "",
+        "Each driver collects all scenarios in one test. The paired validator checks both traces "
+        "against independent expectations. Each row identifies a distinct change from the healthy "
+        "workflow and the observation keys that exposed it. Each test passes when it detects the expected changes.",
+        "", "H = `ReferenceStudies.HiddenDriver.checksEveryScenarioWithoutPresentingAWindow()`  ",
+        "V = `VisibleDriver.testVisibleObservations()`", "",
+        "| Workflow | Defect | Changed observations | Detected by |",
+        "| --- | --- | --- | --- |",
+    ]
+    for row in report["proof"]["scenarios"]:
+        if row["differences"]:
+            keys = ", ".join(f"`{item['key']}`" for item in row["differences"])
+            lines.append(f"| `{row['workflow']}` | `{row['fault']}` | {keys} | H, V |")
+    lines += ["", "## Inconclusive runs", "",
+              "None in this completed pair. Incomplete comparisons and mismatches stop publication. "
+              "See the workflow run for failed attempts. They do not enter the detection counts."]
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
-    _, revision, path = sys.argv
-    print(summary(json.loads(Path(path).read_text()), revision))
+    _, revision, path, *output = sys.argv
+    report = json.loads(Path(path).read_text())
+    if output:
+        destination, = output
+        Path(destination).write_text(defect_table(report, revision))
+    print(summary(report, revision))

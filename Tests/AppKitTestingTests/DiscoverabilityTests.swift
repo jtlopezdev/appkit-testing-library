@@ -113,7 +113,7 @@ struct DiscoverabilityTests {
         for entry in [
             "element.textLayout", "element.overlaps(_:)", "element.hasTruncatedGlyphs",
             "host.contentSize", "AnnouncementRecorder.requestCount", "AnnouncementRecorder.messages(in:)",
-            "AnnouncementRecorder.requests(in:)",
+            "AnnouncementRecorder.requests(in:)", "AnnouncementRecorder.snapshot(for:)",
         ] {
             #expect(inventory.observations.contains(entry))
         }

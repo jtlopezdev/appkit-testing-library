@@ -111,6 +111,31 @@ def check_results(change, code, summary, nodes):
     return dict(change=change, failed=failed, runtimeWarningCount=warning_count(summary))
 
 
+def effectiveness(rows):
+    """Group only complete, assertion-checked outcomes. Never count controls as defects."""
+    if [row["change"] for row in rows] != list(EXPECTED):
+        raise ValueError("Incomplete comparison")
+    totals = {"Earlier": 0, "Converted": 0}
+    by_method = {f"{suite}/{method}": 0 for suite in totals for method in (FIND, PICKER, BADGE)}
+    detected = {}
+    for row in rows:
+        change = row["change"]
+        method, earlier, converted = EXPECTED[change]
+        # check_results rejects a failure in any other method, an unrelated
+        # expression or a missing argument. Require an observed effect too.
+        required = [suite for suite, signal in zip(totals, (earlier, converted)) if signal]
+        if row["failed"] != required or (method and not row["failed"]):
+            raise ValueError(f"Unverified effect for {change}")
+        if method:
+            detected[change] = []
+            for suite in row["failed"]:
+                key = f"{suite}/{method}"
+                detected[change].append(key)
+                by_method[key] += 1
+                totals[suite] += 1
+    return dict(distinctDefects=len(detected), bySuite=totals, byMethod=by_method, detectedBy=detected)
+
+
 def suite_source(repo, revision, suite):
     def read(name):
         return subprocess.check_output(["git", "-C", repo, "show", f"{revision}:Tests/{name}.swift"], text=True)
@@ -213,13 +238,20 @@ if __name__ == "__main__":
     folder.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="moon-tests.", dir=folder))
     print(work, flush=True)
+    # Leave a separate marker on any interruption, even a toolchain or build
+    # failure. Do not write a partial score or include private failure text.
+    pending = work / "inconclusive.json"
+    pending.write_text(json.dumps(dict(status="inconclusive", completed=[])) + "\n")
     before = toolchain()
     results = []
     for row in compare(work, prepare(args.checkout.resolve(), work)):
         results.append(row)
+        pending.write_text(json.dumps(dict(status="inconclusive", completed=[r["change"] for r in results])) + "\n")
         print(f"VERIFIED  {row['change']}: six tests, {len(row['failed'])} predicted failures.", flush=True)
-    if [row["change"] for row in results] != list(EXPECTED) or toolchain() != before:
+    if toolchain() != before:
         raise ValueError("Incomplete comparison or toolchain change")
     report = dict(revision=RELEASE, moonRabbit=MOON, earlierTests=EARLIER, swiftTerm=TERM, **before,
-                  date=datetime.now(timezone.utc).isoformat(timespec="seconds"), observations=results)
+                  date=datetime.now(timezone.utc).isoformat(timespec="seconds"), observations=results,
+                  effectiveness=effectiveness(results))
     (work / "comparison.json").write_text(json.dumps(report, indent=2) + "\n")
+    pending.unlink()

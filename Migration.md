@@ -27,7 +27,41 @@ Keep the old test until both versions pass on healthy code and catch the same de
 
 Keep stepper and segmented control activation, pop-up menus, sheets and application routing in visible tests. For asynchronous work, wait for a controlled completion before asserting final counts. Keep the original element for identity and selection checks. A locator can find a replacement with identical text.
 
-The examples below use [AppKit Testing Library 0.4.0](README.md#install-from-github). For a dependency pinned to 0.3.0 use [the matching cookbook](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md).
+The examples use [0.5.0](README.md#install-from-github). For [0.4.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/Migration.md) or [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md), use the matching cookbook.
+
+## Inspect a panel after native dismissal
+
+Use this sequence in an **application integration test** that already owns the window interaction. Keep the visible steps out of quiet component tests.
+
+1. Open the picker through the app and verify the selected record by identity. Exercise Return or Escape through the app once.
+2. Immediately check that the panel is hidden, the controller is closed and the intended window and first responder received focus. When routing matters, verify which editor receives the next input. Avoid calling a dismissal helper, ordering the panel out or restoring focus before these assertions. Any of those actions could repair the defect.
+3. Borrow the now-hidden panel. Check both sets of counts and selections from one snapshot. An empty viewport can hide stale rows or an offscreen selection.
+4. Close the borrowed host before reopening the picker through the app. Verify the new invocation loads the expected records and accepts input.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+@MainActor
+func checkClearedResults(in panel: NSWindow) throws {
+    let host = try AppKitHost(window: panel)
+    defer { host.close() }
+    let table = try host.byRole(.table, name: "Terminal panes").exactlyOne()
+    let state = try table.tableSnapshot
+    #expect(state.nativeRowCount == 0)
+    #expect(state.axRowCount == 0)
+    #expect(state.nativeSelectedRowIndexes.isEmpty)
+    #expect(state.axSelectedRowIndexes.isEmpty)
+    try host.checkIsolation()
+}
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Run the helper on the main actor. A borrowed host samples isolation and cannot reconstruct a temporary presentation between checks. The [Moon Rabbit results](Verification/MoonRabbit/Followup.md) show why both phases matter. Eight tests detected stale rows, but only one of three selected focus tests caught the wrong responder.
 
 ## Choose a size contract
 
@@ -95,7 +129,7 @@ for width in [280, 296, 336] {
     try host.resize(to: NSSize(width: width, height: 46))
     let status = try host.staticText("Result Ready")
     let layout = try status.textLayout
-    #expect(layout.isFullyVisible, "\(layout)")
+    #expect(layout.fitsWithoutClipping, "\(layout)")
     #expect(layout.intrinsicWidth > 0)
     #expect(layout.availableSize.width >= layout.intrinsicWidth - 1)
     let path = try host.staticText(folder)
@@ -112,7 +146,7 @@ The one-point allowance comes from [Moon Rabbit’s picker](Verification/MoonRab
 
 Keep the fit and overlap assertions independent. The [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing) found labels that met their intrinsic width and still drew differently. In the [paired migration study](Verification/README.md#migration-comparison-results), both labels fit and their accessibility frames remained apart even when the view frames overlapped.
 
-For a wrapping label, check `requiredHeight`, available height and line limit together. Intrinsic size can depend on wrapping. A nil truncation reading means the control cannot establish whether it drew an ellipsis.
+A transparent label can fit. Check the native label’s `alphaValue` for opacity and `layout.fitEstimate == .fits` for sizing alone. For a wrapping label, check `requiredHeight`, available height and line limit together. Intrinsic size can depend on wrapping. A nil truncation reading means the control cannot establish whether it drew an ellipsis.
 
 ## Replace a direct action
 
@@ -161,6 +195,10 @@ If your callback also supplies an `NSAccessibilityPriorityLevel`, pass `recorder
 
 The setup selects a query through the component’s entry point. The replacement goes through the native editor. The key-window condition is simulated, so retain [the real split-window journey](Verification/MoonRabbit/Visible.swift). Verify which terminal receives the next line after dismissal. For delayed callbacks, finish the controlled request or wait for the actual completion signal before checking the final count. A single snapshot cannot exclude later feedback.
 
+Accessible names use case-sensitive Swift String equality, including canonical equivalence. For a regex that must preserve its precise spelling, compare `#expect(bar.searchText.utf8.elementsEqual(originalPattern.utf8))` before replacing the text. Check the actual stored value independently of the accessible name.
+
+To verify a request while the panel is still visible, take `let sent = recorder.snapshot(for: panel)` and check `sent.requests.map(\.message)` and `sent.otherCount == 0`. Repeat the read after any nested update and cleanup. Avoid hiding a window to inspect its requests.
+
 ## Replace a table assertion
 
 [Check each navigation step](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift). Compare the selected row indexes with the expected record and summary immediately, then filter or reload and compare again. A row number can stay constant while its record changes. Use a controlled data source to test out-of-order replies. Keep a visible test if the behavior depends on scrolling or a system suggestion window.
@@ -179,12 +217,12 @@ SPDX-License-Identifier: MIT-0
 host.expectUI("Find to retain focus after feedback", try field.isFocused, on: field)
 let status = try host.staticText("No matches")
 let layout = try status.textLayout
-host.expectUI("Status to fit", layout.isFullyVisible, on: status, layout: layout)
+host.expectUI("Status to fit", layout.fitsWithoutClipping, on: status, layout: layout)
 ```
 
 <!-- SPDX-SnippetEnd -->
 
-Each check evaluates its expression once. The optional `layout:` includes the exact snapshot, even when a subsequent layout pass has moved the control. The report distinguishes label points from host coordinates. In ordinary Swift Testing checks use `#expect(layout.isFullyVisible, "\(layout)")` for the same sizing detail.
+Each check evaluates its expression once. The optional `layout:` includes the exact snapshot, even when a subsequent layout pass has moved the control. The report distinguishes label points from host coordinates. In ordinary Swift Testing checks use `#expect(layout.fitsWithoutClipping, "\(layout)")` for the same sizing detail.
 
 In the [compressed picker](Verification/MoonRabbit/README.md#checking-the-updated-cookbook) the label had 28 points available and needed about 85. Its frame was entirely inside its ancestors. The failed check pointed to the label's width. It could not tell us whether the user saw an ellipsis.
 
@@ -227,4 +265,4 @@ The test step must fail for a false or throwing check. Keep your existing test c
 
 ## Decide whether to retire the old test
 
-Compare a healthy run and a one-defect run for each claim. Require completed assertions in both. Count visible failures that the component test missed, including any more specific assertion in the original test. Retire only the redundant portion. Keep visible coverage for unsupported routes and pixels even if the component assertions all pass. The [evidence index](Releases/README.md) separates measured cases from migration advice.
+Compare healthy, single-defect and restored runs with the same selected methods. Verify the mutation took effect, for example by redirecting to a guaranteed distinct window and observing the wrong destination. A fallback to the correct panel proves nothing. Report distinct defects separately from the methods that detected each one. Record unexercised mutations and incomplete runs separately as inconclusive. Require completed assertions in both. Count visible failures that the component test missed, including any more specific assertion in the original test. Retire only the redundant portion. Keep visible coverage for unsupported routes and pixels even if the component assertions all pass. The [evidence index](Releases/README.md) separates measured cases from migration advice.

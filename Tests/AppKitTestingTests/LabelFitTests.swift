@@ -280,14 +280,14 @@ extension LabelFitTests {
         defer { host.close() }
         let status = try host.staticText("Ready")
         root.reads = 0
-        try #require(try status.textLayout.isFullyVisible)
+        try #require(try status.textLayout.fitsWithoutClipping)
         root.trigger = root.reads
         root.reads = 0
         root.onRead = { _ = peer.window?.makeFirstResponder(peer) }
         expectFailure(.stale) { _ = try status.textLayout }
         let editor = try #require(peer.currentEditor())
         #expect(peer.window?.firstResponder === editor)
-        #expect(try status.textLayout.isFullyVisible)
+        #expect(try status.textLayout.fitsWithoutClipping)
     }
 }
 
@@ -338,7 +338,7 @@ extension LabelFitTests {
         label.frame = NSRect(x: 0, y: 0, width: 540, height: 100)
         label.frame.size.height = try caption.textLayout.requiredHeight
         let before = try caption.textLayout
-        try #require(before.isFullyVisible)
+        try #require(before.fitsWithoutClipping)
         root.reads = 0
         if change == .fitOnly {
             try #require(try caption.textFits)

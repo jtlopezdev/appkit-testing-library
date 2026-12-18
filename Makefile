@@ -9,12 +9,13 @@ SDK ?= $(shell xcrun --sdk macosx --show-sdk-path)
 EXAMPLE = Examples/Tags
 SWIFT_FILES = Package.swift Sources Tests Verification $(EXAMPLE)/Package.swift $(EXAMPLE)/Sources $(EXAMPLE)/Tests
 
-.PHONY: help capabilities test test-default release examples diagnostics docs swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing layout-study desktop-probe caret-study checkbox-study fitted-study compare
+.PHONY: help capabilities test test-default release examples diagnostics docs docs-site swiftlint lint check coverage sanitize sdk-check measure measure-components measure-windows sampling stress replay compatibility appearances drawing layout-study desktop-probe caret-study checkbox-study fitted-study compare
 
 help:
 	@echo "make test          Run quiet tests and verify every test finished"
 	@echo "make test-default  Check library and examples using swift test’s default scheduling"
 	@echo "make docs          Build searchable DocC archives for both products"
+	@echo "make docs-site     Preview versioned DocC for the checkout and releases since 0.4.0"
 	@echo "make diagnostics   Check caller locations and attachments in a disposable failing consumer"
 	@echo "make release       Run the quiet suite with optimization"
 	@echo "make examples      Test Swift Testing and XCTest from a separate package"
@@ -59,6 +60,10 @@ examples:
 
 docs:
 	./Verification/docs.sh
+
+docs-site:
+	./Verification/docs-site.sh
+
 
 diagnostics:
 	./Verification/test-diagnostics.sh

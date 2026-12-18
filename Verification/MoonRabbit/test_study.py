@@ -42,6 +42,24 @@ class StudyTest(unittest.TestCase):
         self.assertLess(report.pop("date"), repeat.pop("date"))
         self.assertEqual(repeat, report)
 
+    def test_distinct_defects_and_actual_methods_are_separate(self):
+        rows = json.loads(Path(__file__).with_name("b76bf3c-tests.json").read_text())["observations"]
+        result = compare_tests.effectiveness(rows)
+        self.assertEqual(result["distinctDefects"], 7)
+        self.assertEqual(result["bySuite"], {"Earlier": 6, "Converted": 7})
+        self.assertEqual(result["detectedBy"]["destination"], ["Converted/" + compare_tests.FIND])
+        self.assertEqual(len(result["detectedBy"]["picker"]), 2)
+        self.assertEqual(result["byMethod"]["Earlier/" + compare_tests.FIND], 4)
+        self.assertEqual(result["byMethod"]["Converted/" + compare_tests.FIND], 5)
+        self.assertEqual(sum(result["byMethod"].values()), 13)
+        self.assertNotIn("healthy", result["detectedBy"])
+        for invalid in [rows[:-1], rows + [rows[-1]], rows[:1] + rows[2:]]:
+            with self.assertRaises(ValueError):
+                compare_tests.effectiveness(invalid)
+        rows[6]["failed"] = []
+        with self.assertRaises(ValueError):
+            compare_tests.effectiveness(rows)
+
     def test_comparing_consumers_requires_the_specific_failure_and_complete_controls(self):
         check_results = compare_tests.check_results
         summary = dict(result="Failed", passedTests=5, totalTestCount=6, failedTests=1, skippedTests=0,
