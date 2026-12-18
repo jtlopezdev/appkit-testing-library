@@ -50,6 +50,10 @@ func correctingAnEmptySubmissionUsesTheFocusLeftByValidation(useReturn: Bool) th
     let remainingText = try field.read().value
     #expect(remainingText == "")
     #expect(try recorder.messages(in: host) == ["Enter a tag", "Added gold"])
-    #expect(recorder.requestCount == 2)
+    let window = try #require(editor.view.window)
+    let snapshot = recorder.snapshot(for: window)
+    #expect(snapshot.totalCount == 2)
+    #expect(snapshot.requests.map(\.message) == ["Enter a tag", "Added gold"])
+    #expect(snapshot.otherCount == 0)
     try host.checkIsolation()
 }

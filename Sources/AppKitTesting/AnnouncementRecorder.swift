@@ -20,6 +20,17 @@ public final class AnnouncementRecorder: CustomReflectable {
         public var customMirror: Mirror { Mirror(self, children: ["priority": priority as Any]) }
     }
 
+    /// Requests observed through one recorder at the time of the read.
+    /// No destination window is retained.
+    public struct Snapshot: Equatable, Sendable {
+        /// All requests to any destination, including duplicates.
+        public let totalCount: Int
+        /// Requests to the specified window in callback order.
+        public let requests: [Request]
+        /// Requests to other windows, including destinations since released.
+        public var otherCount: Int { totalCount - requests.count }
+    }
+
     private struct Entry {
         weak var window: NSWindow?
         let request: Request
@@ -48,10 +59,19 @@ public final class AnnouncementRecorder: CustomReflectable {
         entries.append(Entry(window: window, request: Request(message: message, priority: priority)))
     }
 
-    /// Returns only requests for this host's window, in callback order.
+    /// Filters by identity without inspecting or changing the window. Works
+    /// before dismissal and after cleanup while the caller retains the window.
+    /// Check both the expected requests and zero other requests to catch extras.
+    /// This checks neither host isolation nor delivery to VoiceOver.
+    public func snapshot(for window: NSWindow) -> Snapshot {
+        Snapshot(
+            totalCount: entries.count,
+            requests: entries.compactMap { $0.window === window ? $0.request : nil })
+    }
+
+    /// Validates host isolation and returns only requests for this host's window, in callback order.
     public func requests(in host: AppKitHost) throws -> [Request] {
-        let window = try host.context().window
-        return entries.compactMap { $0.window === window ? $0.request : nil }
+        snapshot(for: try host.context().window).requests
     }
 
     /// Returns the messages for this host's window. Use a fresh recorder per

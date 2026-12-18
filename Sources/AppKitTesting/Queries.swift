@@ -115,7 +115,9 @@ extension AppKitHost {
         guard !tree.nodes.isEmpty else {
             throw AppKitTestError(
                 .unsupported,
-                "Cannot establish absence of \(query.description) in an empty accessibility tree.")
+                "Cannot sample absence of \(query.description) without an exposed accessibility node. "
+                    + "Use waitForRemoval after initial presence or wait(forCount: 0) for a single empty result."
+            )
         }
         let found = roots.flattened.filter(query.accepts)
         return found.isEmpty ? nil : try checkedObservation { try query.unexpected(found, tree: tree) }

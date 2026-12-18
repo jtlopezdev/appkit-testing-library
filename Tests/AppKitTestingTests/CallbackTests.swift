@@ -167,7 +167,7 @@ extension CallbackTests {
         defer { host.close() }
         let status = try host.staticText("Status")
         label.reads = 0
-        #expect(try status.textLayout.isFullyVisible)
+        #expect(try status.textLayout.fitsWithoutClipping)
         label.trigger = label.reads
         label.reads = 0
         label.onRead = { [weak label] in label?.isHidden = true }

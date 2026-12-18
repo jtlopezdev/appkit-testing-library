@@ -331,3 +331,59 @@ extension AbsenceTests {
         try host.checkIsolation()
     }
 }
+
+extension AbsenceTests {
+    enum FinalTree: CaseIterable { case empty, group, hidden, opaque }
+
+    @Test(arguments: FinalTree.allCases)
+    func lastControlRemovalAndAbsence(tree: FinalTree) async throws {
+        let root = NSView()
+        let button = NSButton(title: "Done", target: nil, action: nil)
+        root.addSubview(button)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+        let done = host.byRole(.button, name: "Done")
+        var calls = 0
+        func remove(_ element: Element) {
+            calls += 1
+            button.removeFromSuperview()
+            switch tree {
+            case .empty: break
+            case .group: root.addSubview(SampledGroup())
+            case .hidden: root.isHidden = true
+            case .opaque: root.addSubview(OpaqueTable())
+            }
+        }
+        switch tree {
+        case .empty, .group:
+            try await done.waitForRemoval(timeout: .zero, after: remove)
+            #expect(try done.atMostOne() == nil)
+            let matches = try await done.wait(forCount: 0, timeout: .zero)
+            #expect(matches.isEmpty)
+            try host.requireCompleteTree()
+        case .hidden, .opaque:
+            let removal = await #expect(throws: AppKitTestError.self) {
+                try await done.waitForRemoval(timeout: .zero, after: remove)
+            }
+            #expect(removal?.reason == .unsupported)
+            expectFailure(.unsupported) { _ = try done.atMostOne() }
+            let count = await #expect(throws: AppKitTestError.self) {
+                try await done.wait(forCount: 0, timeout: .zero)
+            }
+            #expect(count?.reason == .unsupported)
+        }
+        #expect(calls == 1)
+        if tree == .group {
+            try await done.requireAbsence(for: .zero)
+        } else {
+            let absence = await #expect(throws: AppKitTestError.self) {
+                try await done.requireAbsence(for: .zero)
+            }
+            #expect(absence?.reason == .unsupported)
+            if tree == .empty {
+                #expect(try host.snapshot().isEmpty)
+                #expect(absence?.description.contains("waitForRemoval") == true)
+            }
+        }
+    }
+}

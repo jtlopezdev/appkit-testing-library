@@ -34,7 +34,7 @@ struct LabelDrawingTests {
                     label.lineBreakMode = mode
                     label.frame = NSRect(x: 4, y: 4, width: 440, height: 42)
                     let roomy = try status.textLayout
-                    try #require(roomy.isFullyVisible)
+                    try #require(roomy.fitsWithoutClipping)
                     let reference = try canvas.reference()
                     let w = floor(roomy.intrinsicWidth)
                     try #require(w > 18 && w < 420)
@@ -46,7 +46,7 @@ struct LabelDrawingTests {
                         let layout = try status.textLayout
                         let same = try canvas.ink() == reference
                         if width == 12 { #expect(!same && !layout.fits) }
-                        if width == w + 10 { #expect(same && layout.isFullyVisible) }
+                        if width == w + 10 { #expect(same && layout.fitsWithoutClipping) }
                         counts.check(layout, same: same, label: label)
                     }
                 }
@@ -79,7 +79,7 @@ struct LabelDrawingTests {
                         label.maximumNumberOfLines = 0
                         label.frame = NSRect(x: 4, y: 4, width: width, height: 332)
                         let tall = try status.textLayout
-                        try #require(tall.isFullyVisible)
+                        try #require(tall.fitsWithoutClipping)
                         let reference = try canvas.reference()
                         let h = ceil(tall.requiredHeight)
                         for (height, limit) in [(CGFloat(8), 0), (h, 0), (h + 10, 0), (h + 10, 1)] {
@@ -88,7 +88,7 @@ struct LabelDrawingTests {
                             let layout = try status.textLayout
                             let same = try canvas.ink() == reference
                             if height == 8 { #expect(!same && !layout.fits) }
-                            if height == h + 10 && limit == 0 { #expect(same && layout.isFullyVisible) }
+                            if height == h + 10 && limit == 0 { #expect(same && layout.fitsWithoutClipping) }
                             counts.check(layout, same: same, label: label)
                         }
                     }
@@ -110,13 +110,13 @@ private struct Comparisons {
 
     mutating func check(_ layout: Element.TextLayout, same: Bool, label: NSTextField) {
         checked += 1
-        if layout.isFullyVisible { fitting += 1 }
+        if layout.fitsWithoutClipping { fitting += 1 }
         if !same { changed += 1 }
-        if same && !layout.isFullyVisible { conservative += 1 }
+        if same && !layout.fitsWithoutClipping { conservative += 1 }
         if !same && layout.intrinsicWidth > 0 && layout.frame.width >= layout.intrinsicWidth {
             changedAtIntrinsicWidth += 1
         }
-        if layout.isFullyVisible && !same {
+        if layout.fitsWithoutClipping && !same {
             Issue.record(
                 "Different drawing for \(label.stringValue.debugDescription) in \(layout.frame) with \(label.lineBreakMode)"
             )

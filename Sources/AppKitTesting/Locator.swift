@@ -5,6 +5,7 @@ import AppKit
 
 extension AppKitHost {
     /// Describes an exact, reusable query. The hierarchy is read only on resolution.
+    /// Names use case-sensitive Swift String equality, including canonical equivalence.
     /// An explicit scope keeps its identity. Scoped timeout messages include
     /// the child and descendant filters used to select that scope.
     public func byRole(
@@ -98,7 +99,8 @@ public struct Locator {
     /// Returns observations from the first read with exactly this many matches.
     /// Other counts retry, including duplicates while waiting for one. Use
     /// `wait()` to act on a unique match and reject ambiguity immediately.
-    /// Zero can succeed on the first read. A hidden host root cannot prove absence.
+    /// Zero can succeed on the first read, even with no exposed nodes under
+    /// an unhidden root. A hidden root cannot prove absence.
     @discardableResult
     public func wait(
         forCount count: Int, timeout: Duration = .seconds(1)
@@ -117,7 +119,10 @@ public struct Locator {
     /// Requires zero matches at every sample. Reads immediately, then about
     /// every 10 ms and once at or after the deadline. A zero interval reads once.
     /// Changes between reads can be missed, especially if the main actor stalls.
-    /// An empty tree or an incomplete scope cannot establish absence.
+    /// Every sample, including a single zero-duration read, needs at least one
+    /// exposed node in the host tree and a complete scope. An empty exposed
+    /// group suffices. This guards against the entire UI disappearing during
+    /// observation. For the last control use `waitForRemoval(timeout:after:)`.
     /// A single match or duplicates throw an unexpectedMatch error immediately.
     ///
     /// Set a positive `maximumSampleGap` to reject long gaps between observations.
@@ -160,7 +165,8 @@ public struct Locator {
 
     /// Resolves exactly one match, runs the action once, then waits for no
     /// matches. Synchronous removal succeeds. A replacement still counts as
-    /// present. Ambiguity, a lost scope or a hidden host root ends the wait.
+    /// present. The last exposed node can disappear from an unhidden root.
+    /// Ambiguity, a lost scope or a hidden host root ends the wait.
     ///
     /// The timeout applies after the action. Errors propagate without retrying
     /// the action. For a condition that may already hold use `wait(forCount: 0)`.
@@ -182,7 +188,8 @@ public struct Locator {
     /// Returns exactly one match. Both absence and ambiguity are errors.
     public func exactlyOne() throws -> Element { try host.matches(lookup, count: .one)[0] }
 
-    /// Returns nil for verified absence. Throws on ambiguity, a hidden host
+    /// Returns nil for verified absence, including an unhidden root with no
+    /// exposed nodes. Throws on ambiguity, a hidden host
     /// root or an unreadable scope.
     public func atMostOne() throws -> Element? { try host.matches(lookup, count: .optional).first }
 

@@ -125,6 +125,8 @@ public final class AppKitHost {
 
     /// Borrows the content of a caller-owned hidden window. The caller retains
     /// responsibility for presentation, the lifetime of its controller, and cleanup.
+    /// Checks current isolation on each read. A temporary presentation between
+    /// checks can go undetected. Verify dismissal before borrowing.
     /// Use `defer: false` when constructing a window for keyboard or mouse
     /// events and NSButton tracking checks. Without a window number AppKit
     /// cannot associate an event with the receiving window.
@@ -214,15 +216,24 @@ public final class AppKitHost {
     func context() throws -> Mount {
         guard let mount else { throw AppKitTestError(.closed, "This host has been closed.") }
         let window = mount.window
-        guard !window.isVisible, !window.isKeyWindow, !window.isMainWindow,
-            (window as? FixtureWindow)?.attemptedPresentation != true
-        else {
+        let visible = window.isVisible
+        let key = window.isKeyWindow
+        let main = window.isMainWindow
+        let attempted = (window as? FixtureWindow)?.attemptedPresentation == true
+        if visible || key || main || attempted {
+            let ownership = mount.owned ? "owned" : "borrowed"
+            let attempt = window is FixtureWindow ? ", attemptedPresentation=\(attempted)" : ""
             throw AppKitTestError(
-                .isolation, "The fixture tried to present a window. Use a visible integration test.")
+                .isolation,
+                "Isolation failed for the \(ownership) window (visible=\(visible), key=\(key), main=\(main)\(attempt)). "
+                    + "Use a hidden, non-key, non-main window or a visible integration test.")
         }
         guard window.contentView === mount.root, mount.root.window === window else {
             throw AppKitTestError(.invalidHost, "The fixture's content view has been replaced or detached.")
         }
+        // A window getter can close the host without detaching borrowed content.
+        // Never authorize an observation or action with that expired mount.
+        guard self.mount != nil else { throw AppKitTestError(.closed, "This host has been closed.") }
         return mount
     }
 

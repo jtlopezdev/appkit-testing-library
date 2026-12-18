@@ -30,14 +30,14 @@ struct ConsumerTests {
         #expect(!small.description.contains(title))
         #expect(small.intrinsicContentSize == label.intrinsicContentSize)
         #expect(small.intrinsicWidth > small.frame.width)
-        #expect(!small.isFullyVisible)
+        #expect(!small.fitsWithoutClipping)
         #expect(small.isTruncated == nil)
         #expect(!small.isClippedByAncestors)
         #expect(try !caption.overlaps(save))
         label.sizeToFit()
         let large = try caption.textLayout
         #expect(large.fitEstimate == .fits)
-        #expect(large.isFullyVisible)
+        #expect(large.fitsWithoutClipping)
         #expect(large.isTruncated == false)
         #expect(try caption.overlaps(save))
         try host.resize(to: NSSize(width: 40, height: 80))
@@ -45,8 +45,8 @@ struct ConsumerTests {
         #expect(clipped.fitEstimate == .fits)
         #expect(clipped.description.contains("clippedByAncestors=true"))
         #expect(clipped.isClippedByAncestors)
-        #expect(!clipped.isFullyVisible)
-        #expect(large.isFullyVisible)
+        #expect(!clipped.fitsWithoutClipping)
+        #expect(large.fitsWithoutClipping)
         label.removeFromSuperview()
         expectFailure(.stale) { _ = try caption.textLayout }
         expectFailure(.stale) { _ = try save.overlaps(caption) }
@@ -66,7 +66,7 @@ struct ConsumerTests {
         #expect(layout.requiredSize.width < layout.frame.width)
         #expect(layout.requiredSize.width > layout.availableSize.width)
         #expect(layout.fitEstimate == .exceedsAvailableSpace)
-        #expect(!layout.isFullyVisible)
+        #expect(!layout.fitsWithoutClipping)
         #expect(layout.isTruncated == nil)
     }
 
@@ -86,7 +86,7 @@ struct ConsumerTests {
         #expect(try caption.textLayout.fitEstimate == .exceedsLineLimit)
         #expect(try !caption.textLayout.fits)
         label.maximumNumberOfLines = 0
-        #expect(try caption.textLayout.isFullyVisible)
+        #expect(try caption.textLayout.fitsWithoutClipping)
     }
 
     @Test func shortcutsEnforceSubroleUniquenessAndIdentity() throws {

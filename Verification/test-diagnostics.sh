@@ -42,10 +42,10 @@ import Testing
     var calls = 0
     func checkLayout() -> Bool {
         calls += 1
-        return layout.isFullyVisible
+        return layout.fitsWithoutClipping
     }
     host.expectUI("status to fit", checkLayout(), on: status, layout: layout)
-    host.expectUI("new layout to fit", try status.textLayout.isFullyVisible, on: status)
+    host.expectUI("new layout to fit", try status.textLayout.fitsWithoutClipping, on: status)
     try #require(calls == 1)
     label.removeFromSuperview()
     func loadStatus() throws -> Bool {

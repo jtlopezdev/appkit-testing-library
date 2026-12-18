@@ -46,6 +46,8 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``Element/tableSnapshot``
 - ``Element/customActionNames``
 - ``AnnouncementRecorder``
+- ``AnnouncementRecorder/Snapshot``
+- ``AnnouncementRecorder/snapshot(for:)``
 - ``AnnouncementRecorder/requestCount``
 - ``AnnouncementRecorder/requests(in:)``
 
@@ -76,7 +78,7 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``Element/TextLayout/availableSize``
 - ``Element/TextLayout/fitEstimate``
 - ``Element/TextLayout/FitEstimate``
-- ``Element/TextLayout/isFullyVisible``
+- ``Element/TextLayout/fitsWithoutClipping``
 - ``Element/TextLayout/isTruncated``
 - ``Element/hasTruncatedGlyphs``
 

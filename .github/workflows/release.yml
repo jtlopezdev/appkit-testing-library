@@ -160,12 +160,12 @@ jobs:
           report="${reports[0]}"
           ./Verification/visible-inputs.sh "$report" "$GITHUB_SHA" > "$RUNNER_TEMP/expected.sha256"
           diff -u "${report%.json}.sha256" "$RUNNER_TEMP/expected.sha256"
-          summary=$(python3 -B Verification/release_summary.py "$GITHUB_SHA" "$report")
+          summary=$(python3 -B Verification/release_summary.py "$GITHUB_SHA" "$report" "$RUNNER_TEMP/report.defects.md")
           echo "summary=$summary" >> "$GITHUB_OUTPUT"
           mkdir "$RUNNER_TEMP/paired"
-          cp "$report" "${report%.json}.sha256" "$RUNNER_TEMP/paired/"
+          cp "$report" "${report%.json}.sha256" "$RUNNER_TEMP/report.defects.md" "$RUNNER_TEMP/paired/"
 
-      - name: Transfer only the validated report and original manifest
+      - name: Transfer the validated report, original manifest and per-test table
         id: upload
         if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -174,6 +174,7 @@ jobs:
           path: |
             ${{ runner.temp }}/paired/report.json
             ${{ runner.temp }}/paired/report.sha256
+            ${{ runner.temp }}/paired/report.defects.md
           if-no-files-found: error
           retention-days: 14
 
@@ -209,6 +210,7 @@ jobs:
           test -n "$FRESH"
           test -s paired/report.json
           test -s paired/report.sha256
+          test -s paired/report.defects.md
           if [[ "$REVIEWED" == true ]]; then
             gh api "$repo/contents/Releases/$VERSION.md?ref=$GITHUB_SHA" \
               -H 'Accept: application/vnd.github.raw+json' > notes.md
@@ -220,10 +222,10 @@ jobs:
             echo
             echo "- **Fresh comparisons** $FRESH"
             echo "- **Replay** [macOS 15 and 26 with Xcode 26.3, macOS 27 with Xcode 27.2]($url/actions/runs/$GITHUB_RUN_ID) against 12 saved recordings."
-            echo "- **Defects** The visible-only count above measures hidden misses in the shared cases."
+            echo "- **Defects** [Detections by test and changed observation]($url/releases/download/$VERSION/report.defects.md) cover the shared cases."
             echo "- **Visible coverage** Keep app-level checks for routing, rendering and system input."
             echo "- **Differences** [TextKit, pointer and cross-version limits]($url/blob/$GITHUB_SHA/Releases/README.md#where-the-shared-cases-stop) remain outside the shared counts."
-            echo '- **Check this report** Save both assets together and run `./Verification/replay.sh --report /path/to/report.json` in a checkout with the tested commit in Git history.'
+            echo '- **Check this report** Save `report.json` and `report.sha256` together and run `./Verification/replay.sh --report /path/to/report.json` in a checkout with the tested commit in Git history.'
           } >> notes.md
 
           # A retried job may have been overtaken. Never reuse or move a tag.
@@ -235,10 +237,11 @@ jobs:
           [[ "$tag" == "$GITHUB_SHA" ]] || exit 1
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --generate-notes --notes-start-tag "$PREVIOUS" --notes-file notes.md \
-            --title "AppKit Testing Library $VERSION" paired/report.json paired/report.sha256
+            --title "AppKit Testing Library $VERSION" paired/report.json paired/report.sha256 paired/report.defects.md
           published=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease \
             --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')
           [[ "$published" == "$VERSION" ]] || exit 1
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern 'report.*' --dir published
           cmp paired/report.json published/report.json
           cmp paired/report.sha256 published/report.sha256
+          cmp paired/report.defects.md published/report.defects.md

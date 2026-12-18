@@ -57,7 +57,7 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     lookup.finish()
     let result = try host.staticText("Found red")
     let layout = try result.textLayout
-    #expect(layout.isFullyVisible, "\(layout)")
+    #expect(layout.fitsWithoutClipping, "\(layout)")
     #expect(result.atLookup.value == "Found red")
     #expect(lookup.feedback == ["Searching for red", "Found red"])
     // A fresh read can find an identical replacement. Check the original field too.
