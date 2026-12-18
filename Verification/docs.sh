@@ -7,14 +7,23 @@ mkdir -p .build/documentation
 work="$(mktemp -d "$PWD/.build/documentation/build.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 
-# SwiftPM's output directory differs between build systems. Use only graphs
-# from this build, including the optional product's extension on AppKitHost.
-swift package --scratch-path "$work/package" dump-symbol-graph --skip-synthesized-members
+# Swift 6.2's package-wide dump also tries to load an unbuilt test runner.
+# Build both products through their dependency and extract only those two modules.
+build=(swift build --scratch-path "$work/package")
+"${build[@]}" --target AppKitTestingAssertions
+bin="$("${build[@]}" --show-bin-path)"
+sdk="$(xcrun --sdk macosx --show-sdk-path)"
+developer="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer"
+target="$(uname -m)-apple-macosx15.0"
 for module in AppKitTesting AppKitTestingAssertions; do
     graphs="$work/$module"
     mkdir "$graphs"
-    find "$work/package" -name "$module.symbols.json" -exec cp {} "$graphs/" \;
-    find "$work/package" -name "$module@*.symbols.json" -exec cp {} "$graphs/" \;
+    # SwiftPM uses Modules/ with its native engine and the product directory
+    # with Swift Build. Preserve DocC links to the extension on AppKitHost.
+    xcrun swift-symbolgraph-extract -module-name "$module" -target "$target" -sdk "$sdk" \
+        -I "$bin/Modules" -I "$bin" -F "$developer/Library/Frameworks" -I "$developer/usr/lib" \
+        -minimum-access-level public -skip-synthesized-members -emit-extension-block-symbols \
+        -output-dir "$graphs"
     test -s "$graphs/$module.symbols.json"
     archive=".build/documentation/$module.doccarchive"
     xcrun docc convert "Sources/$module/$module.docc" --additional-symbol-graph-dir "$graphs" \
