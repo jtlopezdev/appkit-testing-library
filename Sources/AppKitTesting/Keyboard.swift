@@ -51,6 +51,12 @@ extension AppKitHost {
     }
 
     /// Sends a down/up pair to the current responder with Shift or Option.
+    /// The responder receives the event directly. With
+    /// `try host.pressKey(.return, modifiers: .shift)`, `keyDown(with:)` can
+    /// read Shift from `event.modifierFlags`. A delegate reading
+    /// `NSApp.currentEvent` may see nil or an unrelated event. If Find uses
+    /// that value to choose Previous, test Shift-Return in a visible app.
+    ///
     /// Command-arrows, with optional Shift, require an editable NSTextView
     /// or active field editor. They deliver only keyDown, as observed in
     /// XCUITest on macOS 27.2.1. This bypasses menu and shortcut lookup.

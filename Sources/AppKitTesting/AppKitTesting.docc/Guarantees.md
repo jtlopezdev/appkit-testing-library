@@ -34,7 +34,7 @@ Use ``AnnouncementRecorder/snapshot(for:)`` to check the destination before dism
 
 ## Collect diagnostics before closing
 
-Use ``AppKitHost/failureReport(for:)`` with synthetic fixtures. The report omits names and values but can disclose structure. For Swift Testing, add the optional `AppKitTestingAssertions` product to your test target, import it and call `host.expectUI`. Only a false or throwing condition attaches a report. Supply the measured `layout:` to include its sizes even if the target later changes. Ordinary assertions and debug trees may print fixture data.
+Use ``AppKitHost/failureReport(for:)`` with synthetic fixtures. The report omits names and values but can disclose structure. For Swift Testing, add the optional `AppKitTestingAssertions` product to your test target, import it and call `host.expectUI` for a nonfatal check or `try host.requireUI` for a prerequisite before typing. Only a false or throwing condition attaches a report. Supply the measured `layout:` to include its sizes even if the target later changes. Ordinary assertions and debug trees may print fixture data.
 
 <!--
 SPDX-FileCopyrightText: 2026 AppKitTesting contributors

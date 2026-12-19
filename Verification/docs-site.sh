@@ -61,6 +61,8 @@ PYTHON
 # Only publish tagged sources. Local previews also exercise the working tree.
 if [[ $# == 0 ]]; then
     build_version development "$PWD"
+    grep -Fq 'textArea(' "$site/development/AppKitTesting/index/index.json"
+    grep -Fq 'requireUI(' "$site/development/AppKitTestingAssertions/index/index.json"
     grep -Fq 'fitsWithoutClipping' "$site/development/AppKitTesting/index/index.json"
     grep -Fq 'snapshot(for:' "$site/development/AppKitTesting/index/index.json"
 elif [[ $# != 1 || "$1" != --releases ]]; then

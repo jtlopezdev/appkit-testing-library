@@ -27,7 +27,7 @@ Keep the old test until both versions pass on healthy code and catch the same de
 
 Keep stepper and segmented control activation, pop-up menus, sheets and application routing in visible tests. For asynchronous work, wait for a controlled completion before asserting final counts. Keep the original element for identity and selection checks. A locator can find a replacement with identical text.
 
-The examples use [0.5.0](README.md#install-from-github). For [0.4.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/Migration.md) or [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md), use the matching cookbook.
+The examples use [this checkout](README.md#install-from-github). For [0.5.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.5.0/Migration.md), [0.4.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/Migration.md) or [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md), use the matching cookbook.
 
 ## Inspect a panel after native dismissal
 
@@ -199,13 +199,9 @@ Accessible names use case-sensitive Swift String equality, including canonical e
 
 To verify a request while the panel is still visible, take `let sent = recorder.snapshot(for: panel)` and check `sent.requests.map(\.message)` and `sent.otherCount == 0`. Repeat the read after any nested update and cleanup. Avoid hiding a window to inspect its requests.
 
-## Replace a table assertion
+### Catch a reversed Find action
 
-[Check each navigation step](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift). Compare the selected row indexes with the expected record and summary immediately, then filter or reload and compare again. A row number can stay constant while its record changes. Use a controlled data source to test out-of-order replies. Keep a visible test if the behavior depends on scrolling or a system suggestion window.
-
-## Diagnose a failure
-
-Add the optional [AppKitTestingAssertions](Sources/AppKitTestingAssertions/ExpectUI.swift) product to your Swift Testing target alongside `AppKitTesting`, as in the [Tags manifest](Examples/Tags/Package.swift). Import both modules. If you copied the 0.3.0 helper, remove that copy when you switch. Use a synthetic literal expectation and pass a throwing expression directly to catch query failures.
+With two matches, Next and Previous both select the other match. Use three. In the [runnable example](Examples/Tags/Tests/TagsTests/FindDirectionTests.swift), a case-sensitive search for `cat` in `🐇 cat Cat cat cat` matches UTF-16 offsets 3, 11 and 15. Start on the last match. Keep the original document handle so a replacement with the same name cannot satisfy the check.
 
 <!--
 SPDX-SnippetBegin
@@ -214,7 +210,59 @@ SPDX-License-Identifier: MIT-0
 -->
 
 ```swift
-host.expectUI("Find to retain focus after feedback", try field.isFocused, on: field)
+let document = try host.textArea("Tag list")
+try #require(try document.textSelection.range == NSRange(location: 15, length: 3))
+try host.button("Next").press()
+let afterNext = try document.textSelection
+#expect(afterNext.range == NSRange(location: 3, length: 3))
+try host.button("Previous").press()
+let afterPrevious = try document.textSelection
+#expect(afterPrevious.range == NSRange(location: 15, length: 3))
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Swap the two button selectors in a disposable copy. Next now selects offset 11 instead of 3. Previous still returns to 15 and the action count is still two. Checking only the final selection or count misses the defect. Restore the selectors and rerun the same test.
+
+Keep a visible Shift-Return test if the delegate reads `NSApp.currentEvent`. Start on the middle match and check that the previous match wins. A hidden `try host.pressKey(.return, modifiers: .shift)` delivers Shift directly to the responder and leaves the application’s current event alone.
+
+## Replace a table assertion
+
+[Check each navigation step](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift). Compare the selected row indexes with the expected record and summary immediately, then filter or reload and compare again. A row number can stay constant while its record changes. Use a controlled data source to test out-of-order replies. Keep a visible test if the behavior depends on scrolling or a system suggestion window.
+
+## Diagnose a failure
+
+Add the optional [AppKitTestingAssertions](Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md) product to your Swift Testing target alongside `AppKitTesting`, as in the [Tags manifest](Examples/Tags/Package.swift). Import both modules. If you copied the 0.3.0 helper, remove that copy when you switch. Use a synthetic literal expectation and pass a throwing expression directly to catch query failures.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let document = try host.textArea("Kept visible text")
+let field = try host.searchField("Find in kept text")
+try field.focus()
+try host.requireUI("Find has focus before typing", try field.isFocused, on: field)
+try host.typePrintableASCII("cat")
+try host.pressKey(.escape)
+host.expectUI("Escape restores document focus", try document.isFocused, on: document)
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Here the reader handles Escape by returning focus to the original document. Use `expectUI` to report an unexpected destination and keep checking. Use `try host.requireUI` for a prerequisite and let the error propagate to stop the test. Both helpers report a false condition or thrown observation at the caller and attach the same redacted report.
+
+For a separate layout check, pass the snapshot that you measured.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
 let status = try host.staticText("No matches")
 let layout = try status.textLayout
 host.expectUI("Status to fit", layout.fitsWithoutClipping, on: status, layout: layout)
@@ -226,13 +274,13 @@ Each check evaluates its expression once. The optional `layout:` includes the ex
 
 In the [compressed picker](Verification/MoonRabbit/README.md#checking-the-updated-cookbook) the label had 28 points available and needed about 85. Its frame was entirely inside its ancestors. The failed check pointed to the label's width. It could not tell us whether the user saw an ellipsis.
 
-A failed check records a nonfatal issue at the caller with a short tree preview and attaches the full report. The optional `on:` argument puts the captured target’s state or lookup failure near the top. Match its row number to the actual focus in that report. If the lookup itself might fail, use `host.expectUI("Find to retain focus", try host.searchField("Find in Terminal").isFocused)`.
+The issue includes a short tree preview and the attachment contains the full report. The optional `on:` argument puts the captured target’s state or lookup failure near the top. Match its row number to the actual focus in that report. If the lookup itself might fail, use `host.expectUI("Find to retain focus", try host.searchField("Find in Terminal").isFocused)`.
 
-The helper leaves ordinary `#expect` and `#require` unchanged. For a precondition that must stop the test, use `#require`. In XCTest capture `try host.failureReport(for: field)` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
+The helper leaves ordinary `#expect` and `#require` unchanged. In XCTest capture `try host.failureReport(for: field)` before teardown. Run `mkdir -p .build/attachments` followed by `swift test --attachments-path .build/attachments` and retain that directory on CI failure. Xcode displays the attachment in the test result.
 
 The report omits values, names, identifiers, arbitrary roles and action arguments. It includes exposed focus, states, frames, clipped rectangles and the last twelve attempted library interactions. A logged attempt does not prove delivery. Application callbacks outside the library are absent. Geometry and roles can still reveal structure. Use synthetic data for the expectation, other assertion output, debug trees and recorder messages.
 
-Run `make diagnostics` here to check four deliberate failures in a disposable SwiftPM consumer. Use `./Verification/test-diagnostics.sh --xcode` to check the same cases in an Xcode result bundle. Each probe requires the expected failures at the caller and all four redacted attachments.
+Run `make diagnostics` here to check seven deliberate failures in a disposable SwiftPM consumer. Use `./Verification/test-diagnostics.sh --xcode` to check the same cases in an Xcode result bundle. Each probe requires the expected failures at the caller and all seven redacted attachments.
 
 ### Keep the failure report in GitHub Actions
 

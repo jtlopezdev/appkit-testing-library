@@ -4,6 +4,32 @@ import Testing
 
 @MainActor
 struct LocatorTests {
+    @Test func textAreaCapturesOneNamedDocumentRegardlessOfEditability() throws {
+        let root = NSView()
+        let document = NSTextView(frame: .zero)
+        document.isEditable = false
+        document.string = "Kept text"
+        document.setAccessibilityLabel("Document")
+        root.addSubview(document)
+        let field = NSTextField()
+        field.setAccessibilityLabel("Document")
+        root.addSubview(field)
+        let host = try AppKitHost(root)
+        defer { host.close() }
+
+        let original = try host.textArea("Document")
+        #expect(original.atLookup.isEditable == false)
+        #expect(original.atLookup.value == "Kept text")
+        expectFailure(.missing) { _ = try host.textArea("document") }
+        let replacement = NSTextView(frame: .zero)
+        replacement.setAccessibilityLabel("Document")
+        root.addSubview(replacement)
+        expectFailure(.ambiguous) { _ = try host.textArea("Document") }
+        document.removeFromSuperview()
+        expectFailure(.stale) { _ = try original.isFocused }
+        #expect(try host.textArea("Document").atLookup.isEditable == true)
+    }
+
     @Test func checkboxStateAndFocusAreAccessibleWithoutExposingFieldValues() throws {
         let box = NSButton(checkboxWithTitle: "Publish", target: nil, action: nil)
         let field = NSTextField(string: "private address")

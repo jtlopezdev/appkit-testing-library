@@ -4,6 +4,31 @@ import Testing
 
 @MainActor
 struct KeyboardBoundaryTests {
+    @Test func returnModifiersBelongToTheDeliveredEvent() throws {
+        let editor = ModifierProbe(frame: .zero)
+        editor.setAccessibilityLabel("Document")
+        let host = try AppKitHost(editor)
+        defer { host.close() }
+        let document = try host.byRole(.textArea, name: "Document").exactlyOne()
+        try document.focus()
+        try host.pressKey(.return)
+        try host.pressKey(.return, modifiers: .shift)
+        #expect(editor.shiftFlags == [false, true])
+        #expect(editor.currentEventMatches == [false, false])
+        #expect(try document.isFocused)
+        try host.checkIsolation()
+    }
+
+    private final class ModifierProbe: NSTextView {
+        var shiftFlags: [Bool] = []
+        var currentEventMatches: [Bool] = []
+
+        override func keyDown(with event: NSEvent) {
+            shiftFlags.append(event.modifierFlags.contains(.shift))
+            currentEventMatches.append(NSApp.currentEvent === event)
+        }
+    }
+
     @Test func aFocusedPopUpButtonCannotStartTrackingFromTheKeyboard() throws {
         let popup = InertPopUpButton(frame: NSRect(x: 0, y: 0, width: 200, height: 30), pullsDown: false)
         popup.addItems(withTitles: ["Draft", "Review"])

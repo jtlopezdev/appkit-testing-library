@@ -29,6 +29,7 @@ struct DiscoverabilityTests {
             #expect(core.contains(marker))
             #expect(readme.contains(marker))
         }
+        #expect(inventory.optionalTestProduct.requirement == "host.requireUI(_:_:on:layout:sourceLocation:)")
         let product = inventory.optionalTestProduct.product
         #expect(product == "AppKitTestingAssertions")
         #expect(try file(inventory.apiReference.assertions).contains(product))
@@ -158,7 +159,7 @@ struct DiscoverabilityTests {
         }
         #expect(Set(inventory.errorReasons) == Set(AppKitTestError.Reason.allCases.map(\.rawValue)))
         #expect(Set(inventory.keys) == Set(AppKitHost.Key.allCases.map(\.rawValue)))
-        #expect(inventory.queries == ["byRole", "button", "searchField", "staticText"])
+        #expect(inventory.queries == ["byRole", "button", "searchField", "staticText", "textArea"])
         let visible = inventory.commands.filter(\.usesDesktop).map(\.command)
         #expect(
             visible == [
@@ -184,6 +185,7 @@ private struct Inventory: Decodable {
     }
 
     struct OptionalProduct: Decodable {
+        let requirement: String
         let product: String
     }
 

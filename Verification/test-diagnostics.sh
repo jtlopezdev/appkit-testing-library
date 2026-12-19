@@ -52,7 +52,33 @@ import Testing
         throw NSError(domain: "sensitive-domain", code: 1, userInfo: [NSLocalizedDescriptionKey: "sensitive-error"])
     }
     host.expectUI("status callback to succeed", try loadStatus(), on: status)
-    print("PROBE completed")
+
+    let document = NSTextView(frame: NSRect(x: 20, y: 110, width: 320, height: 100))
+    document.setAccessibilityLabel("sensitive-document")
+    root.addSubview(document)
+    let expected = try host.textArea("sensitive-document")
+    var reads = 0
+    func focused(_ element: Element) throws -> Bool {
+        reads += 1
+        return try element.isFocused
+    }
+    try host.requireUI("search has focus", try focused(target), on: target)
+    try #require(reads == 1)
+    do {
+        try host.requireUI("status is current", try status.isFocused, on: status, layout: layout)
+        Issue.record("Continued after a stale target")
+    } catch is ExpectationFailedError {}
+    do {
+        try host.requireUI("callback is available", try loadStatus())
+        Issue.record("Continued after a thrown observation")
+    } catch is ExpectationFailedError {}
+    defer {
+        #expect(reads == 2)
+        print("PROBE completed")
+    }
+    try host.requireUI("document has focus", try focused(expected), on: expected)
+    try host.typePrintableASCII("x")
+    Issue.record("Continued after failed focus")
 }
 SWIFT
 echo "Checking Swift Testing failure output in $out"
@@ -96,19 +122,21 @@ else
     test "$code" = 1
 fi
 # A nonzero exit is expected. Confirm the failed run actually finished and
-# that all four issues came from the caller, even if the log mentions other lines.
-stage="checking completion and the four caller locations"
+# that every issue came from the caller, even if the log mentions other lines.
+stage="checking completion and the seven caller locations"
 test "$(grep -Fc 'PROBE completed' "$out/log")" = 1
-test "$(grep -Ec 'Test run with 1 test .*failed after .* with 4 issues\.' "$out/log")" = 1
-for line in 20 21 30 37; do
+test "$(grep -Ec 'Test run with 1 test .*failed after .* with 7 issues\.' "$out/log")" = 1
+for line in 20 21 30 37 51 55 62; do
     test "$(grep -Ec "probeFailure\(\) recorded an issue at .*Probe\.swift:$line:" "$out/log")" = 1
 done
 grep -Fq 'Target: AXSearchField #' "$out/log"
-stage="checking for four separate failure attachments"
+stage="checking for seven separate failure attachments"
 files=("$out"/attachments/*)
-test "${#files[@]}" = 4
+test "${#files[@]}" = 7
 for heading in 'Expected missing field to be focused (missing)' 'Expected field to be unfocused (condition was false)' \
-    'Expected status to fit (condition was false)' 'Expected status callback to succeed (observation threw)'; do
+    'Expected status to fit (condition was false)' 'Expected status callback to succeed (observation threw)' \
+    'Expected status is current (stale)' 'Expected callback is available (observation threw)' \
+    'Expected document has focus (condition was false)'; do
     grep -Fq "$heading" "$out/log"
     grep -Fxq "$heading." "${files[@]}"
 done
@@ -122,6 +150,13 @@ for path in "$out/log" "${files[@]}"; do
     grep -Fq 'visible=' "$path"
     if grep -Fq 'Expected field to be unfocused' "$path"; then
         grep -Fq 'Target: AXSearchField #' "$path"
+    fi
+    if grep -Fq 'Expected document has focus' "$path"; then
+        grep -Fq 'Target: AXTextArea #' "$path"
+    fi
+    if grep -Fq 'Expected status is current' "$path"; then
+        grep -Fq 'Target: stale' "$path"
+        grep -Fq 'available=(16.0, 28.0)' "$path"
     fi
     if grep -Fq 'Expected status to fit' "$path"; then
         grep -Fq 'Target: AXStaticText #' "$path"
@@ -137,4 +172,4 @@ for path in "$out/log" "${files[@]}"; do
         exit 1
     fi
 done
-echo 'VERIFIED  Four redacted issues and attachments at the caller, including layout and stale targets.'
+echo 'VERIFIED  Seven redacted issues and attachments at the caller, including throwing prerequisites.'
