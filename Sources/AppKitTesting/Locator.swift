@@ -229,4 +229,9 @@ extension AppKitHost {
     public func searchField(_ name: String) throws -> Element {
         try byRole(.textField, name: name, subrole: .searchField).exactlyOne()
     }
+
+    /// Captures exactly one text area with this accessible name, including read-only documents.
+    public func textArea(_ name: String) throws -> Element {
+        try byRole(.textArea, name: name).exactlyOne()
+    }
 }

@@ -33,6 +33,7 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``AppKitHost/button(_:)``
 - ``AppKitHost/searchField(_:)``
 - ``AppKitHost/staticText(_:)``
+- ``AppKitHost/textArea(_:)``
 - ``Locator``
 - ``Element``
 

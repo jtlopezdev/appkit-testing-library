@@ -33,7 +33,7 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     let pending = host.byRole(.staticText, name: "Searching for red")
     let input = try await field.wait { $0.isEligibleForEditing && $0.value == "" }
     try input.focus()
-    try #require(try input.isFocused)
+    try host.requireUI("Find tags has focus before typing", try input.isFocused, on: input)
     try host.typePrintableASCII("red")
     let typed = try field.read()
     #expect(typed.value == "red")
@@ -44,12 +44,14 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
         #expect(lookup.started.isEmpty)
     }
 
+    try host.requireUI("Find tags has focus before submission", try input.isFocused, on: input)
     try host.pressKey(.return)
     let firstSearch = try pending.read()
     #expect(firstSearch.value == "Searching for red")
     #expect(lookup.started == ["red"])
 
     // Leave the last character selected while the result arrives.
+    try host.requireUI("Find tags has focus for selection", try input.isFocused, on: input)
     try host.pressKey(.rightArrow, modifiers: .command)
     try host.pressKey(.leftArrow, modifiers: .shift)
     let selected = try input.textSelection
@@ -62,7 +64,7 @@ func submittingASearchStartsOneLookupWhileItIsPending(timing: SearchTiming) asyn
     #expect(lookup.feedback == ["Searching for red", "Found red"])
     // A fresh read can find an identical replacement. Check the original field too.
     #expect(try field.read().value == "red")
-    host.expectUI("Find tags to retain focus after feedback", try input.isFocused, on: input)
+    try host.requireUI("Find tags retains focus after feedback", try input.isFocused, on: input)
     let remainingSelection = try input.textSelection
     #expect(remainingSelection == selected)
 

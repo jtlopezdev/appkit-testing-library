@@ -15,7 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 **[Which tests can I retire?](Migration.md#choose-what-to-migrate)** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. See the [per-workflow results](Verification/README.md#defects-caught-by-workflow) and [release evidence](Releases/README.md).
 
-[Version 0.5.0](Releases/0.5.0.md) adds `fitsWithoutClipping`, announcement snapshots for any window and more specific isolation diagnostics. [Search the versioned API reference](https://jtlopezdev.github.io/appkit-testing-library/) or [build it locally](#search-the-api-reference).
+This checkout adds `host.textArea(_:)` for editable and read-only documents and [`host.requireUI`](Migration.md#diagnose-a-failure) for Swift Testing prerequisites. [Search the versioned API reference](https://jtlopezdev.github.io/appkit-testing-library/) or [build it locally](#search-the-api-reference).
 
 ## A first test
 
@@ -81,13 +81,13 @@ An accessibility getter can change another control. If a view is hidden or moves
 
 ## Use it in a project
 
-The examples use 0.5.0. For an existing 0.4.x dependency, see the [0.4.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/README.md).
+The examples use this checkout. For a pinned dependency, see the [0.5.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.5.0/README.md) or the [0.4.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/README.md).
 
 Give the test target access to your AppKit view or controller. Choose one of the following dependency configurations.
 
 ### Install from GitHub
 
-Add [AppKit Testing Library 0.5.0](https://github.com/jtlopezdev/appkit-testing-library/releases/tag/0.5.0) to the package’s `dependencies` in `Package.swift`. This requirement accepts patch updates in the 0.5 series. In Xcode, use **Up to Next Minor Version** starting at **0.5.0**.
+For `textArea` and `requireUI`, [use a checkout](#use-a-checkout-next-to-your-package) or select 0.6.0 once it appears in [Releases](https://github.com/jtlopezdev/appkit-testing-library/releases). Add the following dependency in `Package.swift` to accept patch updates in the 0.6 series. In Xcode, use **Up to Next Minor Version** starting at **0.6.0**.
 
 <!--
 SPDX-SnippetBegin
@@ -97,7 +97,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.5.0"))
+         .upToNextMinor(from: "0.6.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -288,7 +288,7 @@ In `try await editRecord(named: "Ada", in: host)`, `within: row` keeps the origi
 - `withDescendant` matches at any depth. Multiple conditions can match separate branches. Scopes and structural filters refuse a cycle or two parents claiming the same child. If a reload leaves a [shared Edit button](Tests/AppKitTestingTests/TraversalBoundaryTests.swift) in two rows, traversal order cannot tell you which record it controls.
 - In the [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift), `let input = try await field.wait { $0.isEligibleForEditing && $0.value == "" }` waits for both conditions on one observation. The predicate receives a read-only value. Keep it free of side effects. The returned handle contains the satisfying observation in `input.atLookup`, without another lookup. Absence and a false result retry. Predicate errors propagate immediately.
 - A lookup can [span a state change](Tests/AppKitTestingTests/QuerySequenceTests.swift). A field may disable itself while reporting its value. An action on the returned handle still checks current identity and eligibility.
-- Use `wait(until: \.isEligibleForEditing)` before requesting focus. Eligibility does not imply focus. After `try input.focus()`, use `try #require(try input.isFocused)` when typing must reach that field. A disabled field can have `isEditable == true` and still fail this check. An editable text view can pass despite reporting disabled.
+- Use `wait(until: \.isEligibleForEditing)` before requesting focus. Eligibility does not imply focus. After `try input.focus()`, use `try #require(try input.isFocused)` when typing must reach that field. With [AppKitTestingAssertions](Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md), use `try host.requireUI("Find has focus", try input.isFocused, on: input)` to include a redacted report if the prerequisite fails. A disabled field can have `isEditable == true` and still fail this check. An editable text view can pass despite reporting disabled.
 - [Wait for presence](Tests/AppKitTestingTests/LocatorWaitingTests.swift) with `try await save.wait()`. For a condition, use the same properties you would assert after a read, such as `try await pin.wait { $0.checkState == .on }`. The default timeout is one second. Ambiguity, stale scopes and cancellation end the wait immediately.
 - Use `host.waitUntil` for a condition outside a single control, such as an undo group closing. Predicate errors end the wait.
 
@@ -353,7 +353,7 @@ In a [paired layout check](Verification/README.md#migration-comparison-results),
 
 ## Short queries and failure reports
 
-Use `try host.button("Save")`, `try host.searchField("Find in Terminal")` and `try host.staticText("No matches")` for one exact match. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
+Use `try host.button("Save")`, `try host.searchField("Find in Terminal")`, `try host.staticText("No matches")` or `try host.textArea("Document")` for one exact match. The text area query includes read-only documents. The search query includes the search field subrole. Each returns an `Element` with captured `atLookup` data. Keep a `byRole` locator for scoped queries, waiting or following a replacement.
 
 For a component that takes a window announcement callback, supply `recorder.record` from a fresh `AnnouncementRecorder()`. Assert the ordered list from `try recorder.messages(in: host)` and the total `recorder.requestCount`. The list excludes other windows. The count includes them, even after release. If the callback supplies an AppKit priority, pass `recorder.recordWithPriority` and inspect `try recorder.requests(in: host)`. A two-argument callback leaves priority nil.
 
@@ -378,7 +378,7 @@ Each read preserves duplicates and order. The recorder holds windows weakly. Req
 
 The [Tags example](Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift) replaces the [posting callback](Examples/Tags/Sources/Tags/TagEditor.swift) before mounting. This checks requests at that boundary. It cannot intercept `NSAccessibility.post` calls or verify VoiceOver delivery.
 
-For Swift Testing, add the optional `AppKitTestingAssertions` product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
+For Swift Testing, add the optional [AppKitTestingAssertions](Sources/AppKitTestingAssertions/AppKitTestingAssertions.docc/AppKitTestingAssertions.md) product alongside `AppKitTesting` in the [test target](Examples/Tags/Package.swift) and import both modules. A false or throwing `host.expectUI` records a nonfatal issue at the call site and attaches a redacted `AppKit.txt`. Use [`try host.requireUI` before typing](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) to stop on failure with the same report. Pass `layout:` to include the exact measurement that failed. For XCTest use `try host.failureReport(for: field)`. On 0.3.0, use the [copyable Swift Testing helper](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Examples/Tags/Tests/TagsTests/ExpectUI.swift). [See the cookbook](Migration.md#diagnose-a-failure) for examples, privacy limits and CI capture.
 
 ## Search the API reference
 
@@ -432,6 +432,8 @@ When an editor has marked text, one `insertText` call can trigger several delega
 **Choose the keyboard destination explicitly.** `host.performKeyEquivalent` offers a key to the focused responder. `element.performKeyEquivalent` offers it directly to a native button. Neither searches the menu, sends a key-up or retries a refusal. A responder can act and still return `false`. Check the effect every time. The [default button example](Examples/Tags/Tests/TagsTests/ButtonShortcutTests.swift) catches a missing Return binding that a successful `press()` would miss.
 
 Both operations refuse nested controls and custom shortcut handlers. A passive text label directly inside a button is allowed if it takes no focus, editing or selection, and neither it nor its cell has a target or action.
+
+**Check where Shift is read.** With `try host.pressKey(.return, modifiers: .shift)`, [the responder](Tests/AppKitTestingTests/KeyboardBoundaryTests.swift) receives Shift in `event.modifierFlags`. The host calls it directly. A delegate reading `NSApp.currentEvent` may see nil or an unrelated event. If Find chooses direction that way, send Shift-Return in a visible app test and check that the previous match is selected. [Test the Next and Previous buttons separately](Migration.md#catch-a-reversed-find-action).
 
 **Return can run an action before or after a field commits.** In the [shortcut comparison](Verification/README.md#return-can-reach-the-button-with-a-different-committed-value), `button.performKeyEquivalent(.return)` ran Review while the field was still editing. `host.pressKey(.return)` committed the field and selected its text without running Review. The foreground application committed the field first and then ran Review. Test the binding and the commit separately on fresh fixtures. Keep a visible Return test when their order matters.
 

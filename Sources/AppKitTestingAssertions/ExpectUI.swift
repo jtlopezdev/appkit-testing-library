@@ -17,9 +17,32 @@ extension AppKitHost {
         on target: Element? = nil, layout: Element.TextLayout? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
+        if let failure = checkUI(expectation, condition, target, layout, sourceLocation) {
+            Issue.record(failure, sourceLocation: sourceLocation)
+        }
+    }
+
+    /// Checks a prerequisite once. A false or throwing condition attaches the same
+    /// redacted report as `expectUI` and fails a Swift Testing requirement at the caller.
+    /// Let the error propagate to stop the test before sending input to the wrong control.
+    /// Use a synthetic literal for the expectation. Only the error category is included.
+    public func requireUI(
+        _ expectation: StaticString, _ condition: @autoclosure () throws -> Bool,
+        on target: Element? = nil, layout: Element.TextLayout? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let failure = checkUI(expectation, condition, target, layout, sourceLocation)
+        let prerequisiteMet = failure == nil
+        try #require(prerequisiteMet, failure, sourceLocation: sourceLocation)
+    }
+
+    private func checkUI(
+        _ expectation: StaticString, _ condition: () throws -> Bool,
+        _ target: Element?, _ layout: Element.TextLayout?, _ sourceLocation: SourceLocation
+    ) -> Comment? {
         let reason: String
         do {
-            if try condition() { return }
+            if try condition() { return nil }
             reason = "condition was false"
         } catch let error as AppKitTestError {
             reason = error.reason.rawValue
@@ -31,6 +54,6 @@ extension AppKitHost {
         let heading = "Expected \(expectation) (\(reason))."
         Attachment.record(heading + "\n" + report, named: "AppKit.txt", sourceLocation: sourceLocation)
         let summary = report.split(separator: "\n").prefix(12).joined(separator: "\n")
-        Issue.record("\(heading)\n\(summary)", sourceLocation: sourceLocation)
+        return "\(heading)\n\(summary)"
     }
 }
