@@ -173,7 +173,7 @@ extension Element {
         return text.range(of: #"[\p{bc=L}\p{bc=EN}\p{bc=AN}]"#, options: .regularExpression) != nil
     }
 
-    private func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {
+    func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {
         _ = try readTextSelection(verifying: SelectionRequest(editor: editor, range: range, text: text))
     }
 
@@ -192,7 +192,7 @@ extension Element {
         }
     }
 
-    private func selectionEditor(
+    func selectionEditor(
         for node: Node, in host: AppKitHost, checkingCenter: Bool, matching original: String? = nil
     ) throws -> NSTextView {
         let view = try node.editableView()
