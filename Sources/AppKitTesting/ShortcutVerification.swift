@@ -29,14 +29,19 @@ extension PreparedWindow {
         }
 
         @MainActor func event(in window: NSWindow) throws -> NSEvent {
-            guard window.windowNumber > 0, modifiers.contains(.command),
+            let number = window.windowNumber
+            guard number > 0, modifiers.contains(.command),
                 modifiers.isSubset(of: [.command, .shift, .option]), key.count == 1,
                 key.first?.isASCII == true, key.first?.isLetter == true,
                 let event = NSEvent.keyEvent(
-                    with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
-                    windowNumber: window.windowNumber, context: nil, characters: characters,
+                    with: .keyDown, location: .zero, modifierFlags: modifiers,
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: number, context: nil, characters: characters,
                     charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)
             else { throw Failure.invalidEvent }
+            guard event.window === window else {
+                throw AppKitTestError(.isolation, "The shortcut event belongs to another window.")
+            }
             return event
         }
     }
@@ -47,23 +52,42 @@ extension PreparedWindow {
     public func verify(
         _ shortcut: Shortcut, button: NSButton, effect: () throws -> Bool
     ) throws {
-        try host.checkIsolation()
+        let mount = try host.context()
         let event = try shortcut.event(in: window)
         let state = try snapshot(of: button)
         guard !(button is NSPopUpButton), state.enabled, let action = button.action,
             let target = button.target, shortcut.matches(state.key, state.modifiers)
         else { throw Failure.invalidBinding }
         @MainActor func validate() throws {
-            guard try snapshot(of: button) == state, button.target === target,
-                button.action == action
+            try requireContent(button)
+            try requireUniqueButton(button, in: mount.root, shortcut: shortcut)
+            guard try !hasShortcutHandler(below: button), try snapshot(of: button) == state,
+                button.target === target, button.action == action
             else { throw Failure.invalidBinding }
             try host.checkIsolation()
         }
         try checked {
+            try mount.requireLocalTarget(button, rechecking: validate)
+            let handled = try host.deliver { window.performKeyEquivalent(with: event) }
             try validate()
-            let handled = window.performKeyEquivalent(with: event)
-            try validate()
+            try requireLocalDestination(target, in: window)
             try verifyEffect(handled, effect)
+        }
+    }
+
+    // A window offer searches the content tree. A sibling with the same
+    // binding can handle the event and satisfy the very same postcondition.
+    private func requireUniqueButton(_ expected: NSButton, in root: NSView, shortcut: Shortcut)
+        throws
+    {
+        var pending = [root]
+        while let view = pending.popLast() {
+            if let other = view as? NSButton, other !== expected,
+                shortcut.matches(other.keyEquivalent, other.keyEquivalentModifierMask)
+            {
+                throw Failure.invalidBinding
+            }
+            pending.append(contentsOf: view.subviews)
         }
     }
 
@@ -72,7 +96,7 @@ extension PreparedWindow {
     public func verify(
         _ shortcut: Shortcut, item: NSMenuItem, target: AnyObject, effect: () throws -> Bool
     ) throws {
-        try host.checkIsolation()
+        let mount = try host.context()
         let event = try shortcut.event(in: window)
         guard let menu = item.menu, let action = item.action else {
             throw Failure.invalidBinding
@@ -80,11 +104,9 @@ extension PreparedWindow {
         @MainActor func validate() throws {
             var root = menu
             while let parent = root.supermenu { root = parent }
-            let matches = menu.items.filter {
-                shortcut.matches($0.keyEquivalent, $0.keyEquivalentModifierMask)
-            }
-            guard root !== NSApp.mainMenu, root !== NSApp.windowsMenu, item.menu === menu,
-                matches.count == 1, matches.first === item,
+            guard root !== NSApp.mainMenu, root !== NSApp.windowsMenu,
+                root !== NSApp.servicesMenu, root !== NSApp.helpMenu,
+                try uniqueItem(in: menu, shortcut: shortcut) === item, item.menu === menu,
                 item.isEnabled, !item.isHidden, !item.isAlternate, item.submenu == nil,
                 item.action == action, item.target === target
             else { throw Failure.invalidBinding }
@@ -92,10 +114,27 @@ extension PreparedWindow {
         }
         try checked {
             try validate()
-            let handled = menu.performKeyEquivalent(with: event)
+            try mount.requireLocalMenuTarget(target, action: action, rechecking: validate)
+            let handled = try host.deliver { menu.performKeyEquivalent(with: event) }
             try validate()
+            try requireLocalDestination(target, in: window)
             try verifyEffect(handled, effect)
         }
+    }
+
+    private func uniqueItem(in menu: NSMenu, shortcut: Shortcut) throws -> NSMenuItem? {
+        var pending = [menu]
+        var match: NSMenuItem?
+        while let next = pending.popLast() {
+            for item in next.items {
+                if let submenu = item.submenu { pending.append(submenu) }
+                if shortcut.matches(item.keyEquivalent, item.keyEquivalentModifierMask) {
+                    guard match == nil else { throw Failure.invalidBinding }
+                    match = item
+                }
+            }
+        }
+        return match
     }
 
     private func verifyEffect(_ handled: Bool, _ effect: () throws -> Bool) throws {

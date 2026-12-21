@@ -16,17 +16,16 @@ extension PreparedWindow {
     /// Opt in to selecting a plain, noneditable scroll document. Never resign a field editor.
     public func focusForReading(_ text: NSTextView) throws {
         try checked {
+            let original = window.firstResponder
+            guard original === window || original === text || original == nil else {
+                throw Failure.focusChanged
+            }
             let scroll = try documentOwner(text)
             let value = text.string
-            guard text.acceptsFirstResponder,
-                window.firstResponder === window
-                    || window.firstResponder === text || window.firstResponder == nil
-            else { throw Failure.focusChanged }
-            guard try documentOwner(text) === scroll, text.string.utf16.elementsEqual(value.utf16)
-            else { throw Failure.documentChanged }
-            try host.checkIsolation()
+            guard text.acceptsFirstResponder else { throw Failure.focusChanged }
+            try validate(text, in: scroll, value: value, responder: original)
             guard window.makeFirstResponder(text) else { throw Failure.focusChanged }
-            try validate(text, in: scroll, value: value)
+            try validate(text, in: scroll, value: value, responder: text)
         }
     }
 
@@ -36,30 +35,26 @@ extension PreparedWindow {
         try checked {
             let scroll = try documentOwner(text)
             let value = text.string
-            let event = try navigationEvent(edge)
-            try validate(text, in: scroll, value: value)
-            text.keyDown(with: event)
-            try validate(text, in: scroll, value: value)
+            let mount = try host.context()
+            let key: AppKitHost.Key = edge == .beginning ? .upArrow : .downArrow
+            let route = AppKitHost.Mount.KeyRoute.editing(key, .command)
+            try route.requireSafeReceiver(text)
+            let event = try mount.requireLocalKeyRoute(from: text, client: nil, route: route) {
+                let stroke = Stroke(
+                    key, modifiers: .command, includeNumericPad: host.arrowKeysIncludeNumericPad)
+                let event = try stroke.event(.keyDown, in: window)
+                try validate(text, in: scroll, value: value, responder: text)
+                return event
+            }
+            guard try documentOwner(text) === scroll else { throw Failure.documentChanged }
+            guard window.firstResponder === text else { throw Failure.focusChanged }
+            try host.deliver { text.keyDown(with: event) }
+            try validate(text, in: scroll, value: value, responder: text)
             let result = Viewport(
                 visible: text.visibleRect, document: text.bounds, selection: text.selectedRange())
-            try validate(text, in: scroll, value: value)
+            try validate(text, in: scroll, value: value, responder: text)
             return result
         }
-    }
-
-    private func navigationEvent(_ edge: Edge) throws -> NSEvent {
-        let up = edge == .beginning
-        let arrow: NSEvent.SpecialKey = up ? .upArrow : .downArrow
-        let key = String(arrow.unicodeScalar)
-        var flags: NSEvent.ModifierFlags = [.command, .function]
-        if host.arrowKeysIncludeNumericPad { flags.insert(.numericPad) }
-        guard window.windowNumber > 0,
-            let event = NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
-                windowNumber: window.windowNumber, context: nil, characters: key,
-                charactersIgnoringModifiers: key, isARepeat: false, keyCode: up ? 126 : 125)
-        else { throw Failure.invalidEvent }
-        return event
     }
 
     private func documentOwner(_ text: NSTextView) throws -> NSScrollView {
@@ -70,12 +65,16 @@ extension PreparedWindow {
         return scroll
     }
 
-    private func validate(_ text: NSTextView, in scroll: NSScrollView, value: String) throws {
-        guard try documentOwner(text) === scroll, text.string.utf16.elementsEqual(value.utf16)
+    private func validate(
+        _ text: NSTextView, in scroll: NSScrollView, value: String, responder: NSResponder?
+    ) throws {
+        // Reading the document can run fixture code. Check eligibility and the
+        // original responder after that read, before making any focus request.
+        guard text.string.utf16.elementsEqual(value.utf16), try documentOwner(text) === scroll
         else {
             throw Failure.documentChanged
         }
-        guard window.firstResponder === text else { throw Failure.focusChanged }
         try host.checkIsolation()
+        guard window.firstResponder === responder else { throw Failure.focusChanged }
     }
 }

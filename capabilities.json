@@ -119,7 +119,7 @@
   "settings": "Switches use role button and subrole switch. Read the fresh checkState (NSControl.StateValue) after press(). For a slider, call requestAdjustment once and verify the value. The AX return flag can be false after delivery. Segments, steppers and pop-up buttons are read-only, including actions exposed through their child lists and shared groups.",
   "reportedValues": "For a text field, native button or slider, a control can supply a different accessible value from its cell. Check the effect separately. Preserve nil versus an empty string. Withhold secure and restricted values. A change of owner, cell or read access during inspection can throw stale.",
   "liveObservations": "Each throwing property on Element rechecks the original handle. Bind a result once for assertions on the same read. atLookup remains the captured observation.",
-  "preparedWindow": "Borrow one hidden fixture window and close prepared.host. Read native alert response order and button metadata after layout. Command-Up and Command-Down require a focused selectable plain read-only scroll document. Inspect viewport independently of selection. Offer one Command letter with optional Shift or Option to a local window or detached menu with explicit targets and require an observed effect. The fixture owns all handlers. Excludes global lookup, sheet delivery, activation and keyboard layout translation.",
+  "preparedWindow": "Borrow one hidden fixture window and close prepared.host. Read native alert response order and button metadata after layout. Command-Up and Command-Down require a focused selectable plain read-only scroll document. Inspect viewport independently of selection. Offer one Command letter with optional Shift or Option to a local window or detached menu with an explicit local target and require an observed effect. Use a unique binding among content buttons or among items in the offered menu and its submenus. The fixture owns all handlers. Excludes global lookup, sheet delivery, activation and keyboard layout translation.",
   "observations": [
     "prepared.snapshot(of:)", "prepared.buttons(in:)",
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
@@ -160,7 +160,7 @@
     "contracts": [
       {
         "covers": ["prepared.focusForReading(_:)", "prepared.navigate(_:in:)", "prepared.snapshot(of:)", "prepared.buttons(in:)", "prepared.verify(_:button:effect:)", "prepared.verify(_:item:target:effect:)"],
-        "guaranteed": "PreparedWindow borrows a hidden window. It reads native button configuration, navigates a focused selectable read-only scroll document, and requires a handled shortcut and the supplied postcondition for one window or detached menu offer.",
+        "guaranteed": "PreparedWindow borrows a hidden window. It reads native button configuration, navigates a focused selectable read-only scroll document, and requires a unique native binding, a local target, a handled shortcut and the supplied postcondition for one window or detached menu offer.",
         "platformDependent": "AppKit controls layout, selection, scrolling, key matching and validation. A scroll can leave the caret in place.",
         "unsupported": "Automatic initial focus, modal completion, global routing, layout translation, or proof of an effect beyond the supplied observation."
       },

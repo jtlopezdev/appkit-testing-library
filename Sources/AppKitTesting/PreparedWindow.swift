@@ -32,9 +32,7 @@ public final class PreparedWindow {
     /// Recheck isolation even when a fixture callback throws.
     func checked<T>(_ body: () throws -> T) throws -> T {
         try host.checkIsolation()
-        let result = Result(catching: body)
-        try host.checkIsolation()
-        return try result.get()
+        return try host.checkedObservation(body)
     }
 
     /// Native configuration, independent of accessibility names and actual key routing.
@@ -51,14 +49,22 @@ public final class PreparedWindow {
     public func snapshot(of button: NSButton) throws -> Button {
         try checked {
             try requireContent(button)
-            let state = Button(
-                title: button.title, enabled: button.isEnabled, key: button.keyEquivalent,
-                modifiers: button.keyEquivalentModifierMask,
-                destructive: button.hasDestructiveAction,
-                isDefault: window.defaultButtonCell?.controlView === button)
+            let cell = button.cell
+            let state = read(button)
+            guard read(button) == state, button.cell === cell else {
+                throw AppKitTestError(.stale, "Button configuration changed during inspection.")
+            }
             try requireContent(button)
             return state
         }
+    }
+
+    private func read(_ button: NSButton) -> Button {
+        Button(
+            title: button.title, enabled: button.isEnabled, key: button.keyEquivalent,
+            modifiers: button.keyEquivalentModifierMask,
+            destructive: button.hasDestructiveAction,
+            isDefault: window.defaultButtonCell?.controlView === button)
     }
 
     /// Preserves NSAlert response order. Call alert.layout() before borrowing the window.
@@ -67,6 +73,12 @@ public final class PreparedWindow {
             guard alert.window === window else { throw Failure.outsideWindow }
             let buttons = alert.buttons
             let states = try buttons.map { try snapshot(of: $0) }
+            // Reading a later button can invalidate an earlier observation.
+            for (button, state) in zip(buttons, states).dropLast().reversed() {
+                guard try snapshot(of: button) == state else {
+                    throw AppKitTestError(.stale, "Alert buttons changed during inspection.")
+                }
+            }
             guard alert.buttons.elementsEqual(buttons, by: { $0 === $1 }) else {
                 throw Failure.outsideWindow
             }
