@@ -63,6 +63,21 @@ extension AppKitHost.Mount {
         return result
     }
 
+    // Menu items aren't controls, but their actions have the same isolation
+    // requirements, including native forwarding to another control.
+    func requireLocalMenuTarget(
+        _ target: AnyObject, action: Selector, rechecking validate: () throws -> Void
+    ) throws {
+        let binding = ControlAction.Binding(action: action, target: target)
+        try binding.requireHandler(in: window)
+        if let control = try binding.forwardedControl(in: window) {
+            try requireLocalTarget(control, rechecking: validate)
+        } else {
+            try validate()
+        }
+        try requireLocalDestination(target, in: window)
+    }
+
     func requireLocalTarget<Value>(
         _ control: NSControl, rechecking validate: () throws -> Value
     ) throws -> Value {
@@ -77,7 +92,7 @@ extension AppKitHost.Mount {
 @MainActor
 private struct ControlAction {
     @MainActor
-    private struct Binding {
+    struct Binding {
         let action: Selector?
         let target: AnyObject?
 
@@ -296,7 +311,7 @@ private struct ControlAction {
 }
 
 @MainActor
-private func requireLocalDestination(_ target: AnyObject, in window: NSWindow) throws {
+func requireLocalDestination(_ target: AnyObject, in window: NSWindow) throws {
     guard !(target is NSApplication) else {
         throw AppKitTestError(.isolation, "The application is outside the hosted window's scope.")
     }

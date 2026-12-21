@@ -400,7 +400,7 @@ private func isPassiveButtonLabel(_ child: NSView, of receiver: NSView) -> Bool 
 // NSView can offer a shortcut to its subviews. Passive drawing views are
 // fine, but a nested control or handler can reach an unchecked destination.
 @MainActor
-private func hasShortcutHandler(
+func hasShortcutHandler(
     below view: NSView, afterReadingLabels recheck: () throws -> Void = {}
 ) rethrows -> Bool {
     let direct = view.subviews
@@ -427,7 +427,7 @@ private func hasShortcutHandler(
     return false
 }
 
-private struct Stroke {
+struct Stroke {
     let characters: String
     let charactersIgnoringModifiers: String
     let code: UInt16
