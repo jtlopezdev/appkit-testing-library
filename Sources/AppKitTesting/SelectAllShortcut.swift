@@ -22,7 +22,7 @@ extension PreparedWindow {
             guard editor.isFieldEditor, editor.selectedRange() != full else {
                 throw AppKitTestError(.unsupported, "Start with some unselected text in the field editor.")
             }
-            try offerSelectAll(item, to: editor) {
+            try offerSelectAll(item, to: editor, fullRange: full) {
                 let current = try field.selectionEditor(
                     for: node, in: owner, checkingCenter: false, matching: text)
                 guard current === editor, input.currentEditor() === editor, editor.isFieldEditor else {
@@ -34,7 +34,7 @@ extension PreparedWindow {
     }
 
     private func offerSelectAll(
-        _ item: NSMenuItem, to editor: NSTextView, checkEditor: () throws -> Void
+        _ item: NSMenuItem, to editor: NSTextView, fullRange: NSRange, checkEditor: () throws -> Void
     ) throws {
         guard let menu = item.menu else { throw Failure.invalidBinding }
         let root = try detachedRoot(of: menu)
@@ -59,6 +59,10 @@ extension PreparedWindow {
         local.target = editor
         let mount = try host.context()
         try mount.requireLocalMenuTarget(editor, action: action, rechecking: validate)
+        // Menu inspection can select all the text before we offer the shortcut.
+        guard editor.selectedRange() != fullRange else {
+            throw AppKitTestError(.stale, "The text became fully selected during shortcut validation.")
+        }
         let handled = try host.deliver { isolated.performKeyEquivalent(with: event) }
         try validate()
         guard handled else { throw Failure.effectMissing(handled: false) }

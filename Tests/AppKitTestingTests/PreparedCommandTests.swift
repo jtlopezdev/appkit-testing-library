@@ -90,6 +90,21 @@ struct PreparedCommandTests {
         #expect(next.currentEditor()?.selectedRange.length == 0)
     }
 
+    @Test func menuInspectionCannotSupplyTheExpectedSelection() throws {
+        let f = try FieldFixture()
+        defer { f.close() }
+        let item = SwitchingItem(
+            title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        f.edit.removeItem(f.item)
+        f.edit.addItem(item)
+        item.onRead = {
+            f.editor.setSelectedRange(NSRange(location: 0, length: f.editor.string.utf16.count))
+        }
+        #expect(throws: AppKitTestError.self) {
+            try f.panel.verifySelectAll(item, in: f.field)
+        }
+    }
+
     @Test func aSelectionMustBeObservable() throws {
         let f = try FieldFixture()
         defer { f.close() }
@@ -208,6 +223,35 @@ struct PreparedAlertTests {
         #expect(f.responses.isEmpty)
     }
 
+    @Test func layoutCannotCloseTheOwnerBeforeCapture() throws {
+        let f = try AlertFixture()
+        defer { f.panel.host.close() }
+        let alert = ChangingAlert()
+        alert.addButton(withTitle: "Continue")
+        alert.onLayout = { f.window.close() }
+        #expect(throws: AppKitTestError.self) {
+            _ = try f.panel.captureAlert(
+                alert, for: f.window, escapeResponse: .alertFirstButtonReturn
+            ) { f.responses.append($0) }
+        }
+        #expect(alert.onLayout == nil)
+        #expect(f.responses.isEmpty)
+    }
+
+    @Test func readingTheMessageCannotDisableTheSelectedButton() throws {
+        let f = try AlertFixture()
+        defer { f.close() }
+        let alert = ChangingAlert()
+        let button = alert.addButton(withTitle: "Continue")
+        let request = try f.panel.captureAlert(
+            alert, for: f.window, escapeResponse: .alertFirstButtonReturn
+        ) { f.responses.append($0) }
+        alert.onText = { button.isEnabled = false }
+        #expect(throws: AppKitTestError.self) { try request.respond(at: 0) }
+        #expect(!button.isEnabled)
+        #expect(f.responses.isEmpty)
+    }
+
     @Test func changedAlertMessageInvalidatesTheDecision() throws {
         let f = try AlertFixture()
         defer { f.close() }
@@ -260,5 +304,28 @@ private final class AlertFixture {
     func close() {
         panel.host.close()
         window.close()
+    }
+}
+
+@MainActor
+private final class ChangingAlert: NSAlert {
+    var onLayout: (() -> Void)?
+    var onText: (() -> Void)?
+
+    override func layout() {
+        super.layout()
+        let callback = onLayout
+        onLayout = nil
+        callback?()
+    }
+
+    override var informativeText: String {
+        get {
+            let callback = onText
+            onText = nil
+            callback?()
+            return super.informativeText
+        }
+        set { super.informativeText = newValue }
     }
 }
