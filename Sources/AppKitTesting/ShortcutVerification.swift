@@ -102,11 +102,8 @@ extension PreparedWindow {
             throw Failure.invalidBinding
         }
         @MainActor func validate() throws {
-            var root = menu
-            while let parent = root.supermenu { root = parent }
-            guard root !== NSApp.mainMenu, root !== NSApp.windowsMenu,
-                root !== NSApp.servicesMenu, root !== NSApp.helpMenu,
-                try uniqueItem(in: menu, shortcut: shortcut) === item, item.menu === menu,
+            _ = try detachedRoot(of: menu)
+            guard try uniqueItem(in: menu, shortcut: shortcut) === item, item.menu === menu,
                 item.isEnabled, !item.isHidden, !item.isAlternate, item.submenu == nil,
                 item.action == action, item.target === target
             else { throw Failure.invalidBinding }
@@ -122,7 +119,16 @@ extension PreparedWindow {
         }
     }
 
-    private func uniqueItem(in menu: NSMenu, shortcut: Shortcut) throws -> NSMenuItem? {
+    func detachedRoot(of menu: NSMenu) throws -> NSMenu {
+        var root = menu
+        while let parent = root.supermenu { root = parent }
+        guard root !== NSApp.mainMenu, root !== NSApp.windowsMenu,
+            root !== NSApp.servicesMenu, root !== NSApp.helpMenu
+        else { throw Failure.invalidBinding }
+        return root
+    }
+
+    func uniqueItem(in menu: NSMenu, shortcut: Shortcut) throws -> NSMenuItem? {
         var pending = [menu]
         var match: NSMenuItem?
         while let next = pending.popLast() {
