@@ -47,13 +47,15 @@ struct SelectionLastReturnTests {
     func lastAnswer(stage: Stage, fault: Fault) throws {
         let editor = LastReturnEditor(usingTextLayoutManager: false)
         let frame = NSRect(x: 0, y: 0, width: 480, height: 90)
+        editor.isVerticallyResizable = false
+        editor.frame = frame
         editor.string = "a🦊e\u{301}界x🦊"
         editor.isEditable = false
         editor.wantsLayer = true
         let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        window.contentView = editor
+        window.contentView?.addSubview(editor)
         let host = try AppKitHost(window: window)
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
@@ -65,6 +67,7 @@ struct SelectionLastReturnTests {
         let ranges = fault == .secondary ? [first, next] : changed ? [next] : [first]
         let side: NSSelectionAffinity = fault == .side ? .upstream : .downstream
         editor.setSelectedRanges([first], affinity: .downstream, stillSelecting: false)
+        try #require(editor.visibleRect.contains(frame))
         _ = try item.sampleDrawing()
         var writes = 0
         func arm() {

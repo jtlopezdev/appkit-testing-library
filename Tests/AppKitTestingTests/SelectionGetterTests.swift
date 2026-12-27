@@ -21,13 +21,17 @@ struct SelectionGetterTests {
     private func exercise(_ site: Site, _ timing: Timing, _ change: Change) throws {
         let view = ReturningEditor(usingTextLayoutManager: false)
         let frame = NSRect(x: 0, y: 0, width: 480, height: 90)
+        // Keep the borrowed window and give TextKit a fixed viewport.
+        // A resizable editor can size itself to its initial empty document.
+        view.isVerticallyResizable = false
+        view.frame = frame
         view.string = "a🦊e\u{301}界x🦊"
         view.isEditable = false
         view.wantsLayer = true
         let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        window.contentView = view
+        window.contentView?.addSubview(view)
         let host = try AppKitHost(window: window)
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
@@ -40,6 +44,7 @@ struct SelectionGetterTests {
         let flip = change == .caretSide || change == .rangeSide
         let side: NSSelectionAffinity = flip ? .upstream : .downstream
         view.setSelectedRange(home, affinity: .downstream, stillSelecting: false)
+        try #require(view.visibleRect.contains(frame))
         _ = try item.sampleDrawing()
         let original = try item.textSelection
         var writes = ""
