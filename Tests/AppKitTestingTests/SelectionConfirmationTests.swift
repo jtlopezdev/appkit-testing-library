@@ -5,7 +5,7 @@ import Testing
 @MainActor
 struct SelectionConfirmationTests {
     enum Change: CaseIterable {
-        case selection, focus, name, access, close
+        case selection, selectionAndReturn, focus, name, access, close
     }
 
     enum Action: CaseIterable { case selectAll, center, stableCenter }
@@ -43,6 +43,10 @@ struct SelectionConfirmationTests {
         editor.onConfirmation = {
             switch change {
             case .selection: editor.setSelectedRange(last)
+            case .selectionAndReturn:
+                editor.setSelectedRange(last)
+                #expect(editor.selectedRange() == last)
+                editor.setSelectedRange(expected)
             case .focus: _ = panel.window?.makeFirstResponder(next)
             case .name: editor.setAccessibilityLabel("Replaced")
             case .access: editor.denied = true
@@ -52,7 +56,7 @@ struct SelectionConfirmationTests {
         defer { editor.onConfirmation = nil }
         let reason: AppKitTestError.Reason =
             switch change {
-            case .selection, .focus: .rejected
+            case .selection, .selectionAndReturn, .focus: .rejected
             case .name: .stale
             case .access: .unsupported
             case .close: .closed

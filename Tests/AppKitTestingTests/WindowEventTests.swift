@@ -6,6 +6,119 @@ import Testing
 struct WindowEventTests {
     private let size = NSSize(width: 380, height: 180)
 
+    @Test func aPreparedReturnCannotCommitThroughAReplacementTarget() throws {
+        let original = ShortcutDestination()
+        let other = ShortcutDestination()
+        let field = NSTextField(string: "draft")
+        field.target = original
+        field.action = #selector(ShortcutDestination.record(_:))
+        let w = window(NSView())
+        defer { w.close() }
+        w.contentView?.addSubview(field)
+        let host = try AppKitHost(window: w)
+        defer { host.close() }
+        try #require(w.makeFirstResponder(field))
+        w.onNumber = { w.onIsolation = { field.target = other } }
+        defer {
+            w.onNumber = nil
+            w.onIsolation = nil
+        }
+        expectFailure(.stale) { try host.pressKey(.return) }
+        #expect(field.target === other)
+        #expect(original.count == 0 && other.count == 0)
+        try host.checkIsolation()
+    }
+
+    @Test(arguments: ["type", "key", "offer", "arrow"])
+    func aPreparedEventCannotSwitchClientsDuringTheDeliveryCheck(_ route: String) throws {
+        let w = window(NSView())
+        defer { w.close() }
+        let first = NSTextField(string: "abc")
+        let second = NSTextField(string: "def")
+        first.setAccessibilityLabel("First")
+        second.setAccessibilityLabel("Second")
+        w.contentView?.addSubview(first)
+        w.contentView?.addSubview(second)
+        let host = try AppKitHost(window: w)
+        defer { host.close() }
+        try host.byRole(.textField, name: "First").exactlyOne().focus()
+        let editor = try #require(first.currentEditor())
+        w.onNumber = {
+            w.onIsolation = { #expect(w.makeFirstResponder(second)) }
+        }
+        defer {
+            w.onNumber = nil
+            w.onIsolation = nil
+        }
+        expectFailure(.noFocus) {
+            switch route {
+            case "type": try host.typePrintableASCII("x")
+            case "key": try host.pressKey(.delete)
+            case "offer": _ = try host.performKeyEquivalent(.leftArrow, modifiers: .command)
+            default: _ = try host.performWindowKeyEquivalent(commandArrow: .leftArrow)
+            }
+        }
+        #expect(second.currentEditor() === editor)
+        #expect(first.stringValue == "abc" && second.stringValue == "def")
+    }
+
+    @Test(arguments: [false, true])
+    func aBorrowedWindowCannotRenameTheElementDuringEventConstruction(shortcut: Bool) throws {
+        let editor = EventEditor()
+        editor.setAccessibilityLabel("Body")
+        let w = window(editor)
+        defer { w.close() }
+        let host = try AppKitHost(window: w)
+        defer { host.close() }
+        let original = try host.textArea("Body")
+        try original.focus()
+        w.onNumber = { editor.setAccessibilityLabel("Other") }
+        expectFailure(.stale) {
+            if shortcut {
+                try original.verifyWindowDeclines(command: "f") { true }
+            } else {
+                try original.typePrintableASCII("a")
+            }
+        }
+        #expect(editor.phases.isEmpty)
+        #expect(editor.string.isEmpty)
+    }
+
+    @Test func aDeclinedWindowOfferLeavesTheCaretAndTextAlone() throws {
+        let field = NSTextField(string: "abc")
+        field.setAccessibilityLabel("Title")
+        let host = try AppKitHost(field)
+        defer { host.close() }
+        let title = try host.byRole(.textField, name: "Title").exactlyOne()
+        try title.focus()
+        try host.pressKey(.rightArrow)
+        let end = NSRange(location: 3, length: 0)
+        try #require(try title.textSelection.range == end)
+        #expect(try !host.performWindowKeyEquivalent(commandArrow: .leftArrow))
+        #expect(try title.textSelection.range == end)
+        #expect(try title.isFocused)
+        #expect(field.stringValue == "abc")
+    }
+
+    @Test func windowShortcutCannotFollowTheFieldEditorToAnotherClient() throws {
+        let w = window(NSView())
+        defer { w.close() }
+        let first = NSTextField(string: "abc")
+        let next = NSTextField(string: "def")
+        w.contentView?.addSubview(first)
+        w.contentView?.addSubview(next)
+        let probe = EventEditor()
+        w.contentView?.addSubview(probe)
+        let host = try AppKitHost(window: w)
+        defer { host.close() }
+        first.selectText(nil)
+        let editor = try #require(first.currentEditor())
+        w.onNumber = { next.selectText(nil) }
+        expectFailure(.noFocus) { _ = try host.performWindowKeyEquivalent(commandArrow: .leftArrow) }
+        #expect(next.currentEditor() === editor)
+        #expect(probe.phases.isEmpty)
+    }
+
     private func window(_ view: NSView, deferred: Bool = false) -> EventWindow {
         _ = NSApplication.shared
         let window = EventWindow(
@@ -460,7 +573,15 @@ struct WindowEventTests {
 
 private final class EventWindow: NSWindow {
     var onNumber: (() -> Void)?
+    var onIsolation: (() -> Void)?
     var substitute: Int?
+
+    override var isKeyWindow: Bool {
+        let change = onIsolation
+        onIsolation = nil
+        change?()
+        return super.isKeyWindow
+    }
 
     override var windowNumber: Int {
         let change = onNumber
@@ -496,7 +617,7 @@ private final class EventEditor: NSTextView {
 
 private final class ShortcutDestination: NSObject {
     var count = 0
-    @objc func record(_ sender: NSButton) { count += 1 }
+    @objc func record(_ sender: NSControl) { count += 1 }
 }
 
 private final class EventButton: NSButton {

@@ -39,7 +39,11 @@ func replacingAnEmojiPreservesTheAccentedTag() throws {
     try host.insertText(prefix + "🌱")
     let initialTag = try tag.read()
     #expect(initialTag.value == "café🌱")
-    try host.pressKey(.leftArrow, modifiers: .shift)
+    let samples = try input.sampleSelection {
+        try host.pressKey(.leftArrow, modifiers: .shift)
+    }
+    #expect(samples.observedRangeChange)
+    #expect(!samples.skippedGetterHint)
     let selection = try tag.exactlyOne().textSelection
     #expect(selection.text == "🌱")
     #expect(selection.range.location == prefix.utf16.count && selection.range.length == 2)
@@ -74,6 +78,7 @@ func insertingAndReplacingATagUseDifferentSelections() throws {
     try tag.exactlyOne().placeCaretAtCenter(requiringStableIndex: true)
     let caret = try tag.exactlyOne().textSelection
     #expect(caret.range == NSRange(location: offset, length: 0))
+    #expect(caret.nativeAffinity == .downstream)
     try host.typePrintableASCII("OS")
     let inserted = try tag.exactlyOne()
     #expect(inserted.atLookup.value == expected)
@@ -92,4 +97,56 @@ func insertingAndReplacingATagUseDifferentSelections() throws {
     #expect(confirmation.value == "Added AppKit")
     let remainingText = try tag.read().value
     #expect(remainingText == "")
+}
+
+// A fixture with a custom editor can report silent tracking changes
+// without sending extra selection notifications to the application.
+private final class TagDraft: NSTextView {
+    var whileReading: (() -> Void)?
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool)
+    {
+        let before = super.selectedRanges
+        let side = super.selectionAffinity
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if before != super.selectedRanges || side != super.selectionAffinity {
+            Element.TextSelection.reportChange(in: self)
+        }
+    }
+
+    override func accessibilitySelectedTextRange() -> NSRange {
+        let result = super.accessibilitySelectedTextRange()
+        let action = whileReading
+        whileReading = nil
+        action?()
+        return result
+    }
+}
+
+@Test @MainActor
+func aTrackingSelectionCanLeaveAndReturnBetweenReads() throws {
+    let draft = TagDraft()
+    draft.setAccessibilityLabel("Tag draft")
+    draft.string = "mac mac"
+    let host = try AppKitHost(draft)
+    defer { host.close() }
+    let field = try host.byRole(.textArea, name: "Tag draft").exactlyOne()
+    try field.focus()
+    let first = NSRange(location: 0, length: 3)
+    let second = NSRange(location: 4, length: 3)
+    draft.setSelectedRange(first, affinity: .upstream, stillSelecting: false)
+    let original = try field.textSelection
+    draft.whileReading = {
+        draft.setSelectedRange(second, affinity: .upstream, stillSelecting: true)
+        #expect(draft.selectedRange() == second)
+        draft.setSelectedRange(first, affinity: .upstream, stillSelecting: true)
+    }
+    defer { draft.whileReading = nil }
+    let failure = #expect(throws: AppKitTestError.self) { try field.textSelection }
+    #expect(failure?.reason == .stale)
+    try #require(draft.whileReading == nil && draft.selectedRange() == first)
+    draft.setSelectedRange(first, affinity: .upstream, stillSelecting: false)
+    try #require(try field.textSelection == original)
+    try host.typePrintableASCII("app")
+    #expect(draft.string == "app mac")
 }

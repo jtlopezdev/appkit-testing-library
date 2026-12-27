@@ -82,7 +82,9 @@ struct EditorSwapTests {
             editor.setSelectedRange(local)
         }
         let message = expectFailure(.noFocus) { try source.selectAllText() }
-        #expect(message.contains("during selection validation"))
+        // Input validation now confirms the client immediately after the
+        // containment getter, before returning the editor to selection code.
+        #expect(message.contains("Keyboard focus changed during input validation"), "\(message)")
         #expect(first.currentEditor() == nil && next.currentEditor() === editor)
         #expect(window.firstResponder === editor)
         #expect(first.stringValue == "draft" && next.stringValue == "target" && editor.string == "target")

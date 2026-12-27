@@ -20,13 +20,15 @@ func findButtonsWrapInOppositeDirections() throws {
     reader.setSelectedRange(NSRange(location: 15, length: 3))
 
     let document = try host.textArea("Tag list")
-    try #require(try document.textSelection.range == NSRange(location: 15, length: 3))
+    let original = try document.textSelection
+    try #require(original.range == NSRange(location: 15, length: 3) && original.text == "cat")
     try host.button("Next").press()
     let afterNext = try document.textSelection
     #expect(afterNext.range == NSRange(location: 3, length: 3))
+    #expect(afterNext.text == original.text && afterNext != original)
     try host.button("Previous").press()
     let afterPrevious = try document.textSelection
-    #expect(afterPrevious.range == NSRange(location: 15, length: 3))
+    #expect(afterPrevious == original)
     #expect(reader.searches == 2)
     try host.checkIsolation()
 }

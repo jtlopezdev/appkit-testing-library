@@ -56,8 +56,8 @@ enum Replay {
                 throw Discrepancy("Use make replay with at least one saved comparison.")
             }
             let fresh = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
-            let center = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
-            let order = try decoder.decode(Run.self, from: center)
+            let alternate = try Data(contentsOf: URL(fileURLWithPath: paths.removeFirst()))
+            let probes = try decoder.decode(AlternateInputs.self, from: alternate)
             let hidden = try decoder.decode([Run].self, from: fresh)
             for (index, path) in paths.enumerated() {
                 let data = try Data(contentsOf: URL(fileURLWithPath: path))
@@ -67,7 +67,7 @@ enum Replay {
                 } else {
                     try report.replayCurrent(hidden: hidden)
                 }
-                try report.proof.verifyCenterOrder(order)
+                try probes.verify(against: report.proof)
                 if index == 0 {
                     print("Fresh hidden versus the first saved visible run, shared observations only")
                     for row in try faultCounts(hidden: hidden, visible: report.proof.visibleRuns()) {
@@ -76,6 +76,12 @@ enum Replay {
                 }
                 if mode == .pair || mode == .acrossOS { compared.append(report) }
                 print("CARET  A fresh order matched the saved Note click with zero mouse-downs.")
+                print(
+                    "WINDOW  Command-K, Command-Left and Command-A interceptions matched. Sender skipped the click."
+                )
+                print(
+                    "LAYERS  Pending display predicted both saved indicator colors. Forced drawing missed one."
+                )
                 if let drawing {
                     try drawing.result.verify(against: report.proof, requested: drawing.requested)
                     print(

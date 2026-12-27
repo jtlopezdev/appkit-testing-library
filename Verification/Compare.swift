@@ -114,8 +114,8 @@ enum Compare {
             }
             throw error
         }
-        let center: Run = try read("center-order.json")
-        try proof.verifyCenterOrder(center)
+        let alternate: AlternateInputs = try read("alternate.json")
+        try alternate.verify(against: proof)
         let evidence = try WarningEvidence(
             summaryCount: summary.runtimeWarnings?.count, corroborated: args[8], xcode: args[6])
         let report = Report(
@@ -134,7 +134,7 @@ enum Compare {
         else { throw Discrepancy("Incomplete comparison challenge or changed input.") }
         print("CHALLENGE  Rejected \(rejected) alterations to the raw exports.")
         let probes = try challengeProbes(
-            hidden: hidden, visible: visible, center: center, exhaustive: true, stepper: stepper)
+            hidden: hidden, visible: visible, center: alternate.order, exhaustive: true, stepper: stepper)
         guard probes == ProbeCounts(fields: 21, hidden: 6488, visible: 6382, center: 251, unchangedSwaps: 23)
         else { throw Discrepancy("Incomplete probe challenge. \(probes)") }
         print("PROBES  Rejected \(probes.rejected) changes. \(probes.unchangedSwaps) swaps had no effect.")
@@ -158,6 +158,8 @@ enum Compare {
             "EXPECTED GAP  \(gap.control) left selection \(gap.afterAccessibilityPress) after AX press and \(gap.afterMouseClick) after a mouse click."
         )
         print("CARET  A fresh order using center placement matched the clicked Note with zero mouse-downs.")
+        print("WINDOW  Three window offers reproduced the observed interceptions. Sender skipped the click.")
+        print("LAYERS  Pending display predicted both indicator colors. Forced drawing missed one.")
         print(
             "EXPECTED GAP  After printing the label, the Sender mouse handler produced q instead of seedxq. Intercepting Command-A then produced qn instead of n."
         )

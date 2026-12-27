@@ -32,14 +32,15 @@ extension PreparedWindow {
     /// Offer one Command-Up or Command-Down to the focused view. Verify the returned
     /// viewport. A read-only view may scroll without moving its selection.
     public func navigate(_ edge: Edge, in text: NSTextView) throws -> Viewport {
-        try checked {
+        let viewport = try checked {
             let scroll = try documentOwner(text)
             let value = text.string
             let mount = try host.context()
             let key: AppKitHost.Key = edge == .beginning ? .upArrow : .downArrow
             let route = AppKitHost.Mount.KeyRoute.editing(key, .command)
             try route.requireSafeReceiver(text)
-            let event = try mount.requireLocalKeyRoute(from: text, client: nil, route: route) {
+            let (event, confirmRoute) = try mount.requireLocalKeyRoute(from: text, client: nil, route: route)
+            {
                 let stroke = Stroke(
                     key, modifiers: .command, includeNumericPad: host.arrowKeysIncludeNumericPad)
                 let event = try stroke.event(.keyDown, in: window)
@@ -48,13 +49,19 @@ extension PreparedWindow {
             }
             guard try documentOwner(text) === scroll else { throw Failure.documentChanged }
             guard window.firstResponder === text else { throw Failure.focusChanged }
-            try host.deliver { text.keyDown(with: event) }
+            @MainActor func confirmDelivery() throws {
+                try confirmRoute()
+                try validate(text, in: scroll, value: value, responder: text)
+            }
+            try host.deliver(validating: confirmDelivery) { text.keyDown(with: event) }
             try validate(text, in: scroll, value: value, responder: text)
             let result = Viewport(
                 visible: text.visibleRect, document: text.bounds, selection: text.selectedRange())
             try validate(text, in: scroll, value: value, responder: text)
             return result
         }
+        guard window.firstResponder === text else { throw Failure.focusChanged }
+        return viewport
     }
 
     private func documentOwner(_ text: NSTextView) throws -> NSScrollView {

@@ -41,11 +41,11 @@
     { "command": "make docs", "usesDesktop": false, "purpose": "Build searchable DocC archives for the core library and optional Swift Testing assertions" },
     { "command": "make diagnostics", "usesDesktop": false, "purpose": "Verify issue locations and redacted attachments in an intentionally failing Swift Testing consumer" },
     { "command": "make release", "usesDesktop": false, "purpose": "Optimized local tests" },
-    { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
+    { "command": "make replay", "usesDesktop": false, "purpose": "Compare one fresh hidden run and separate center caret, Command-K, Command-Left, Command-A and layer invalidation probes against 12 saved XCUITest recordings and verify the measured compatibility contracts" },
     { "command": "make compatibility", "usesDesktop": false, "purpose": "Run the same compatibility comparison and require both historical Git commits to verify the recorded inputs" },
-    { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Does not inspect pixels." },
+    { "command": "make appearances", "usesDesktop": false, "purpose": "Replay in Aqua, Dark Aqua, Vibrant Light and Vibrant Dark in separate Release test processes. Check the effective window and content appearance and eventual release of every hosted fixture. Includes the two save indicator redraws. No screen capture." },
     { "command": "make layout-study", "usesDesktop": false, "purpose": "Compare 1,560 single-line and 192 wrapped label measurements with local offscreen reference drawings. This cannot establish actual screen rendering." },
-    { "command": "make drawing", "usesDesktop": false, "purpose": "Repeat appearance replay and compare 32 offscreen archive fill classifications per appearance with the same saved XCUITest readings. No screenshot or image export. Offscreen redraw does not prove visible rendering." },
+    { "command": "make drawing", "usesDesktop": false, "purpose": "Repeat appearance replay. Require the sampled 5 by 5 patch and the full archive drawing to agree on 32 fills per appearance and compare with the saved XCUITest readings. No screenshot or image export. Offscreen redraw does not prove visible rendering." },
     { "command": "make coverage", "usesDesktop": false, "purpose": "Verify all tests in a fresh instrumented build and measure the library with LLVM" },
     { "command": "make sanitize", "usesDesktop": false, "purpose": "Run quiet tests in separate fresh Address Sanitizer and Thread Sanitizer builds, checking runtime linkage, diagnostics and completion" },
     { "command": "make sdk-check", "usesDesktop": false, "purpose": "Run Release tests and the external consumer with the selected macOS SDK. Pass SDK=/path/to/MacOSX.sdk to choose an installed SDK. Check Swift object and linked bundle versions. The OS runtime stays the same." },
@@ -66,6 +66,86 @@
   "runtimeComparison": "./Verification/replay.sh --across-os A1.json A2.json B1.json B2.json",
   "compatibilityComparison": "./Verification/replay.sh --compatibility A1.json A2.json B1.json B2.json",
   "filteredTest": "./Verification/test.sh --filter LocatorTests",
+  "replyStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_replies.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Optional disposable Moon Rabbit export with controlled child processes, a private destination chooser and temporary files. Compare each file byte for byte. Hold Find results across edits, dismissal and session replacement. Check each decision, installed range and session independently. No sheet or global routing claim."
+  },
+  "replyFaultStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_reply_faults.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Require both controls and four separate completed runs in a disposable Moon Rabbit export. The regular checker must detect a refused commit, an omitted setter, a different occurrence of the same letter and truncated files."
+  },
+  "exportKeyStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_export_keys.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Compare 44 single offers to detached Moon Rabbit menus with a private chooser or normal sheet eligibility. Verify key spelling, event fields, handling, File menu dispatch and chooser requests independently. Two event signatures come from paired button observations. Three are diagnostic variations. Six more cases add a competing plain binding and count entries into the root. No installed menu or sheet claim."
+  },
+  "searchOwnershipStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_ownership.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Require both controls and three experimental changes in a disposable Moon Rabbit export. Check 39 reply observations and 31 launch and commit records per run. Exercise queued Return and Command-G, renewed searches, live child output and retry admission in 13 additional observations. A late rejection cannot undo a scroll."
+  },
+  "reentrantStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_reentrant.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Compare 14 schedules at first retirement and after queued work in five disposable Moon Rabbit configurations. Check request identity, cancelled workers, selection notifications, full terminal pages and real child output. Recheck earlier replies, navigation and retry cases on the staged candidate. A rejected page can still reach TextKit observers. No visible rendering claim."
+  },
+  "publicationStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_publication.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Take two observations in each of 26 Find schedules per configuration in disposable Moon Rabbit exports. Check mounted TextKit notifications, local accessibility answers, rejection by a focus watch, queued keys, child output and competing presentations. A notification already in progress can expose its edit. No visible frame or external accessibility delivery claim."
+  },
+  "processingStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_processing.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Test ten wrapped-page schedules in three disposable Moon Rabbit configurations. Check both physical rows and logical accessible lines. Verify delegate ownership and callback order in 50 schedules, distinguish focus, request identity and intake in nine reads, and recheck 26 publication schedules. No guarantee of notification order, visible rendering or external accessibility delivery."
+  },
+  "selectionStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_selections.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Compare 20 same-page repaints and 21 Find schedules in seven disposable Moon Rabbit configurations. Record native and accessible UTF-16 ranges, selection notifications, saved occurrences, feedback and queued work. Recheck seven earlier suites. Pass --continuity separately to compare one snapshot with the selected reference and Find generation in 15 schedules across three configurations, including returns with the original or opposite affinity. No physical drag, external accessibility or visible frame claim."
+  },
+  "selectionSweep": {
+    "command": "./Verification/selection-sweep.sh",
+    "usesDesktop": false,
+    "scope": "At each measured callback position in a selection read, inject a change and return of the primary range, secondary range list or affinity. Compare plain and reported results in both TextKit engines. Include unchanged controls. Use --baseline PATH_TO_OLDER_CHECKOUT for a trusted pre-hook library. Run --sampling separately to test ordinary editors or --viewport to vary glyph layout."
+  },
+  "selectionSamplingStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_passive.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Measure silent selection changes in Find and the terminal without a reporting setter. Run --direct separately for adjacent writes with the original accessibility getters. Use --turns to vary the timing of the restore in a full terminal. Check 384 records across eight schedules, including missed changes and unchanged controls. No guarantee of continuous observation or physical drag coverage."
+  },
+  "selectionGetterStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_phase.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Measure silent changes during formatting and returning getters in a single phase. Require 128 direct, 320 getter and 120 confirmation observations in hidden test hosts. Challenge the primary range check and deferred reads. Compare actual native differences, skipped hints, refusals and unchanged controls independently. No reporting setter or selection reference."
+  },
+  "selectionTrackingStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_tracking.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Compare 16 hidden terminal schedules across six configurations and seven Find selections across four configurations. Check silent returns including secondary ranges, affinity, soft wraps and repaint. Verify the next Shift-Right and edit separately. Synchronous writer reports are optional. No automatic coverage of unreported movement, physical drags or external accessibility."
+  },
+  "reflowStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_reflow.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Run 36 schedules in five configurations of an isolated Moon Rabbit export and recheck nine earlier suites. Resize a hidden window, sample physical and accessible UTF-16 selections and native affinity during TextKit edits, and verify row identity and actual child output. The experimental consumer policy covers an unclipped live page without history. No conclusion about visual caret position, drag direction, external accessibility or other TextKit versions."
+  },
+  "deliveryBoundaryStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_boundaries.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Use Moon Rabbit's hidden Find editor with shared and separate editor handoffs. Check typing, Command-A offers and selection, focus and session changes, temporary menu substitutions and terminal layer invalidation. No installed menu or visible rendering claim."
+  },
+  "splitRouteStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_routes.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Optional disposable Moon Rabbit export. Verify 16 hidden fixtures with window interception, wrong dismissal focus, a mid-string transfer and an identical picker row. Uses real controlled shell processes. No new visible measurement."
+  },
+  "detachedMenuStudy": {
+    "command": "python3 -B Verification/MoonRabbit/check_shortcuts.py /path/to/moon-rabbit",
+    "usesDesktop": false,
+    "scope": "Optional quiet study with pinned local Moon Rabbit and SwiftTerm sources and a prepared package cache. Verify five runs of 19 hosted tests, including one Command-F interception at the detached root. No application routing claim."
+  },
   "completion": "Repository checks validate Swift Testing events and XCTest logs against discovery. Check passing end events and parameter case counts against the Swift Testing summaries. Consumers can opt in with Verification/test.sh --package-path PATH --filter PATTERN. Only run suites known to be quiet.",
   "windowLifetime": "On macOS 27.2.1, focusing a combo box while other hosts span a main queue turn can leave neighboring windows alive after close. Run those tests separately or try swift test --no-parallel and close each host before opening the next.",
   "fixture": ["AppKitHost(view)", "AppKitHost(controller)", "AppKitHost(window: hiddenWindow)"],
@@ -83,7 +163,7 @@
   "adjustments": ["increment", "decrement"],
   "arrowKeyFlags": ["function", "numericPad"],
   "undo": "Synchronous typing and correction can share one undo group. For an editor using groupsByEvent, observe groupingLevel == 0 before replacing selected text. Check text, selection and history after Undo and Redo. In the caption comparison the hidden TextKit 2 editor left a caret and sent no text change on Undo. The focused editor in a key window selected the restored letter and sent a change. Use visible tests for this behavior and Command-Z routing.",
-  "arrowKeys": "host.arrowKeysIncludeNumericPad defaults to true. Set it to false to test the arrow flags recorded from XCUITest. Applies to pressKey and performKeyEquivalent.",
+  "arrowKeys": "host.arrowKeysIncludeNumericPad defaults to true. Set it to false to test the arrow flags recorded from XCUITest. Applies to pressKey, performKeyEquivalent, performWindowKeyEquivalent and PreparedWindow.Shortcut(commandArrow:extendingSelection:).",
   "searchCancellation": "Escape checks the search field and its separate cancel button binding. One key can trigger multiple native callbacks. Assert the resulting actions separately.",
   "actionRouting": "Check explicit local targets through native performClick, accessibility press and slider adjustments. Require agreement with the primary action cell. Reject cycles, unsupported receivers and known AppKit window presentation, menu and text pasteboard actions. AppKit still decides the outcome. Handlers and queued callbacks remain the fixture's responsibility.",
   "virtualControls": "Check parent chains and reported windows before dispatch. Recheck the virtual links, window permission and native cell container before and after window reads. Nested virtual buttons need a native parent for activation. An explicit virtual target needs a local native parent or a verified hosted window. A change of native owner invalidates a retained element.",
@@ -100,16 +180,23 @@
     "element.sendMouse(_:modifiers:)",
     "element.performKeyEquivalent(_:modifiers:)",
     "element.performKeyEquivalent(command:)",
+    "element.performFocusedWindowKeyEquivalent(command:)",
+    "element.performWindowKeyEquivalent(command:)",
     "element.requestAdjustment(_:)",
     "element.focus(requiringCenterHit:)",
     "element.placeCaretAtCenter(requiringStableIndex:)",
     "element.selectAllText()",
     "prepared.focusForReading(_:)", "prepared.navigate(_:in:)",
-    "prepared.verify(_:button:effect:)", "prepared.verify(_:item:target:effect:)", "prepared.verifySelectAll(_:in:)", "prepared.captureAlert(_:for:escapeResponse:completion:)", "request.respond(at:)",
+    "prepared.verify(_:button:effect:)", "prepared.verify(_:item:target:effect:)", "prepared.verify(_:in:item:target:effect:)",
+    "prepared.verifySelectAll(_:in:)", "prepared.captureAlert(_:for:escapeResponse:completion:)", "request.respond(at:)",
+    "ReplyQueue.init(in:)", "replies.capture(_:reply:)", "replies.respond(to:with:)",
     "host.typePrintableASCII(_:)",
+    "element.typePrintableASCII(_:)",
+    "element.verifyWindowDeclines(command:unchanged:)",
     "host.insertText(_:)",
     "host.pressKey(_:modifiers:)",
     "host.performKeyEquivalent(_:modifiers:)",
+    "host.performWindowKeyEquivalent(commandArrow:extendingSelection:)",
     "locator.wait(timeout:until:)", "locator.wait(forCount:timeout:)", "locator.waitForRemoval(timeout:after:)",
     "host.waitUntil(_:timeout:_:)",
     "host.requireResponsiveness(maximumGap:_:)"
@@ -119,21 +206,27 @@
   "settings": "Switches use role button and subrole switch. Read the fresh checkState (NSControl.StateValue) after press(). For a slider, call requestAdjustment once and verify the value. The AX return flag can be false after delivery. Segments, steppers and pop-up buttons are read-only, including actions exposed through their child lists and shared groups.",
   "reportedValues": "For a text field, native button or slider, a control can supply a different accessible value from its cell. Check the effect separately. Preserve nil versus an empty string. Withhold secure and restricted values. A change of owner, cell or read access during inspection can throw stale.",
   "liveObservations": "Each throwing property on Element rechecks the original handle. Bind a result once for assertions on the same read. atLookup remains the captured observation.",
-  "preparedWindow": "Borrow one hidden fixture window and close prepared.host. Read native alert response order and button metadata after layout. Command-Up and Command-Down require a focused selectable plain read-only scroll document. Inspect viewport independently of selection. Offer one Command letter with optional Shift or Option to a local window or detached menu with an explicit local target and require an observed effect. Use a unique binding among content buttons or among items in the offered menu and its submenus. Verify a detached implicit Command-A against the focused field editor in isolation. Capture an unpresented alert and offer one enabled response to the supplied callback. The fixture owns all handlers. Excludes global lookup, sheet delivery, activation and keyboard layout translation.",
+  "preparedWindow": "Borrow one hidden fixture window and close prepared.host. Read native alert response order and button metadata after layout. Document navigation requires a focused selectable plain read-only scroll document. Inspect viewport independently of selection. Verify a Command letter with optional Shift or Option or a Command-arrow with optional Shift. Supply the layout and a unique explicit binding. Window offers require content without pop-ups, steppers or segments. For menus keep the detached root alive. Pass it to start there, or omit it to start at the item's menu. Check implicit Command-A separately using the focused field editor in isolation. Capture an unpresented alert and offer one enabled response to the supplied callback. The fixture owns all handlers. Excludes global lookup, sheet delivery, activation and keyboard layout translation.",
   "observations": [
     "prepared.snapshot(of:)", "prepared.buttons(in:)",
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
+    "element.watchFocus(tracking:)", "watch.sample()", "watch.read(_:)", "watch.verify()",
+    "replies.requests", "replies.pendingIndices", "replies.deliveryOrder", "replies.activeIndices", "replies.returnOrder",
     "observation.value", "observation.isEnabled", "observation.isEditable", "observation.checkState", "observation.isFocused",
-    "element.textSelection", "element.geometry", "element.overlaps(_:)", "element.textFits", "element.textLayout",
+    "element.textSelection", "element.sampleSelection(during:)", "Element.TextSelection.reportChange(in:)",
+    "element.geometry", "element.overlaps(_:)", "element.textFits", "element.textLayout",
+    "element.sampleDrawing(at:radius:)",
+    "host.observeLayerInvalidation(of:during:)",
     "element.hasTruncatedGlyphs", "host.contentSize", "AnnouncementRecorder.requestCount",
     "AnnouncementRecorder.messages(in:)", "AnnouncementRecorder.requests(in:)", "AnnouncementRecorder.snapshot(for:)", "element.tableSnapshot",
     "element.customActionNames"
   ],
-  "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
+  "selectionReports": "A fixture can report a silent change on the main actor for the exact NSTextView or field editor. A report invalidates reads in progress, including the final confirmation of selection actions. It has no effect on future reads. Compare all installed native ranges and affinity around the setter. A refused proposal is insufficient. Track confirmed reinstallations too if an intervening writer matters. They can reset the active end without changing the snapshot. Unreported round trips between samples can escape detection.",
+  "textSelectionActions": "placeCaretAtCenter focuses a plain editable field or text view if necessary, uses the active editor's insertion index at the checked center and requests one caret with downstream affinity. It checks for a changed affinity during lookup and verifies the resulting affinity. With requiringStableIndex set to true it also samples eight points half a window point away along each axis, including diagonals. Require the same index and the insertion line's vertical extent. Refuse the empty line after a final line break, explicit direction controls and right-to-left letters mixed with left-to-right letters or digits. Ambiguous placement throws notHittable before the request but can change focus. This can refuse a position where a click would agree. selectAllText requires the original focused editor and calls its native Select All once. Both check for unchanged native and accessible UTF-16 contents, a single range and no marked text before and after delivery. Both confirm the native editor before and after resolving the final query. Both refuse secure or restricted selections. A failed action can leave a new composition intact. Verify the UTF-16 range and subsequent edit. The order replay compares the same seeded field with an external click on a separate route. Pointer handlers and Command-A routing require visible tests.",
   "table": ["axRowCount", "axSelectedRowIndexes", "nativeRowCount", "nativeSelectedRowIndexes", "visibleRows"],
   "tableInput": "focus() supports native tables and outlines. Send keys to the current responder and verify the resulting selection and records. No row is selected by the library.",
   "tableReads": "Snapshots validate row bounds before indexed access, reread mounted content, AX rows and selection, and can throw stale for a changed row, count, selection or viewport. Stable native and AX differences are preserved. An empty viewport can still have records and a selection. After a delayed reply check the selected record and the resulting action again.",
-  "text": "typePrintableASCII sends printable US ASCII to the current responder. insertText offers one Unicode commit after checking editability and the input route. Marked text can produce several validation callbacks even when the client declines a replacement. Check the final string and selection. textSelection compares selected UTF-16 units with the accessible value, samples the range before and after reading the value again and rechecks the original query and focus. A change can throw stale or ambiguous. Check the next edit separately. Neither API changes focus first. Focusing a prefilled field can select its contents where a center click would place a caret.",
+  "text": "host.typePrintableASCII follows the current responder. element.typePrintableASCII checks the original recipient and client through the final release. insertText offers one Unicode commit after checking editability and the input route. Marked text can produce several validation callbacks even when the client declines a replacement. Check the final string and selection. textSelection compares selected UTF-16 units with the accessible value, samples the range before and after reading the value again and rechecks the original query and focus. A change can throw stale or ambiguous. For a native text view or focused field editor the read compares native ranges and affinity independently and rejects a selection notification even if the range returns. Selection equality checks the accessible range, exact UTF-16 units and nativeAffinity. This is nil without a native editor. The active end of a Shift selection is unknown. Check the next edit separately. Neither API changes focus first. Focusing a prefilled field can select its contents where a center click would place a caret.",
   "shortcuts": "host.performKeyEquivalent offers a key down to the current responder. element.performKeyEquivalent targets a native button directly. A direct Return can activate a button without committing a field. host.pressKey(.return) can commit a field without activating the button. Use a visible test for the combined route. Both key equivalent operations refuse nested controls and custom shortcut handlers. A passive, nonfocusable text label directly inside a button can stay if neither field nor cell enables editing, selection, a target or an action. The command overload takes s for Command-S, S for Command-Shift-S and ! for Command-Shift-1 on a US keyboard. No key-up, menu lookup or fallback click. Verify both the answer and the effect. Parent views, windows and menus can change the route.",
   "delivery": "Strict activation and center caret placement require a confirmed center hit and a window accepting mouse input. For an NSButton check the native midpoint, the center of its accessibility frame, its nonzero activation point and a nonzero cell activation point inside the button. Respect position permissions on both owners. The cell must track each distinct location and every nearest whole point in window coordinates, including ties. If none of those whole points hit the button, at least one other surrounding whole point must hit it and the cell must track each that does. A strict press can decline a working click. Recheck the original scope, enabled state, editor and client, focus transfer and pending end-edit route. Check responder links and control actions to the hosted window before each key event. Before a field receives Tab or Shift-Tab, check the directional key-view loop for foreign views and changed links. Recheck earlier recipients after later lookups and verify the responder chain after reading native bindings. Reject cycles and known foreign destinations. Configured actions require explicit local targets. Changed targets, actions or button bindings can throw stale. Stepper, segment and pop-up button owners also exclude keyboard input. Check menu-opening keys on the field editor's client and the forwarding path, including shortcut probes.",
   "mouse": "Opt a custom button view into LocalMouseEventTarget in the test target only. sendMouse(_:modifiers:) calls handlers directly. Use .click for one centered left click. .drag(through:) requires a nonempty path in host coordinates and sends one drag per point. .linearDrag(to:steps:) generates 1 to 256 evenly spaced moves from the center to a different point. These steps specify positions only. Drag points must remain inside the host at their original window positions. .doubleClick delivers two pairs with counts 1, 1, 2, 2 at the same center. Shift, Command and Option are supported. Each mouse-down checks gesture recognizers and the original query between two center hits. Every event requires a window that accepts mouse input. Requires nonblocking handler overrides, no gesture recognizers in the content view chain and no NSControl. No event posting, cursor motion, tracking loop or focus transfer. Never repeat an action after an error.",
@@ -150,7 +243,7 @@
     "stale", "disabled", "rejected", "noFocus", "timedOut", "notHittable", "unlabeled", "unexpectedMatch", "unresponsive"
   ],
   "requiresVisibleSession": [
-    "Application startup and activation", "Global key equivalents and window event interception",
+    "Application startup and activation", "Global key equivalents and application event routing",
     "Modifier checks through NSApp.currentEvent",
     "Pointer tracking, gesture recognition and occlusion", "Segmented control and stepper activation", "Pop-up buttons, system menus and sheets", "Input methods and keyboard layouts",
     "Rendered appearance and contrast", "External accessibility exposure, audits and VoiceOver"
@@ -159,10 +252,16 @@
     "preconditions": "Use a hidden AppKitHost on the main actor in a Mac windowing session. Keep callbacks local and follow each operation's documented preconditions. A thrown error can follow partial delivery. Check effects before taking another action.",
     "contracts": [
       {
-        "covers": ["prepared.focusForReading(_:)", "prepared.navigate(_:in:)", "prepared.snapshot(of:)", "prepared.buttons(in:)", "prepared.verify(_:button:effect:)", "prepared.verify(_:item:target:effect:)", "prepared.verifySelectAll(_:in:)", "prepared.captureAlert(_:for:escapeResponse:completion:)", "request.respond(at:)"],
-        "guaranteed": "PreparedWindow borrows a hidden window. It reads native button configuration, navigates a focused selectable read-only scroll document, and requires a unique native binding, a local target, a handled shortcut and the supplied postcondition for one window or detached menu offer. It checks a unique implicit Select All binding and full field selection using an isolated menu. Alert requests capture metadata and consume the supplied completion on the first response attempt.",
+        "covers": ["prepared.focusForReading(_:)", "prepared.navigate(_:in:)", "prepared.snapshot(of:)", "prepared.buttons(in:)", "prepared.verify(_:button:effect:)", "prepared.verifySelectAll(_:in:)", "prepared.captureAlert(_:for:escapeResponse:completion:)", "request.respond(at:)"],
+        "guaranteed": "PreparedWindow borrows a hidden window. It reads native button configuration, navigates a focused selectable read-only scroll document, and requires a unique content button binding, a local target, a handled window offer and the supplied postcondition. It checks a unique implicit Select All binding and full field selection using an isolated menu. Alert requests capture metadata and consume the supplied completion on the first response attempt.",
         "platformDependent": "AppKit controls layout, selection, scrolling, key matching and validation. A scroll can leave the caret in place.",
         "unsupported": "Automatic initial focus, system sheet delivery or Escape handling, global routing, layout translation, or proof of an effect beyond the supplied observation."
+      },
+      {
+        "covers": ["prepared.verify(_:item:target:effect:)", "prepared.verify(_:in:item:target:effect:)"],
+        "guaranteed": "Offer once to the item's menu or the supplied detached root. Require a unique binding across the tree, an enabled visible path, a local explicit target, one pair of AppKit send notifications matching the item, literal key, modifier mask, target and action across those menus, a true handler result and the supplied effect. Recheck the path and binding after the observation. Reject an uppercase letter without Shift in the supplied shortcut.",
+        "platformDependent": "Native validation, shortcut matching and custom handlers can vary. A lowercase menu key with explicit Shift can match a plain event. Treat it as a competitor for the plain binding.",
+        "unsupported": "Installed application menus, implicit targets, global precedence, additional menu dispatches during the offer or proof of the destination beyond the supplied checks."
       },
       {
         "covers": ["fixture", "lifecycle", "host.contentSize"],
@@ -213,6 +312,18 @@
         "unsupported": "Proof of rendered visibility or actual pointer delivery."
       },
       {
+        "covers": ["host.observeLayerInvalidation(of:during:)"],
+        "guaranteed": "Require distinct native layers in one host and check cleanliness after isolation immediately before the action. Sample pending display immediately after a synchronous action. Return flags in element order and recheck identity, geometry and the flags after layout.",
+        "platformDependent": "An unrelated change can invalidate the same layer. An immediate redraw can consume a request before the action returns.",
+        "unsupported": "Dirty baselines, virtual elements, secure fields, deferred or ancestor updates, proof of the affected region or visible pixels."
+      },
+      {
+        "covers": ["element.sampleDrawing(at:radius:)"],
+        "guaranteed": "Sample a square of sRGB pixels from a local redraw of the host content, including overlapping siblings. Use top-left fractions in 0..<1 within the original view or primary cell's view, with radius 0...16 backing pixels. Recheck identity, geometry and clipping.",
+        "platformDependent": "Scale, color management, appearance and the control's drawing implementation affect the sample.",
+        "unsupported": "Secure fields, sampling outside the clipped frame, sanitizing other fixture content, display invalidation, animation, screen compositing or proof of visible rendering."
+      },
+      {
         "covers": ["element.sendMouse(_:modifiers:)"],
         "guaranteed": "Calls the opted-in custom view's handlers directly with the requested sequence. A double click uses two down/up pairs. Linear drag steps specify positions.",
         "platformDependent": "Hit testing and coordinate conversion depend on the current view hierarchy and layout.",
@@ -223,6 +334,36 @@
         "guaranteed": "Focus requests check the resulting local responder or field editor. Strict focus requires a local center hit. element.isFocused rechecks live focus on the original handle. Native text controls must be editable, tables and outlines must be enabled, and a custom text area receives keyboard input directly.",
         "platformDependent": "AppKit can reject focus, select text or trigger search and editing callbacks.",
         "unsupported": "Key-window activation and application-wide keyboard navigation."
+      },
+      {
+        "covers": ["ReplyQueue.init(in:)", "replies.capture(_:reply:)", "replies.respond(to:with:)", "replies.requests", "replies.pendingIndices", "replies.deliveryOrder", "replies.activeIndices", "replies.returnOrder"],
+        "guaranteed": "Assign distinct zero-based indices in capture order. Consume a pending callback before checking isolation. Record callback entry, active indices from outermost to innermost and synchronous return before checking isolation again. A failed preflight records no entry or return. Closing the host or a window under observation expires pending callbacks.",
+        "platformDependent": "A callback can synchronously enqueue or answer another request, trigger AppKit effects or schedule more work. Observe completion independently.",
+        "unsupported": "Automatic cancellation, ordering by request equality, retries, waiting for spawned tasks, freezing mutable reference values or showing sheets."
+      },
+      {
+        "covers": ["element.watchFocus(tracking:)", "watch.sample()", "watch.read(_:)", "watch.verify()"],
+        "guaranteed": "Remember observed departures of the original responder or field client and changes to an optional weak object identity. Owned windows also record recipient changes through makeFirstResponder. Verify scope, identity, input eligibility and isolation without restoring focus. A guarded read verifies before calling the closure once and again on return or throw. A failed verification takes precedence.",
+        "platformDependent": "AppKit can reuse an editor. Borrowed windows need explicit samples in their responder callbacks to see intermediate transitions. Sample document changes separately.",
+        "unsupported": "Continuous monitoring of borrowed windows or document changes, detecting unsampled departures, preventing disclosure to other observers, inferring request identity or model revision from focus, suppressing stale replies and verifying model writes."
+      },
+      {
+        "covers": ["element.typePrintableASCII(_:)"],
+        "guaranteed": "Send printable US ASCII only to the original focused native recipient. Recheck identity, responder and field editor client at each down and up including the last release. Owned windows also record recipient changes through makeFirstResponder. An error may follow a partial edit.",
+        "platformDependent": "Read-only text views can handle their own keys. Standalone NSTextView can report AXEnabled false while accepting input.",
+        "unsupported": "Automatic focus or recovery, unsampled transfers in borrowed windows, proof of text acceptance or the downstream recipient."
+      },
+      {
+        "covers": ["element.performFocusedWindowKeyEquivalent(command:)"],
+        "guaranteed": "Offer one US Command letter with optional Shift to the focused element's hidden window. Check the original recipient and return the window's answer without a fallback.",
+        "platformDependent": "A declining handler can act. Assert the actual recipient, counter and effect separately.",
+        "unsupported": "Matching buttons, pop-ups, steppers, segments, Command-C, Command-V, Command-X, installed menus and application routing."
+      },
+      {
+        "covers": ["element.verifyWindowDeclines(command:unchanged:)"],
+        "guaranteed": "Offer one US Command letter with optional Shift to the original element's hidden window. Require refusal, unchanged focus and a successful fixture check. No fallback.",
+        "platformDependent": "A custom handler can act while returning false. Use local handlers and a separate fixture for menu tests.",
+        "unsupported": "Matching buttons, pop-ups, steppers, segments, Command-C, Command-V, Command-X, installed menus and application routing."
       },
       {
         "covers": ["host.typePrintableASCII(_:)", "host.insertText(_:)", "host.pressKey(_:modifiers:)", "keys", "arrowKeyFlags"],
@@ -237,10 +378,28 @@
         "unsupported": "Application menu lookup, global shortcuts and window interception."
       },
       {
+        "covers": ["element.performWindowKeyEquivalent(command:)", "host.performWindowKeyEquivalent(commandArrow:extendingSelection:)"],
+        "guaranteed": "Offer once through the hidden window for a unique explicitly targeted content button with a US Command letter or a focused editor with a Command-arrow. Shift is optional. Return the window's answer. No menu offer, keyDown fallback, key-up or retry.",
+        "platformDependent": "A containing view or sibling can intercept a shortcut. Check action counts, focus and the next edit independently.",
+        "unsupported": "Pop-ups, steppers or segments in the content tree, application event routing, proof of which handler ran or a guarantee that Return commits a field and activates the default button."
+      },
+      {
+        "covers": ["element.sampleSelection(during:)"],
+        "guaranteed": "Samples a readable, focused native editor on both sides of one synchronous operation. Requires two agreeing reads per endpoint. Reports differences in the complete ordered native ranges and affinity from the initial sample. A single native range can be checked against the text input client. A disagreement alone never counts as movement. Counts intermediate full samples separately. skippedGetterHint records a hint skipped during a native range or affinity getter. Rechecks the recipient and original query. Observes the main run loop without driving it.",
+        "platformDependent": "Layout, display, text storage processing, TextKit, notifications and nested main run-loop phases in common modes can prompt extra samples. These include rectangle invalidations on the original TextKit 1 backing layer. Replacing storage or an observed layer can make the operation stale. AppKit can omit or coalesce callbacks. Sampling calls fixture getters synchronously. A hint or disagreement during confirmation can prompt one additional full sample. Inconsistent answers can throw stale.",
+        "unsupported": "Proving continuity, attributing changes to an operation, reliably detecting every change after a getter forms its last answer, counting writes, identifying the active end, secure or restricted fields, or work after the operation returns. Entering a monitored loop or starting another sample of the same editor during a native sample can throw unsupported."
+      },
+      {
+        "covers": ["Element.TextSelection.reportChange(in:)"],
+        "guaranteed": "A synchronous report invalidates in-progress selection reads observing that text view or field editor, including final confirmation of selection actions. Reports do not post to the application's notification center or carry forward to future reads.",
+        "platformDependent": "An editor can defer its native notification during tracking. Reinstalling the same ranges and affinity can change subsequent keyboard selection.",
+        "unsupported": "Detecting unreported round trips between samples, distinguishing a refused request from an installation for the caller, determining the active end or establishing physical drag behavior."
+      },
+      {
         "covers": ["element.placeCaretAtCenter(requiringStableIndex:)", "element.selectAllText()", "element.textSelection"],
-        "guaranteed": "Caret placement uses the plain editor's insertion lookup. Stable placement also checks nearby points. Selection requests verify the result. Reads check the primary UTF-16 range and text.",
-        "platformDependent": "TextKit, wrapping and writing direction affect offsets. A real click can place a different caret.",
-        "unsupported": "Reading secure selections, predicting a physical click or verifying Command-A dispatch."
+        "guaranteed": "Caret placement uses the plain editor's insertion lookup. Stable placement also checks nearby points. Selection requests verify the result. Reads check the primary accessible UTF-16 range and text. A selection notification from the observed editor during a read invalidates it. Equality compares the range, exact UTF-16 units and observed native affinity. Center placement checks downstream affinity.",
+        "platformDependent": "TextKit, wrapping and writing direction affect offsets. Native and accessible offsets can differ. A real click can place a different caret.",
+        "unsupported": "Reading secure selections, deducing the active end of a selection, detecting all silent changes between samples, predicting a physical click or verifying Command-A dispatch."
       },
       {
         "covers": ["element.tableSnapshot", "table"],
@@ -274,6 +433,8 @@
     "Examples/Tags/Tests/TagsTests/ValidationRecoveryTests.swift",
     "Examples/Tags/Tests/TagsTests/TagEditorXCTests.swift",
     "Examples/Tags/Tests/TagsTests/ButtonShortcutTests.swift",
+    "Examples/Tags/Tests/TagsTests/TagShortcutTests.swift",
+    "Examples/Tags/Tests/TagsTests/TagStatusTests.swift",
     "Examples/Tags/Tests/TagsTests/BoundShortcutTests.swift",
     "Examples/Tags/Tests/TagsTests/BoundTagForm.swift",
     "Examples/Tags/Tests/TagsTests/TagSelectionTests.swift",
@@ -331,6 +492,8 @@
     "Tests/AppKitTestingTests/VirtualRouteTests.swift",
     "Tests/AppKitTestingTests/InputValidationTests.swift",
     "Tests/AppKitTestingTests/ButtonShortcutTests.swift",
+    "Tests/AppKitTestingTests/MenuDispatchTests.swift",
+    "Tests/AppKitTestingTests/DrawingSampleTests.swift",
     "Tests/AppKitTestingTests/KeyboardBoundaryTests.swift",
     "Tests/AppKitTestingTests/TabRouteTests.swift",
     "Tests/AppKitTestingTests/AbsenceTests.swift",
@@ -344,6 +507,7 @@
     "Tests/VerificationTests/HiddenSettings.swift",
     "Tests/VerificationTests/HiddenArchive.swift",
     "Tests/VerificationTests/ArchiveDrawingTests.swift",
+    "Tests/VerificationTests/WindowRouteTests.swift",
     "Tests/VerificationTests/HiddenDraft.swift",
     "Tests/VerificationTests/HiddenTransfer.swift",
     "Tests/VerificationTests/HiddenSchedule.swift",
@@ -529,6 +693,6 @@
     "faultsLeavingSampledResultUnchanged": 48,
     "limits": "Includes repeated observations. Automatic text completion is off in the Task, Notes, Heading and Draft title fields. On macOS 26 or later the visible test apps limit one-time code AutoFill to explicitly annotated fields. The library does not control suggestions in other apps. The task, shipping label, revision and shortcut forms launch without an active field editor. The shortcut scenarios check 42 additional observations per driver for commits, focus and selection. Additional editor histories, pointer, focus, key and menu routing, gesture recognition, redraws, arrow flags and unsupported native activation are checked separately. No two macOS majors passed strict comparison."
   },
-  "localOnly": ["Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo grouping schedules", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Virtual controls", "Resizing"],
+  "localOnly": ["Detached root menu dispatch", "Custom action discovery", "Main-actor gap measurement", "Unicode commits", "English, Hebrew and Arabic wrapping with TextKit 1 and 2", "Undo grouping schedules", "Native action forwarding and cell agreement", "Search cancel target routing", "Default Home and End editing behavior", "Virtual controls", "Resizing"],
   "evidenceDirectory": "Verification/Evidence"
 }

@@ -56,7 +56,7 @@ struct RecipeTests {
         let remoteProduct = try snippet(#"package: "appkit-testing-library""#)
         let expected = """
             .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-                     .upToNextMinor(from: "0.6.0"))
+                     .upToNextMinor(from: "0.8.0"))
             """
         #expect(remote == expected)
         #expect(
@@ -69,6 +69,10 @@ struct RecipeTests {
             ("ScopedEditTests", "func recordRow", ""),
             ("ValidationRecoveryTests", "let snapshot = recorder.snapshot(for: window)", "    "),
             ("SearchSubmissionTests", "let layout = try result.textLayout", "    "),
+            ("DelayedReplyTests", "let replies = try ReplyQueue<String, String>", "    "),
+            ("TagShortcutTests", "sampleDrawing(radius: 2)", "    "),
+            ("TagStatusTests", "observeLayerInvalidation(of:", "    "),
+            ("TagStatusTests", "verifyWindowDeclines(command:", "    "),
         ] {
             let block = try snippet(marker)
             let path = example.appendingPathComponent("Tests/TagsTests/\(file).swift")

@@ -15,7 +15,7 @@ This Swift package is experimental. It needs a Mac windowing session, Swift 6.2+
 
 **[Which tests can I retire?](Migration.md#choose-what-to-migrate)** In [Moon Rabbit](Releases/Development-0.3.0.md), hidden tests caught all five component defects. XCUITest alone caught a broken ⌘F shortcut and focus returning to the wrong terminal. See the [per-workflow results](Verification/README.md#defects-caught-by-workflow) and [release evidence](Releases/README.md).
 
-This checkout adds `host.textArea(_:)` for editable and read-only documents and [`host.requireUI`](Migration.md#diagnose-a-failure) for Swift Testing prerequisites. [Search the versioned API reference](https://jtlopezdev.github.io/appkit-testing-library/) or [build it locally](#search-the-api-reference).
+This checkout adds [delayed reply and focus checks](#answer-requests-out-of-order), [window and detached root shortcut checks](Migration.md#choose-a-shortcut-test) and [small offscreen drawing samples](#check-what-a-badge-draws). [Search the versioned API reference](https://jtlopezdev.github.io/appkit-testing-library/) or [build it locally](#search-the-api-reference).
 
 ## A first test
 
@@ -75,19 +75,19 @@ See the [migration matrix](Migration.md#choose-what-to-migrate) for more tasks. 
 
 Use `read()` for a fresh `Element.Observation`. This immutable, equatable value can outlive the host and cross actor boundaries. If preserving a user's editing session matters, keep the original element and check its selection after the update. A replacement field with the same text can pass a fresh query.
 
-On an `Element`, methods request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits` and `textLayout`](#check-whether-a-label-fits), `hasTruncatedGlyphs`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
+On an `Element`, use methods such as `focus()` to request actions. The throwing properties `isFocused`, `textSelection`, `geometry`, [`textFits` and `textLayout`](#check-whether-a-label-fits), `hasTruncatedGlyphs`, `tableSnapshot` and `customActionNames` each inspect the original control again. Bind a reading once when checking related values, for example `let selection = try field.textSelection`, then compare `selection.range` and `selection.text`.
 
 An accessibility getter can change another control. If a view is hidden or moves between parents during a query, the library can throw `.stale`. Let the update finish and query again. If an interaction throws, check which effects already happened before deciding what to do. Never retry an action automatically.
 
 ## Use it in a project
 
-The examples use this checkout. For a pinned dependency, see the [0.5.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.5.0/README.md) or the [0.4.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/README.md).
+The examples use this checkout. For a pinned dependency, see the [0.8.0 guide](https://github.com/jtlopezdev/appkit-testing-library/blob/0.8.0/README.md) or the guide at your tag.
 
 Give the test target access to your AppKit view or controller. Choose one of the following dependency configurations.
 
 ### Install from GitHub
 
-For `textArea` and `requireUI`, [use a checkout](#use-a-checkout-next-to-your-package) or select 0.6.0 once it appears in [Releases](https://github.com/jtlopezdev/appkit-testing-library/releases). Add the following dependency in `Package.swift` to accept patch updates in the 0.6 series. In Xcode, use **Up to Next Minor Version** starting at **0.6.0**.
+Add the following dependency in `Package.swift` to accept patch updates in the 0.8 series. In Xcode, use **Up to Next Minor Version** starting at **0.8.0**. For element-bound typing, window offers, the `in: root` menu overload, prepared Command-arrows, `sampleDrawing` and layer invalidation, [use this checkout](#use-a-checkout-next-to-your-package).
 
 <!--
 SPDX-SnippetBegin
@@ -97,7 +97,7 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 .package(url: "https://github.com/jtlopezdev/appkit-testing-library.git",
-         .upToNextMinor(from: "0.6.0"))
+         .upToNextMinor(from: "0.8.0"))
 ```
 
 <!-- SPDX-SnippetEnd -->
@@ -292,6 +292,56 @@ In `try await editRecord(named: "Ada", in: host)`, `within: row` keeps the origi
 - [Wait for presence](Tests/AppKitTestingTests/LocatorWaitingTests.swift) with `try await save.wait()`. For a condition, use the same properties you would assert after a read, such as `try await pin.wait { $0.checkState == .on }`. The default timeout is one second. Ambiguity, stale scopes and cancellation end the wait immediately.
 - Use `host.waitUntil` for a condition outside a single control, such as an undo group closing. Predicate errors end the wait.
 
+### Answer requests out of order
+
+A search field can keep focus while you switch documents. A late reply can write to the wrong document even if the final text is correct. In the [Tags example](Examples/Tags/Tests/TagsTests/DelayedReplyTests.swift), inject a queue into the editor’s lookup callback. Pressing Next document repeats the same query.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let replies = try ReplyQueue<String, String>(in: host)
+editor.lookup = replies.capture
+let tag = try host.byRole(.textField, name: "Tag").exactlyOne()
+try tag.focus()
+let first = editor.document
+let original = try tag.watchFocus { editor.document }
+try tag.typePrintableASCII("a")
+try host.button("Next document").press()
+#expect(try tag.isFocused)
+#expect(first !== editor.document)
+let error = #expect(throws: AppKitTestError.self) { try original.verify() }
+#expect(error?.reason == .stale)
+let current = try tag.watchFocus { editor.document }
+#expect(replies.requests == ["a", "a"])
+try replies.respond(to: 1, with: "AppKit")
+let accepted = try current.read { editor.document.writes }
+#expect(accepted == ["AppKit"])
+try replies.respond(to: 0, with: "Archive")
+let displayed = try current.read { try host.staticText("AppKit").atLookup.value }
+#expect(replies.deliveryOrder == [1, 0])
+#expect(first.writes.isEmpty)
+#expect(editor.document.writes == ["AppKit"])
+#expect(displayed == "AppKit")
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Each capture gets a zero-based index. Pass a value snapshot for the request. The first attempt consumes that index, even when validation fails. The queue deliberately delivers late replies to exercise the component’s own checks. `deliveryOrder` records callback entry. For work that continues asynchronously, use `host.waitUntil` with a producer completion count before checking the effect. Closing the host or an observed window drops pending replies. Keep callbacks local and provide separate cleanup for any suspended tasks.
+
+When callback 0 triggers an edit that delivers callback 1 synchronously, `replies.activeIndices` reads `[0, 1]` inside the second callback. After both return, `deliveryOrder` reads `[0, 1]` and `returnOrder` reads `[1, 0]`. The [Tags example](Examples/Tags/Tests/TagsTests/DelayedReplyTests.swift) checks that only the newer suggestion was written. A callback return is recorded before the final isolation check. It does not guarantee success or completion of a task started by the callback.
+
+`watchFocus()` checks the original responder and field editor client. Pass an optional closure to track a document by object identity. A watch remembers observed changes after the original returns. For a borrowed window, call `watch.sample()` in its responder change callback. Also sample when the fixture changes documents. A change and return between samples can escape detection. The [Moon Rabbit study](Verification/MoonRabbit/README.md#transfer-the-find-editor-during-validation) exercises both shared and separate editors. Its [reply checks](Verification/MoonRabbit/README.md#challenge-the-reply-checker) distinguish a callback from a selection change and compare the complete files after both reply orders.
+
+The [Moon Rabbit reentry test](Verification/MoonRabbit/README.md#start-a-search-inside-another-result) holds a second search while the first one returns. It checks that two queued Return presses survive, then releases the replacement and checks the exact third match. It also catches a rejected search that left the terminal on the wrong page.
+
+Use `watch.read` for one synchronous observation that can itself trigger a callback. It verifies the watch before and after the read. If verification fails, the caller gets an error. The [publication study](Verification/MoonRabbit/README.md#when-can-a-reader-see-history) records both the raw accessibility answer and the watch's decision.
+
+Even an identical query can start a new request in the same document. If the fixture exposes a distinct object for each request, a second watch can track that object around the same read. Check the model revision separately. [Moon Rabbit's wrapped-line tests](Verification/MoonRabbit/README.md#can-a-reader-see-a-page-that-never-existed) also show why a correct final value can hide an earlier accessibility error.
+
 ### Check that the right thing disappeared
 
 To verify a transition, put the action inside `waitForRemoval`. It requires exactly one match, calls the closure once and then checks for zero matches. This works even when the action removes the row before returning. A replacement that matches the same locator still counts as present. The timeout applies after the closure returns.
@@ -350,6 +400,55 @@ The [fit check](Tests/AppKitTestingTests/LabelFitTests.swift) uses AppKit’s na
 Keep the fit assertion even when the frame is as wide as the intrinsic content. In a [drawing study](Verification/README.md#compare-label-fit-with-appkit-drawing), “Result Ready” had an intrinsic width of 81 points. The drawing still differed from the roomy reference at widths of 81, 82 and 84 points.
 
 In a [paired layout check](Verification/README.md#migration-comparison-results), two labels each passed `fitsWithoutClipping` while their views overlapped by one point. XCUITest measured a one-point gap between their accessibility frames. Use `overlaps(_:)` for the view rectangles and a rendering test for obscured text.
+
+## Check what a badge draws
+
+An opaque overlay can hide a badge while passing every click through. The [Tags test](Examples/Tags/Tests/TagsTests/TagShortcutTests.swift) checks the action count, new accessible name and a solid patch of blue. Choose a point away from text, shadows and edges.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let after = try host.byRole(.image, name: "Flagged").exactlyOne().sampleDrawing(radius: 2)
+#expect(after.count == 25)
+#expect(after.allSatisfy { $0.alpha == 1 && $0.blue - $0.red > 0.5 })
+```
+
+<!-- SPDX-SnippetEnd -->
+
+The default point is the center. For another point use `at: NSPoint(x: 0.1, y: 0.5)` with fractions in `0..<1` from the top left of the full frame. Radius is 0–16 **backing pixels**. The whole square must fit inside the clipped frame. Samples are sRGB in row order from the top left. Check color ranges and opacity on each supported display scale.
+
+This asks the host content to redraw, including overlapping siblings. Use synthetic content throughout the fixture. A [missed display update](Tests/VerificationTests/ArchiveDrawingTests.swift) can look correct during a forced redraw. Keep a visible test for updates on screen, compositing, animations and contrast.
+
+### Catch a missing redraw request
+
+For a view with a stable name and its own backing layer, sample the starting color. Wrap one synchronous action in `observeLayerInvalidation` and read the flags **before** forcing another redraw. In the [runnable example](Examples/Tags/Tests/TagsTests/TagStatusTests.swift), `tag` is the focused field and its delegate updates the badge.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+let status = try host.byRole(.image, name: "Availability").exactlyOne()
+let before = try status.sampleDrawing()
+#expect(before.allSatisfy { $0.alpha == 1 && $0.blue < 0.1 })
+let pending = try host.observeLayerInvalidation(of: [status]) {
+    try tag.typePrintableASCII("ui")
+}
+#expect(pending == [true])
+#expect(try host.byRole(.textField, name: "Tag").read().value == "ui")
+let after = try status.sampleDrawing()
+#expect(after.allSatisfy { $0.alpha == 1 && $0.blue - $0.red > 0.5 })
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Each supplied layer must start clean. Flags are in input order. A flag can reflect another region, and a draw during the action can consume the request. Later work and changes in a parent layer can escape this check. The [save indicator comparison](Verification/README.md#replay-without-using-the-desktop) pairs a correct update with a deliberately missing one.
 
 ## Short queries and failure reports
 
@@ -416,12 +515,15 @@ An error can follow a callback. Inspect the effect before taking another action.
 | `element.placeCaretAtCenter()` | Focus if needed and one insertion point request at the hit-tested center of a plain field or text view | Check the UTF-16 offset and the next edit. This sends no mouse events. |
 | `element.placeCaretAtCenter(requiringStableIndex: true)` | Check the insertion line and neighboring indices. Refuse the empty line after a final line break | A refusal leaves any focus change in place. Use a visible test for an ambiguous boundary. |
 | `element.selectAllText()` | Select All on this control's focused native editor | Check the full selection and the replacement. Test Command-A routing in the visible app. |
-| `host.typePrintableASCII("aaB!")` | Printable US ASCII key-down and key-up events | Verify repeated input, delegate effects and the resulting value. |
+| `element.typePrintableASCII("aaB!")` | Printable US ASCII while this exact recipient retains focus | Stops on a detected transfer, including one between down and up. Check for a partial edit. |
+| `host.typePrintableASCII("aaB!")` | Printable US ASCII key-down and key-up events following the current responder | Verify repeated input, delegate effects and the resulting value. |
 | `host.pressKey(.leftArrow, modifiers: .shift)` | Editing keys including arrows, Tab, Return, Escape, Home, End and both deletes | Read `try element.textSelection` for the primary AX text and UTF-16 range. |
 | `host.pressKey(.rightArrow, modifiers: [.command, .shift])` | Command-arrow navigation in an editable text view or field editor | Inspect the selection before replacing text. See the [tag editing example](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift). |
 | `host.insertText("café")` | One Unicode commit through the focused text input client | Check [the value and selection](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift). Input method composition requires a real session. |
 | `host.performKeyEquivalent(.leftArrow, modifiers: .command)` | The focused responder's answer to one key equivalent | Check both the effect and the returned Boolean. |
 | `element.performKeyEquivalent(.return)` or `element.performKeyEquivalent(command: "s")` | A native button's own key equivalent | Verify that its shortcut activated the intended action exactly once. |
+| `element.performWindowKeyEquivalent(command: "k")` | The hidden window's answer for a unique button binding | Check which view acted. Another view can intercept the letter. |
+| `host.performWindowKeyEquivalent(commandArrow: .leftArrow)` | The hidden window's answer while an editor has focus | Check the selection, interception count and next edit. A refusal ends the offer. |
 
 For a [settings panel](Tests/AppKitTestingTests/SettingsTests.swift), find an `NSSwitch` with `host.byRole(.button, name: "Updates", subrole: .switch)`. After pressing it, compare a fresh `checkState` with `.on`, `.off`, `.mixed` or the control’s own `state`. A missing reading is `nil`. Sliders use `.slider`. Read a stepper’s value with `.incrementor`. A single-selection segmented control can expose `.radioButton` children in a `.radioGroup`. You can check their state. Activating a stepper or segment can end a Swift test run early, so the host refuses it.
 
@@ -437,13 +539,43 @@ When an editor has marked text, one `insertText` call can trigger several delega
 
 For a selectable, plain read-only scroll document use `try prepared.focusForReading(text)` followed by `let page = try prepared.navigate(.end, in: text)`. Check `page.visible.maxY` against `page.document.maxY` even when the selection stays still. Existing editing and focus APIs retain their restrictions.
 
-For an explicitly targeted button in a window whose handlers you control, use `try prepared.verify(.init("l", keyCode: 37, modifiers: [.command, .option], characters: "¬"), button: wrap) { wrap.state == .off }`. For a detached menu use `try prepared.verify(.init("f", keyCode: 3), item: find, target: controller) { try field.isFocused }`. Start with the opposite state and check the actual destination. Each offer requires a true handler result and the observed effect. Use a unique binding among the buttons in the window’s content or the items in the offered menu and its submenus. The [routing tests](Tests/AppKitTestingTests/PreparedWindowRoutingTests.swift) show how two controls can produce the same effect. The host checks that explicit targets stay local. An error can follow delivery. Never retry. These calls use the supplied layout and bypass the application event loop. Keep every callback local, including menu validation. Use a visible test for first-responder menu actions and global routing.
+For an explicitly targeted button in a window whose handlers you control, use `try prepared.verify(.init("l", keyCode: 37, modifiers: [.command, .option], characters: "¬"), button: wrap) { wrap.state == .off }`. Start with the opposite state and check the actual destination. The [routing tests](Tests/AppKitTestingTests/PreparedWindowRoutingTests.swift) show how two controls can produce the same effect.
+
+**Test the detached menu from its root.** Keep the production menu tree detached and pass its root to `try prepared.verify(.init("f", keyCode: 3), in: root, item: find, target: controller) { try field.isFocused }`. Omitting `in: root` starts at the item's own menu and can miss a shortcut [swallowed by a parent](Verification/MoonRabbit/README.md#check-the-detached-root). Both forms require a unique binding across the tree, an enabled and visible path, one matching pair of AppKit action notifications, a true handler result and the observed effect. An error can follow delivery. Never retry. Keep all targets and validation callbacks local. Use a visible test for application routing and implicit target selection.
+
+For a shifted letter pass `.init("G", keyCode: 5, modifiers: [.command, .shift])`. By default the event carries `"g"` in `characters` and `"G"` in `charactersIgnoringModifiers`. An uppercase shortcut without Shift is invalid. Supply the produced character explicitly for Option. Use `try PreparedWindow.Shortcut(commandArrow: .upArrow, extendingSelection: true)` for Shift-Command-Up.
+
+Set the [menu item's key](Examples/Tags/Tests/TagsTests/TagShortcutTests.swift) to uppercase for a shifted letter. In [Moon Rabbit's detached File menu](Verification/MoonRabbit/README.md#separate-key-matching-from-export), a lowercase `s` with an explicit Shift mask declined Shift-Command-S and matched plain Command-S. The verifier counts that item as a competitor for the plain shortcut. It checks the original key and mask at dispatch and after the effect. It never rewrites a binding or tries a second spelling.
 
 **Choose the keyboard destination explicitly.** `host.performKeyEquivalent` offers a key to the focused responder. `element.performKeyEquivalent` offers it directly to a native button. Neither searches the menu, sends a key-up or retries a refusal. A responder can act and still return `false`. Check the effect every time. The [default button example](Examples/Tags/Tests/TagsTests/ButtonShortcutTests.swift) catches a missing Return binding that a successful `press()` would miss.
 
 Both operations refuse nested controls and custom shortcut handlers. A passive text label directly inside a button is allowed if it takes no focus, editing or selection, and neither it nor its cell has a target or action.
 
+**Keep the original recipient.** After dismissing Find, type through the original pane’s handle without requesting focus. Even matching focus before and after the string can miss a transfer during typing. In [Moon Rabbit](Verification/MoonRabbit/README.md#check-the-next-destination), a temporary change sent the middle letter of `abc` to another shell. The element check stopped after `a`. Owned windows record changes through `makeFirstResponder` even inside a single event. Borrowed windows check at event boundaries. Inspect both destinations for forwarding inside a handler.
+
+**Check for interception.** On fresh fixtures, offer a US Command letter through the button’s window or a Command-arrow through a focused editor’s window. Shift is optional. These offers require a unique explicitly targeted button for a letter and no matching button for an editor arrow. Window offers exclude pop-ups, steppers and segmented controls anywhere in the content. The window can answer `true` without the intended action running. No offer continues to a menu or sends a fallback key. In [replay](Verification/README.md#replay-without-using-the-desktop) this catches a parent taking Command-K and another editor taking Command-Left before the focused field can move the caret.
+
 **Check where Shift is read.** With `try host.pressKey(.return, modifiers: .shift)`, [the responder](Tests/AppKitTestingTests/KeyboardBoundaryTests.swift) receives Shift in `event.modifierFlags`. The host calls it directly. A delegate reading `NSApp.currentEvent` may see nil or an unrelated event. If Find chooses direction that way, send Shift-Return in a visible app test and check that the previous match is selected. [Test the Next and Previous buttons separately](Migration.md#catch-a-reversed-find-action).
+
+**Check that the window leaves a menu shortcut alone.** In a fresh [Tags fixture](Examples/Tags/Tests/TagsTests/TagStatusTests.swift) with a focused tag field, offer Command-S to the window once. The check requires refusal, the original focus and the supplied condition. Check the next edit too.
+
+<!--
+SPDX-SnippetBegin
+SPDX-SnippetCopyrightText: 2026 AppKitTesting contributors
+SPDX-License-Identifier: MIT-0
+-->
+
+```swift
+try tag.verifyWindowDeclines(command: "s") {
+    try host.byRole(.textField, name: "Tag").read().value == "ui"
+}
+try tag.typePrintableASCII("x")
+#expect(try host.byRole(.textField, name: "Tag").read().value == "uix")
+```
+
+<!-- SPDX-SnippetEnd -->
+
+Use local handlers, no matching content button and a US Command letter with optional Shift. The probe excludes C, V and X and the same tracking controls as the other window offers. Test the detached menu on a separate fixture. In [the label editor](Tests/VerificationTests/HiddenLabel.swift) a sibling intercepted Command-A. The test checks the actual window answer with `try original.performFocusedWindowKeyEquivalent(command: "a")`, the interception count, the selection and the next edit. A handler can increment the counter and still decline. The [Tags example](Examples/Tags/Tests/TagsTests/TagStatusTests.swift) checks consumption and refusal in separate fixtures. Keep a visible test for key-window choice and installed menus.
 
 **Return can run an action before or after a field commits.** In the [shortcut comparison](Verification/README.md#return-can-reach-the-button-with-a-different-committed-value), `button.performKeyEquivalent(.return)` ran Review while the field was still editing. `host.pressKey(.return)` committed the field and selected its text without running Review. The foreground application committed the field first and then ran Review. Test the binding and the commit separately on fresh fixtures. Keep a visible Return test when their order matters.
 
@@ -451,7 +583,60 @@ For a Command binding, `"s"` means Command-S, `"S"` means Command-Shift-S and `"
 
 **Focus and a click can place the caret differently.** In the [order form](Tests/VerificationTests/HiddenOrder.swift), typing `x` after focusing a field containing `seed` produced `x`. Typing after a center click produced `seedx`. On a fresh order, `placeCaretAtCenter()` also produced `seedx` with zero mouse-downs. An explicit Right Arrow before typing gave `seedx` in both drivers on a second field. Verify the selection or express the navigation you intend before editing existing content. `textSelection` rechecks the original query, focus, range and full UTF-16 value. If a callback [selects another occurrence of the same word](Tests/AppKitTestingTests/SelectionStabilityTests.swift), the read can throw `.stale`. Check the result of the next edit too.
 
-For a [center insertion](Tests/AppKitTestingTests/CaretTests.swift), `placeCaretAtCenter()` asks the active editor for its insertion index in the current layout. Short left-aligned text can put the caret at the end. Right alignment can put it at the beginning. With natural alignment, mirroring the interface changed the same edit from `macOS` to `OSmac`. Use the [tag example](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) to compare insertion with a full replacement using `selectAllText()`. Center placement requires a plain editor. A field that allows editing text attributes also needs a visible click. Both operations reject secure or restricted selections. They check for a single range, no marked text and matching native and accessible text before and after delivery. A failed request can leave a new composition, a focus change or an earlier commit in place. Inspect the result before taking another action.
+**A selection can change while a getter is returning.** For a native text view or focused field editor, `textSelection` compares native ranges and affinity across the read and [rejects a selection notification even if the range returns](Tests/AppKitTestingTests/SelectionReentryTests.swift). A silent change and return between samples can escape detection. In a [wrapped terminal](Verification/MoonRabbit/README.md#which-selection-survives-a-repaint), the accessible range can omit newlines present in the native range. The returned selection uses accessible offsets. Comparing two selections with `==` checks the range, observed affinity and exact UTF-16 units, so `Å` (U+00C5) and `Å` (U+212B) differ.
+
+**Sample an ordinary focused editor.** Use `sampleSelection(during:)` around one synchronous operation. In [Tags](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) the insertion point starts just after the last emoji.
+
+```swift
+let samples = try input.sampleSelection {
+    try host.pressKey(.leftArrow, modifiers: .shift)
+}
+#expect(samples.observedRangeChange)
+#expect(!samples.skippedGetterHint)
+let selection = try input.textSelection
+#expect(selection.text == "🌱")
+```
+
+The sampler compares the full ordered list of native ranges and the affinity with their starting values. `observedRangeChange` includes secondary ranges. `observedAffinityChange` can catch a change even at the same offset. Neither flag says how often the selection moved. Wrap a suspect getter or callback the same way. A difference with identical endpoints is evidence of an intermediate change. The sampler does not invalidate the getter’s own result.
+
+**Equal samples cannot prove continuity.** `intermediateCount` counts full samples during the operation, including duplicates. Each display, layout or TextKit callback only prompts a read. AppKit can coalesce or skip callbacks. The sampler compares two reads at each endpoint. If they disagree, it throws `.stale`. This can happen before the operation starts or after it runs once.
+
+In a [layer-backed TextKit 1 editor](Verification/README.md#interrupt-each-selection-callback), requests to redraw a rectangle can expose an intermediate selection, even with a redraw already pending. In [Moon Rabbit’s full terminal](Verification/MoonRabbit/README.md#sample-without-a-reporting-editor) the sampler saw all nine nonempty range changes on the tested system. A caret move and two affinity-only changes escaped when the writer immediately restored the selection. Moves between [passages without glyph layout](Verification/README.md#separate-viewport-clipping-from-glyph-layout) also escaped.
+
+If the operation runs a nested main loop in a common mode, the sampler can read at its phases. It never drives the loop. In [Moon Rabbit’s timing study](Verification/MoonRabbit/README.md#vary-the-timing-of-the-restore) all three changes became observable when they lasted across a tracking-loop boundary. Two callbacks queued together still escaped. Keep the original timing in your test. Inserting an extra turn can hide the problem.
+
+A [formatting edit within one callback](Verification/MoonRabbit/README.md#inside-a-single-phase) can expose an intermediate selection when TextKit processes the edit before the restore. A batched edit processed later can miss it. A getter can also form an old answer, change the selection and return that answer. A second sample can catch the change if it is still present.
+
+Inspect `skippedGetterHint` separately. It means a callback arrived while the sampler was reading native ranges or affinity on this editor. The sampler avoids recursively calling the getter. A hint during confirmation can prompt one extra sample after the getter returns. The skipped instant still counts as a gap. Even an unchanged editor can produce this signal. A complete departure and return inside a getter can also leave all three flags false.
+
+**A getter can change state after forming its last answer.** For a single native range the sampler can also check the text input client’s `selectedRange()`. A conflict at an endpoint throws `.stale`. During delivery a conflicting primary range needs confirmation from the full list. The sampler can use the extra sample for this check. It throws `.stale` if the conflict remains unresolved.
+
+In [Moon Rabbit’s confirmation study](Verification/MoonRabbit/README.md#challenge-the-confirmation-read) these checks caught a caret move, a move between identical wrapped passages and an added secondary range on the second read. Both affinity-only changes still escaped at the end. A change on the starting read could first appear as a later difference. A flag cannot establish that the operation caused a change or that the starting selection was safe to overwrite.
+
+Sampling calls fixture getters synchronously. Keep them reentrant and free of side effects. A getter that enters a monitored loop or starts another sample of this editor during a native sample can cause `.unsupported`. A change of focus, access, storage or observed layer can also cause an error after delivery. Never retry the input. Verify the final accessible selection and next edit independently.
+
+If you control the editor, [report silent changes](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) as they happen. In a test subclass of `NSTextView`, compare the full installed selection on each side of the native setter. A request alone can be refused.
+
+```swift
+override func setSelectedRanges(
+    _ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool
+) {
+    let before = super.selectedRanges
+    let side = super.selectionAffinity
+    super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+    if before != super.selectedRanges || side != super.selectionAffinity {
+        Element.TextSelection.reportChange(in: self)
+    }
+}
+```
+
+Call on the main actor before returning to the reader. For a field, pass its actual field editor. All `textSelection` reads observing that editor become stale. A selection action interrupted during its final confirmation can throw `.rejected` after delivery. Inspect the result before proceeding. The report sends no selection notification to the app and has no effect on later reads. It covers only the paths your fixture reports. See the [callback sweep](Verification/README.md#interrupt-each-selection-callback) and [Moon Rabbit study](Verification/MoonRabbit/README.md#detect-silent-selection-returns).
+
+**Check the next movement to identify the active end.** `selection.nativeAffinity` reports the text view’s affinity, or `nil` without a native editor. It can distinguish two sides of a wrap. In [both TextKit engines](Tests/AppKitTestingTests/SelectionAffinityTests.swift), Shift–Left selected an emoji. Another editor received the same range and affinity. The snapshots compared equal even after a resize. Shift–Right collapsed the keyboard selection and extended the other through a decomposed accent. Typing then changed different text. In the [Moon Rabbit reflow study](Verification/MoonRabbit/README.md#what-survives-a-rewrap-or-a-child-write), two native caret positions even shared one accessible offset.
+
+Even [reinstalling the same range and affinity](Tests/AppKitTestingTests/SelectionTrackingTests.swift) can reset which end moves. The comparison above cannot detect that. When your requirement is that no writer intervened, also report a confirmed reinstallation. A rejected read then tells you a write occurred. Use the next key and resulting edit to check its effect.
+
+For a [center insertion](Tests/AppKitTestingTests/CaretTests.swift), `placeCaretAtCenter()` asks the active editor for its insertion index in the current layout and checks that the caret has downstream affinity. Short left-aligned text can put the caret at the end. Right alignment can put it at the beginning. With natural alignment, mirroring the interface changed the same edit from `macOS` to `OSmac`. Use the [tag example](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) to compare insertion with a full replacement using `selectAllText()`. Center placement requires a plain editor. A field that allows editing text attributes also needs a visible click. Both operations reject secure or restricted selections. They check for a single range, no marked text and matching native and accessible text before and after delivery. A failed request can leave a new composition, a focus change or an earlier commit in place. Inspect the result before taking another action.
 
 **A click can choose a different character.** In a centered field containing `abc`, a real click followed by `x` produced `axbc`. The editor's center index produced `abxc`. The `placeCaretAtCenter(requiringStableIndex: true)` option refused this case before requesting a selection. It also refuses the position after a final line break, explicit direction controls and text mixing right-to-left letters with left-to-right letters or digits. Some of these clicks would agree. If it throws, inspect the state and move the scenario to a visible test. Never retry an input.
 
@@ -475,7 +660,7 @@ Changing focus can dispatch a [pending incremental search](Tests/AppKitTestingTe
 
 Escape can use the search field's separate cancel button target. The host checks that route before sending the key. On the tested system a single Escape key-down produced two empty-string actions on a field with `sendsWholeSearchString` enabled. In incremental mode, typing and pressing Return also produced two callbacks for the same text. The [search example](Examples/Tags/Tests/TagsTests/SearchSubmissionTests.swift) checks that the app starts only one lookup while a matching request is pending and accepts the same query again after completion.
 
-Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeysIncludeNumericPad = false` too. This affects `pressKey` and `performKeyEquivalent`. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
+Arrow events include both [function](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/function) and [numericPad](https://developer.apple.com/documentation/appkit/nsevent/modifierflags-swift.struct/numericpad) by default. The XCUITest driver on macOS 27.2.1 with Xcode 27.2 omitted `numericPad` on the arrows we measured. For handlers that inspect modifier flags, test a fresh fixture with `host.arrowKeysIncludeNumericPad = false` too. This affects `pressKey`, `performKeyEquivalent`, `performWindowKeyEquivalent` and prepared arrow shortcuts. The [table example](Examples/Tags/Tests/TagsTests/TableKeyboardTests.swift) runs both variants.
 
 ## Test a custom mouse handler
 

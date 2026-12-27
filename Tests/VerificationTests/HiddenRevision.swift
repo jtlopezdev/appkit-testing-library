@@ -2,7 +2,8 @@ import AppKit
 import AppKitTesting
 
 extension HiddenDriver {
-    func exerciseRevision(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+    func exerciseRevision(_ fault: Fault, monitor: DesktopMonitor, throughWindow: Bool = false) throws -> Run
+    {
         let host = try monitor.mount(RevisionPane(fault: fault), size: RevisionPane.size)
         defer { host.close() }
         host.arrowKeysIncludeNumericPad = false
@@ -86,7 +87,13 @@ extension HiddenDriver {
             try heading.exactlyOne().focus(requiringCenterHit: true)
             try host.pressKey(.rightArrow)
             route.append(Check("heading.start", try status("position")))
-            try host.pressKey(.leftArrow, modifiers: .command)
+            if throughWindow {
+                guard try host.performWindowKeyEquivalent(commandArrow: .leftArrow) else {
+                    throw Discrepancy("Command-Left was not intercepted by the window.")
+                }
+            } else {
+                try host.pressKey(.leftArrow, modifiers: .command)
+            }
             route.append(Check("heading.moved", try status("position")))
             route.append(Check("heading.intercepts", try status("intercepts")))
             try host.typePrintableASCII("!")

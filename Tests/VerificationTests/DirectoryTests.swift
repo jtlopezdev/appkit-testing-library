@@ -3,6 +3,39 @@ import AppKitTesting
 import Testing
 
 struct DirectoryTests {
+    @MainActor @Test(arguments: [Fault.directoryHealthy, .staleContactID])
+    func stableFocusAndIdenticalRowsCanHideAChangedContact(_ fault: Fault) async throws {
+        let host = try AppKitHost(DirectoryPane(fault: fault), size: DirectoryPane.size)
+        defer { host.close() }
+        let field = try host.searchField("Find contact")
+        try field.focus()
+        let typing = try field.watchFocus()
+        let completed = host.byRole(.staticText, identifier: "completed")
+        try field.typePrintableASCII("al")
+        _ = try await completed.wait { $0.value == "1" }
+        try typing.verify()
+        let contacts = try host.byRole(.table, name: "Contacts").exactlyOne()
+        try contacts.focus()
+        try host.pressKey(.downArrow)
+        let focus = try contacts.watchFocus()
+        func verifyRows() throws {
+            let snapshot = try contacts.tableSnapshot
+            #expect(snapshot.axSelectedRowIndexes == [1])
+            #expect(snapshot.nativeSelectedRowIndexes == [1])
+            #expect(snapshot.visibleRows.map(\.staticTexts) == [["Alex", "Home"], ["Alex", "Work"]])
+        }
+        try verifyRows()
+        try host.button("Preview contact").press(requiringCenterHit: true)
+        _ = try await completed.wait { $0.value == "2" }
+        try focus.verify()
+        try verifyRows()
+        #expect(try host.byRole(.staticText, identifier: "preview").read().value == "Preview T7")
+        try host.button("Open contact").press(requiringCenterHit: true)
+        let opened = try host.byRole(.staticText, identifier: "opened").read().value
+        #expect(opened == (fault == .directoryHealthy ? "Opened 1 T7" : "Opened 1 Z9"))
+        try host.checkIsolation()
+    }
+
     @MainActor @Test func searchReplyMountsACompletePage() async throws {
         let directory = DirectoryPane(fault: .directoryHealthy)
         let host = try AppKitHost(directory, size: DirectoryPane.size)

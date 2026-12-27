@@ -2,6 +2,12 @@ import AppKit
 import AppKitTesting
 
 extension HiddenDriver {
+    func exerciseInvalidation(monitor: DesktopMonitor) async throws -> SaveRepaint {
+        var pending: [Bool] = []
+        let run = try await history(.historyHealthy, .textKit1, monitor) { pending = $0 }
+        return SaveRepaint(history: run, pending: pending)
+    }
+
     func exerciseHistory(_ fault: Fault, monitor: DesktopMonitor) async throws -> Run {
         var main = try await history(fault, .textKit1, monitor)
         let modes: [HistoryMode] =
@@ -15,7 +21,10 @@ extension HiddenDriver {
         return main
     }
 
-    private func history(_ fault: Fault, _ mode: HistoryMode, _ monitor: DesktopMonitor) async throws -> Run {
+    private func history(
+        _ fault: Fault, _ mode: HistoryMode, _ monitor: DesktopMonitor,
+        observeSave: (([Bool]) -> Void)? = nil
+    ) async throws -> Run {
         let controller = HistoryPane(fault: fault, mode: mode)
         _ = NSApplication.shared
         let window = PointerWindow(
@@ -91,7 +100,15 @@ extension HiddenDriver {
             return fills.joined(separator: " ")
         }
         let before = try fault == .historyHealthy ? repaint() : nil
-        try press("Save caption")
+        if let observeSave {
+            let indicators = try ["Current", "Delayed"].map {
+                try host.byRole(.image, name: $0).exactlyOne()
+            }
+            let pending = try host.observeLayerInvalidation(of: indicators) { try press("Save caption") }
+            observeSave(pending)
+        } else {
+            try press("Save caption")
+        }
         run.record("history.receipt", try text("receipt"))
         run.mouseDowns = try text("pointer")
         route.append(try Check("all", text("route")))

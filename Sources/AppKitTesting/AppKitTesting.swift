@@ -10,7 +10,15 @@ import AppKit
 @MainActor
 public final class AppKitHost {
     private var mount: Mount?
+    private var closeObservers: NSHashTable<CloseObserver>?
     var recentActions: [StaticString] = []
+
+    func observeClose() throws -> CloseObserver {
+        let observer = CloseObserver(try context().window)
+        if closeObservers == nil { closeObservers = .weakObjects() }
+        closeObservers?.add(observer)
+        return observer
+    }
 
     /// Arrow events always include the function flag. Set this to false
     /// to omit the numeric pad flag, as in the recorded XCUITest run.
@@ -147,6 +155,7 @@ public final class AppKitHost {
     public func close() {
         guard let mount else { return }
         self.mount = nil
+        for observer in closeObservers?.allObjects ?? [] { observer.expire() }
         guard mount.owned else { return }
         // Detaching can commit the editor. Even abortEditing can send the
         // restored text of an incremental search, independently of the
@@ -180,13 +189,20 @@ public final class AppKitHost {
 
     // AppKit can call fixture code while reading permissions or resolving
     // a target. Check again at delivery, then check what the action did.
-    func deliver<Result>(requiringMouseInput: Bool = false, _ action: () -> Result) throws -> Result {
+    func deliver<Result>(
+        requiringMouseInput: Bool = false, validating validate: () throws -> Void = {},
+        _ action: () -> Result
+    ) throws -> Result {
         // Window policy can change during validation or between drag events.
         // A keyboard or accessibility action does not require a pointer route.
         if requiringMouseInput, try context().window.ignoresMouseEvents {
             throw AppKitTestError(.notHittable, "The hosted window ignores mouse events.")
         }
         try checkIsolation()
+        // A borrowed window's isolation getters can transfer a shared editor.
+        // Confirm the prepared destination before entering the action.
+        try validate()
+        try requireOpen()
         let result = action()
         try checkIsolation()
         return result
@@ -204,6 +220,27 @@ public final class AppKitHost {
         let window: NSWindow
         let root: NSView
         let owned: Bool
+
+        @MainActor var focusGeneration: UInt64? {
+            (window as? FixtureWindow)?.focusGeneration
+        }
+
+        // TextKit 1 can check key status when updating a caret without
+        // invalidating any display area. Leave borrowed windows untouched.
+        @MainActor
+        func withCaretHints(_ hint: @escaping () -> Void, during operation: () throws -> Void) rethrows {
+            guard let window = window as? FixtureWindow else {
+                try operation()
+                return
+            }
+            let outer = window.onKeyCheck
+            window.onKeyCheck = {
+                outer?()
+                hint()
+            }
+            defer { window.onKeyCheck = outer }
+            try operation()
+        }
 
         @MainActor var activeTextField: NSTextField? {
             guard let field = focusedField, field.window === window,
@@ -233,8 +270,12 @@ public final class AppKitHost {
         }
         // A window getter can close the host without detaching borrowed content.
         // Never authorize an observation or action with that expired mount.
-        guard self.mount != nil else { throw AppKitTestError(.closed, "This host has been closed.") }
+        try requireOpen()
         return mount
+    }
+
+    func requireOpen() throws {
+        guard mount != nil else { throw AppKitTestError(.closed, "This host has been closed.") }
     }
 
     func nodes() throws -> [Node] { try traversal().nodes }
@@ -249,6 +290,34 @@ public final class AppKitHost {
 
 private final class FixtureWindow: NSWindow {
     private(set) var attemptedPresentation = false
+    private(set) var focusGeneration: UInt64 = 0
+    var onKeyCheck: (() -> Void)?
+
+    override var isKeyWindow: Bool {
+        // A sample checks isolation, which reads this same property.
+        if let hint = onKeyCheck {
+            onKeyCheck = nil
+            defer { onKeyCheck = hint }
+            hint()
+        }
+        return super.isKeyWindow
+    }
+
+    // Compare the actual recipients. A control can nominate a shared editor
+    // and a rejected request need not change the recipient at all.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        func client(of view: NSResponder?) -> NSTextField? {
+            guard let editor = view as? NSTextView, editor.isFieldEditor else { return nil }
+            return editor.delegate as? NSTextField
+        }
+        let previous = firstResponder
+        let previousClient = client(of: previous)
+        let accepted = super.makeFirstResponder(responder)
+        if previous !== firstResponder || previousClient !== client(of: firstResponder) {
+            focusGeneration &+= 1
+        }
+        return accepted
+    }
 
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
         if place == .out {

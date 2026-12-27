@@ -82,6 +82,18 @@ Check for `VERIFIED` and the expected number of completed tests. AppKit can stop
 
 `make replay` checks one fresh quiet run against [six XCUITest recordings at `32336a8`](Evidence/) and [six at `f70d386`](Evidence/f70d386/). Each set includes two runs per macOS version. It verifies the original SHA-256 manifests against the reports and the current reference inputs. It also checks the recorded Git revision when available. A mismatch requires a fresh comparison. Never regenerate a checksum to accept changed inputs.
 
+The [additional checks](../Tests/VerificationTests/Contract/AlternateInputs.swift) use five fresh fixtures. Replay checks each full quiet workflow against its own expectations and compares the following results with every visible recording. These checks are separate from the 5,165 observations. The original direct inputs and their known differences remain mandatory.
+
+| Output | Fixture | What the new run must show |
+| --- | --- | --- |
+| `CARET` | Order | Center placement reproduces the edit to the prefilled Note with zero mouse-downs. |
+| `WINDOW` | Shortcuts | Command-K produces zero link actions and one interception. |
+| `WINDOW` | Revision | Command-Left leaves the Heading caret at 3, records one interception and produces `Log!` on the next edit. |
+| `WINDOW` | Label | Focusing Sender selects all five units. Typing `q` replaces them. Require a true window answer for Command-A and one sibling interception. A counted refusal fails even if the caret stays at 1 and the next edit produces `qn`. The mouse override count must still differ, zero here and one in the recording. |
+| `LAYERS` | History | After Save, only Current has a pending layer update. Redrawing both indicators produces two blue patches. Using the initial color for the clean layer predicts the recorded blue Current and light Delayed. |
+
+The [indicator test](../Tests/VerificationTests/HiddenHistory.swift) starts with two light patches. It checks that both layers are clean, presses Save once and reads pending display before any further drawing. The prediction applies to these two isolated opaque indicators. It can be wrong if another view triggers a repaint, drawing already happened, the update covers a different region or display is deferred. Keep the actual visible frame as the independent check.
+
 For one release asset, keep the original `report.json` and `report.sha256` together. Run `./Verification/replay.sh --report /path/to/report.json` from the package checkout. This requires the measured Git commit locally. It checks a fresh hidden run against that recording, including the separate probes. It cannot establish repeatability or a fresh visible result.
 
 To check repeatability with the tested commit in the local Git history, run the following command.
@@ -113,7 +125,7 @@ These measurements concern synthetic black text on a white canvas. A difference 
 
 ### Check an offscreen fill
 
-`make drawing` compares 32 offscreen fill samples per appearance with saved on-screen classifications. Drawing a view on demand can miss a stale display.
+`make drawing` checks 32 archive fills per appearance. The [drawing probe](../Tests/VerificationTests/ArchiveDrawing.swift) redraws the full button frame from the host content, then calls `sampleDrawing` for a separate 5 × 5 patch at 10% of the width and half the height. Both classifications must agree with the saved on-screen readings. All 25 pixels must be opaque and in the same color category. The recordings supply comparison values for the same two colors. This does not add fresh visible evidence for four appearances. [Negative controls](../Tests/VerificationTests/ArchiveDrawingTests.swift) include a cover that passes clicks through and a missed invalidation that a forced redraw can conceal.
 
 ### Check memory access and threading
 
@@ -122,6 +134,61 @@ These measurements concern synthetic black text on a white canvas. A difference 
 ### Check a local macOS SDK
 
 `make sdk-check SDK=/path/to/MacOSX.sdk` runs the optimized tests and consumer examples. Selecting an SDK leaves the host's AppKit runtime unchanged.
+
+### Interrupt each selection callback
+
+Run the [selection sweep](SelectionSweep.swift) in a Mac windowing session. It uses fresh hidden text views, one at a time. The optional baseline builds the library sources from the supplied trusted checkout and runs only the plain control.
+
+```sh
+./Verification/selection-sweep.sh
+./Verification/selection-sweep.sh --sampling
+./Verification/selection-sweep.sh --viewport
+./Verification/selection-sweep.sh --baseline /path/to/0.8.0
+```
+
+Start with two identical `🦊é界` spans. Measure the callback order while reading the first one. Intervene just before each callback returns, including the original label lookup, permission checks, accessibility value and selection getters, native ranges and affinity. Require the exact sequence up to the intervention. Move to the other occurrence, add a secondary range or change affinity alone, then return silently. Check the intermediate state, both actual changes, absence of notifications, final state and a fresh read. A fourth trial reasserts the same selection without changing any measured property.
+
+On arm64 macOS 27.3.1 (26C91) with Xcode 27.3 (27C47) and Swift 6.4.4, 0.8.0 accepted all 522 silent returns across the 87 callback positions per engine it reached. The earlier tracking experiment reached 128 positions per engine. Rechecking permissions after window getters increased that to 188. The plain read accepted all 1,128 returns. With the fixture reporting installed changes, all 1,128 threw `.stale`. All 376 unchanged trials succeeded in each configuration. Other builds can take different paths.
+
+**Without a reporting setter.** The `--sampling` build leaves the tracking setter unmodified. It installs getter interruptions only around the ordinary read, inside `sampleSelection(during:)`. Require the same callback path for the uninterrupted read with sampling off and on, with and without a backing layer. Check the prefix on every interrupted read. For an unbacked view, test with and without requesting layout immediately before the intervention. For a backed view, draw offscreen first. Either leave the layer clean or request both layout and redraw. Check the layer’s identity and actual display state when intervening. The reader itself must still return its original snapshot. Evaluate the sampler's two flags independently.
+
+| Engine and initial layout | Range-list changes observed | Affinity-only changes observed | Unchanged cases flagged |
+| --- | ---: | ---: | ---: |
+| TextKit 1, no layer | 376 / 376 | 0 / 188 | 0 / 188 |
+| TextKit 1, no layer, layout pending | 376 / 376 | 0 / 188 | 0 / 188 |
+| TextKit 1, clean layer | 376 / 376 | 0 / 188 | 0 / 188 |
+| TextKit 1, layer, layout and redraw pending | 376 / 376 | 0 / 188 | 0 / 188 |
+| TextKit 2, no layer | 376 / 376 | 188 / 188 | 0 / 188 |
+| TextKit 2, no layer, layout pending | 376 / 376 | 0 / 188 | 0 / 188 |
+| TextKit 2, clean layer | 376 / 376 | 188 / 188 | 0 / 188 |
+| TextKit 2, layer, layout and redraw pending | 376 / 376 | 0 / 188 | 0 / 188 |
+
+These deterministic trials start with nonempty text selections. The same command then checks 40 fresh read-only TextKit 1 views. Hold the text, size and complete glyph layout fixed. Vary the window owner, `wantsLayer` and an earlier call to `sampleDrawing()`. Inspect the real layer before preparation, after preparation and after the intervention. Test a nonempty range, a caret, an affinity change at each and an unchanged reinstallation.
+
+| Window | Backing during intervention | Nonempty range moves caught | Caret moves caught | Caret affinity flips caught |
+| --- | --- | ---: | ---: | ---: |
+| Owned | None | 1 / 1 | 1 / 1 | 1 / 1 |
+| Owned | Layer | 3 / 3 | 3 / 3 | 3 / 3 |
+| Borrowed | None | 1 / 1 | 0 / 1 | 0 / 1 |
+| Borrowed | Layer | 3 / 3 | 0 / 3 | 0 / 3 |
+
+In each window the three layered conditions used an explicit layer request, the drawing sample, or both. The offscreen drawing sample itself established a backing layer in a previously unbacked view. Observing rectangle invalidations on the backing layer brought detection of nonempty range moves from zero to six across these six trials. All eight nonempty affinity changes went undetected. No unchanged reinstallation was flagged.
+
+The sampler uses the key derived from the public [layer redraw setter](https://developer.apple.com/documentation/quartzcore/calayer/setneedsdisplay%28_%3A%29) without requesting a value. Core Animation supports [arbitrary keys](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreAnimation_guide/Key-ValueCodingExtensions/Key-ValueCodingExtensions.html). Apple gives [no general guarantee of KVO delivery](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/KeyValueObserving/Articles/KVOBasics.html). A callback prompts a fresh native read. The script checks this measured profile, including the misses. Review any change on a new runtime.
+
+The [Moon Rabbit experiment](MoonRabbit/README.md#sample-without-a-reporting-editor) includes carets, a borrowed window, different layout states and the next edit. It reproduced misses even after complete text layout. A callback count never establishes continuity. The [reporting study](MoonRabbit/README.md#detect-silent-selection-returns) checks the separate tradeoff between reporting movement and reporting every confirmed write.
+
+#### Separate viewport clipping from glyph layout
+
+The [viewport study](SelectionViewport.swift) uses a layer-backed TextKit 1 view with 1,000 identical lines in a scroll view. Keep the viewport at the top. Move between the first two lines, between the first and penultimate lines in either direction or between the last two lines. Also add a secondary range for each pair in document order. The unchanged control reinstalls the same range near the end. Verify each intermediate selection in one editor and repeat with adjacent writes in a fresh editor. Require silent tracking, equal endpoints, the same scroll position and unchanged layout extent through the operation.
+
+| Layout established before sampling | Primary moves seen | Secondary additions seen | Unchanged flagged |
+| --- | ---: | ---: | ---: |
+| No glyphs | 0 / 4 | 0 / 3 | 0 / 1 |
+| Visible rectangle only | 3 / 4 | 2 / 3 | 0 / 1 |
+| Whole document | 4 / 4 | 3 / 3 | 0 / 1 |
+
+With only the visible rectangle laid out, both missed changes were confined to the last two lines. With complete glyph layout the same offscreen changes were observable. The sampler never requests full layout to obtain a signal. Forcing layout changes the conditions of the test.
 
 ### Stress the editors and tables
 

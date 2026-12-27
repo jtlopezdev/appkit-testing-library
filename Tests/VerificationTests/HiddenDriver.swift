@@ -60,12 +60,17 @@ extension ReferenceStudies.HiddenDriver {
         }
         try validate(runs, lane: .hidden)
 
-        // A new fixture preserves the original focus-only negative control.
-        let beforeOrder = audit?.count
-        let order = try exerciseOrder(.orderHealthy, monitor: monitor, noteInput: .centerCaret)
-        try validateCenterOrder(order)
-        if let audit, let beforeOrder, audit.count != beforeOrder + 1 {
-            throw Discrepancy("Missing independent center caret fixture.")
+        // Each route starts over, preserving all direct-input negative controls.
+        let beforeProbes = audit?.count
+        let probes = try await AlternateInputs(
+            order: exerciseOrder(.orderHealthy, monitor: monitor, noteInput: .centerCaret),
+            shortcuts: exerciseShortcuts(.shortcutsHealthy, monitor: monitor, throughWindow: true),
+            revision: exerciseRevision(.revisionHealthy, monitor: monitor, throughWindow: true),
+            label: exerciseLabel(.labelHealthy, monitor: monitor, throughWindow: true),
+            save: exerciseInvalidation(monitor: monitor))
+        try probes.validate()
+        if let audit, let beforeProbes, audit.count != beforeProbes + 5 {
+            throw Discrepancy("Missing independent caret, shortcut or redraw fixture.")
         }
         try monitor.check()
         if let audit {
@@ -78,8 +83,8 @@ extension ReferenceStudies.HiddenDriver {
                     to: URL(fileURLWithPath: drawingPath), options: .atomic)
             }
         }
-        if let path = environment["APPKIT_TESTING_ORDER_EXPORT"] {
-            try JSONEncoder().encode(order).write(to: URL(fileURLWithPath: path), options: .atomic)
+        if let path = environment["APPKIT_TESTING_ALTERNATE_EXPORT"] {
+            try JSONEncoder().encode(probes).write(to: URL(fileURLWithPath: path), options: .atomic)
         }
         if let path = environment["APPKIT_TESTING_EXPORT"] {
             try JSONEncoder().encode(runs).write(to: URL(fileURLWithPath: path), options: .atomic)

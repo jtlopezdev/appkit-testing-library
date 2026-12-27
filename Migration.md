@@ -14,22 +14,41 @@ Keep the old test until both versions pass on healthy code and catch the same de
 | Unique role and name query | Exactly one exposed match in the requested scope | Missing children, another window or a replacement control | App accessibility audit and focus journey |
 | Resize | Exact hosted size or the observed negotiated size | Frames below the minimum, live window behavior | [Detached boundary cases](#choose-a-size-contract) and a real window drag |
 | Text layout and overlap | Estimated fit, ancestor clipping and pairwise frame intersection | Overlays, actual ellipses, contrast and scaling | Rendered picker at critical widths |
-| Badge or image | The current accessible label follows the model | Stale icon, tint or tab placement | Image pixels and real tab strip |
+| Badge or image | The accessible label and [sampled offscreen fill](README.md#check-what-a-badge-draws) follow the model | Missed redraw, stale icon, tint or tab placement | Image pixels and real tab strip |
 | Native press, switch or slider | One local request and the state and model changes you assert | A pointer miss or wrong persisted preference | Click or drag, then reopen settings |
 | Accessibility press or custom actions | Local Press handler result or exposed action names | Named action invocation and assistive navigation | VoiceOver action menu and activation |
 | Custom mouse handlers | Direct down, drag and up callbacks at chosen positions | Timing, tracking, window interception or gestures | Real drag and double-click |
 | Focus, caret and selection | Local responder and primary UTF-16 selection at each read | Click insertion point, pane restoration, Command-A | Click, replace text and dismiss Find |
 | Keys, text input and undo | Local editing commands or a Unicode commit and the observed effects | Keyboard layout, composition, Undo grouping | Input method, Tab order and Command-Z |
-| Key equivalent | One button or responder's answer and effect | App menu fallback or a field left uncommitted | Shortcut from the actual editing context |
+| [Key equivalent](#choose-a-shortcut-test) | One button, responder or hidden window's answer and effect, or a detached menu item's dispatch | Application routing or a field left uncommitted | Shortcut from the actual editing context |
 | Table or outline | Native and accessible row counts, selections and mounted rows | Wrong record after filtering, offscreen rows | Scroll, select and open the record |
 | Delayed update or removal | Sampled state, count, absence or scheduling gap | Transients between reads, late replies or slow drawing | Out-of-order completion test and visible progress |
+| [Overlapping requests](README.md#answer-requests-out-of-order) | Which individual callback ran, observed changes of focus or document, and the writes you assert | Unobserved changes, a later asynchronous write or the wrong real chooser | Save two different documents and reopen both files |
 | Announcement callback | Recorded order, total, destination and supplied priority | System delivery and speech | VoiceOver in the intended window |
 
 Keep stepper and segmented control activation, pop-up menus, sheets and application routing in visible tests. For asynchronous work, wait for a controlled completion before asserting final counts. Keep the original element for identity and selection checks. A locator can find a replacement with identical text.
 
 The examples use [this checkout](README.md#install-from-github). For [0.5.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.5.0/Migration.md), [0.4.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.4.0/Migration.md) or [0.3.0](https://github.com/jtlopezdev/appkit-testing-library/blob/0.3.0/Migration.md), use the matching cookbook.
 
+## Choose a shortcut test
+
+Start with a fresh fixture for each route. Use the least setup that still catches the deliberate break.
+
+| Deliberate break | Test | Evidence to require |
+| --- | --- | --- |
+| Remove a button's binding | `button.performKeyEquivalent(command: "k")` | One action on the intended record when healthy. A click could still work with a broken shortcut. |
+| Consume Command-K in a parent view | `button.performWindowKeyEquivalent(command: "k")` | The correct recipient and action count. A window can return true for either handler. |
+| Let another editor consume Command-Left | `host.performWindowKeyEquivalent(commandArrow: .leftArrow)` | Selection, interception count and the next edit. A refused offer leaves the normal editing path untested. |
+| Count a shortcut but decline it | `field.performFocusedWindowKeyEquivalent(command: "a")` | Require a true window answer, one interception and the intended next edit. |
+| Swallow Command-F in the window | `pane.verifyWindowDeclines(command: "f")` with an unchanged-state check | The original pane keeps focus and no Find field appears. A detached menu can still work when the window consumes the shortcut. |
+| Swallow Command-F in the root menu | `prepared.verify(shortcut, in: root, item: find, target: controller)` with an effect closure | One matching menu dispatch and the original Find field gaining focus. Starting in the submenu [missed this defect](Verification/MoonRabbit/README.md#check-the-detached-root). |
+| Transfer focus during typing after Escape | `pane.typePrintableASCII("abc")` on the original handle | Check [both shell receipts](Verification/MoonRabbit/README.md#check-the-next-destination). Use a [foreground journey](Verification/README.md#pair-a-search-test-with-a-keyboard-journey) for application routing. |
+
+The [Tags example](Examples/Tags/Tests/TagsTests/TagShortcutTests.swift) exercises the button, plain menu letter, shifted menu letter and menu arrow independently. Spell a shifted menu letter in uppercase on the item. The [Export experiment](Verification/MoonRabbit/README.md#separate-key-matching-from-export) found that a lowercase letter with an explicit Shift mask could take the unshifted shortcut. Keep a foreground case for application precedence, keyboard layout and Return while a deferred field binding is active. An error or a false answer can follow delivery. Never follow a refusal with another offer to complete the action.
+
 ## Inspect a panel after native dismissal
+
+In a component test, try two rows with identical visible text and different IDs. Reorder them and compare both selected indices. Use a local callback to record which ID Return actually requested. The [Moon Rabbit picker study](Verification/MoonRabbit/README.md#check-the-next-destination) caught an incorrect destination even with the expected row selected.
 
 Use this sequence in an **application integration test** that already owns the window interaction. Keep the visible steps out of quiet component tests.
 
@@ -156,6 +175,10 @@ If two rows both expose Save, inspect `AppKitTestError.candidates` locally with 
 
 ## Split a Find journey
 
+**Keep the old result available.** In a fresh fixture, start a search and hold its completion. Use a faster edit, then return to the original query. Deliver the older reply and wait for the producer to retire. Count which requests committed, including any stale write that produced identical text. Repeat across Escape and reopen. Check the field's original editor and the pane's session with `watchFocus(tracking:)` and verify the actual selection.
+
+Use the [Tags permutations](Examples/Tags/Tests/TagsTests/DelayedReplyTests.swift) for an injected lookup. The [Moon Rabbit study](Verification/MoonRabbit/README.md#delay-find-results-and-export-destinations) suspends a completed result in its original task so that cancellation still reaches the worker. With a borrowed window, forward responder changes to `watch.sample()` and keep the production observer in place. Compare the final document separately. A watch can detect loss of context, but the application must decide how to handle the late response.
+
 For a component that accepts a window announcement callback, pass a fresh recorder at construction. This replaces the system posting boundary in the hidden fixture. An app that calls `NSAccessibility.post` directly needs a local adapter at that boundary.
 
 <!--
@@ -211,18 +234,24 @@ SPDX-License-Identifier: MIT-0
 
 ```swift
 let document = try host.textArea("Tag list")
-try #require(try document.textSelection.range == NSRange(location: 15, length: 3))
+let original = try document.textSelection
+try #require(original.range == NSRange(location: 15, length: 3) && original.text == "cat")
 try host.button("Next").press()
 let afterNext = try document.textSelection
 #expect(afterNext.range == NSRange(location: 3, length: 3))
+#expect(afterNext.text == original.text && afterNext != original)
 try host.button("Previous").press()
 let afterPrevious = try document.textSelection
-#expect(afterPrevious.range == NSRange(location: 15, length: 3))
+#expect(afterPrevious == original)
 ```
 
 <!-- SPDX-SnippetEnd -->
 
 Swap the two button selectors in a disposable copy. Next now selects offset 11 instead of 3. Previous still returns to 15 and the action count is still two. Checking only the final selection or count misses the defect. Restore the selectors and rerun the same test.
+
+On a wrapped page, also compare the underlying native ranges with independently expected physical rows. A soft line separator can occupy one TextKit unit and zero accessible units. Selection equality uses the accessible range, exact UTF-16 units and `nativeAffinity`. Compare the first two individually if your control has no native editor. [Equal snapshots](Tests/AppKitTestingTests/SelectionAffinityTests.swift) can still respond differently to Shift–Right, so assert the next movement and edit. If an older callback can restore a saved selection, check what observers saw during the edit and again when it returned. The [Moon Rabbit study](Verification/MoonRabbit/README.md#which-selection-survives-a-repaint) includes an intervening change back to the original range.
+
+An in-progress drag can defer the native notification until after a selection read. If you own the editor, [report an installed change](Examples/Tags/Tests/TagsTests/TagSelectionTests.swift) synchronously with `Element.TextSelection.reportChange(in: editor)`. Include secondary ranges and affinity. To require that no writer intervened, report confirmed reinstallations too. Unreported round trips can still escape the read. Keep the visible test for actual pointer tracking.
 
 Keep a visible Shift-Return test if the delegate reads `NSApp.currentEvent`. Start on the middle match and check that the previous match wins. A hidden `try host.pressKey(.return, modifiers: .shift)` delivers Shift directly to the responder and leaves the application’s current event alone.
 
