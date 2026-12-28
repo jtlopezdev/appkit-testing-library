@@ -5,7 +5,7 @@ import AppKit
 import AppKitTesting
 import Testing
 
-enum FlagShortcut: CaseIterable { case button, menu, shiftedMenu, menuArrow }
+enum FlagShortcut: CaseIterable { case button, item, menu, shiftedMenu, menuArrow }
 
 @Test(arguments: FlagShortcut.allCases)
 @MainActor
@@ -38,6 +38,13 @@ func flaggingATagUpdatesTheNameAndPaintsTheBadge(_ route: FlagShortcut) throws {
     case .button:
         let flag = try host.button("Flag tag")
         #expect(try flag.performWindowKeyEquivalent(command: "k"))
+    case .item:
+        let tags = NSMenu()
+        let item = tags.addItem(withTitle: "Flag tag", action: #selector(TagBadge.flag), keyEquivalent: "")
+        item.target = badge
+        let command = try prepared.menuItem(item, in: tags, target: badge)
+        try #require(command.enabled && !command.hidden)
+        try command.activate { badge.actions == 1 }
     case .menu, .shiftedMenu, .menuArrow:
         let root = NSMenu()
         let tags = NSMenu()
