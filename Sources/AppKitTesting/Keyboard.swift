@@ -175,7 +175,7 @@ struct FocusedInput {
     private let client: NSTextField?
     private let generation: UInt64?
 
-    init(_ element: Element) throws {
+    init(_ element: Element, samplingSelection: Bool = false) throws {
         guard let host = element.host else { throw AppKitTestError(.closed, "The host has been released.") }
         self.host = host
         self.element = element
@@ -186,6 +186,14 @@ struct FocusedInput {
         }
         self.responder = responder
         client = mount.focusedField
+        // The first traversal also calls identity getters. Only preflight
+        // the exact native client already focused inside this mount.
+        if samplingSelection, responder is NSTextView {
+            let owner = client ?? responder
+            if mount.contains(owner), element.item === owner || element.item === client?.cell {
+                try element.requireSelectionPermissions()
+            }
+        }
         originalNode = try element.live(forActivation: true).1
         try validate(originalNode)
     }
@@ -240,6 +248,11 @@ struct FocusedInput {
     // the recipient, including a shared editor's current client.
     func checkSamplingAccess() throws {
         try host.requireOpen()
+        try confirmFocus()
+        // Even an accessibility identity getter can consult selectedRanges.
+        // Check the original grant before asking for identity, then check
+        // again after identity and isolation callbacks before a native read.
+        try element.requireSelectionPermissions(on: originalNode)
         try confirmRecipient()
         try element.requireSelectionAccess(to: originalNode, in: host)
         try confirmFocus()

@@ -148,6 +148,23 @@ struct RunLoopSelectionTests {
         try host.checkIsolation()
     }
 
+    @Test func deniedBeforeSamplingDoesNotEnterAnIdentityGetter() throws {
+        let view = LoopEditor(usingTextLayoutManager: false)
+        let host = try AppKitHost(view)
+        defer { host.close() }
+        let item = try host.byRole(.textArea).exactlyOne()
+        try item.focus()
+        var calls = 0
+        view.denied = true
+        expectFailure(.unsupported) {
+            _ = try item.sampleSelection { calls += 1 }
+        }
+        view.denied = false
+        #expect(calls == 0 && view.denials > 0)
+        #expect(view.deniedReads == 0)
+        try host.checkIsolation()
+    }
+
     @Test func accessLostOnlyAtLoopEntry() throws {
         let view = LoopEditor(usingTextLayoutManager: false)
         view.string = "private message"
@@ -155,16 +172,38 @@ struct RunLoopSelectionTests {
         defer { host.close() }
         let item = try host.byRole(.textArea).exactlyOne()
         try item.focus()
+        // Deny exactly across the entry sample at order zero. Other AppKit
+        // work in the turn can read the editor independently of this test.
+        var trace = ""
+        let setAccess: @MainActor (Bool) -> Void = { denied in
+            view.denied = denied
+            trace += denied ? "A" : "B"
+        }
+        let mode = CFRunLoopMode(RunLoop.Mode.eventTracking.rawValue as CFString)
+        let deny = try #require(
+            CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.entry.rawValue, false, -1) { _, _ in
+                MainActor.assumeIsolated { setAccess(true) }
+            })
+        let restore = try #require(
+            CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.entry.rawValue, false, 1) { _, _ in
+                MainActor.assumeIsolated { setAccess(false) }
+            })
+        CFRunLoopAddObserver(CFRunLoopGetMain(), deny, mode)
+        CFRunLoopAddObserver(CFRunLoopGetMain(), restore, mode)
+        defer {
+            CFRunLoopObserverInvalidate(deny)
+            CFRunLoopObserverInvalidate(restore)
+        }
         var calls = 0
         let error = expectFailure(.unsupported) {
             _ = try item.sampleSelection {
                 calls += 1
-                view.denied = true
-                turn(.eventTracking) { view.denied = false }
+                turn(.eventTracking) { trace += "C" }
             }
         }
         #expect(!error.contains("private message"))
-        #expect(calls == 1 && !view.denied && view.deniedReads == 0)
+        #expect(trace == "ABC" && calls == 1 && !view.denied)
+        #expect(view.denials > 0 && view.deniedReads == 0)
         let next = try item.sampleSelection { turn(.eventTracking) {} }
         #expect(next.intermediateCount > 0 && !next.observedRangeChange && !next.observedAffinityChange)
         try host.checkIsolation()
@@ -269,13 +308,24 @@ struct RunLoopSelectionTests {
 private final class LoopEditor: NSTextView {
     var checks = 0
     var denied = false
+    var denials = 0
     var deniedReads = 0
     var onRead: (() -> Void)?
+
+    // An accessibility identity probe can itself consult native selection.
+    // This makes that indirect read deterministic even on newer AppKit.
+    override func isAccessibilityElement() -> Bool {
+        if denied { _ = selectedRanges }
+        return super.isAccessibilityElement()
+    }
 
     override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
         if selector == #selector(NSAccessibilityProtocol.accessibilitySelectedTextRange) {
             checks += 1
-            if denied { return false }
+            if denied {
+                denials += 1
+                return false
+            }
         }
         return super.isAccessibilitySelectorAllowed(selector)
     }

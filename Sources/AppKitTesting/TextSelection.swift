@@ -66,8 +66,8 @@ extension Element {
         try host.requireOpen()
     }
 
-    func requireSelectionPermissions(on node: Node) throws {
-        let attributes = AccessibilityAttributes(node.item)
+    func requireSelectionPermissions(on node: Node? = nil) throws {
+        let attributes = AccessibilityAttributes(node?.item ?? item)
         guard atLookup.role == .textField || atLookup.role == .textArea, atLookup.subrole != .secureTextField,
             attributes.allowsValue,
             attributes.allows(#selector(NSAccessibilityProtocol.accessibilitySelectedTextRange)),

@@ -84,7 +84,7 @@ private final class SelectionSampler {
             throw AppKitTestError(
                 .unsupported, "Cannot start a selection sample inside a sample of this element.")
         }
-        input = try FocusedInput(element)
+        input = try FocusedInput(element, samplingSelection: true)
         guard let editor = input.originalTextEditor else {
             throw AppKitTestError(.unsupported, "Sampling requires a native text editor.")
         }
