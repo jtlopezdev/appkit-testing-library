@@ -1,7 +1,8 @@
 import AppKitTesting
 
 extension HiddenDriver {
-    func exerciseShortcuts(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+    func exerciseShortcuts(_ fault: Fault, monitor: DesktopMonitor, throughWindow: Bool = false) throws -> Run
+    {
         let host = try monitor.mount(ShortcutPane(fault: fault), size: ShortcutPane.size)
         defer { host.close() }
         func status(_ id: String) throws -> String? {
@@ -72,8 +73,11 @@ extension HiddenDriver {
         run.mouseDowns = try status("pointer")
         if fault == .shortcutsHealthy {
             let link = try host.byRole(.button, name: "Link").exactlyOne()
-            guard try link.performKeyEquivalent(command: "k") else {
-                throw Discrepancy("Link declined its local Command-K binding.")
+            let handled =
+                try throughWindow
+                ? link.performWindowKeyEquivalent(command: "k") : link.performKeyEquivalent(command: "k")
+            guard handled else {
+                throw Discrepancy("Command-K was declined.")
             }
             run.linkRoute = try status("linkRoute")
         }

@@ -66,7 +66,7 @@ xcrun swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
 # the merged output a CI log sees, including the last line and exit status.
 check_duplicate() {
     local report="${reports[0]}" log="$out/duplicate.log" code=0
-    "$out/replay" --pair "$out/hidden.json" "$out/hidden-order.json" "$report" "$report" > "$log" 2>&1 || code=$?
+    "$out/replay" --pair "$out/hidden.json" "$out/hidden-alternate.json" "$report" "$report" > "$log" 2>&1 || code=$?
     if [[ "$code" != 1 || "$(tail -n 1 "$log")" != "Offline comparison failed. Supply two different reports in chronological order." ]]; then
         echo "Duplicate comparison must fail with an intact final diagnostic. Inspect $log" >&2
         exit 1
@@ -78,11 +78,11 @@ replay() {
     shift 2
     local drawing=""
     if [[ "$mode" == --drawing ]]; then drawing="$out/$result-drawing.json"; fi
-    APPKIT_TESTING_ORDER_EXPORT="$out/$result-order.json" \
+    APPKIT_TESTING_ALTERNATE_EXPORT="$out/$result-alternate.json" \
     APPKIT_TESTING_DRAWING="$drawing" APPKIT_TESTING_APPEARANCE="$appearance" APPKIT_TESTING_EXPORT="$out/$result.json" \
         ./Verification/test.sh --filter HiddenDriver "$@" | tee "$out/$result.log"
     test -s "$out/$result.json"
-    test -s "$out/$result-order.json"
+    test -s "$out/$result-alternate.json"
     if [[ -n "$appearance" ]]; then
         grep -F "MEASURE  $appearance verified and released " "$out/$result.log" >/dev/null || {
             echo "Missing appearance and teardown checks for $appearance" >&2
@@ -92,15 +92,15 @@ replay() {
     check_inputs
     if [[ "$mode" == --drawing ]]; then
         test -s "$drawing"
-        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+        "$out/replay" --drawing "$appearance" "$drawing" "$out/$result.json" "$out/$result-alternate.json" "${reports[@]}"
     elif [[ "$mode" == --appearances || "$mode" == --report ]]; then
-        "$out/replay" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+        "$out/replay" "$out/$result.json" "$out/$result-alternate.json" "${reports[@]}"
     else
         # Ordinary replay checks the matrix with the same fresh export. Only
         # explicit review requires Git history in addition to the manifests.
         local comparison="$mode"
         if [[ -z "$comparison" ]]; then comparison=--matrix; fi
-        "$out/replay" "$comparison" "$out/$result.json" "$out/$result-order.json" "${reports[@]}"
+        "$out/replay" "$comparison" "$out/$result.json" "$out/$result-alternate.json" "${reports[@]}"
     fi
 }
 

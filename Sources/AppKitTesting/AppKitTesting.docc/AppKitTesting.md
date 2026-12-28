@@ -21,6 +21,7 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 
 - ``AppKitHost``
 - ``AppKitHost/init(window:)``
+- ``PreparedWindow``
 - ``AppKitHost/contentSize``
 - ``AppKitHost/resize(to:)``
 - ``AppKitHost/requestContentSize(_:)``
@@ -44,6 +45,9 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``Element/isFocused``
 - ``Locator/read()``
 - ``Element/textSelection``
+- ``Element/sampleSelection(during:)``
+- ``Element/SelectionSamples``
+- ``Element/TextSelection/reportChange(in:)``
 - ``Element/tableSnapshot``
 - ``Element/customActionNames``
 - ``AnnouncementRecorder``
@@ -51,6 +55,20 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``AnnouncementRecorder/snapshot(for:)``
 - ``AnnouncementRecorder/requestCount``
 - ``AnnouncementRecorder/requests(in:)``
+
+### Delayed replies
+
+- ``ReplyQueue``
+- ``ReplyQueue/capture(_:reply:)``
+- ``ReplyQueue/respond(to:with:)``
+- ``ReplyQueue/deliveryOrder``
+- ``ReplyQueue/activeIndices``
+- ``ReplyQueue/returnOrder``
+- ``Element/watchFocus(tracking:)``
+- ``FocusWatch``
+- ``FocusWatch/sample()``
+- ``FocusWatch/read(_:)``
+- ``FocusWatch/verify()``
 
 ### Interactions
 
@@ -61,17 +79,29 @@ meaningful step. Read <doc:Guarantees> before replacing a test in a running app.
 - ``Element/placeCaretAtCenter(requiringStableIndex:)``
 - ``Element/selectAllText()``
 - ``AppKitHost/typePrintableASCII(_:)``
+- ``Element/typePrintableASCII(_:)``
 - ``AppKitHost/insertText(_:)``
 - ``AppKitHost/pressKey(_:modifiers:)``
 - ``AppKitHost/performKeyEquivalent(_:modifiers:)``
 - ``Element/performKeyEquivalent(_:modifiers:)``
 - ``Element/performKeyEquivalent(command:)``
+- ``Element/performWindowKeyEquivalent(command:)``
+- ``Element/verifyWindowDeclines(command:unchanged:)``
+- ``Element/performFocusedWindowKeyEquivalent(command:)``
+- ``AppKitHost/performWindowKeyEquivalent(commandArrow:extendingSelection:)``
+- ``PreparedWindow/Shortcut``
+- ``PreparedWindow/verify(_:in:item:target:effect:)``
+- ``PreparedWindow/verify(_:item:target:effect:)``
+- ``PreparedWindow/verify(_:button:effect:)``
 - ``LocalMouseEventTarget``
 - ``Element/sendMouse(_:modifiers:)``
 
 ### Geometry and text layout
 
 - ``Element/geometry``
+- ``Element/sampleDrawing(at:radius:)``
+- ``AppKitHost/observeLayerInvalidation(of:during:)``
+- ``Element/DrawingPixel``
 - ``Element/overlaps(_:)``
 - ``Element/textFits``
 - ``Element/textLayout``

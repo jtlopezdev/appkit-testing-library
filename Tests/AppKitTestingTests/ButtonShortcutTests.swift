@@ -4,6 +4,102 @@ import Testing
 
 @MainActor
 struct ButtonShortcutTests {
+    @Test(arguments: [true, false])
+    func theLastIsolationCheckCannotRerouteAShortcut(throughWindow: Bool) throws {
+        _ = NSApplication.shared
+        let last = try offer(throughWindow: throughWindow, changingAt: nil)
+        try #require(last > 0)
+        _ = try offer(throughWindow: throughWindow, changingAt: last)
+    }
+
+    private func offer(throughWindow: Bool, changingAt index: Int?) throws -> Int {
+        let window = BoundaryWindow()
+        defer { window.close() }
+        let form = SaveForm(frame: window.contentRect(forFrameRect: window.frame))
+        window.contentView = form
+        let prepared = try PreparedWindow(window)
+        let host = prepared.host
+        defer { host.close() }
+        form.save.keyEquivalent = "s"
+        form.save.keyEquivalentModifierMask = .command
+        let save = try host.button("Save")
+        var offeredAt = 0
+        window.offer = { offeredAt = window.reads }
+        form.save.onOffer = { offeredAt = window.reads }
+        defer {
+            window.disarm()
+            form.save.onOffer = nil
+        }
+        window.arm(at: index) { form.save.action = #selector(SaveForm.replace) }
+        let result = Result {
+            if throughWindow { return try save.performWindowKeyEquivalent(command: "s") }
+            return try save.performKeyEquivalent(command: "s")
+        }
+        if index != nil {
+            #expect(form.save.action == #selector(SaveForm.replace))
+            #expect(throws: AppKitTestError.self) { try result.get() }
+            #expect(offeredAt == 0)
+            #expect(form.saved.isEmpty)
+        } else {
+            _ = try result.get()
+        }
+        return offeredAt
+    }
+
+    @Test func anotherButtonsGetterCannotRetargetTheLastWindowCheck() throws {
+        let form = SaveForm()
+        let foreign = SaveForm()
+        let other = try AppKitHost(foreign)
+        defer { other.close() }
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        form.save.keyEquivalent = "s"
+        form.save.keyEquivalentModifierMask = .command
+        let sibling = InspectingButton()
+        form.addSubview(sibling)
+        let save = try host.button("Save")
+        form.changeOnValidation = {
+            sibling.onSecondRead = { form.save.target = foreign }
+        }
+        #expect(throws: AppKitTestError.self) { _ = try save.performWindowKeyEquivalent(command: "s") }
+        #expect(form.save.target === foreign)
+        #expect(form.save.equivalents.isEmpty && form.saved.isEmpty && foreign.saved.isEmpty)
+    }
+
+    @Test func theWindowReceivesOneShiftedOfferWithNoFallback() throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        form.save.keyEquivalent = "S"
+        form.save.keyEquivalentModifierMask = [.command, .shift]
+        form.save.declineAfterHandling = true
+        let save = try host.button("Save")
+        #expect(try !save.performWindowKeyEquivalent(command: "S"))
+        #expect(form.saved == [""])
+        #expect(form.save.equivalents.count == 1)
+        #expect(form.save.equivalents.first?.characters == "s")
+        #expect(form.save.equivalents.first?.charactersIgnoringModifiers == "S")
+        try host.checkIsolation()
+    }
+
+    @Test func aCompetingWindowBindingInstalledDuringValidationStopsBothButtons() throws {
+        let form = SaveForm()
+        let host = try AppKitHost(form)
+        defer { host.close() }
+        let save = try host.button("Save")
+        form.save.keyEquivalent = "s"
+        form.save.keyEquivalentModifierMask = .command
+        let other = NSButton(title: "Other", target: form, action: #selector(SaveForm.record))
+        other.keyEquivalent = "s"
+        other.keyEquivalentModifierMask = .command
+        form.changeOnValidation = { form.addSubview(other) }
+        #expect(throws: PreparedWindow.Failure.invalidBinding) {
+            _ = try save.performWindowKeyEquivalent(command: "s")
+        }
+        #expect(other.superview === form)
+        #expect(form.saved.isEmpty && form.save.equivalents.isEmpty)
+    }
+
     @Test func aWorkingPressDoesNotProveThatReturnCanSaveTheDraft() throws {
         let form = SaveForm()
         let host = try AppKitHost(form)
@@ -31,6 +127,26 @@ struct ButtonShortcutTests {
         #expect(form.saved == ["Ada", "Ada"])
         #expect(form.save.clicks == 2)
         try host.checkIsolation()
+    }
+}
+
+private final class InspectingButton: NSButton {
+    var onSecondRead: (() -> Void)?
+    private var reads = 0
+
+    override var keyEquivalent: String {
+        get {
+            if onSecondRead != nil {
+                reads += 1
+                if reads == 2 {
+                    let change = onSecondRead
+                    onSecondRead = nil
+                    change?()
+                }
+            }
+            return super.keyEquivalent
+        }
+        set { super.keyEquivalent = newValue }
     }
 }
 
@@ -66,13 +182,16 @@ private final class SaveForm: NSView {
     required init?(coder: NSCoder) { nil }
 
     @objc func record(_ sender: NSButton) { saved.append(field.stringValue) }
+    @objc func replace(_ sender: NSButton) { saved.append("wrong action") }
 }
 
 private final class ShortcutButton: NSButton {
+    var onOffer: (() -> Void)?
     var clicks = 0
     var equivalents: [NSEvent] = []
     var declineAfterHandling = false
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        onOffer?()
         equivalents.append(event)
         let accepted = super.performKeyEquivalent(with: event)
         return !declineAfterHandling && accepted

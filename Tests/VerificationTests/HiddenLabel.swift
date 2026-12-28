@@ -2,7 +2,16 @@ import AppKit
 import AppKitTesting
 
 extension HiddenDriver {
-    func exerciseLabel(_ fault: Fault, monitor: DesktopMonitor) throws -> Run {
+    func requireSelectAllInterception(_ original: Element, count: () throws -> String?) throws {
+        guard try count() == "0" else { throw Discrepancy("Unexpected prior interception.") }
+        let handled = try original.performFocusedWindowKeyEquivalent(command: "a")
+        let after = try count()
+        guard handled, after == "1" else {
+            throw Discrepancy("Select All requires window consumption and one interception.")
+        }
+    }
+
+    func exerciseLabel(_ fault: Fault, monitor: DesktopMonitor, throughWindow: Bool = false) throws -> Run {
         let window = PointerWindow(
             contentRect: NSRect(origin: .zero, size: LabelPane.size), styleMask: [.titled, .closable],
             backing: .buffered, defer: false)
@@ -71,15 +80,34 @@ extension HiddenDriver {
         run.windowMouseDowns = try status("windowDowns")
         if fault == .labelHealthy {
             let sender = host.byRole(.textField, name: "Sender")
-            try sender.exactlyOne().placeCaretAtCenter(requiringStableIndex: true)
+            let original = try sender.exactlyOne()
+            if throughWindow {
+                // Focus can give the same selection as the custom click.
+                // Keep the mouse override count independent of the selection.
+                try original.focus(requiringCenterHit: true)
+            } else {
+                try original.placeCaretAtCenter(requiringStableIndex: true)
+            }
             route.append(Check("sender.overrides", try status("overrides")))
             route.append(Check("sender.position", try position("sender", in: sender.exactlyOne())))
-            try host.typePrintableASCII("q")
+            if throughWindow {
+                try original.typePrintableASCII("q")
+            } else {
+                try host.typePrintableASCII("q")
+            }
             route.append(Check("sender.insert", try sender.read().value))
-            try sender.exactlyOne().selectAllText()
+            if throughWindow {
+                try requireSelectAllInterception(original) { try status("intercepts") }
+            } else {
+                try sender.exactlyOne().selectAllText()
+            }
             route.append(Check("sender.intercepts", try status("intercepts")))
             route.append(Check("sender.selection", try position("sender.all", in: sender.exactlyOne())))
-            try host.typePrintableASCII("n")
+            if throughWindow {
+                try original.typePrintableASCII("n")
+            } else {
+                try host.typePrintableASCII("n")
+            }
             route.append(Check("sender.result", try sender.read().value))
         }
         run.labelRoute = route

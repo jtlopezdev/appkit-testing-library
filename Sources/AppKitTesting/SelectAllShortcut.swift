@@ -9,7 +9,7 @@ extension PreparedWindow {
     /// The field must have some unselected text. The source menu stays untouched.
     /// Use a visible test for application target selection, validation and precedence.
     public func verifySelectAll(_ item: NSMenuItem, in field: Element) throws {
-        try checked {
+        let (node, request) = try checkingMenu {
             let (owner, node) = try field.activationTarget()
             guard owner === host else { throw Failure.outsideWindow }
             try field.requireSelectionAccess(to: node, in: owner)
@@ -22,7 +22,10 @@ extension PreparedWindow {
             guard editor.isFieldEditor, editor.selectedRange() != full else {
                 throw AppKitTestError(.unsupported, "Start with some unselected text in the field editor.")
             }
-            try offerSelectAll(item, to: editor, fullRange: full) {
+            @MainActor func confirmDestination() throws {
+                try field.confirmSelectionDestination(node, editor: editor, text: text)
+            }
+            try offerSelectAll(item, to: editor, fullRange: full, beforeDelivery: confirmDestination) {
                 let current = try field.selectionEditor(
                     for: node, in: owner, checkingCenter: false, matching: text)
                 guard current === editor, input.currentEditor() === editor, editor.isFieldEditor else {
@@ -30,22 +33,24 @@ extension PreparedWindow {
                 }
             }
             try field.verifySelection(full, in: editor, text: text)
+            return (node, SelectionRequest(editor: editor, range: full, text: text))
         }
+        try field.confirmSelectionDestination(node, editor: request.editor, text: request.text)
+        try request.checkEditor()
+        guard node.focused, window.firstResponder === request.editor else { throw Failure.focusChanged }
     }
 
     private func offerSelectAll(
-        _ item: NSMenuItem, to editor: NSTextView, fullRange: NSRange, checkEditor: () throws -> Void
+        _ item: NSMenuItem, to editor: NSTextView, fullRange: NSRange, beforeDelivery: () throws -> Void,
+        checkEditor: () throws -> Void
     ) throws {
-        guard let menu = item.menu else { throw Failure.invalidBinding }
-        let root = try detachedRoot(of: menu)
         let shortcut = Shortcut("a", keyCode: 0)
         let action = #selector(NSText.selectAll(_:))
+        let binding = try MenuBinding(item, shortcut: shortcut, target: nil)
         let event = try shortcut.event(in: window)
         @MainActor func validate() throws {
-            guard try uniqueItem(in: root, shortcut: shortcut) === item,
-                item.menu === menu, try detachedRoot(of: menu) === root,
-                item.action == action, item.target == nil, item.isEnabled,
-                !item.isHiddenOrHasHiddenAncestor, !item.isAlternate, item.submenu == nil,
+            try binding.validate()
+            guard binding.action == action,
                 item.keyEquivalent == "a", item.keyEquivalentModifierMask == .command
             else { throw Failure.invalidBinding }
             try checkEditor()
@@ -60,11 +65,23 @@ extension PreparedWindow {
         let mount = try host.context()
         try mount.requireLocalMenuTarget(editor, action: action, rechecking: validate)
         // Menu inspection can select all the text before we offer the shortcut.
-        guard editor.selectedRange() != fullRange else {
-            throw AppKitTestError(.stale, "The text became fully selected during shortcut validation.")
+        func confirmIncompleteSelection() throws {
+            guard editor.selectedRange() != fullRange else {
+                throw AppKitTestError(.stale, "The text became fully selected during shortcut validation.")
+            }
         }
-        let handled = try host.deliver { isolated.performKeyEquivalent(with: event) }
+        try confirmIncompleteSelection()
+        let receipt = MenuDispatch(
+            item: local, menu: isolated, target: editor, action: action, key: MenuKey(local))
+        @MainActor func confirmDelivery() throws {
+            try beforeDelivery()
+            try confirmIncompleteSelection()
+        }
+        let handled = try host.deliver(validating: confirmDelivery) {
+            receipt.observe(in: [isolated]) { isolated.performKeyEquivalent(with: event) }
+        }
         try validate()
         guard handled else { throw Failure.effectMissing(handled: false) }
+        try receipt.requireSingleDispatch()
     }
 }

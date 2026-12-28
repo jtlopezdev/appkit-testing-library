@@ -17,7 +17,10 @@ extension Element {
             throw AppKitTestError(.unsupported, "The control does not expose its text.")
         }
         let editor = try selectionEditor(for: node, in: host, checkingCenter: false, matching: original)
-        try host.deliver { editor.selectAll(nil) }
+        @MainActor func confirmDelivery() throws {
+            try confirmSelectionDestination(node, editor: editor, text: original)
+        }
+        try host.deliver(validating: confirmDelivery) { editor.selectAll(nil) }
         try verifySelection(NSRange(location: 0, length: original.utf16.count), in: editor, text: original)
     }
 
@@ -25,8 +28,8 @@ extension Element {
     /// its live NSTextView for the insertion index at the hit-tested center,
     /// then requests one collapsed selection if the accessible and native
     /// contents still match in UTF-16. Does not send a mouse event.
-    /// Verifies a single caret without marked text in the same document before
-    /// and after resolving the final query.
+    /// Requests downstream affinity and verifies it with the single caret.
+    /// Checks for marked text and document changes around the final query.
     /// On failure the editor may already have committed an earlier edit
     /// or received the selection request.
     /// Check textSelection and the effect of subsequent input. Use visible
@@ -66,6 +69,7 @@ extension Element {
                 "The text contains competing directions or direction controls. Check the visible click.")
         }
         let selection = editor.selectedRange()
+        let affinity = editor.selectionAffinity
         func confirmEditor(beforeDelivery: Bool = false) throws {
             let (_, current) = try activationTarget()
             func confirmFocus() throws {
@@ -89,7 +93,8 @@ extension Element {
                 try requireSingleRange(in: editor)
             }
             try confirmFocus()
-            guard editor.string.utf16.elementsEqual(original.utf16), editor.selectedRange() == selection
+            guard editor.string.utf16.elementsEqual(original.utf16), editor.selectedRange() == selection,
+                editor.selectionAffinity == affinity
             else {
                 throw AppKitTestError(.stale, "The editor changed during insertion point lookup.")
             }
@@ -156,10 +161,22 @@ extension Element {
             throw AppKitTestError(.notHittable, "Text layout changed under the center point.")
         }
         try confirmEditor(beforeDelivery: true)
-        try host.deliver(requiringMouseInput: true) {
+        @MainActor func confirmPlacement() throws {
+            try confirmSelectionDestination(node, editor: editor, text: original)
+            guard editor.selectedRange() == selection, editor.selectionAffinity == affinity,
+                center() == start,
+                editor.convert(start, from: nil) == point, node.focused,
+                view.window?.firstResponder === editor
+            else { throw AppKitTestError(.stale, "The insertion point changed before placement.") }
+        }
+        try host.deliver(requiringMouseInput: true, validating: confirmPlacement) {
             editor.setSelectedRange(range, affinity: .downstream, stillSelecting: false)
         }
-        try verifySelection(range, in: editor, text: original)
+        let result = try readTextSelection(
+            verifying: SelectionRequest(editor: editor, range: range, text: original))
+        guard result.nativeAffinity == .downstream else {
+            throw AppKitTestError(.rejected, "The editor did not retain the requested caret affinity.")
+        }
     }
 
     // A visual boundary can have two logical positions. Digits can form a
@@ -175,6 +192,26 @@ extension Element {
 
     func verifySelection(_ range: NSRange, in editor: NSTextView, text: String) throws {
         _ = try readTextSelection(verifying: SelectionRequest(editor: editor, range: range, text: text))
+    }
+
+    // A borrowed window can reuse the very same NSTextView while checking
+    // isolation. Check the client before reading anything from that editor.
+    func confirmSelectionDestination(_ node: Node, editor: NSTextView, text: String) throws {
+        func confirmClient() throws {
+            guard node.focused, node.view?.window?.firstResponder === editor else {
+                throw AppKitTestError(.noFocus, "The editor changed clients before selection.")
+            }
+        }
+        try confirmClient()
+        let current = try node.recheckIdentity()
+        _ = try current.editableView()
+        try requireSelectionPermissions(on: current)
+        try confirmClient()
+        try requireSingleRange(in: editor)
+        guard editor.isEditable, editor.string.utf16.elementsEqual(text.utf16) else {
+            throw AppKitTestError(.stale, "The editor changed before selection.")
+        }
+        try confirmClient()
     }
 
     private func requirePlainText(_ view: NSView, editor: NSTextView? = nil) throws {

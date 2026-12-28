@@ -198,17 +198,24 @@ struct Node {
         else {
             throw AppKitTestError(.unsupported, "Text measurement requires readable content.")
         }
-        try location.confirm(item)
-        guard item.isAccessibilityElement() else {
-            throw AppKitTestError(.stale, "The text element left the accessibility tree.")
+        guard try recheckIdentity().enabled == enabled else {
+            throw AppKitTestError(.stale, "The text element changed during measurement.")
         }
+    }
+
+    // Check a single original item after callbacks without traversing the
+    // whole tree again or reading the contents of a restricted editor.
+    func recheckIdentity() throws -> Node {
+        try location.confirm(item)
+        guard Self.permits(#selector(NSAccessibilityProtocol.isAccessibilityElement), on: item),
+            item.isAccessibilityElement()
+        else { throw AppKitTestError(.stale, "The element left the accessibility tree.") }
         let current = try Node(item, children: [], omitted: 0, owner: location, content: location.root)
         try location.confirm(item)
         guard current.role == role, current.subrole == subrole, current.name == name,
-            current.identifier == identifier, current.enabled == enabled
-        else {
-            throw AppKitTestError(.stale, "The text element changed during measurement.")
-        }
+            current.identifier == identifier
+        else { throw AppKitTestError(.stale, "The element changed during validation.") }
+        return current
     }
 
     private static func isEnabled(_ item: any NSAccessibilityProtocol) -> Bool {

@@ -34,7 +34,8 @@ extension AppKitHost {
     /// Each character uses the corresponding ANSI key with Shift when needed.
     /// This does not send separate `flagsChanged` events. XCUITest can use
     /// different keys for the same text when typing a string in bulk.
-    /// Each event goes to the content's current first responder. App-level
+    /// Each event goes to the content's current first responder. Use
+    /// `Element.typePrintableASCII(_:)` to stop if the recipient changes. App-level
     /// shortcuts and custom window event routing require a visible test.
     /// Calls can share an undo group. For event-based undo, wait for the
     /// editor's undo manager to close its group before a separate edit.
@@ -99,10 +100,10 @@ extension AppKitHost {
         }
         let mount = try context()
         let stroke = Stroke(key, modifiers: modifiers, includeNumericPad: arrowKeysIncludeNumericPad)
-        let (responder, event) = try mount.prepareInput(for: .shortcut(key, modifiers)) {
+        let (responder, event, confirm) = try mount.prepareInput(for: .shortcut(key, modifiers)) {
             try stroke.event(.keyDown, in: mount.window)
         }
-        return try deliver { responder.performKeyEquivalent(with: event) }
+        return try deliver(validating: confirm) { responder.performKeyEquivalent(with: event) }
     }
 
     /// Offers a Unicode string once to the focused text input client.
@@ -112,16 +113,18 @@ extension AppKitHost {
     /// This does not synthesize keystrokes or exercise an input method.
     public func insertText(_ text: String) throws {
         remember("insertText")
-        let responder = try context().contentResponder(for: .commit)
+        let (responder, _, confirm) = try context().prepareInput(for: .commit) {}
         guard let client = responder as? any NSTextInputClient else {
             throw AppKitTestError(.unsupported, "The focused view does not accept text input.")
         }
-        try deliver {
+        try deliver(validating: confirm) {
             client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
     }
 
-    private func send(_ stroke: Stroke, for route: Mount.KeyRoute = .typing) throws {
+    fileprivate func send(
+        _ stroke: Stroke, for route: Mount.KeyRoute = .typing, to recipient: FocusedInput? = nil
+    ) throws {
         let mount = try context()
         let window = mount.window
         // The foreground editor receives no keyUp with Command held.
@@ -129,10 +132,14 @@ extension AppKitHost {
         for type in phases {
             // Editing may end, transfer focus to another field, or leave the
             // content entirely during keyDown. Recheck before every delivery.
-            if type == .keyUp && window.firstResponder === window { return }
-            let (responder, event) = try mount.prepareInput(for: route, phase: type) {
-                try stroke.event(type, in: window)
+            if recipient == nil, type == .keyUp && window.firstResponder === window { return }
+            try recipient?.confirmFocus()
+            let (responder, event, confirm) = try mount.prepareInput(for: route, phase: type) {
+                let event = try stroke.event(type, in: window)
+                try recipient?.validate()
+                return event
             }
+            try recipient?.confirmFocus()
             // Direct keyDown can miss visible Tab navigation from a button.
             // Still deliver keyUp when a field moved focus to the button.
             if type == .keyDown, responder is NSButton, case .editing(let key, _) = route,
@@ -140,14 +147,123 @@ extension AppKitHost {
             {
                 throw AppKitTestError(.unsupported, "Use a visible test for Tab or Shift-Tab from a button.")
             }
-            try deliver {
+            @MainActor func confirmDelivery() throws {
+                try recipient?.confirmRecipient()
+                try confirm()
+            }
+            try deliver(validating: confirmDelivery) {
                 if type == .keyDown {
                     responder.keyDown(with: event)
                 } else {
                     responder.keyUp(with: event)
                 }
             }
+            try recipient?.confirmFocus()
         }
+    }
+}
+
+// Capture before traversing the tree. A getter can transfer the same editor
+// to a different field, or replace the editor without replacing the field.
+@MainActor
+struct FocusedInput {
+    let element: Element
+    private let originalNode: Node
+    let host: AppKitHost
+    let mount: AppKitHost.Mount
+    private let responder: NSView
+    private let client: NSTextField?
+    private let generation: UInt64?
+
+    init(_ element: Element, samplingSelection: Bool = false) throws {
+        guard let host = element.host else { throw AppKitTestError(.closed, "The host has been released.") }
+        self.host = host
+        self.element = element
+        mount = try host.context()
+        generation = mount.focusGeneration
+        guard let responder = mount.window.firstResponder as? NSView else {
+            throw AppKitTestError(.noFocus, "The original element needs keyboard focus.")
+        }
+        self.responder = responder
+        client = mount.focusedField
+        // The first traversal also calls identity getters. Only preflight
+        // the exact native client already focused inside this mount.
+        if samplingSelection, responder is NSTextView {
+            let owner = client ?? responder
+            if mount.contains(owner), element.item === owner || element.item === client?.cell {
+                try element.requireSelectionPermissions()
+            }
+        }
+        originalNode = try element.live(forActivation: true).1
+        try validate(originalNode)
+    }
+
+    var hasOriginalFocus: Bool {
+        mount.window.firstResponder === responder && mount.focusedField === client
+            && mount.focusGeneration == generation
+    }
+
+    func confirmFocus() throws {
+        guard hasOriginalFocus else {
+            throw AppKitTestError(.noFocus, "The original responder or field editor client lost focus.")
+        }
+    }
+
+    // The last isolation read runs after traversal. Recheck the native client
+    // here without starting another traversal (which would read isolation again).
+    func confirmRecipient() throws {
+        try confirmFocus()
+        try validate(originalNode.recheckIdentity())
+        guard mount.contains(client ?? responder), mount.contains(responder)
+        else { throw AppKitTestError(.stale, "The input left its original scope.") }
+        if let client, client !== responder, client.currentEditor() !== responder {
+            throw AppKitTestError(.noFocus, "The original field is no longer editing.")
+        }
+        if client?.isEditable == false {
+            throw AppKitTestError(.disabled, "The original field became read-only.")
+        }
+        try confirmFocus()
+        try host.requireOpen()
+    }
+
+    func validate() throws {
+        try validate(element.live(forActivation: true).1)
+    }
+
+    private func validate(_ node: Node) throws {
+        guard let view = node.view, view === (client ?? responder),
+            element.item === view || element.item === (view as? NSControl)?.cell
+        else { throw AppKitTestError(.noFocus, "The original element needs keyboard focus.") }
+        // A standalone NSTextView can accept keys while reporting AXEnabled
+        // false. Terminals also handle keys in a read-only text view.
+        if !(view is NSTextView) { try node.requireEnabled() }
+        try confirmFocus()
+    }
+
+    // Use the exact responder validated against the original node. Asking
+    // a borrowed window again can nominate a different, unchecked editor.
+    var originalTextEditor: NSTextView? { responder as? NSTextView }
+
+    // Never traverse or lay out the tree inside a layout callback. Recheck
+    // the recipient, including a shared editor's current client.
+    func checkSamplingAccess() throws {
+        try host.requireOpen()
+        try confirmFocus()
+        // Even an accessibility identity getter can consult selectedRanges.
+        // Check the original grant before asking for identity, then check
+        // again after identity and isolation callbacks before a native read.
+        try element.requireSelectionPermissions(on: originalNode)
+        try confirmRecipient()
+        try element.requireSelectionAccess(to: originalNode, in: host)
+        try confirmFocus()
+    }
+
+    func finish() throws {
+        try confirmFocus()
+        _ = try mount.contentResponder(for: .typing, rechecking: validate)
+        try confirmFocus()
+        try host.checkIsolation()
+        try confirmRecipient()
     }
 }
 
@@ -249,7 +365,7 @@ extension AppKitHost.Mount {
     }
 
     @MainActor
-    private func contains(_ view: NSView) -> Bool {
+    fileprivate func contains(_ view: NSView) -> Bool {
         view.window === window && !view.isHiddenOrHasHiddenAncestor
             && (view === root || view.isDescendant(of: root))
     }
@@ -265,7 +381,7 @@ extension AppKitHost.Mount {
     @MainActor
     func prepareInput<Value>(
         for route: KeyRoute, phase: NSEvent.EventType = .keyDown, _ prepare: () throws -> Value
-    ) throws -> (NSView, Value) {
+    ) throws -> (NSView, Value, @MainActor () throws -> Void) {
         guard let responder = window.firstResponder as? NSView, contains(responder) else {
             throw AppKitTestError(
                 .noFocus,
@@ -306,7 +422,7 @@ extension AppKitHost.Mount {
         // Search fields can dispatch edits before Return or a focus change.
         // Check both sides of target resolution, which can run fixture code.
         try requireEligibleResponder()
-        let result = try requireLocalKeyRoute(from: responder, client: client, route: route) {
+        let (result, confirmRoute) = try requireLocalKeyRoute(from: responder, client: client, route: route) {
             let prepared = try prepare()
             if case .shortcut = route, try hasShortcutHandler(below: responder) {
                 throw AppKitTestError(
@@ -317,20 +433,47 @@ extension AppKitHost.Mount {
             try path?.confirm(in: self)
             return prepared
         }
-        // A final control target getter can change a previously checked
-        // key-view link without changing the action or the first responder.
-        try path?.confirm(in: self)
-        try confirmFocus()
-        if let editor = responder as? NSTextView, editor.isFieldEditor {
-            guard let field, field.currentEditor() === editor, contains(field) else {
-                throw AppKitTestError(.noFocus, "The field editor has no active client in this content view.")
+        // Keep the original field even when the host is following focus
+        // between events. A single prepared event must never change clients.
+        func confirmDestination() throws {
+            try path?.confirm(in: self)
+            try confirmFocus()
+            if let editor = responder as? NSTextView, editor.isFieldEditor {
+                guard let field, field.currentEditor() === editor, contains(field) else {
+                    throw AppKitTestError(
+                        .noFocus, "The field editor has no active client in this content view.")
+                }
             }
+            try confirmFocus()
         }
-        return (responder, result)
+        try confirmDestination()
+        return (
+            responder, result,
+            {
+                try confirmFocus()
+                try requireEligibleResponder()
+                try confirmRoute()
+                try confirmDestination()
+            }
+        )
     }
 }
 
 extension Element {
+    /// Type only while this exact native view or field editor client keeps focus.
+    /// Does not focus it. Checks the entire string before sending any events, then
+    /// checks each down and up, including the final release. Owned windows also
+    /// detect changes through makeFirstResponder between checks. A read-only terminal
+    /// can handle keys itself. Verify the resulting text or shell output separately.
+    /// An error can follow partial delivery. Do not retry.
+    public func typePrintableASCII(_ text: String) throws {
+        host?.remember("typePrintableASCII")
+        let strokes = try text.map { try Stroke(character: $0) }
+        let recipient = try FocusedInput(self)
+        for stroke in strokes { try recipient.host.send(stroke, to: recipient) }
+        try recipient.finish()
+    }
+
     /// Offers one key-down event directly to this native button. AppKit matches
     /// its key equivalent. Returns the button's answer even if it already acted.
     /// The host does not commit the active field before offering Return.
@@ -356,7 +499,9 @@ extension Element {
         return try offerShortcut { _ in stroke }
     }
 
-    private func offerShortcut(_ stroke: (Bool) -> Stroke) throws -> Bool {
+    func offerShortcut(
+        throughWindow shortcut: PreparedWindow.Shortcut? = nil, _ stroke: (Bool) -> Stroke
+    ) throws -> Bool {
         let (host, node) = try pressTarget()
         guard let button = node.view as? NSButton, !(button is NSPopUpButton),
             item === button || item === button.cell, try !hasShortcutHandler(below: button)
@@ -367,19 +512,34 @@ extension Element {
         let key = button.keyEquivalent
         let modifiers = button.keyEquivalentModifierMask
         let mount = try host.context()
-        let event = try mount.requireLocalTarget(button) {
-            let prepared = try stroke(host.arrowKeysIncludeNumericPad).event(.keyDown, in: mount.window)
-            try node.requirePress()
-            try revalidatePress()
+        let responder = shortcut == nil ? nil : mount.window.firstResponder
+        let client = shortcut == nil ? nil : mount.focusedField
+        let confirmTarget = try mount.localTargetCheck(for: button)
+        let event = try stroke(host.arrowKeysIncludeNumericPad).event(.keyDown, in: mount.window)
+        try shortcut?.requireButton(button, in: mount.root)
+        try node.requirePress()
+        try revalidatePress()
+        func confirmShortcut() throws {
+            // Sibling and window getters can change an already checked
+            // binding. Finish the tree checks before confirming the route.
+            try shortcut?.requireButton(button, in: mount.root)
             guard try !hasShortcutHandler(below: button, afterReadingLabels: revalidatePress),
                 button.keyEquivalent == key,
                 button.keyEquivalentModifierMask == modifiers
             else {
                 throw AppKitTestError(.stale, "The button or its shortcut changed during validation.")
             }
-            return prepared
+            try node.recheckIdentity().requirePress()
+            try confirmTarget()
+            if shortcut != nil, mount.window.firstResponder !== responder || mount.focusedField !== client {
+                throw AppKitTestError(.noFocus, "Focus changed before the window shortcut offer.")
+            }
         }
-        return try host.deliver { button.performKeyEquivalent(with: event) }
+        try confirmShortcut()
+        return try host.deliver(validating: confirmShortcut) {
+            if shortcut != nil { return mount.window.performKeyEquivalent(with: event) }
+            return button.performKeyEquivalent(with: event)
+        }
     }
 }
 

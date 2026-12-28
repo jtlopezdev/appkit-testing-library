@@ -68,10 +68,10 @@ xcrun swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library \
     Tests/VerificationTests/Shared/*.swift Tests/VerificationTests/Contract/*.swift \
     Verification/Compare.swift -o "$out/compare"
 if [[ -n "$revision" ]]; then
-    APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" APPKIT_TESTING_ORDER_EXPORT="$out/center-order.json" \
+    APPKIT_TESTING_APPEARANCE="" APPKIT_TESTING_EXPORT="$out/hidden.json" APPKIT_TESTING_ALTERNATE_EXPORT="$out/alternate.json" \
         ./Verification/test.sh --filter VerificationTests
     test -s "$out/hidden.json"
-    test -s "$out/center-order.json"
+    test -s "$out/alternate.json"
     ./Verification/comparison-revision.sh "$revision"
 elif [[ "$test_name" == testCaretPlacements ]]; then
     APPKIT_TESTING_CARET_EXPORT="$out/placements.json" ./Verification/test.sh --filter HiddenCaretTests

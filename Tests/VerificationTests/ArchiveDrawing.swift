@@ -19,7 +19,31 @@ final class ArchiveDrawing {
         guard try action.geometry.frame == frame, window.contentView === root else {
             throw Discrepancy("Archive geometry changed while drawing at \(step).")
         }
-        samples.append(ArchiveSample(fault: fault, step: step, fill: try Self.classify(image)))
+        let reference = try Self.classify(image)
+        // Independently draw just the patch via the public API. A full
+        // frame and a small dirty rect can expose different drawing bugs.
+        let pixels = try action.sampleDrawing(at: NSPoint(x: 0.1, y: 0.5), radius: 2)
+        let fill = try Self.classify(pixels)
+        guard fill == reference, try action.geometry.frame == frame else {
+            throw Discrepancy("The pixel patch disagrees with the full archive frame at \(step).")
+        }
+        samples.append(ArchiveSample(fault: fault, step: step, fill: fill))
+    }
+
+    private static func classify(_ pixels: [Element.DrawingPixel]) throws -> String {
+        guard pixels.count == 25, pixels.allSatisfy({ $0.alpha == 1 }) else {
+            throw Discrepancy("Expected a complete opaque 5 by 5 patch.")
+        }
+        if pixels.allSatisfy({ pixel in
+            let low = min(pixel.red, pixel.green, pixel.blue)
+            return low > 0.75 && max(pixel.red, pixel.green, pixel.blue) - low < 0.1
+        }) {
+            return "light"
+        }
+        if pixels.allSatisfy({ $0.blue > 0.5 && $0.blue - $0.red > 0.35 && $0.blue - $0.green > 0.2 }) {
+            return "blue"
+        }
+        throw Discrepancy("The sampled fill was inconsistent or outside the two color categories.")
     }
 
     // Match the external probe's two color categories at 10% of the width

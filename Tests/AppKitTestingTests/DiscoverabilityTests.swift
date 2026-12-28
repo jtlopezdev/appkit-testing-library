@@ -97,6 +97,18 @@ struct DiscoverabilityTests {
         #expect(inventory.actions.contains("element.requestAdjustment(_:)"))
         #expect(inventory.actions.contains("element.focus(requiringCenterHit:)"))
         #expect(inventory.actions.contains("host.typePrintableASCII(_:)"))
+        #expect(inventory.actions.contains("element.typePrintableASCII(_:)"))
+        #expect(inventory.actions.contains("element.performFocusedWindowKeyEquivalent(command:)"))
+        #expect(inventory.actions.contains("element.verifyWindowDeclines(command:unchanged:)"))
+        for entry in ["ReplyQueue.init(in:)", "replies.capture(_:reply:)", "replies.respond(to:with:)"] {
+            #expect(inventory.actions.contains(entry))
+        }
+        for entry in [
+            "element.watchFocus(tracking:)", "watch.sample()", "watch.verify()",
+            "replies.requests", "replies.pendingIndices", "replies.deliveryOrder",
+        ] {
+            #expect(inventory.observations.contains(entry))
+        }
         #expect(inventory.actions.contains("locator.wait(timeout:until:)"))
         #expect(inventory.actions.contains("locator.wait(forCount:timeout:)"))
         #expect(inventory.actions.contains("locator.waitForRemoval(timeout:after:)"))
@@ -109,7 +121,11 @@ struct DiscoverabilityTests {
         #expect(inventory.actions.contains("element.selectAllText()"))
         #expect(inventory.actions.contains("element.sendMouse(_:modifiers:)"))
         #expect(inventory.observations.contains("element.textSelection"))
+        #expect(inventory.observations.contains("element.sampleSelection(during:)"))
+        #expect(inventory.observations.contains("Element.TextSelection.reportChange(in:)"))
         #expect(inventory.observations.contains("element.geometry"))
+        #expect(inventory.observations.contains("element.sampleDrawing(at:radius:)"))
+        #expect(inventory.observations.contains("host.observeLayerInvalidation(of:during:)"))
         #expect(inventory.observations.contains("element.textFits"))
         for entry in [
             "element.textLayout", "element.overlaps(_:)", "element.hasTruncatedGlyphs",
@@ -121,6 +137,10 @@ struct DiscoverabilityTests {
         #expect(inventory.observations.contains("element.tableSnapshot"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(_:modifiers:)"))
         #expect(inventory.actions.contains("element.performKeyEquivalent(command:)"))
+        #expect(inventory.actions.contains("element.performWindowKeyEquivalent(command:)"))
+        #expect(
+            inventory.actions.contains("host.performWindowKeyEquivalent(commandArrow:extendingSelection:)"))
+        #expect(inventory.actions.contains("prepared.verify(_:in:item:target:effect:)"))
         #expect(inventory.actions.contains("host.requireResponsiveness(maximumGap:_:)"))
         #expect(inventory.observations.contains("element.customActionNames"))
         #expect(Set(inventory.checkStates) == ["off", "on", "mixed"])

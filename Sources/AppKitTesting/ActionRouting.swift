@@ -18,7 +18,7 @@ extension AppKitHost.Mount {
     // target's responds(to:) can change an earlier link or action.
     func requireLocalKeyRoute<Value>(
         from first: NSView, client: NSControl?, route: KeyRoute, rechecking validate: () throws -> Value
-    ) throws -> Value {
+    ) throws -> (Value, @MainActor () throws -> Void) {
         var links: [(NSResponder, NSResponder?)] = []
         var actions: [ControlAction] = []
         var seen = Set<ObjectIdentifier>()
@@ -41,26 +41,31 @@ extension AppKitHost.Mount {
             responder = next
         }
         let result = try validate()
-        // A virtual recipient's AXWindow getter can redirect a responder
-        // or the cancel button of an earlier field. Finish all destination
-        // checks before the final comparison of the native links.
-        try ControlAction.checkDestinations(actions, in: window)
-        for (receiver, next) in links {
-            if receiver !== first, receiver !== client, let view = receiver as? NSView {
-                try route.requireSafeReceiver(view)
+        // Reuse the original links and actions at delivery. Rebuilding the
+        // route would accept a different, equally local target for Return.
+        @MainActor func confirmRoute() throws {
+            // A virtual recipient's AXWindow getter can redirect a responder
+            // or the cancel button of an earlier field. Finish all destination
+            // checks before the final comparison of the native links.
+            try ControlAction.checkDestinations(actions, in: window)
+            for (receiver, next) in links {
+                if receiver !== first, receiver !== client, let view = receiver as? NSView {
+                    try route.requireSafeReceiver(view)
+                }
+                guard receiver.nextResponder === next else {
+                    throw AppKitTestError(.stale, "The keyboard responder chain changed during validation.")
+                }
+                try requireLocalDestination(receiver, in: window)
             }
-            guard receiver.nextResponder === next else {
-                throw AppKitTestError(.stale, "The keyboard responder chain changed during validation.")
+            for action in actions { try action.confirm(in: window) }
+            // A control's target or action getter can itself redirect an earlier
+            // nextResponder. Check the original receiver last, before keyDown.
+            for (receiver, next) in links.reversed() where receiver.nextResponder !== next {
+                throw AppKitTestError(.stale, "The responder chain changed while checking control actions.")
             }
-            try requireLocalDestination(receiver, in: window)
         }
-        for action in actions { try action.confirm(in: window) }
-        // A control's target or action getter can itself redirect an earlier
-        // nextResponder. Check the original receiver last, before keyDown.
-        for (receiver, next) in links.reversed() where receiver.nextResponder !== next {
-            throw AppKitTestError(.stale, "The responder chain changed while checking control actions.")
-        }
-        return result
+        try confirmRoute()
+        return (result, confirmRoute)
     }
 
     // Menu items aren't controls, but their actions have the same isolation
@@ -81,11 +86,20 @@ extension AppKitHost.Mount {
     func requireLocalTarget<Value>(
         _ control: NSControl, rechecking validate: () throws -> Value
     ) throws -> Value {
-        let action = try ControlAction(control, in: window)
+        let confirm = try localTargetCheck(for: control)
         let result = try validate()
-        try ControlAction.checkDestinations([action], in: window)
-        try action.confirm(in: window)
+        try confirm()
         return result
+    }
+
+    // Capture the original route once. A fresh resolution after a callback
+    // could legitimize a replacement target or action in the same window.
+    func localTargetCheck(for control: NSControl) throws -> @MainActor () throws -> Void {
+        let action = try ControlAction(control, in: window)
+        return { [window] in
+            try ControlAction.checkDestinations([action], in: window)
+            try action.confirm(in: window)
+        }
     }
 }
 
