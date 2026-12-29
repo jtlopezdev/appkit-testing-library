@@ -261,7 +261,7 @@
       },
       {
         "covers": ["prepared.menuItem(_:in:target:)", "command.activate(effect:)"],
-        "guaranteed": "Inspect one explicitly targeted leaf in a detached menu tree. Consult the local validator for automatic items. Require a visible enabled binding, one native send and the supplied effect for one activation attempt. Recheck the path and target after the effect.",
+        "guaranteed": "Inspect one explicitly targeted leaf in a detached menu tree. Consult the local validator for automatic items. Preserve validation mode, tag and represented object identity. Require a visible enabled binding, one native send and the supplied effect for one activation attempt. Recheck the path and target after the effect.",
         "platformDependent": "Native item dispatch and validation callbacks depend on AppKit and the local target.",
         "unsupported": "Implicit targets, whole-menu updates, presentation and application routing."
       },

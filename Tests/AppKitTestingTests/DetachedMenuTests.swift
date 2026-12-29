@@ -97,6 +97,37 @@ struct DetachedMenuTests {
         #expect(f.calls == 1)
     }
 
+    @Test func changingValidationModeCannotBypassRevocation() throws {
+        let f = try CommandFixture()
+        defer { f.close() }
+        let command = try f.inspect()
+        f.allowed = false
+        f.menu.autoenablesItems = false
+        #expect(throws: PreparedWindow.Failure.invalidBinding) { try command.activate { true } }
+        #expect(f.calls == 0)
+    }
+
+    @Test func changingTheCommandArgumentInvalidatesTheOffer() throws {
+        let f = try CommandFixture()
+        defer { f.close() }
+        let tagged = try f.inspect()
+        f.item.tag = 1
+        #expect(throws: PreparedWindow.Failure.invalidBinding) { try tagged.activate { true } }
+        f.item.representedObject = NSObject()
+        let original = try f.inspect()
+        f.item.representedObject = NSObject()
+        #expect(throws: PreparedWindow.Failure.invalidBinding) { try original.activate { true } }
+        #expect(f.calls == 0)
+    }
+
+    @Test func aSwiftValueCanRemainTheCommandArgument() throws {
+        enum Choice { case record }
+        let f = try CommandFixture()
+        defer { f.close() }
+        f.item.representedObject = Choice.record
+        try f.inspect().activate { f.calls == 1 }
+    }
+
     @Test func effectFailureConsumesTheOffer() throws {
         let f = try CommandFixture()
         defer { f.close() }

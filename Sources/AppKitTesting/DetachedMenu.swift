@@ -25,14 +25,26 @@ extension PreparedWindow {
         private let owner: PreparedWindow
         private let binding: MenuBinding
         private let target: AnyObject
+        private let automatic: Bool
+        private let tag: Int
+        private let argument: AnyObject?
         private var consumed = false
+
+        // Preserve the original Objective-C box. Reading the Swift Any? property
+        // can unbox a value type and manufacture a new reference on every read.
+        private static func argument(of item: NSMenuItem) -> AnyObject? {
+            item.perform(#selector(getter: NSMenuItem.representedObject))?.takeUnretainedValue()
+        }
 
         fileprivate init(owner: PreparedWindow, binding: MenuBinding, target: AnyObject) throws {
             self.owner = owner
             self.binding = binding
             self.target = target
-            enabled = try owner.validateItem(binding, target: target)
             let item = binding.item
+            automatic = binding.menu.autoenablesItems
+            tag = item.tag
+            argument = Self.argument(of: item)
+            enabled = try owner.validateItem(binding, target: target)
             title = item.title
             hidden = item.isHidden
             state = item.state
@@ -43,6 +55,9 @@ extension PreparedWindow {
         }
 
         private func confirm() throws {
+            guard binding.menu.autoenablesItems == automatic, binding.item.tag == tag,
+                Self.argument(of: binding.item) === argument
+            else { throw Failure.invalidBinding }
             try binding.validate()
             try requireLocalDestination(target, in: owner.window)
         }
@@ -56,6 +71,7 @@ extension PreparedWindow {
             }
             consumed = true
             try owner.checkingMenu {
+                try confirm()
                 guard enabled, !hidden, try owner.validateItem(binding, target: target) else {
                     throw Failure.invalidBinding
                 }
