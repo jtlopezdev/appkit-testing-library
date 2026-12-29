@@ -187,6 +187,7 @@
     "element.placeCaretAtCenter(requiringStableIndex:)",
     "element.selectAllText()",
     "prepared.focusForReading(_:)", "prepared.navigate(_:in:)",
+    "command.activate(effect:)",
     "prepared.verify(_:button:effect:)", "prepared.verify(_:item:target:effect:)", "prepared.verify(_:in:item:target:effect:)",
     "prepared.verifySelectAll(_:in:)", "prepared.captureAlert(_:for:escapeResponse:completion:)", "request.respond(at:)",
     "ReplyQueue.init(in:)", "replies.capture(_:reply:)", "replies.respond(to:with:)",
@@ -208,6 +209,7 @@
   "liveObservations": "Each throwing property on Element rechecks the original handle. Bind a result once for assertions on the same read. atLookup remains the captured observation.",
   "preparedWindow": "Borrow one hidden fixture window and close prepared.host. Read native alert response order and button metadata after layout. Document navigation requires a focused selectable plain read-only scroll document. Inspect viewport independently of selection. Verify a Command letter with optional Shift or Option or a Command-arrow with optional Shift. Supply the layout and a unique explicit binding. Window offers require content without pop-ups, steppers or segments. For menus keep the detached root alive. Pass it to start there, or omit it to start at the item's menu. Check implicit Command-A separately using the focused field editor in isolation. Capture an unpresented alert and offer one enabled response to the supplied callback. The fixture owns all handlers. Excludes global lookup, sheet delivery, activation and keyboard layout translation.",
   "observations": [
+    "prepared.menuItem(_:in:target:)",
     "prepared.snapshot(of:)", "prepared.buttons(in:)",
     "element.atLookup", "observation.isEligibleForEditing", "element.isFocused", "locator.read()",
     "element.watchFocus(tracking:)", "watch.sample()", "watch.read(_:)", "watch.verify()",
@@ -256,6 +258,12 @@
         "guaranteed": "PreparedWindow borrows a hidden window. It reads native button configuration, navigates a focused selectable read-only scroll document, and requires a unique content button binding, a local target, a handled window offer and the supplied postcondition. It checks a unique implicit Select All binding and full field selection using an isolated menu. Alert requests capture metadata and consume the supplied completion on the first response attempt.",
         "platformDependent": "AppKit controls layout, selection, scrolling, key matching and validation. A scroll can leave the caret in place.",
         "unsupported": "Automatic initial focus, system sheet delivery or Escape handling, global routing, layout translation, or proof of an effect beyond the supplied observation."
+      },
+      {
+        "covers": ["prepared.menuItem(_:in:target:)", "command.activate(effect:)"],
+        "guaranteed": "Inspect one explicitly targeted leaf in a detached menu tree. Consult the local validator for automatic items. Preserve validation mode, tag and represented object identity. Require a visible enabled binding, one native send and the supplied effect for one activation attempt. Recheck the path and target after the effect.",
+        "platformDependent": "Native item dispatch and validation callbacks depend on AppKit and the local target.",
+        "unsupported": "Implicit targets, whole-menu updates, presentation and application routing."
       },
       {
         "covers": ["prepared.verify(_:item:target:effect:)", "prepared.verify(_:in:item:target:effect:)"],
@@ -492,6 +500,7 @@
     "Tests/AppKitTestingTests/VirtualRouteTests.swift",
     "Tests/AppKitTestingTests/InputValidationTests.swift",
     "Tests/AppKitTestingTests/ButtonShortcutTests.swift",
+    "Tests/AppKitTestingTests/DetachedMenuTests.swift",
     "Tests/AppKitTestingTests/MenuDispatchTests.swift",
     "Tests/AppKitTestingTests/DrawingSampleTests.swift",
     "Tests/AppKitTestingTests/KeyboardBoundaryTests.swift",

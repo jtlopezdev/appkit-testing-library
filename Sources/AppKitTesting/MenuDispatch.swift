@@ -31,12 +31,12 @@ extension PreparedWindow {
         let root: NSMenu
         let action: Selector
         let target: AnyObject?
-        let shortcut: Shortcut
+        let shortcut: Shortcut?
         let key: MenuKey
         let menus: [NSMenu]
         private let ancestors: [NSMenuItem]
 
-        init(_ item: NSMenuItem, shortcut: Shortcut, target: AnyObject?) throws {
+        init(_ item: NSMenuItem, shortcut: Shortcut?, target: AnyObject?) throws {
             guard let menu = item.menu, let action = item.action else { throw Failure.invalidBinding }
             self.item = item
             self.menu = menu
@@ -58,8 +58,8 @@ extension PreparedWindow {
         private func confirm() throws {
             let (current, path) = try Self.path(from: menu)
             guard current === root, path.elementsEqual(ancestors, by: { $0 === $1 }),
-                MenuKey(item) == key, shortcut.matches(key.value, key.modifiers),
-                item.menu === menu, item.isEnabled, !item.isHiddenOrHasHiddenAncestor,
+                MenuKey(item) == key, shortcut?.matches(key.value, key.modifiers) != false,
+                item.menu === menu, shortcut == nil || (item.isEnabled && !item.isHiddenOrHasHiddenAncestor),
                 !item.isAlternate, item.submenu == nil, item.action == action, item.target === target
             else { throw Failure.invalidBinding }
         }
@@ -84,7 +84,7 @@ extension PreparedWindow {
 
         // A hidden item can opt in to matching key equivalents. Refuse any
         // competing binding instead of guessing which one AppKit would use.
-        private static func scan(_ root: NSMenu, matching shortcut: Shortcut, expected: NSMenuItem)
+        private static func scan(_ root: NSMenu, matching shortcut: Shortcut?, expected: NSMenuItem)
             throws -> [NSMenu]
         {
             var pending = [root]
@@ -96,7 +96,9 @@ extension PreparedWindow {
                 menus.append(menu)
                 for item in menu.items {
                     if let child = item.submenu { pending.append(child) }
-                    if shortcut.competesInMenu(item.keyEquivalent, item.keyEquivalentModifierMask) {
+                    if shortcut?.competesInMenu(item.keyEquivalent, item.keyEquivalentModifierMask)
+                        ?? (item === expected)
+                    {
                         guard !found, item === expected else { throw Failure.invalidBinding }
                         found = true
                     }
@@ -128,7 +130,7 @@ final class MenuDispatch: NSObject {
         self.key = key
     }
 
-    func observe(in menus: [NSMenu], offer: () -> Bool) -> Bool {
+    func observe<Result>(in menus: [NSMenu], offer: () -> Result) -> Result {
         let center = NotificationCenter.default
         for menu in menus {
             for name in [NSMenu.willSendActionNotification, NSMenu.didSendActionNotification] {
